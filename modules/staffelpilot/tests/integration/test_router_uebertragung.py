@@ -47,6 +47,25 @@ async def einreihen(
     return dict(antwort.json())
 
 
+async def abhaken(client: AsyncClient, spiel_id: str) -> None:
+    for b in (await client.get(f"/staffelpilot/spiele/{spiel_id}")).json()["befunde"]:
+        await client.post(f"/staffelpilot/befunde/{b['id']}/entscheidung", json={"art": "kenntnis"})
+    antwort = await client.post(f"/staffelpilot/spiele/{spiel_id}/haken")
+    assert antwort.status_code == 200, antwort.text
+
+
+async def abgehakt(client: AsyncClient, dfbnet_id: str = "M-1") -> dict[str, object]:
+    """Vorgemerkt, wie es im Betrieb geschieht: durch das Abhaken."""
+    await abhaken(client, await spiel_zu(client, dfbnet_id))
+    return await einreihen(client, dfbnet_id=dfbnet_id)
+
+
+async def naechste(client: AsyncClient) -> dict[str, object] | None:
+    antwort = await client.post("/staffelpilot/uebertragungen/naechste")
+    assert antwort.status_code == 200, antwort.text
+    return antwort.json()  # type: ignore[no-any-return]
+
+
 async def scheitern(
     client: AsyncClient, uebertragung_id: str, meldung: str = "Zeitüberschreitung"
 ) -> None:
@@ -290,7 +309,7 @@ class TestUebernehmen:
         assert antwort.json() is None
 
     async def test_die_uebernommene_laeuft(self, client: AsyncClient) -> None:
-        await einreihen(client)
+        await abgehakt(client)
 
         antwort = await client.post("/staffelpilot/uebertragungen/naechste")
 
@@ -299,7 +318,7 @@ class TestUebernehmen:
     async def test_und_wird_kein_zweites_mal_ausgegeben(self, client: AsyncClient) -> None:
         """Sonst greifen zwei Dienste nach derselben Zeile und tragen dieselbe
         Freigabe zweimal in DFBnet ein."""
-        await einreihen(client)
+        await abgehakt(client)
 
         erste = (await client.post("/staffelpilot/uebertragungen/naechste")).json()
         zweite = (await client.post("/staffelpilot/uebertragungen/naechste")).json()
@@ -308,8 +327,8 @@ class TestUebernehmen:
         assert zweite is None
 
     async def test_die_aelteste_zuerst(self, client: AsyncClient) -> None:
-        await einreihen(client, dfbnet_id="M-1")
-        await einreihen(client, dfbnet_id="M-2")
+        await abgehakt(client, "M-1")
+        await abgehakt(client, "M-2")
 
         erste = (await client.post("/staffelpilot/uebertragungen/naechste")).json()
 
@@ -318,13 +337,13 @@ class TestUebernehmen:
     async def test_eine_gescheiterte_wird_nicht_uebernommen(self, client: AsyncClient) -> None:
         """Erst wiederholen, dann laufen - sonst haengt der Dienst an einer
         Zeile, die gerade eben schon nicht ging."""
-        zeile = await einreihen(client)
+        zeile = await abgehakt(client)
         await scheitern(client, str(zeile["id"]))
 
         assert (await client.post("/staffelpilot/uebertragungen/naechste")).json() is None
 
     async def test_nach_dem_wiederholen_schon(self, client: AsyncClient) -> None:
-        zeile = await einreihen(client)
+        zeile = await abgehakt(client)
         await scheitern(client, str(zeile["id"]))
         await client.post("/staffelpilot/uebertragungen/wiederholen")
 
@@ -333,3 +352,73 @@ class TestUebernehmen:
     async def test_naechste_steht_vor_der_kennung(self, client: AsyncClient) -> None:
         """Waere es umgekehrt, versuchte FastAPI 'naechste' als UUID zu lesen."""
         assert (await client.post("/staffelpilot/uebertragungen/naechste")).status_code == 200
+
+
+class TestNurAbgehakt:
+    """Eine Freigabe sagt dem Verein, der Bericht sei geprueft. Ohne Haken ist
+    er das nicht -- gleich, auf welchem Weg sie in die Schlange kam."""
+
+    @pytest.fixture(autouse=True)
+    async def freigegeben(self, client: AsyncClient) -> None:
+        await client.post("/staffelpilot/uebertragungen/pause", json={"pausiert": False})
+
+    async def test_vorgemerkt_ohne_haken_geht_nicht_hinaus(self, client: AsyncClient) -> None:
+        await einreihen(client)
+
+        assert await naechste(client) is None
+
+    async def test_ist_der_haken_entfernt_wartet_sie_auf_ihn(self, client: AsyncClient) -> None:
+        zeile = await abgehakt(client)
+        await client.delete(f"/staffelpilot/spiele/{zeile['spiel_id']}/haken")
+        assert await naechste(client) is None
+
+        await abhaken(client, str(zeile["spiel_id"]))
+
+        uebernommen = await naechste(client)
+        assert uebernommen is not None
+        assert uebernommen["id"] == zeile["id"]
+
+    async def test_auch_nach_einer_zurueckgenommenen_entscheidung(
+        self, client: AsyncClient
+    ) -> None:
+        zeile = await abgehakt(client)
+        befund_id = (await erster_befund(client, str(zeile["spiel_id"])))["id"]
+
+        await client.delete(f"/staffelpilot/befunde/{befund_id}/entscheidung")
+
+        assert await naechste(client) is None
+
+    async def test_wiederholen_bringt_sie_ohne_haken_nicht_hinaus(
+        self, client: AsyncClient
+    ) -> None:
+        """Uebernommen, dann bringt ein Lauf einen Befund, dann scheitert sie."""
+        zeile = await abgehakt(client)
+        assert await naechste(client) is not None
+        staffel_id = (await client.get("/staffelpilot/staffeln")).json()[0]["id"]
+        await einspielen(client, staffel_id, spiel(befunde=[befund(person="Jan Klein")]))
+        await scheitern(client, str(zeile["id"]))
+
+        await client.post("/staffelpilot/uebertragungen/wiederholen")
+
+        assert await naechste(client) is None
+
+    async def test_sie_haelt_die_dahinter_nicht_auf(self, client: AsyncClient) -> None:
+        await einreihen(client, dfbnet_id="M-1")
+        zweite = await abgehakt(client, "M-2")
+
+        uebernommen = await naechste(client)
+
+        assert uebernommen is not None
+        assert uebernommen["id"] == zweite["id"]
+
+    async def test_der_pruefdienst_zaehlt_sie_nicht_mit(
+        self, client: AsyncClient, pruefdienst: AsyncClient
+    ) -> None:
+        """Sonst meldete er sich in jedem Takt bei einer Schlange, aus der
+        nichts kommt. Der Staffelleiter sieht sie weiter warten."""
+        await einreihen(client)
+
+        fuer_ihn = (await pruefdienst.get("/staffelpilot/uebertragungen")).json()
+
+        assert (fuer_ihn["pausiert"], fuer_ihn["offen"]) == (True, 0)
+        assert (await client.get("/staffelpilot/uebertragungen")).json()["offen"] == 1

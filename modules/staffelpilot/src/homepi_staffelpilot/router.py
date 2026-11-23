@@ -1299,7 +1299,7 @@ async def uebertragungen(sitzung: DbSitzung, blick: HierBlick) -> UebertragungSt
 
     Dem Prüfdienst ohne Konto zählt `offen` nur, was hinaus **darf**: jeder
     Staffelleiter gibt für sich frei, und was niemand freigegeben hat, geht ihn
-    nichts an.
+    nichts an. Ebenso eine Prüferfreigabe ohne Haken.
     """
     zahlen = await speicher.uebertragung_stand(sitzung, blick.konto)
     if blick.konto is None:
@@ -1374,8 +1374,9 @@ async def uebertragung_uebernehmen(
     Übernehmen und nicht nur lesen: sonst greifen zwei Dienste nach derselben
     Zeile und tragen dieselbe Freigabe zweimal in DFBnet ein.
 
-    **Nur, was sein Staffelleiter freigegeben hat.** Die Zeile nennt sein
-    Konto: mit dessen Zugang geht sie hinaus. Mit `?konto=` kommen nur Zeilen
+    **Nur, was sein Staffelleiter freigegeben hat**, und eine Prüferfreigabe
+    nur, solange das Spiel abgehakt ist. Die Zeile nennt sein Konto: mit dessen
+    Zugang geht sie hinaus. Mit `?konto=` kommen nur Zeilen
     dieses Kontos, damit sich der Dienst nicht nach jeder ummelden muss.
     """
     gefunden = await speicher.uebertragung_uebernehmen(sitzung, blick.konto)
