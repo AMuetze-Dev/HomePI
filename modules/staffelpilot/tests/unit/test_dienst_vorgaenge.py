@@ -163,6 +163,37 @@ def test_aktenzeichen_ohne_saison_faellt_nicht_um() -> None:
     assert dienst.aktenzeichen("", 1) == "ohne-saison-0001"
 
 
+def test_die_erste_nummer_ist_eins() -> None:
+    assert dienst.naechste_laufnummer("26/27", [], 0) == 1
+
+
+def test_gezaehlt_wird_ab_der_hoechsten_und_nicht_wie_viele_es_sind() -> None:
+    """Von 0001 und 0002 ist die erste verworfen: 0002 gibt es noch."""
+    assert dienst.naechste_laufnummer("26/27", ["26-27-0002"], 0) == 3
+
+
+def test_auch_die_hoechste_wird_nach_dem_verwerfen_nicht_wieder_vergeben() -> None:
+    assert dienst.naechste_laufnummer("26/27", ["26-27-0001"], 2) == 3
+
+
+def test_schreiben_von_vor_dem_zaehler_zaehlen_mit() -> None:
+    assert dienst.naechste_laufnummer("26/27", ["26-27-0007"], 2) == 8
+
+
+def test_eine_andere_saison_zaehlt_nicht_mit() -> None:
+    """'26' ist der Anfang von '26-27' und trotzdem eine andere Saison."""
+    andere = ["26-27-0009", "25-26-0004", "ohne-saison-0003"]
+
+    assert dienst.naechste_laufnummer("26", andere, 0) == 1
+
+
+def test_jede_saison_hat_ihren_zaehler() -> None:
+    schluessel = {dienst.zaehlerschluessel(s) for s in ("25/26", "26/27", "")}
+
+    assert len(schluessel) == 3
+    assert dienst.zaehlerschluessel("26/27") == dienst.zaehlerschluessel(" 26-27 ")
+
+
 # ── Das Schreiben ─────────────────────────────────────────────────────────
 
 

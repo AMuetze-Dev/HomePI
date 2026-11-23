@@ -7,6 +7,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from typing import Any
 
 import pytest
@@ -255,6 +256,70 @@ class TestVorgangAnlegen:
             nummern.append(antwort.json()["aktenzeichen"])
 
         assert sorted(nummern) == ["26-27-0001", "26-27-0002"]
+
+
+class TestEineNummerGibtEsEinmal:
+    """Sie steht auf einem Schreiben an einen Verein."""
+
+    async def befunde(self, client: AsyncClient, anzahl: int, **staffel: Any) -> list[str]:
+        staffel_id = await staffel_anlegen(client, **staffel)
+        namen = [f"Spieler {i}" for i in range(anzahl)]
+        await einspielen(
+            client, staffel_id, spiel(befunde=[befund(weg="mahnung", person=n) for n in namen])
+        )
+        zeile = (await client.get("/staffelpilot/", params={"staffel_id": staffel_id})).json()[0]
+        alle = (await client.get(f"/staffelpilot/spiele/{zeile['id']}")).json()["befunde"]
+        return [b["id"] for b in alle]
+
+    async def schreiben(self, client: AsyncClient, befund_id: str) -> dict[str, Any]:
+        antwort = await client.post(f"/staffelpilot/befunde/{befund_id}/vorgang", json={})
+        assert antwort.status_code == 201, antwort.text
+        return dict(antwort.json())
+
+    async def test_auch_wenn_ein_frueherer_entwurf_verworfen_ist(self, client: AsyncClient) -> None:
+        eins, zwei, drei = await self.befunde(client, 3)
+        erster = await self.schreiben(client, eins)
+        await self.schreiben(client, zwei)
+
+        await client.delete(f"/staffelpilot/vorgaenge/{erster['id']}")
+
+        assert (await self.schreiben(client, drei))["aktenzeichen"] == "26-27-0003"
+
+    async def test_auch_wenn_der_letzte_verworfen_ist(self, client: AsyncClient) -> None:
+        """Ob er nicht doch hinausging, weiss nur, wer ihn verworfen hat."""
+        eins, zwei, drei = await self.befunde(client, 3)
+        await self.schreiben(client, eins)
+        letzter = await self.schreiben(client, zwei)
+
+        await client.delete(f"/staffelpilot/vorgaenge/{letzter['id']}")
+
+        assert (await self.schreiben(client, drei))["aktenzeichen"] == "26-27-0003"
+
+    async def test_auch_wenn_die_staffel_entfernt_ist(self, client: AsyncClient) -> None:
+        (eins,) = await self.befunde(client, 1)
+        await self.schreiben(client, eins)
+        staffel_id = (await client.get("/staffelpilot/staffeln")).json()[0]["id"]
+        assert (await client.delete(f"/staffelpilot/staffeln/{staffel_id}")).status_code == 204
+
+        (neu,) = await self.befunde(client, 1, name="Stadtliga B")
+
+        assert (await self.schreiben(client, neu))["aktenzeichen"] == "26-27-0002"
+
+    async def test_auch_wenn_zwei_zugleich_angelegt_werden(self, client: AsyncClient) -> None:
+        befunde = await self.befunde(client, 4)
+
+        vorgaenge = await asyncio.gather(*(self.schreiben(client, b) for b in befunde))
+
+        assert sorted(v["aktenzeichen"] for v in vorgaenge) == [
+            f"26-27-000{i}" for i in range(1, 5)
+        ]
+
+    async def test_die_naechste_saison_faengt_von_vorn_an(self, client: AsyncClient) -> None:
+        (alt,) = await self.befunde(client, 1)
+        (neu,) = await self.befunde(client, 1, name="Stadtliga B", saison="27/28")
+        await self.schreiben(client, alt)
+
+        assert (await self.schreiben(client, neu))["aktenzeichen"] == "27-28-0001"
 
 
 class TestVorgangBearbeiten:
