@@ -13,11 +13,13 @@ constexpr int PIN_I2S_LRC = 5;
 constexpr int PIN_I2S_DIN = 6;
 constexpr int PIN_VERSTAERKER_AN = 7;  // SD: HIGH = an, LOW = aus (kein Rauschen in der Stille)
 
-// PN532, I2C
+// PN532 (Modul mit 4er-Leiste SCL/SDA/VCC/GND und 8er-Leiste fuer SPI).
+// SDA, SCL von der 4er-Leiste, IRQ von der 8er-Leiste. RSTO bleibt frei:
+// Es ist der Reset-AUSGANG des PN532, kein Eingang zum Zuruecksetzen.
 constexpr int PIN_NFC_SDA = 8;
 constexpr int PIN_NFC_SCL = 9;
 constexpr int PIN_NFC_IRQ = 10;
-constexpr int PIN_NFC_RST = 11;
+constexpr int PIN_NFC_RST = -1;  // nicht verbunden
 
 // WS2812B, eine LED je Knopf, in Reihe. LED 1 sitzt unter Knopf 1.
 constexpr int PIN_LEDS = 47;

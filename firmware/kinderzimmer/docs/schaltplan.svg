@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1760 1130" width="1760" height="1130" font-family="Helvetica, Arial, sans-serif">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1760 1150" width="1760" height="1150" font-family="Helvetica, Arial, sans-serif">
   <title>Kinderzimmer-Spielgerät, Schaltplan Phase 1</title>
   <style>
     .box { fill: #ffffff; stroke: #222; stroke-width: 2; }
@@ -45,7 +45,7 @@
     </g>
   </defs>
 
-  <rect x="0" y="0" width="1760" height="1130" fill="#ffffff"/>
+  <rect x="0" y="0" width="1760" height="1150" fill="#ffffff"/>
 
   <text x="40" y="50" class="titel">Kinderzimmer-Spielgerät · Schaltplan Phase 1</text>
   <text x="40" y="76" class="unter">Pins wie firmware/kinderzimmer/include/pins.h · Stand 26.11.2026 · alle GND sind verbunden, +5V ist ein Netz</text>
@@ -64,20 +64,19 @@
   <!-- ===================== U1 ESP32-S3 ===================== -->
   <text x="640" y="208" class="name">U1  ESP32-S3 DevKitC-1 N16R8</text>
   <rect x="640" y="220" width="260" height="760" class="box"/>
-  <text x="770" y="640" text-anchor="middle" class="art">USB-Buchse „UART“:</text>
-  <text x="770" y="658" text-anchor="middle" class="art">flashen und Log</text>
+  <text x="770" y="520" text-anchor="middle" class="art">USB-Buchse „UART“:</text>
+  <text x="770" y="538" text-anchor="middle" class="art">flashen und Log</text>
 
   <!-- linke Pins -->
   <g class="pin">
     <text x="650" y="264">5V</text>
     <text x="650" y="304">GND</text>
-    <text x="650" y="344">3V3</text>
-    <text x="650" y="444">GPIO 8</text>
-    <text x="650" y="484">GPIO 9</text>
-    <text x="650" y="524">GPIO 10</text>
-    <text x="650" y="564">GPIO 11</text>
-    <text x="650" y="704">GPIO 17</text>
-    <text x="650" y="744">GPIO 18</text>
+    <text x="650" y="354">GPIO 9</text>
+    <text x="650" y="384">GPIO 8</text>
+    <text x="650" y="414">3V3</text>
+    <text x="650" y="634">GPIO 10</text>
+    <text x="650" y="764">GPIO 17</text>
+    <text x="650" y="804">GPIO 18</text>
   </g>
   <line x1="600" y1="260" x2="640" y2="260" class="v"/>
   <use href="#v5" x="600" y="260"/>
@@ -102,56 +101,82 @@
   </g>
 
   <!-- ===================== U2 PN532 ===================== -->
-  <rect x="200" y="310" width="220" height="290" class="modul"/>
-  <text x="212" y="336" class="name">U2  PN532</text>
-  <text x="212" y="356" class="art">NFC-Leser</text>
-  <text x="212" y="374" class="art">Betrieb: I2C</text>
-  <g class="pin" text-anchor="end">
-    <text x="410" y="344">VCC</text>
-    <text x="410" y="384">GND</text>
-    <text x="410" y="444">SDA</text>
-    <text x="410" y="484">SCL</text>
-    <text x="410" y="524">IRQ</text>
-    <text x="410" y="564">RSTPDN</text>
-  </g>
-  <text x="212" y="624" class="art">Schalter: SW1 = ON, SW2 = OFF</text>
-  <text x="212" y="642" class="art">Lesefeld unter der Figurenmulde</text>
+  <!-- Das Modul hat zwei Leisten. I2C laeuft ueber die 4er-Leiste; von der
+       8er-Leiste wird nur IRQ gebraucht. RSTO ist ein Ausgang des PN532. -->
+  <rect x="200" y="300" width="220" height="370" class="modul"/>
+  <text x="212" y="326" class="name">U2  PN532 V3</text>
+  <text x="212" y="346" class="art">NFC-Leser, I2C</text>
 
-  <line x1="420" y1="340" x2="640" y2="340" class="v3"/>
-  <text x="520" y="333" text-anchor="middle" class="netz" style="fill:#e07000">3V3</text>
-  <line x1="420" y1="380" x2="460" y2="380" class="g"/>
-  <use href="#gnd" x="460" y="380"/>
-  <line x1="420" y1="440" x2="640" y2="440" class="w"/>
-  <text x="520" y="433" text-anchor="middle" class="netz">SDA</text>
-  <line x1="420" y1="480" x2="640" y2="480" class="w"/>
-  <text x="520" y="473" text-anchor="middle" class="netz">SCL</text>
-  <line x1="420" y1="520" x2="640" y2="520" class="w"/>
-  <text x="520" y="513" text-anchor="middle" class="netz">IRQ</text>
-  <line x1="420" y1="560" x2="640" y2="560" class="w"/>
-  <text x="520" y="553" text-anchor="middle" class="netz">RST</text>
+  <text x="212" y="400" class="art">4er-Leiste</text>
+  <g class="pin" text-anchor="end">
+    <text x="410" y="354">SCL</text>
+    <text x="410" y="384">SDA</text>
+    <text x="410" y="414">VCC</text>
+    <text x="410" y="444">GND</text>
+  </g>
+
+  <line x1="212" y1="462" x2="420" y2="462" class="g" style="stroke-width:1"/>
+  <text x="212" y="570" class="art">8er-Leiste</text>
+  <g class="pin" text-anchor="end">
+    <text x="410" y="484">SCK</text>
+    <text x="410" y="509">MISO</text>
+    <text x="410" y="534">MOSI</text>
+    <text x="410" y="559">SS</text>
+    <text x="410" y="584">VCC</text>
+    <text x="410" y="609">GND</text>
+    <text x="410" y="634">IRQ</text>
+    <text x="410" y="659">RSTO</text>
+  </g>
+  <!-- nicht verbunden: kurzer Stummel mit Kreuz -->
+  <g class="g" style="stroke-width:1.5">
+    <line x1="420" y1="480" x2="434" y2="480"/><line x1="429" y1="475" x2="439" y2="485"/><line x1="429" y1="485" x2="439" y2="475"/>
+    <line x1="420" y1="505" x2="434" y2="505"/><line x1="429" y1="500" x2="439" y2="510"/><line x1="429" y1="510" x2="439" y2="500"/>
+    <line x1="420" y1="530" x2="434" y2="530"/><line x1="429" y1="525" x2="439" y2="535"/><line x1="429" y1="535" x2="439" y2="525"/>
+    <line x1="420" y1="555" x2="434" y2="555"/><line x1="429" y1="550" x2="439" y2="560"/><line x1="429" y1="560" x2="439" y2="550"/>
+    <line x1="420" y1="580" x2="434" y2="580"/><line x1="429" y1="575" x2="439" y2="585"/><line x1="429" y1="585" x2="439" y2="575"/>
+    <line x1="420" y1="605" x2="434" y2="605"/><line x1="429" y1="600" x2="439" y2="610"/><line x1="429" y1="610" x2="439" y2="600"/>
+    <line x1="420" y1="655" x2="434" y2="655"/><line x1="429" y1="650" x2="439" y2="660"/><line x1="429" y1="660" x2="439" y2="650"/>
+  </g>
+  <text x="450" y="534" class="art">SPI-Pins frei</text>
+  <text x="450" y="584" class="art">VCC, GND schon über</text>
+  <text x="450" y="600" class="art">die 4er-Leiste</text>
+  <text x="450" y="659" class="art">RSTO frei (Ausgang)</text>
+  <text x="212" y="692" class="art">Schalter: SW1 = ON, SW2 = OFF (I2C)</text>
+  <text x="212" y="710" class="art">Lesefeld unter der Figurenmulde</text>
+
+  <line x1="420" y1="350" x2="640" y2="350" class="w"/>
+  <text x="520" y="343" text-anchor="middle" class="netz">SCL</text>
+  <line x1="420" y1="380" x2="640" y2="380" class="w"/>
+  <text x="520" y="373" text-anchor="middle" class="netz">SDA</text>
+  <line x1="420" y1="410" x2="640" y2="410" class="v3"/>
+  <text x="520" y="403" text-anchor="middle" class="netz" style="fill:#e07000">3V3</text>
+  <line x1="420" y1="440" x2="460" y2="440" class="g"/>
+  <use href="#gnd" x="460" y="440"/>
+  <line x1="420" y1="630" x2="640" y2="630" class="w"/>
+  <text x="590" y="623" text-anchor="middle" class="netz">IRQ</text>
 
   <!-- ===================== U5 Elternpult (vorbereitet) ===================== -->
-  <rect x="200" y="670" width="220" height="130" class="modul dash"/>
-  <text x="212" y="694" class="name">U5  Elegoo 2,8″ Touch</text>
-  <text x="212" y="714" class="art">eigener ESP32, Elternpult</text>
+  <rect x="200" y="730" width="220" height="130" class="modul dash"/>
+  <text x="212" y="754" class="name">U5  Elegoo 2,8″ Touch</text>
+  <text x="212" y="774" class="art">eigener ESP32, Elternpult</text>
   <g class="pin">
-    <text x="210" y="744">5V</text>
-    <text x="210" y="784">GND</text>
+    <text x="210" y="804">5V</text>
+    <text x="210" y="844">GND</text>
   </g>
   <g class="pin" text-anchor="end">
-    <text x="410" y="704">RX</text>
-    <text x="410" y="744">TX</text>
+    <text x="410" y="764">RX</text>
+    <text x="410" y="804">TX</text>
   </g>
-  <line x1="160" y1="740" x2="200" y2="740" class="v dash"/>
-  <use href="#v5" x="160" y="740"/>
-  <line x1="160" y1="780" x2="200" y2="780" class="g dash"/>
-  <use href="#gnd" x="160" y="780"/>
-  <line x1="420" y1="700" x2="640" y2="700" class="w dash"/>
-  <text x="530" y="693" text-anchor="middle" class="netz">TX → RX</text>
-  <line x1="420" y1="740" x2="640" y2="740" class="w dash"/>
-  <text x="530" y="733" text-anchor="middle" class="netz">RX ← TX</text>
-  <text x="212" y="824" class="art">gestrichelt: vorbereitet, noch nicht</text>
-  <text x="212" y="842" class="art">in der Firmware (UART oder nur Anzeige: offen)</text>
+  <line x1="160" y1="800" x2="200" y2="800" class="v dash"/>
+  <use href="#v5" x="160" y="800"/>
+  <line x1="160" y1="840" x2="200" y2="840" class="g dash"/>
+  <use href="#gnd" x="160" y="840"/>
+  <line x1="420" y1="760" x2="640" y2="760" class="w dash"/>
+  <text x="530" y="753" text-anchor="middle" class="netz">TX → RX</text>
+  <line x1="420" y1="800" x2="640" y2="800" class="w dash"/>
+  <text x="530" y="793" text-anchor="middle" class="netz">RX ← TX</text>
+  <text x="212" y="884" class="art">gestrichelt: vorbereitet, noch nicht</text>
+  <text x="212" y="902" class="art">in der Firmware (UART oder nur Anzeige: offen)</text>
 
   <!-- ===================== U3 MAX98357A ===================== -->
   <text x="1040" y="220" class="name">U3  MAX98357A</text>
@@ -283,14 +308,14 @@
   <text x="1280" y="830" class="art">Nicht verdrahtete Knöpfe bleiben still.</text>
 
   <!-- ===================== Hinweise ===================== -->
-  <text x="40" y="900" class="notiz-k">Hinweise</text>
+  <text x="40" y="946" class="notiz-k">Hinweise</text>
   <g class="notiz">
-    <text x="40" y="924">• Alle GND sind verbunden (gemeinsame Masse), die Symbole zeigen nur, wo.</text>
-    <text x="40" y="946">• +5V kommt von J1 und speist ESP32 (Pin 5V), Verstärker, LEDs und Elternpult.</text>
-    <text x="40" y="968">• Zum Flashen über USB „UART“ das Netzteil abziehen: beide speisen dieselbe 5-V-Schiene.</text>
-    <text x="40" y="990">• PN532 an 3V3, nicht an 5 V: So bleiben SDA und SCL auf 3,3 V. Pull-ups sitzen auf dem Modul.</text>
-    <text x="40" y="1012">• Daten für die LEDs kommen mit 3,3 V. Flackert D1, gehört ein 74AHCT125 zwischen R1 und D1.</text>
-    <text x="40" y="1034">• Strom: 8 LEDs bei 40 % ≈ 200 mA, Verstärker in Spitzen ≈ 600 mA, ESP32 mit WLAN ≈ 250 mA.</text>
-    <text x="40" y="1056">• Frei lassen: GPIO 0, 3, 45, 46 (Strapping) · 19, 20 (USB) · 26–37 (Flash/PSRAM) · 43, 44 · 38/48.</text>
+    <text x="40" y="970">• Alle GND sind verbunden (gemeinsame Masse), die Symbole zeigen nur, wo.</text>
+    <text x="40" y="992">• +5V kommt von J1 und speist ESP32 (Pin 5V), Verstärker, LEDs und Elternpult.</text>
+    <text x="40" y="1014">• Zum Flashen über USB „UART“ das Netzteil abziehen: beide speisen dieselbe 5-V-Schiene.</text>
+    <text x="40" y="1036">• PN532 an 3V3, nicht an 5 V: So bleiben SDA und SCL auf 3,3 V. Pull-ups sitzen auf dem Modul. RSTO bleibt frei.</text>
+    <text x="40" y="1058">• Daten für die LEDs kommen mit 3,3 V. Flackert D1, gehört ein 74AHCT125 zwischen R1 und D1.</text>
+    <text x="40" y="1080">• Strom: 8 LEDs bei 40 % ≈ 200 mA, Verstärker in Spitzen ≈ 600 mA, ESP32 mit WLAN ≈ 250 mA.</text>
+    <text x="40" y="1102">• Frei lassen: GPIO 0, 3, 45, 46 (Strapping) · 19, 20 (USB) · 26–37 (Flash/PSRAM) · 43, 44 · 38/48.</text>
   </g>
 </svg>

@@ -95,12 +95,13 @@ in denselben Commit.
 | | GAIN | an VIN (6 dB) empfohlen; offen wären es 9 dB |
 | | + / − | Lautsprecher 4–8 Ω |
 | **PN532** | Schalter | I2C: SW1 = ON, SW2 = OFF |
+| 4er-Leiste | SCL | GPIO 9 |
+| | SDA | GPIO 8 |
 | | VCC | 3V3 |
 | | GND | GND |
-| | SDA | GPIO 8 |
-| | SCL | GPIO 9 |
-| | IRQ | GPIO 10 |
-| | RSTO / RST | GPIO 11 |
+| 8er-Leiste | IRQ | GPIO 10 |
+| | RSTO | frei lassen: Das ist der Reset-*Ausgang* des PN532 |
+| | SCK, MISO, MOSI, SS, VCC, GND | frei (SPI; Strom kommt über die 4er-Leiste) |
 | **WS2812B** | 5V | 5V, dazu 470–1000 µF zwischen 5V und GND |
 | | GND | GND |
 | | DIN | GPIO 47 über 330 Ω |

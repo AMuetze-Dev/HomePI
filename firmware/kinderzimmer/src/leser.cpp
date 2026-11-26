@@ -20,6 +20,8 @@ struct Nachricht {
 };
 
 QueueHandle_t nachrichten = nullptr;
+// Ohne Reset-Leitung (PIN_NFC_RST = -1): Das Modul fuehrt RSTPDN nicht
+// heraus. Die Bibliothek ueberspringt den Reset dann.
 Adafruit_PN532 nfc(PIN_NFC_IRQ, PIN_NFC_RST, &Wire);
 
 bool einrichten() {
