@@ -78,6 +78,12 @@ Sonderfälle:
 ESP32-S3 DevKitC-1 **N16R8** (16 MB Flash, 8 MB PSRAM). Die Pins stehen
 gesammelt in [`include/pins.h`](include/pins.h).
 
+![Schaltplan](docs/schaltplan.svg)
+
+Der ganze Aufbau als Schaltplan: [`docs/schaltplan.svg`](docs/schaltplan.svg).
+Ändert sich eine Pinbelegung, gehören `pins.h`, diese Tabelle und der Plan
+in denselben Commit.
+
 | Teil | Anschluss | ESP32-S3 |
 |---|---|---|
 | **MAX98357A** | VIN | 5V |
