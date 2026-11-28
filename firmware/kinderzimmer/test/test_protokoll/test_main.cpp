@@ -142,6 +142,31 @@ void test_uhr_vor_ntp_ergibt_keine_zeit() {
     TEST_ASSERT_TRUE(iso_utc(12345).empty());
 }
 
+// --- Logzeile ----------------------------------------------------------------
+
+void test_logzeile_nennt_art_und_was_dazugehoert() {
+    Protokoll p(3);
+    Ereignis k = p.neu(Art::knopf, 1500, "");
+    k.knopf = 4;
+    TEST_ASSERT_EQUAL_STRING("#1 knopf 4", logzeile(k).c_str());
+
+    Ereignis f = p.neu(Art::figur_auf, 1600, "");
+    f.uid = "04A1B2C3D4E5F6";
+    TEST_ASSERT_EQUAL_STRING("#2 figur_auf 04A1B2C3D4E5F6", logzeile(f).c_str());
+
+    Ereignis s = p.neu(Art::spiel, 1700, "");
+    s.spiel = "stimmen";
+    TEST_ASSERT_EQUAL_STRING("#3 spiel stimmen", logzeile(s).c_str());
+
+    TEST_ASSERT_EQUAL_STRING("#4 ruhe", logzeile(p.neu(Art::ruhe, 1800, "")).c_str());
+}
+
+void test_logzeile_zeigt_die_uhrzeit_wenn_bekannt() {
+    Protokoll p(3);
+    Ereignis e = p.neu(Art::abgleich, 1, "2026-11-20T07:15:02+00:00");
+    TEST_ASSERT_EQUAL_STRING("#1 abgleich (2026-11-20T07:15:02+00:00)", logzeile(e).c_str());
+}
+
 // --- Versand -----------------------------------------------------------------
 
 static Ereignis ereignis(uint32_t start, uint32_t nr) {
@@ -286,6 +311,8 @@ int main(int, char**) {
     RUN_TEST(test_antwort_liefert_den_stand);
     RUN_TEST(test_uhrzeit_als_iso_in_utc);
     RUN_TEST(test_uhr_vor_ntp_ergibt_keine_zeit);
+    RUN_TEST(test_logzeile_nennt_art_und_was_dazugehoert);
+    RUN_TEST(test_logzeile_zeigt_die_uhrzeit_wenn_bekannt);
     RUN_TEST(test_neues_ereignis_geht_live_raus);
     RUN_TEST(test_fehlschlag_legt_ereignisse_in_den_flash);
     RUN_TEST(test_gepuffertes_geht_vor_neuem_und_der_stapel_ist_begrenzt);

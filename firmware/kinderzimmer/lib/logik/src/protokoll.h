@@ -49,6 +49,10 @@ bool antwort_lesen(const std::string& json, std::string& stand);
 std::string als_zeile(const Ereignis& e);
 bool aus_zeile(const std::string& zeile, Ereignis& e);
 
+// Eine Zeile fuer das serielle Log: "#7 knopf 3", "#8 figur_auf 04A1...".
+// Zum Aufbauen und Pruefen ohne Pi, ersetzt nicht das Protokoll.
+std::string logzeile(const Ereignis& e);
+
 // Sekunden seit 1970 (UTC) -> "2026-11-20T07:15:02+00:00". Vor 2024 heisst
 // das: NTP lief noch nicht. Dann leer.
 std::string iso_utc(int64_t sekunden);

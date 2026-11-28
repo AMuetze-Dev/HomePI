@@ -43,6 +43,8 @@ void melde(kz::Art art, uint8_t knopf = 0, const std::string& uid = "", const st
     e.knopf = knopf;
     e.uid = uid;
     e.spiel = spiel;
+    // Im Monitor sichtbar, auch ohne Pi: jeder Knopf, jede Figur samt UID.
+    Serial.printf("[ereignis] %s\n", kz::logzeile(e).c_str());
     netz::melde(e);
 }
 

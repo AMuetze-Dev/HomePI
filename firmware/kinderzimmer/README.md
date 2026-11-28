@@ -161,6 +161,9 @@ in denselben Commit.
 
 Im seriellen Log steht, was passiert: `[netz] Abgleich auf …`,
 `[kinderzimmer] Spiele ab jetzt mit Stand …`, `[leser] kein PN532 gefunden`.
+Jedes Ereignis erscheint dort auch ohne Pi, z. B. `[ereignis] #5 knopf 3` oder
+`[ereignis] #6 figur_auf 04A1B2C3D4E5F6`. So lässt sich beim Aufbau jeder
+Knopf prüfen, und die UID einer neuen Figur steht gleich da.
 
 ## Prüfen
 
