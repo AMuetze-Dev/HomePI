@@ -92,3 +92,22 @@ describe("Anzeigetafel - Vollbild", () => {
     expect(screen.queryByRole("button", { name: "Vollbild" })).not.toBeInTheDocument();
   });
 });
+
+describe("Anzeigetafel - Verbindung", () => {
+  it("zeigt leise, wenn die Verbindung weg ist, und behält den letzten Stand", async () => {
+    vi.spyOn(api, "ladeRundenstand")
+      .mockResolvedValueOnce(AUFGELOEST)
+      .mockRejectedValue(new TypeError("Failed to fetch"));
+    tafel();
+    expect(await screen.findByRole("list", { name: "Antworten" })).toBeInTheDocument();
+    expect(
+      await screen.findByText(/Verbindung unterbrochen/, undefined, { timeout: 3000 }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("list", { name: "Antworten" })).toBeInTheDocument();
+  });
+
+  it("kennt die Adressen der Streams", () => {
+    expect(api.rundenEreignisAdresse("ABC234")).toBe("/quiz/runden/ABC234/ereignisse");
+    expect(api.leitungsEreignisAdresse("r1")).toBe("/quiz/leitung/r1/ereignisse");
+  });
+});

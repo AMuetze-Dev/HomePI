@@ -55,7 +55,7 @@ describe("Mitspielen ohne Konto", () => {
     await userEvent.type(screen.getByLabelText("Rundencode"), "abc-234");
     await userEvent.click(weiter);
     expect(await screen.findByLabelText("Dein Name")).toBeInTheDocument();
-    expect(api.ladeRundenstand).toHaveBeenCalledWith("ABC234", expect.anything());
+    expect(api.ladeRundenstand).toHaveBeenCalledWith("ABC234");
   });
 
   it("zeigt beim Laden einen Platzhalter", () => {

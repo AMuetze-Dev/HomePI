@@ -1,15 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { meldung } from "../../api/client";
-import { ladeRundenstand, type Rundenstand } from "./api";
+import { ladeRundenstand, rundenEreignisAdresse, type Rundenstand } from "./api";
+import { useLive } from "./live";
 
-/**
- * Jede anderthalb Sekunden. Ein Quiz ist schneller als ein Tischtennisspiel:
- * Wer nach dem Zeigen fünf Sekunden auf die Frage wartet, hat ein Drittel
- * seiner Zeit verloren. Zwanzig Handys sind damit gut dreizehn Anfragen je
- * Sekunde - das trägt ein Pi 5 mühelos.
- */
-export const TAKT = 1500;
+export { TAKT } from "./live";
 
 export type Abruf =
   | { phase: "laedt" }
@@ -34,7 +29,10 @@ export function restSekunden(frist: string, versatz: number, jetzt = Date.now())
   return Number.isFinite(rest) ? Math.max(0, rest) : 0;
 }
 
-/** Der Stand einer Runde, im Takt nachgefragt. */
+/**
+ * Der Stand einer Runde, live: Der Server meldet jede Änderung, und das
+ * Gerät holt den Stand dann sofort - siehe `useLive`.
+ */
 export function useRundenstand(code: string | null) {
   const [abruf, setAbruf] = useState<Abruf>({ phase: "laedt" });
   const aktuell = useRef(code);
@@ -44,40 +42,35 @@ export function useRundenstand(code: string | null) {
     setAbruf({ phase: "fertig", stand, versatz: versatzVon(stand.jetzt, Date.now()) });
   }, []);
 
-  const holen = useCallback(
-    async (signal?: AbortSignal) => {
-      if (!aktuell.current) return;
-      try {
-        uebernehmen(await ladeRundenstand(aktuell.current, signal));
-      } catch (fehler) {
-        if (signal?.aborted) return;
-        const unbekannt = (fehler as { status?: number }).status === 404;
-        // Ein abgerissener Abruf tauscht eine stehende Anzeige nicht gegen
-        // eine Fehlerseite: das WLAN im Saal ist mal weg, und der Stand von
-        // eben ist besser als nichts. Nur eine unbekannte Runde ist endgültig.
-        setAbruf((vorher) =>
-          vorher.phase === "fertig" && !unbekannt
-            ? vorher
-            : { phase: "fehler", nachricht: meldung(fehler), unbekannt },
-        );
-      }
-    },
-    [uebernehmen],
-  );
+  const holen = useCallback(async (): Promise<boolean> => {
+    const gefragt = aktuell.current;
+    if (!gefragt) return true;
+    try {
+      const stand = await ladeRundenstand(gefragt);
+      if (aktuell.current === gefragt) uebernehmen(stand);
+      return true;
+    } catch (fehler) {
+      if (aktuell.current !== gefragt) return true;
+      const unbekannt = (fehler as { status?: number }).status === 404;
+      // Ein abgerissener Abruf tauscht eine stehende Anzeige nicht gegen
+      // eine Fehlerseite: das WLAN im Saal ist mal weg, und der Stand von
+      // eben ist besser als nichts. Nur eine unbekannte Runde ist endgültig.
+      setAbruf((vorher) =>
+        vorher.phase === "fertig" && !unbekannt
+          ? vorher
+          : { phase: "fehler", nachricht: meldung(fehler), unbekannt },
+      );
+      return unbekannt;
+    }
+  }, [uebernehmen]);
 
   useEffect(() => {
-    if (!code) return;
-    setAbruf({ phase: "laedt" });
-    const controller = new AbortController();
-    void holen(controller.signal);
-    const uhr = window.setInterval(() => void holen(controller.signal), TAKT);
-    return () => {
-      controller.abort();
-      window.clearInterval(uhr);
-    };
-  }, [code, holen]);
+    if (code) setAbruf({ phase: "laedt" });
+  }, [code]);
 
-  return { abruf, uebernehmen, neuLaden: holen };
+  const { getrennt } = useLive(code ? rundenEreignisAdresse(code) : null, holen);
+
+  return { abruf, uebernehmen, neuLaden: holen, getrennt };
 }
 
 /** Die eingetippte Schreibweise eines Codes: groß, ohne Leer- und Bindestriche. */

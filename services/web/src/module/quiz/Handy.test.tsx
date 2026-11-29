@@ -96,3 +96,37 @@ describe("Mitspielen am Handy", () => {
     expect(antworte).not.toHaveBeenCalled();
   });
 });
+
+describe("Buzzer am Handy", () => {
+  const buzzerfrage = oeffentlicheFrage({ typ: "buzzer", optionen: [] });
+
+  it("ist der große Knopf, solange niemand dran ist", async () => {
+    vi.spyOn(api, "ladeRundenstand").mockResolvedValue(
+      rundenstand({ frage: buzzerfrage }),
+    );
+    handy();
+    expect(await screen.findByRole("button", { name: "Buzzer" })).toBeEnabled();
+  });
+
+  it("wird zum Anstellen, sobald jemand anderes dran ist", async () => {
+    vi.spyOn(api, "ladeRundenstand").mockResolvedValue(
+      rundenstand({ frage: buzzerfrage, buzzer: "Ben" }),
+    );
+    const buzzere = vi.spyOn(api, "buzzere").mockResolvedValue(
+      rundenstand({
+        frage: buzzerfrage,
+        buzzer: "Ben",
+        ich: { ...rundenstand().ich!, buzzer_position: 2, buzzer_urteil: "wartet" },
+      }),
+    );
+    handy();
+    const knopf = await screen.findByRole("button", { name: "Anstellen" });
+    expect(knopf).toHaveAttribute("data-nachruecken", "true");
+    expect(screen.getByText(/Ben ist dran/)).toBeInTheDocument();
+    await userEvent.click(knopf);
+    expect(buzzere).toHaveBeenCalledWith("ABC234");
+    expect(
+      await screen.findByText("Du bist auf Platz 2 in der Reihe."),
+    ).toBeInTheDocument();
+  });
+});

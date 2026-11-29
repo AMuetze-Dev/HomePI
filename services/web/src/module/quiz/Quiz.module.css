@@ -395,6 +395,16 @@
   transform: scale(0.96);
 }
 
+/* Schon jemand dran: der Knopf tritt zurück - Anstellen ist nicht Gewinnen. */
+.buzzer[data-nachruecken="true"] {
+  width: min(11rem, 50vw);
+  background: var(--farbe-flaeche-erhoben);
+  color: var(--farbe-text);
+  border: 2px solid var(--signal-fehler);
+  font-size: var(--text-xl);
+  box-shadow: none;
+}
+
 .buzzer:disabled {
   opacity: 0.45;
   cursor: default;
@@ -2588,4 +2598,36 @@ li[data-richtig="true"] .stimmenBalken > span {
   .lobbyNamen li {
     animation: none;
   }
+}
+
+/* ================================================================ Verbindung */
+
+/* Leise, unten mittig, verdeckt nichts Wichtiges. Die Statuszeile steht
+   immer im DOM (für Screenreader), sichtbar nur bei einem Abbruch. */
+.verbindungshinweis {
+  position: fixed;
+  left: 50%;
+  bottom: var(--raum-4);
+  z-index: var(--ebene-schleier);
+  margin: 0;
+  transform: translateX(-50%);
+  padding: var(--raum-2) var(--raum-4);
+  border: 1px solid var(--signal-warnung);
+  border-radius: var(--rundung-voll);
+  background: var(--farbe-flaeche-erhoben);
+  color: var(--farbe-text);
+  font-size: var(--text-sm);
+  box-shadow: var(--schatten-md);
+  white-space: nowrap;
+}
+
+.verbindungshinweis[data-sichtbar="false"] {
+  /* Unsichtbar, aber im Baum: so liest ein Screenreader den Abbruch vor. */
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  box-shadow: none;
 }

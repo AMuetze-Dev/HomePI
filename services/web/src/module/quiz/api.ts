@@ -599,3 +599,13 @@ export function leitungsmediumAdresse(
 export function ladeMeineRunden(signal?: AbortSignal): Promise<Runde[]> {
   return anfrage<Runde[]>("/leitung/meine", {}, signal);
 }
+
+/** Der Stream der Runde für Handy und Tafel: meldet jede Änderung sofort. */
+export function rundenEreignisAdresse(rundencode: string): string {
+  return adresse(`${code(rundencode)}/ereignisse`);
+}
+
+/** Der Stream der Runde für die Leitung. */
+export function leitungsEreignisAdresse(rundeId: string): string {
+  return adresse(`/leitung/${rundeId}/ereignisse`);
+}

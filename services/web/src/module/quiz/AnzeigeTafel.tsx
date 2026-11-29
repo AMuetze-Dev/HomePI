@@ -13,6 +13,7 @@ import {
   type TeamPlatz,
 } from "./api";
 import { Symbol, SymbolKnopf } from "./Symbol";
+import { Verbindung } from "./Verbindung";
 import stil from "./Quiz.module.css";
 
 const BUCHSTABEN = "ABCDEFGH";
@@ -100,7 +101,7 @@ function useVollbild() {
 }
 
 function Anzeige({ code }: { code: string }) {
-  const { abruf } = useRundenstand(code);
+  const { abruf, getrennt } = useRundenstand(code);
   const basis = useBasisAdresse();
   const vollbild = useVollbild();
 
@@ -132,6 +133,7 @@ function Anzeige({ code }: { code: string }) {
       ref={vollbild.flaeche}
       data-vollbild={vollbild.aktiv}
     >
+      <Verbindung getrennt={getrennt} />
       <header className={stil.tafelkopf}>
         <h1 className={stil.tafeltitel}>{stand.titel}</h1>
         <span className={stil.tafelcode}>

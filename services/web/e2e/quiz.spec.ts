@@ -180,7 +180,7 @@ test.describe("Ein Quizabend", () => {
     await anna.getByRole("button", { name: "Antwort abgeben" }).click();
     await expect(anna.getByText("Abgegeben")).toBeVisible();
 
-    await expect(leitung.getByText("paris")).toBeVisible();
+    await expect(leitung.getByText("paris", { exact: true })).toBeVisible();
     await leitung.getByRole("button", { name: "Auflösen" }).click();
 
     await expect(anna.getByText("Richtig! +2")).toBeVisible();

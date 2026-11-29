@@ -20,6 +20,7 @@ from homepi_quiz.router import hole_spieler
 OHNE_KONTO = {
     "GET /": "Kachel und Rauchtest - nur die Zahl laufender Runden",
     "GET /runden/{code}": "Stand fuer Spieler und Anzeigetafel, ohne Loesung bis zum Aufloesen",
+    "GET /runden/{code}/ereignisse": "Nur: es hat sich etwas geaendert - kein Inhalt",
     "GET /runden/{code}/bild": "Bild der gezeigten Frage, erst wenn die Leitung es freigibt",
     "GET /runden/{code}/medien/{schluessel}": "Ton und Antwortbilder, erst mit der Frage",
     "PUT /runden/{code}/team": "nur mit Spielertoken, nur vor dem Start",

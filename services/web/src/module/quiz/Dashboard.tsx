@@ -3,7 +3,6 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
 import { meldung } from "../../api/client";
 import { QrKarte } from "../../seiten/QrKarte";
 import { Etikett, Feld, Hinweis, Knopf, Platzhalter } from "../../ui";
-import { TAKT } from "./abruf";
 import { beitrittsAdresse, leitungsAdresse, useBasisAdresse } from "./adresse";
 import {
   bewerteAntwort,
@@ -12,6 +11,7 @@ import {
   korrigiere,
   ladeAuswertung,
   ladeSteuerung,
+  leitungsEreignisAdresse,
   legeTeamAn,
   leitungsmediumAdresse,
   loescheRunde,
@@ -41,7 +41,9 @@ import {
   zeitFuer,
   type Handlung,
 } from "./leitung";
+import { useLive } from "./live";
 import { Symbol, SymbolKnopf } from "./Symbol";
+import { Verbindung } from "./Verbindung";
 import { loesungstext, TYPWORT } from "./texte";
 import stil from "./Quiz.module.css";
 
@@ -134,36 +136,27 @@ export function Dashboard({ id, zurueck }: { id: string; zurueck: () => void }) 
   const basis = useBasisAdresse();
   const tasten = useRef<(e: KeyboardEvent) => void>(() => undefined);
 
-  const holen = useCallback(
-    async (signal?: AbortSignal) => {
-      try {
-        const steuerung = await ladeSteuerung(id, signal);
-        setStand({
-          phase: "fertig",
-          steuerung,
-          versatz: Date.parse(steuerung.jetzt) - Date.now(),
-        });
-      } catch (grund) {
-        if (signal?.aborted) return;
-        setStand((vorher) =>
-          vorher.phase === "fertig"
-            ? vorher
-            : { phase: "fehler", nachricht: meldung(grund) },
-        );
-      }
-    },
-    [id],
-  );
+  const holen = useCallback(async (): Promise<boolean> => {
+    try {
+      const steuerung = await ladeSteuerung(id);
+      setStand({
+        phase: "fertig",
+        steuerung,
+        versatz: Date.parse(steuerung.jetzt) - Date.now(),
+      });
+      return true;
+    } catch (grund) {
+      setStand((vorher) =>
+        vorher.phase === "fertig"
+          ? vorher
+          : { phase: "fehler", nachricht: meldung(grund) },
+      );
+      return false;
+    }
+  }, [id]);
 
-  useEffect(() => {
-    const controller = new AbortController();
-    void holen(controller.signal);
-    const uhr = window.setInterval(() => void holen(controller.signal), TAKT);
-    return () => {
-      controller.abort();
-      window.clearInterval(uhr);
-    };
-  }, [holen]);
+  // Live: Antworten, Buzzer und Beitritte erscheinen, sobald sie da sind.
+  const { getrennt } = useLive(leitungsEreignisAdresse(id), holen);
 
   useEffect(() => {
     const hoeren = (e: KeyboardEvent) => tasten.current(e);
@@ -269,6 +262,7 @@ export function Dashboard({ id, zurueck }: { id: string; zurueck: () => void }) 
 
   return (
     <div className={stil.dashboard}>
+      <Verbindung getrennt={getrennt} />
       {/* ---------------------------------------------------------- Kopfleiste */}
       <header className={stil.leiste}>
         <div className={stil.leisteTitel}>

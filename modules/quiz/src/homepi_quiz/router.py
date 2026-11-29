@@ -24,21 +24,27 @@ Weitere Regeln, die hier gelten:
 
 from __future__ import annotations
 
+import asyncio
 import datetime as dt
 import uuid
+from collections.abc import AsyncIterator, Callable, Coroutine
 from dataclasses import dataclass
-from typing import Annotated, cast
+from typing import Annotated, Any, cast
 
 from fastapi import APIRouter, Depends, Request, Response, status
 from fastapi.params import Depends as Abhaengigkeit
+from fastapi.responses import StreamingResponse
+from fastapi.routing import APIRoute
 from homepi_core.auth import Benutzer, MoeglicherBenutzer, Rolle, darf, erfordert
 from homepi_core.auth import speicher as auth_speicher
 from homepi_core.auth.dienst import neues_token
 from homepi_core.auth.passwoerter import hashe_token
 from homepi_core.deps import DbSitzung, Einstellungen
 from pydantic import TypeAdapter
+from starlette.background import BackgroundTask, BackgroundTasks
 
 from . import austausch, dienst, speicher
+from .kanal import kanal
 from .modelle import Frage, Runde, Spieler
 from .schemas import (
     AntwortEingabe,
@@ -105,7 +111,73 @@ COOKIE_DAUER = dt.timedelta(days=2)
 
 _FRAGEDATEN: TypeAdapter[FrageDaten] = TypeAdapter(FrageDaten)
 
-router = APIRouter()
+
+async def _melden(runde_id: uuid.UUID) -> None:
+    # async, nicht sync: Synchrone Hintergrundaufgaben laufen in einem
+    # Thread, und dort waere das Wecken der Streams nicht sicher.
+    kanal.melden(runde_id)
+
+
+async def _melden_code(code: str) -> None:
+    kanal.melden_code(code)
+
+
+def _aufgabe(request: Request) -> BackgroundTask | None:
+    """Welche Runde eine Aenderung betrifft - aus dem Pfad."""
+    if request.method in ("GET", "HEAD", "OPTIONS"):
+        return None
+    params = request.path_params
+    if "runde_id" in params:
+        try:
+            return BackgroundTask(_melden, uuid.UUID(str(params["runde_id"])))
+        except ValueError:
+            return None
+    if "code" in params:
+        return BackgroundTask(_melden_code, str(params["code"]))
+    return None
+
+
+class _MeldendeRoute(APIRoute):
+    """Nach jeder erfolgreichen Aenderung an einer Runde: alle Streams wecken.
+
+    Als Hintergrundaufgabe der Antwort, also nach dem Senden - und damit
+    nach dem Commit (``DbSitzung`` committet vor der Antwort). Wer geweckt
+    wird und nachfragt, liest schon den neuen Stand. Eine abgelehnte Anfrage
+    endet in einer Ausnahme und meldet nichts.
+
+    Eine Routenklasse statt einer Abhaengigkeit am Router: So bleibt die
+    Liste der Abhaengigkeiten je Endpunkt das, was sie ist - die Pruefung,
+    wer ihn aufrufen darf. ``test_ohne_konto_geht_genau_die_liste`` liest
+    genau diese Liste.
+    """
+
+    def get_route_handler(self) -> Callable[[Request], Coroutine[Any, Any, Response]]:
+        weiter = super().get_route_handler()
+
+        async def behandeln(request: Request) -> Response:
+            antwort = await weiter(request)
+            aufgabe = _aufgabe(request)
+            if aufgabe is not None and antwort.status_code < 400:
+                alle = BackgroundTasks()
+                if antwort.background is not None:
+                    alle.add_task(antwort.background)
+                alle.add_task(aufgabe)
+                antwort.background = alle
+            return antwort
+
+        return behandeln
+
+
+router = APIRouter(route_class=_MeldendeRoute)
+
+#: So lange lebt ein Stream, dann verbindet der Browser von selbst neu. Lange
+#: offene Verbindungen ueberleben Proxys und Handy-Funkzellen schlecht.
+STROM_DAUER = 300.0
+#: So oft schickt ein ruhiger Stream ein Lebenszeichen - sonst schliesst ein
+#: Proxy die Verbindung, weil nichts kommt.
+LEBENSZEICHEN = 15.0
+#: Nach einem Abbruch: so lange wartet der Browser, bevor er neu verbindet.
+WIEDERVERBINDEN_MS = 2000
 
 
 def _leitungs_cookie(runde_id: uuid.UUID) -> str:
@@ -181,6 +253,7 @@ async def _aufraeumen(sitzung: DbSitzung) -> None:
         await speicher.runde_und_katalog_loeschen(
             sitzung, runde_id, katalog_id if eigener else None
         )
+        kanal.vergessen(runde_id)
 
 
 def _jetzt() -> dt.datetime:
@@ -203,6 +276,7 @@ def _cookie(code: str) -> str:
 async def hole_zugriff(code: str, request: Request, sitzung: DbSitzung) -> Zugriff:
     """Die Runde zum Code und, falls das Cookie passt, der Spieler dazu."""
     runde = await speicher.runde_mit_code(sitzung, dienst.normalisiere_code(code))
+    kanal.merke(runde.code, runde.id)
     token = request.cookies.get(_cookie(runde.code))
     spieler = (
         await speicher.spieler_mit_token(sitzung, runde.id, hashe_token(token)) if token else None
@@ -514,6 +588,53 @@ def _erledigen(runde: Runde, frage_id: uuid.UUID) -> None:
 async def uebersicht(sitzung: DbSitzung) -> Uebersicht:
     await _aufraeumen(sitzung)
     return Uebersicht(laufende_runden=await speicher.anzahl_laufend(sitzung))
+
+
+def _strom(request: Request, runde_id: uuid.UUID) -> StreamingResponse:
+    """Server-Sent Events: nur "es hat sich etwas geaendert" mit Version.
+
+    Den Stand holt sich das Geraet danach ueber die gewohnten Endpunkte - mit
+    deren Pruefungen. Das erste Ereignis kommt sofort: Nach einem
+    Wiederverbinden holt das Geraet so nach, was es verpasst hat.
+    """
+
+    async def ereignisse() -> AsyncIterator[str]:
+        uhr = asyncio.get_running_loop()
+        ende = uhr.time() + STROM_DAUER
+        gesehen = kanal.version(runde_id)
+        yield f"retry: {WIEDERVERBINDEN_MS}\nevent: stand\ndata: {gesehen}\n\n"
+        while (rest := ende - uhr.time()) > 0:
+            if await request.is_disconnected():
+                return
+            neu = await kanal.naechste(runde_id, gesehen, warte=min(LEBENSZEICHEN, rest))
+            if neu != gesehen:
+                gesehen = neu
+                yield f"event: stand\ndata: {gesehen}\n\n"
+            else:
+                yield ": lebenszeichen\n\n"
+
+    return StreamingResponse(
+        ereignisse(),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
+
+
+_STROM_ANTWORT: dict[int | str, dict[str, object]] = {
+    200: {"content": {"text/event-stream": {}}, "description": "Ereignisse (SSE)"}
+}
+
+
+@router.get(
+    "/runden/{code}/ereignisse",
+    summary="Änderungen der Runde als Stream - für Spieler und Anzeigetafel",
+    response_class=StreamingResponse,
+    responses=_STROM_ANTWORT,
+)
+async def runden_ereignisse(code: str, request: Request, sitzung: DbSitzung) -> StreamingResponse:
+    runde = await speicher.runde_mit_code(sitzung, dienst.normalisiere_code(code))
+    kanal.merke(runde.code, runde.id)
+    return _strom(request, runde.id)
 
 
 @router.get("/runden/{code}", summary="Stand der Runde für Spieler und Anzeigetafel")
@@ -1070,6 +1191,21 @@ async def meine_runden(request: Request, sitzung: DbSitzung) -> list[RundeAusgab
             continue
         runden.append(await _runde_ausgabe(sitzung, await speicher.runde(sitzung, runde_id)))
     return runden
+
+
+@router.get(
+    "/leitung/{runde_id}/ereignisse",
+    summary="Änderungen der Runde als Stream - für die Leitung",
+    dependencies=[ZUSEHEN],
+    response_class=StreamingResponse,
+    responses=_STROM_ANTWORT,
+)
+async def leitung_ereignisse(
+    runde_id: uuid.UUID, request: Request, sitzung: DbSitzung
+) -> StreamingResponse:
+    runde = await speicher.runde(sitzung, runde_id)
+    kanal.merke(runde.code, runde.id)
+    return _strom(request, runde.id)
 
 
 @router.get("/leitung/{runde_id}", summary="Steuerung einer Runde", dependencies=[ZUSEHEN])

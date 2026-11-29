@@ -33,6 +33,7 @@ import {
   type Entwurf,
 } from "./entwurf";
 import { Rangliste } from "./Rangliste";
+import { Verbindung } from "./Verbindung";
 import stil from "./Quiz.module.css";
 
 /**
@@ -94,7 +95,7 @@ function CodeFormular({ weiter }: { weiter: (code: string) => void }) {
 }
 
 function Runde({ code, zurueck }: { code: string; zurueck: () => void }) {
-  const { abruf, uebernehmen } = useRundenstand(code);
+  const { abruf, uebernehmen, getrennt } = useRundenstand(code);
 
   if (abruf.phase === "laedt") {
     return (
@@ -157,6 +158,7 @@ function Runde({ code, zurueck }: { code: string; zurueck: () => void }) {
       }
     >
       <Spiel stand={stand} versatz={versatz} uebernehmen={uebernehmen} />
+      <Verbindung getrennt={getrennt} />
     </Tafel>
   );
 }
@@ -506,18 +508,22 @@ function Buzzer({
           ? "Du bist dran - antworte laut!"
           : `Du bist auf Platz ${position} in der Reihe.`;
   } else if (stand.buzzer) {
-    status = `${stand.buzzer} ist dran. Du kannst noch drücken, falls es falsch ist.`;
+    status = `${stand.buzzer} ist dran. Stell dich an, falls die Antwort falsch ist.`;
   }
+  // Ist schon jemand dran, ist Drücken nur noch Anstellen - das soll man
+  // dem Knopf ansehen, nicht erst nach dem Drücken lesen.
+  const nachruecken = stand.buzzer !== null && position === null;
 
   return (
     <div className={stil.buzzerbereich}>
       <button
         type="button"
         className={stil.buzzer}
+        data-nachruecken={nachruecken || undefined}
         onClick={druecken}
         disabled={sendet || position !== null || stand.phase !== "offen"}
       >
-        Buzzer
+        {nachruecken ? "Anstellen" : "Buzzer"}
       </button>
       <p role="status" className={stil.buzzerstatus}>
         {stand.phase === "offen" ? status : "Der Buzzer ist gesperrt."}
