@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import asyncio
 import importlib
+import re
 import uuid
 from collections.abc import Callable
 from contextlib import AbstractAsyncContextManager
@@ -193,3 +194,29 @@ async def test_reaktion_loest_kein_nachladen_aus(
         # Die Hintergrundaufgabe laeuft nach der Antwort - kurz Zeit lassen.
         await asyncio.sleep(0.05)
         assert kanal.version(runde_id) == vorher
+
+
+async def test_urkunde_als_pdf_erst_am_ende(client: AsyncClient, spieler: Spielerfabrik) -> None:
+    rid, code, fragen = await _runde(client)
+    async with spieler() as anna, spieler() as ben, spieler() as fremd:
+        await anna.post(f"/quiz/runden/{code}/beitreten", json={"name": "Anna"})
+        await ben.post(f"/quiz/runden/{code}/beitreten", json={"name": "Ben"})
+        await _spielen(client, rid, code, fragen[0], {anna: "Paris", ben: "Lyon"})
+
+        vorher = await anna.get(f"/quiz/runden/{code}/urkunde.pdf")
+        assert vorher.status_code == 409
+        assert "Ende" in vorher.json()["detail"]
+
+        await client.post(f"/quiz/leitung/{rid}/beenden")
+        pdf = await anna.get(f"/quiz/runden/{code}/urkunde.pdf")
+        assert pdf.status_code == 200
+        assert pdf.headers["content-type"] == "application/pdf"
+        assert "Urkunde-Anna.pdf" in pdf.headers["content-disposition"]
+        assert pdf.content.startswith(b"%PDF-")
+
+        # Ohne Spielertoken keine Urkunde - und die Leitung bekommt alle.
+        assert (await fremd.get(f"/quiz/runden/{code}/urkunde.pdf")).status_code == 401
+        alle = await client.get(f"/quiz/leitung/{rid}/urkunden.pdf")
+        assert alle.status_code == 200 and alle.content.startswith(b"%PDF-")
+        assert len(re.findall(rb"/Type /Page\b", alle.content)) == 2
+        assert (await fremd.get(f"/quiz/leitung/{rid}/urkunden.pdf")).status_code == 401

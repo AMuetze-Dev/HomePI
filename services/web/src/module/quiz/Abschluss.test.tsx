@@ -350,3 +350,45 @@ describe("Abschluss - Leitung", () => {
     );
   });
 });
+
+describe("Abschluss - Urkunde", () => {
+  it("bietet am Ende die eigene Urkunde als PDF an", async () => {
+    vi.spyOn(api, "ladeRundenstand").mockResolvedValue(
+      rundenstand({
+        status: "beendet",
+        frage: null,
+        ich: { ...rundenstand().ich!, zusammenfassung: bilanz() },
+      }),
+    );
+    zeige("spielen", "/modul/quiz/spielen?code=ABC234");
+    const link = await screen.findByRole("link", { name: /Urkunde als PDF/ });
+    expect(link).toHaveAttribute(
+      "href",
+      expect.stringMatching(/\/quiz\/runden\/ABC234\/urkunde\.pdf$/),
+    );
+    expect(link).toHaveAttribute("download");
+  });
+
+  it("gibt der Leitung alle Urkunden - erst, wenn die Runde vorbei ist", async () => {
+    vi.spyOn(api, "ladeAuswertung").mockResolvedValue([]);
+    const laden = vi
+      .spyOn(api, "ladeSteuerung")
+      .mockResolvedValue(
+        steuerung({ runde: { ...steuerung().runde, status: "laeuft" } }),
+      );
+    const { unmount } = zeige("leiten", "/modul/quiz/leiten?runde=r1");
+    await userEvent.click(await screen.findByRole("button", { name: "Auswertung" }));
+    expect(await screen.findByText(/Urkunden gibt es am Ende/)).toBeInTheDocument();
+    unmount();
+
+    laden.mockResolvedValue(
+      steuerung({ runde: { ...steuerung().runde, status: "beendet" } }),
+    );
+    zeige("leiten", "/modul/quiz/leiten?runde=r1");
+    await userEvent.click(await screen.findByRole("button", { name: "Auswertung" }));
+    expect(await screen.findByRole("link", { name: /Alle Urkunden/ })).toHaveAttribute(
+      "href",
+      expect.stringMatching(/\/quiz\/leitung\/r1\/urkunden\.pdf$/),
+    );
+  });
+});

@@ -3,7 +3,10 @@ name = "homepi-quiz"
 version = "0.1.0"
 description = "HomePI-Artefakt: Quiz"
 requires-python = ">=3.12"
-dependencies = ["homepi-core"]
+dependencies = [
+    "homepi-core",
+    "reportlab>=4.2",
+]
 
 # Die ganze Anmeldung. Das Gateway findet das Modul beim Start hierueber -
 # ein Tippfehler in dieser Zeile heisst: die Kachel fehlt.
@@ -32,6 +35,7 @@ dev = [
     "httpx>=0.28",
     "ruff>=0.9",
     "mypy>=1.14",
+    "types-reportlab>=5.1.0.20261122",
 ]
 
 [tool.pytest.ini_options]

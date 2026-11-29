@@ -171,6 +171,8 @@ export function steuerung(mehr: Partial<Steuerung> = {}): Steuerung {
     teams: [],
     joker: [],
     joker_einsaetze: [],
+    joker_verdienen: [],
+    joker_gaben: [],
     ...mehr,
   };
 }
@@ -178,6 +180,7 @@ export function steuerung(mehr: Partial<Steuerung> = {}): Steuerung {
 export function jokerMeins(mehr: Partial<JokerMeins> = {}): JokerMeins {
   return {
     verfuegbar: [],
+    anzahl: {},
     passend: [],
     eingesetzt: [],
     hilfe: {

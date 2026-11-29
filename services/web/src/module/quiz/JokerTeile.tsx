@@ -5,13 +5,14 @@ import { Etikett, Hinweis, Knopf } from "../../ui";
 import {
   setzeJoker,
   type JokerEintrag,
+  type JokerGabe,
   type JokerMeins,
   type JokerSicht,
   type OeffentlicheFrage,
   type Rundenstand,
 } from "./api";
 import { Dialog } from "./Dialog";
-import { jokerName, useJokerKatalog } from "./jokerkatalog";
+import { jokerName, useJokerKatalog, useNeueJoker } from "./jokerkatalog";
 import stil from "./Quiz.module.css";
 
 const WETTE_MAX = 5;
@@ -33,42 +34,68 @@ export function JokerEinsaetze({ einsaetze }: { einsaetze: JokerSicht[] }) {
   );
 }
 
-/** Die Joker der Runde wählen - für die Leitung, nach Gruppen. */
+type Art = "start" | "verdienen";
+
+/**
+ * Die Joker der Runde wählen - für die Leitung, nach Gruppen. Je Joker:
+ * bekommt ihn jeder zu Beginn, oder gibt es ihn nur zu verdienen?
+ */
 export function JokerWahl({
   aktiv,
+  verdienen = [],
   uebernehmen,
 }: {
   aktiv: string[];
-  uebernehmen: (joker: string[]) => void;
+  verdienen?: string[] | undefined;
+  uebernehmen: (start: string[], verdienen: string[]) => void;
 }) {
   const { liste } = useJokerKatalog();
-  const [gewaehlt, setGewaehlt] = useState(() => new Set(aktiv));
+  const [gewaehlt, setGewaehlt] = useState(
+    () =>
+      new Map<string, Art>([
+        ...aktiv.map((k) => [k, "start"] as const),
+        ...verdienen.map((k) => [k, "verdienen"] as const),
+      ]),
+  );
   const gruppen = [...new Set(liste.map((j) => j.gruppe))];
+  const zahl = (art: Art) => [...gewaehlt.values()].filter((a) => a === art).length;
 
   function umschalten(kennung: string) {
     setGewaehlt((vorher) => {
-      const neu = new Set(vorher);
+      const neu = new Map(vorher);
       if (neu.has(kennung)) neu.delete(kennung);
-      else neu.add(kennung);
+      else neu.set(kennung, "start");
       return neu;
     });
   }
 
+  function artSetzen(kennung: string, art: Art) {
+    setGewaehlt((vorher) => new Map(vorher).set(kennung, art));
+  }
+
+  const auswahl = (art: Art) =>
+    liste.map((j) => j.kennung).filter((k) => gewaehlt.get(k) === art);
+
   return (
     <div className={stil.formular}>
       <p className={stil.nebensache}>
-        Jeder gewählte Joker steht jedem Spieler einmal zur Verfügung - mit Teams jedem
-        Team einmal. Ändern geht jederzeit.
+        „Für alle“: jeder Spieler bekommt den Joker zu Beginn einmal - mit Teams jedes
+        Team. „Zu verdienen“: nur, wem du ihn schenkst (beim Spieler). Ändern geht
+        jederzeit.
       </p>
       <div className={stil.steuerzeile}>
         <Knopf
           auspraegung="leise"
           groesse="sm"
-          onClick={() => setGewaehlt(new Set(liste.map((j) => j.kennung)))}
+          onClick={() =>
+            setGewaehlt(
+              new Map(liste.map((j) => [j.kennung, gewaehlt.get(j.kennung) ?? "start"])),
+            )
+          }
         >
           Alle
         </Knopf>
-        <Knopf auspraegung="leise" groesse="sm" onClick={() => setGewaehlt(new Set())}>
+        <Knopf auspraegung="leise" groesse="sm" onClick={() => setGewaehlt(new Map())}>
           Keine
         </Knopf>
       </div>
@@ -79,31 +106,103 @@ export function JokerWahl({
             {liste
               .filter((j) => j.gruppe === gruppe)
               .map((j) => (
-                <label key={j.kennung} className={stil.jokerwahl}>
-                  <input
-                    type="checkbox"
-                    checked={gewaehlt.has(j.kennung)}
-                    onChange={() => umschalten(j.kennung)}
-                  />
-                  <span>
-                    <strong>{j.name}</strong>
-                    <span className={stil.nebensache}> - {j.beschreibung}</span>
-                  </span>
-                </label>
+                <div key={j.kennung} className={stil.jokerwahlzeile}>
+                  <label className={stil.jokerwahl}>
+                    <input
+                      type="checkbox"
+                      checked={gewaehlt.has(j.kennung)}
+                      onChange={() => umschalten(j.kennung)}
+                    />
+                    <span>
+                      <strong>{j.name}</strong>
+                      <span className={stil.nebensache}> - {j.beschreibung}</span>
+                    </span>
+                  </label>
+                  {gewaehlt.has(j.kennung) && (
+                    <select
+                      className={stil.jokerart}
+                      aria-label={`${j.name}: wie verteilen`}
+                      value={gewaehlt.get(j.kennung)}
+                      onChange={(e) => artSetzen(j.kennung, e.target.value as Art)}
+                    >
+                      <option value="start">für alle</option>
+                      <option value="verdienen">zu verdienen</option>
+                    </select>
+                  )}
+                </div>
               ))}
           </fieldset>
         ))}
       </div>
       <div className={stil.steuerzeile}>
-        <Knopf
-          onClick={() =>
-            uebernehmen(liste.map((j) => j.kennung).filter((k) => gewaehlt.has(k)))
-          }
-        >
+        <Knopf onClick={() => uebernehmen(auswahl("start"), auswahl("verdienen"))}>
           Übernehmen
         </Knopf>
-        <span className={stil.nebensache}>{gewaehlt.size} gewählt</span>
+        <span className={stil.nebensache}>
+          {zahl("start")} für alle · {zahl("verdienen")} zu verdienen
+        </span>
       </div>
+    </div>
+  );
+}
+
+/** Einem Spieler einen Joker schenken - und Geschenke zurücknehmen. */
+export function JokerSchenken({
+  pool,
+  gaben,
+  schenken,
+  zuruecknehmen,
+}: {
+  pool: string[];
+  gaben: JokerGabe[];
+  schenken: (joker: string) => void;
+  zuruecknehmen: (gabe: JokerGabe) => void;
+}) {
+  const { nach } = useJokerKatalog();
+  const [wahl, setWahl] = useState("");
+  if (pool.length === 0) return null;
+  return (
+    <div className={stil.jokerschenken}>
+      <div className={stil.steuerzeile}>
+        <label className={stil.auswahl}>
+          <span>Joker schenken</span>
+          <select value={wahl} onChange={(e) => setWahl(e.target.value)}>
+            <option value="">Joker wählen</option>
+            {pool.map((k) => (
+              <option key={k} value={k}>
+                {jokerName(nach, k)}
+              </option>
+            ))}
+          </select>
+        </label>
+        <Knopf
+          auspraegung="sekundaer"
+          disabled={!wahl}
+          onClick={() => {
+            schenken(wahl);
+            setWahl("");
+          }}
+        >
+          <span aria-hidden="true">★</span> Schenken
+        </Knopf>
+      </div>
+      {gaben.length > 0 && (
+        <ul className={stil.jokergaben} aria-label="Geschenkte Joker">
+          {gaben.map((g) => (
+            <li key={g.id}>
+              <span>{jokerName(nach, g.joker)}</span>
+              <Knopf
+                auspraegung="leise"
+                groesse="sm"
+                aria-label={`${jokerName(nach, g.joker)} zurücknehmen`}
+                onClick={() => zuruecknehmen(g)}
+              >
+                Zurücknehmen
+              </Knopf>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }
@@ -118,11 +217,27 @@ export function JokerKnopf({
 }) {
   const [offen, setOffen] = useState(false);
   const meins = stand.ich?.joker;
+  const neu = useNeueJoker(meins);
+  const { nach } = useJokerKatalog();
   if (!meins || stand.joker.length === 0 || meins.verfuegbar.length === 0) return null;
+  const gesamt = meins.verfuegbar.reduce(
+    (summe, k) => summe + (meins.anzahl?.[k] ?? 1),
+    0,
+  );
   return (
     <>
-      <button type="button" className={stil.jokerknopf} onClick={() => setOffen(true)}>
-        <span aria-hidden="true">★</span> Joker ({meins.verfuegbar.length})
+      {neu.length > 0 && (
+        <Hinweis ton="gut">
+          Neuer Joker: {neu.map((k) => jokerName(nach, k)).join(", ")}
+        </Hinweis>
+      )}
+      <button
+        type="button"
+        className={stil.jokerknopf}
+        data-neu={neu.length > 0 || undefined}
+        onClick={() => setOffen(true)}
+      >
+        <span aria-hidden="true">★</span> Joker ({gesamt})
       </button>
       {offen && (
         <JokerDialog
@@ -204,7 +319,12 @@ function JokerDialog({
                     setEinsatz("");
                   }}
                 >
-                  <strong>{eintrag?.name ?? kennung}</strong>
+                  <strong>
+                    {eintrag?.name ?? kennung}
+                    {(meins.anzahl?.[kennung] ?? 1) > 1 && (
+                      <span className={stil.jokeranzahl}>×{meins.anzahl?.[kennung]}</span>
+                    )}
+                  </strong>
                   <span className={stil.nebensache}>
                     {passt ? eintrag?.beschreibung : "passt gerade nicht"}
                   </span>

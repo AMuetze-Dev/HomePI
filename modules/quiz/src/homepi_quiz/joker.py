@@ -15,7 +15,8 @@ import datetime as dt
 import math
 import random
 import uuid
-from collections.abc import Iterable, Mapping
+from collections import Counter
+from collections.abc import Iterable, Mapping, Set
 from dataclasses import dataclass
 
 from homepi_core import ServiceError
@@ -256,6 +257,29 @@ def pruefe_wahl(kennungen: Iterable[str]) -> list[str]:
     return [k for k in KATALOG if k in gewaehlt]
 
 
+def pruefe_pool(start: Iterable[str], verdienen: Iterable[str]) -> tuple[list[str], list[str]]:
+    """Die Joker der Runde: die einen bekommt jeder zu Beginn, die anderen
+    nur, wem die Leitung einen schenkt."""
+    anfang = pruefe_wahl(start)
+    spaeter = pruefe_wahl(verdienen)
+    doppelt = [KATALOG[k].name for k in anfang if k in spaeter]
+    if doppelt:
+        raise JokerUngueltig(
+            f"„{doppelt[0]}“ gibt es entweder für alle oder zum Verdienen - nicht beides."
+        )
+    return anfang, spaeter
+
+
+def pruefe_gabe(kennung: str, *, pool: Set[str], status: str) -> None:
+    eintrag = KATALOG.get(kennung)
+    if eintrag is None:
+        raise JokerUngueltig("Diesen Joker gibt es nicht.")
+    if kennung not in pool:
+        raise JokerUngueltig(f"„{eintrag.name}“ ist in dieser Runde nicht dabei.")
+    if status == "beendet":
+        raise JokerUngueltig("Die Runde ist vorbei - Joker gibt es keine mehr.")
+
+
 @dataclass(frozen=True, slots=True)
 class JokerLage:
     """Was ueber die Runde bekannt sein muss, um ueber einen Einsatz zu entscheiden."""
@@ -326,19 +350,26 @@ def pruefe_einsatz(
     kennung: str,
     *,
     aktiv: set[str],
-    benutzt: set[str],
+    vorrat: Mapping[str, int],
+    benutzt: Set[str] = frozenset(),
     lage: JokerLage,
     ziel_ist_ich: bool | None = None,
     einsatz: int | None = None,
 ) -> None:
-    """Ob ein Joker jetzt geht. Die Meldungen erreichen den Spieler woertlich."""
+    """Ob ein Joker jetzt geht. Die Meldungen erreichen den Spieler woertlich.
+
+    ``aktiv`` sind die Joker der Runde, ``vorrat`` die eigenen (siehe
+    :func:`vorrat`), ``benutzt`` die schon eingesetzten - fuer die Meldung.
+    """
     eintrag = KATALOG.get(kennung)
     if eintrag is None:
         raise JokerUngueltig("Diesen Joker gibt es nicht.")
     if kennung not in aktiv:
         raise JokerUngueltig(f"„{eintrag.name}“ ist in dieser Runde nicht dabei.")
-    if kennung in benutzt:
-        raise JokerUngueltig(f"„{eintrag.name}“ hast du schon eingesetzt.")
+    if vorrat.get(kennung, 0) <= 0:
+        if kennung in benutzt:
+            raise JokerUngueltig(f"„{eintrag.name}“ hast du schon eingesetzt.")
+        raise JokerUngueltig(f"„{eintrag.name}“ musst du dir erst verdienen.")
     _pruefe(eintrag, lage, ziel_ist_ich=ziel_ist_ich, einsatz=einsatz)
 
 
@@ -524,6 +555,41 @@ def benutzt(
         for e in einsaetze
         if gehoert(e, spieler_id, team_id) and not e.wert.get("gluecksrad")
     }
+
+
+@dataclass(frozen=True, slots=True)
+class Gabe:
+    """Ein Joker, den die Leitung verschenkt hat - verdient, nicht von Beginn an."""
+
+    kennung: str
+    spieler_id: uuid.UUID
+    team_id: uuid.UUID | None
+
+
+def vorrat(
+    *,
+    start: Iterable[str],
+    gaben: Iterable[Gabe],
+    einsaetze: Iterable[Einsatz],
+    spieler_id: uuid.UUID,
+    team_id: uuid.UUID | None,
+) -> dict[str, int]:
+    """Welche Joker jemand noch hat und wie oft - in der Reihenfolge des Katalogs.
+
+    Jeder Start-Joker einmal, dazu jedes Geschenk, abzueglich des Eingesetzten.
+    Mit Teams zaehlt, was dem Team gehoert; ein Geschenk aus der Zeit vor der
+    Teamwahl bleibt beim Spieler.
+    """
+    anzahl: Counter[str] = Counter(set(start))
+    for gabe in gaben:
+        if (team_id is not None and gabe.team_id == team_id) or (
+            gabe.spieler_id == spieler_id and gabe.team_id is None
+        ):
+            anzahl[gabe.kennung] += 1
+    for einsatz in einsaetze:
+        if gehoert(einsatz, spieler_id, team_id) and not einsatz.wert.get("gluecksrad"):
+            anzahl[einsatz.kennung] -= 1
+    return {k: anzahl[k] for k in KATALOG if anzahl[k] > 0}
 
 
 def aktiver_schild(

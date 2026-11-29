@@ -352,7 +352,7 @@ function Spiel({
     return (
       <>
         <Hinweis ton="gut">Die Runde ist vorbei - danke fürs Mitspielen!</Hinweis>
-        {ich?.zusammenfassung && <Bilanz z={ich.zusammenfassung} />}
+        {ich?.zusammenfassung && <Bilanz z={ich.zusammenfassung} code={stand.code} />}
         <Reaktionsleiste stand={stand} />
         <Rangliste plaetze={stand.rangliste} hervorheben={ich?.name} />
       </>

@@ -82,8 +82,14 @@ Einfachauswahl mit einem Tipp ab.
 ## Joker
 
 Die Leitung wählt im Dashboard („Joker“), welche der 24 Joker es in der Runde
-gibt - jederzeit änderbar. Jeder gewählte Joker steht jedem Spieler einmal zur
-Verfügung, mit Teams jedem Team einmal. Am Handy öffnet „Joker (n)“ die Liste;
+gibt - jederzeit änderbar - und je Joker, wie er verteilt wird:
+
+- **für alle:** jeder Spieler bekommt ihn zu Beginn einmal, mit Teams jedes Team.
+- **zu verdienen:** niemand hat ihn, bis die Leitung ihn schenkt - im
+  Spielerdialog oder am Ende eines Themenblocks direkt an den Sieger.
+  Geschenke lassen sich zurücknehmen; ein Joker kann so auch zweimal da sein.
+
+Das Handy meldet einen neuen Joker kurz („Neuer Joker: …“). Am Handy öffnet „Joker (n)“ die Liste;
 was gerade nicht passt (Fragetyp, Phase, Timer), ist ausgegraut. Einsätze
 stehen klein bei der Frage - auf der Tafel und im Dashboard.
 
@@ -99,6 +105,20 @@ Punkte-Joker wirken beim Auflösen auf automatisch bewertete Fragen; von Hand
 bewertete bleiben unberührt. Wette und Duell erscheinen als Korrekturen. Das
 Schild wehrt einmal Punkteklau, Duell oder Zeitdruck ab. Die Regeln stehen in
 `joker.py`, rein wie `dienst.py`.
+
+## Themenblöcke und Statistik
+
+Ein **Themenblock** sind aufeinanderfolgende Fragen derselben Kategorie (in
+Katalogreihenfolge) - eine eigene Blockverwaltung gibt es nicht. Nach der
+letzten Frage eines Blocks zeigen Tafel und Dashboard den Sieger; im
+Dashboard lässt sich ihm direkt ein Joker schenken.
+
+Die **Tafel** hat drei Ansichten: Live, Blöcke, Statistik (Quoten je Frage,
+schwerste und leichteste Frage, Punkteverlauf der besten fünf). Die Leitung
+schaltet für alle Tafeln um („Tafel: …“); wer die Tafel auf dem eigenen Gerät
+offen hat, schaltet dort selbst. Blöcke und Statistik gehen nur an die Tafel
+(`GET /runden/{code}?tafel=1`), nicht an die Handys. Gerechnet wird in
+`statistik.py`.
 
 ## Fragetypen
 
@@ -216,9 +236,31 @@ in jeder Antwort), die Buzzer-Reihenfolge ist die Reihenfolge des Eintreffens
   sind kein neuer Stand: Nur die Tafel bekommt sie (`?reaktionen=1`), Handys
   laden ihretwegen nicht nach. Die Leitung kann sie je Runde abschalten
   (`quiz_einstellungen`).
+- **Urkunde:** Am Ende lädt jeder seine Urkunde als PDF
+  (`/runden/{code}/urkunde.pdf`), die Leitung alle auf einmal in der
+  Auswertung. Eine A4-Seite mit Medaille, Titel nach Platz, Kennzahlen,
+  Verlauf, Auszeichnungen und den eigenen Themen - gezeichnet mit ReportLab in
+  `urkunde.py`, Schrift Helvetica (Windows-1252; was darüber hinausgeht, wird
+  lesbar ersetzt).
 - **Ton:** Die Tafel klingt, wenn sie es soll: neue Frage, die letzten fünf
   Sekunden, Auflösung, Ende. Erzeugt über Web Audio, voreingestellt aus,
   je Gerät gemerkt.
+
+## Probebühne
+
+Ein ganzer Abend auf einem Bildschirm, ohne Mitspieler: vier echte
+Browserfenster im Raster (Leitung, Tafel, Handy Anna, Handy Ben), jedes mit
+eigenen Cookies, dazu Bots ohne Fenster. Das Drehbuch geht durch Beitritt,
+Joker, alle Fragetypen, Buzzer, Reaktionen und das Ende. Nach jedem Schritt
+landet ein Bild jedes Bildschirms im Bildprotokoll
+(`services/web/probe-ergebnis/<zeit>/index.html`).
+
+```bash
+make quiz-probe                                  # gegen make dev
+cd services/web && npm run probe:quiz -- --schritt --teams --url http://127.0.0.1:5473
+```
+
+Gespielt wird ohne Konto (eigenes Quiz), die Runde wird am Ende gelöscht.
 
 ## Entwickeln
 

@@ -35,7 +35,10 @@ export function restSekunden(frist: string, versatz: number, jetzt = Date.now())
  */
 export function useRundenstand(
   code: string | null,
-  { beiReaktion }: { beiReaktion?: (zeichen: string) => void } = {},
+  {
+    beiReaktion,
+    tafel = false,
+  }: { beiReaktion?: (zeichen: string) => void; tafel?: boolean } = {},
 ) {
   const [abruf, setAbruf] = useState<Abruf>({ phase: "laedt" });
   const aktuell = useRef(code);
@@ -49,7 +52,7 @@ export function useRundenstand(
     const gefragt = aktuell.current;
     if (!gefragt) return true;
     try {
-      const stand = await ladeRundenstand(gefragt);
+      const stand = await ladeRundenstand(gefragt, tafel ? { tafel } : {});
       if (aktuell.current === gefragt) uebernehmen(stand);
       return true;
     } catch (fehler) {
@@ -65,7 +68,7 @@ export function useRundenstand(
       );
       return unbekannt;
     }
-  }, [uebernehmen]);
+  }, [uebernehmen, tafel]);
 
   useEffect(() => {
     if (code) setAbruf({ phase: "laedt" });

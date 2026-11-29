@@ -1,4 +1,11 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from "react";
 
 import { meldung } from "../../api/client";
 import { QrKarte } from "../../seiten/QrKarte";
@@ -8,6 +15,7 @@ import {
   bewerteAntwort,
   entferneSpieler,
   ergebnisAdresse,
+  urkundenAdresse,
   korrigiere,
   ladeAuswertung,
   ladeSteuerung,
@@ -21,6 +29,9 @@ import {
   stelleWiederkehrAus,
   weiseTeamZu,
   waehleJoker,
+  schenkeJoker,
+  schalteTafel,
+  nimmJokerZurueck,
   schalteReaktionen,
   type Aktion,
   type AntwortSicht,
@@ -43,8 +54,9 @@ import {
   zeitFuer,
   type Handlung,
 } from "./leitung";
-import { JokerEinsaetze, JokerWahl } from "./JokerTeile";
+import { JokerEinsaetze, JokerSchenken, JokerWahl } from "./JokerTeile";
 import { useLive } from "./live";
+import { BlockEndeLeitung, TafelWahl } from "./TafelTeile";
 import { Symbol, SymbolKnopf } from "./Symbol";
 import { Verbindung } from "./Verbindung";
 import { kurzdatum, loesungstext, TYPWORT } from "./texte";
@@ -64,6 +76,7 @@ type Fenster =
   | "ende"
   | "tasten"
   | "joker"
+  | "tafelansicht"
   | { spieler: SpielerSicht };
 
 const PHASEWORT: Record<Steuerung["phase"], string> = {
@@ -303,6 +316,13 @@ export function Dashboard({ id, zurueck }: { id: string; zurueck: () => void }) 
             </span>
           </a>
           <SymbolKnopf
+            symbol="auge"
+            name="Tafelansicht wählen"
+            text={`Tafel: ${{ live: "Live", bloecke: "Blöcke", statistik: "Statistik" }[s.tafel ?? "live"]}`}
+            aktiv={(s.tafel ?? "live") !== "live"}
+            onClick={() => setFenster("tafelansicht")}
+          />
+          <SymbolKnopf
             symbol="teams"
             name="Teams einteilen"
             text="Teams"
@@ -430,6 +450,15 @@ export function Dashboard({ id, zurueck }: { id: string; zurueck: () => void }) 
 
         {/* ---------------------------------------------------- Bühne */}
         <section className={stil.buehne} aria-label="Aktuelle Frage">
+          {s.block_ende && (
+            <BlockEndeLeitung
+              block={s.block_ende}
+              pool={[...s.joker, ...(s.joker_verdienen ?? [])]}
+              schenken={(joker, spieler) =>
+                void handeln(() => schenkeJoker(id, joker, spieler))
+              }
+            />
+          )}
           {frage ? (
             <Buehne
               s={s}
@@ -572,7 +601,7 @@ export function Dashboard({ id, zurueck }: { id: string; zurueck: () => void }) 
         schliessen={() => setFenster(null)}
         breit
       >
-        <Auswertung rundeId={id} />
+        <Auswertung rundeId={id} beendet={beendet} />
       </Dialog>
 
       <Dialog
@@ -618,6 +647,17 @@ export function Dashboard({ id, zurueck }: { id: string; zurueck: () => void }) 
       </Dialog>
 
       <Dialog
+        titel="Was zeigt die Tafel?"
+        offen={fenster === "tafelansicht"}
+        schliessen={() => setFenster(null)}
+      >
+        <TafelWahl
+          ansicht={s.tafel ?? "live"}
+          waehlen={(ansicht) => void handeln(() => schalteTafel(id, ansicht))}
+        />
+      </Dialog>
+
+      <Dialog
         titel="Joker der Runde"
         offen={fenster === "joker"}
         schliessen={() => setFenster(null)}
@@ -625,9 +665,10 @@ export function Dashboard({ id, zurueck }: { id: string; zurueck: () => void }) 
       >
         <JokerWahl
           aktiv={s.joker}
-          uebernehmen={(joker) =>
+          verdienen={s.joker_verdienen}
+          uebernehmen={(joker, verdienen) =>
             void handeln(async () => {
-              const neu = await waehleJoker(id, joker);
+              const neu = await waehleJoker(id, joker, verdienen);
               setFenster(null);
               return neu;
             })
@@ -734,6 +775,22 @@ export function Dashboard({ id, zurueck }: { id: string; zurueck: () => void }) 
               setFenster(null);
               void handeln(() => entferneSpieler(id, fenster.spieler.id));
             }}
+            joker={
+              <JokerSchenken
+                pool={[...s.joker, ...(s.joker_verdienen ?? [])]}
+                gaben={(s.joker_gaben ?? []).filter(
+                  (g) =>
+                    g.an === fenster.spieler.name ||
+                    g.an === s.teams.find((t) => t.id === fenster.spieler.team_id)?.name,
+                )}
+                schenken={(joker) =>
+                  void handeln(() => schenkeJoker(id, joker, fenster.spieler.id))
+                }
+                zuruecknehmen={(gabe) =>
+                  void handeln(() => nimmJokerZurueck(id, gabe.id))
+                }
+              />
+            }
           />
         )}
       </Dialog>
@@ -1133,6 +1190,7 @@ function SpielerDialog({
   korrigieren,
   codeAusstellen,
   entfernen,
+  joker,
 }: {
   wer: SpielerSicht;
   jetzt: string;
@@ -1140,6 +1198,8 @@ function SpielerDialog({
   korrigieren: (punkte: number) => void;
   codeAusstellen: () => void;
   entfernen: () => void;
+  /** Joker schenken - nur, wenn die Runde Joker hat. */
+  joker?: ReactNode;
 }) {
   return (
     <div className={stil.formular}>
@@ -1167,6 +1227,7 @@ function SpielerDialog({
           <Symbol name="minus" /> 1 Punkt
         </Knopf>
       </div>
+      {joker}
       {wiederkehr ? (
         <Hinweis ton="gut">
           Wiederkehrcode: <strong className={stil.code}>{wiederkehr.code}</strong> - gilt
@@ -1278,7 +1339,7 @@ type Rueckblick =
   | { phase: "fertig"; fragen: FrageAuswertung[] }
   | { phase: "fehler"; nachricht: string };
 
-function Auswertung({ rundeId }: { rundeId: string }) {
+function Auswertung({ rundeId, beendet }: { rundeId: string; beendet: boolean }) {
   const [rueckblick, setRueckblick] = useState<Rueckblick>({ phase: "laedt" });
 
   useEffect(() => {
@@ -1294,9 +1355,18 @@ function Auswertung({ rundeId }: { rundeId: string }) {
 
   return (
     <div className={stil.auswertung}>
-      <a className={stil.verweis} href={ergebnisAdresse(rundeId)} download>
-        Ergebnis als CSV herunterladen
-      </a>
+      <div className={stil.steuerzeile}>
+        <a className={stil.verweis} href={ergebnisAdresse(rundeId)} download>
+          Ergebnis als CSV herunterladen
+        </a>
+        {beendet ? (
+          <a className={stil.verweis} href={urkundenAdresse(rundeId)} download>
+            Alle Urkunden als PDF (eine Seite je Spieler)
+          </a>
+        ) : (
+          <span className={stil.nebensache}>Urkunden gibt es am Ende der Runde.</span>
+        )}
+      </div>
       {rueckblick.phase === "laedt" && (
         <div role="status" aria-label="Auswertung wird geladen">
           <Platzhalter hoehe="6rem" />

@@ -35,6 +35,7 @@ OHNE_KONTO = {
     "POST /runden/{code}/buzzer": "nur mit Spielertoken",
     "POST /runden/{code}/joker": "nur mit Spielertoken",
     "POST /runden/{code}/reaktion": "nur mit Spielertoken",
+    "GET /runden/{code}/urkunde.pdf": "nur mit Spielertoken - die eigene Urkunde",
 }
 #: Diese verlangen das Token im Cookie, ohne geht nichts.
 MIT_SPIELERTOKEN = {
@@ -42,6 +43,7 @@ MIT_SPIELERTOKEN = {
     "POST /runden/{code}/buzzer",
     "POST /runden/{code}/joker",
     "POST /runden/{code}/reaktion",
+    "GET /runden/{code}/urkunde.pdf",
     "PUT /runden/{code}/team",
 }
 

@@ -195,6 +195,18 @@ make dev-testkonto        # Konto "tester", Verwalter auf jedem Artefakt
 
 Der Befehl ist wiederholbar und bricht ohne `ENVIRONMENT=entwicklung` ab.
 
+Für das Quiz gibt es zusätzlich eine **Probebühne**: ein ganzer Abend mit vier
+Browserfenstern auf einem Bildschirm (Leitung, Tafel, zwei Handys - jedes mit
+eigenen Cookies) und Bots, dazu ein Bildprotokoll jedes Schritts. Sie ersetzt
+das Zusammentrommeln von Mitspielern, wenn man Oberflächenfehler sucht:
+
+```bash
+make quiz-probe            # Optionen: modules/quiz/README.md, Abschnitt Probebühne
+```
+
+Die Fenster zeigen ihre Seite verkleinert (Gerätevorschau). Mausklicks träfen
+dort daneben - die Probe tippt deshalb per Ereignis am Element.
+
 ## Schwellen
 
 Die Coverage-Schwelle steht in der `pyproject.toml` des Artefakts

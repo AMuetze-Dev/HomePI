@@ -118,6 +118,29 @@ class Rundenjoker(Base):
         ForeignKey("quiz_runden.id", ondelete="CASCADE"), primary_key=True
     )
     joker: Mapped[str] = mapped_column(String(20), primary_key=True)
+    #: Bekommt jeder zu Beginn. Sonst nur, wer ihn geschenkt bekommt.
+    start: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+
+
+class Jokergabe(Base):
+    """Ein verdienter Joker: die Leitung schenkt ihn einem Spieler oder Team."""
+
+    __tablename__ = "quiz_jokergaben"
+
+    id: Mapped[uuid.UUID] = _id()
+    runde_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("quiz_runden.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    joker: Mapped[str] = mapped_column(String(20), nullable=False)
+    spieler_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("quiz_spieler.id", ondelete="CASCADE"), nullable=False
+    )
+    team_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("quiz_teams.id", ondelete="SET NULL"), nullable=True
+    )
+    angelegt: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
 
 
 class Rundeneinstellung(Base):
@@ -134,6 +157,8 @@ class Rundeneinstellung(Base):
         ForeignKey("quiz_runden.id", ondelete="CASCADE"), primary_key=True
     )
     reaktionen: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    #: Was die Anzeigetafel zeigt: live, bloecke oder statistik.
+    tafel: Mapped[str] = mapped_column(String(12), nullable=False, default="live")
 
 
 class Jokereinsatz(Base):

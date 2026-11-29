@@ -456,7 +456,23 @@ class JokerEintrag(BaseModel):
 
 
 class JokerWahl(BaseModel):
+    #: Bekommt jeder zu Beginn.
     joker: list[str] = Field(default_factory=list, max_length=40)
+    #: Gibt es nur, wenn die Leitung ihn schenkt - verdient im Lauf der Runde.
+    verdienen: list[str] = Field(default_factory=list, max_length=40)
+
+
+class JokerSchenken(BaseModel):
+    joker: str = Field(min_length=1, max_length=20)
+    spieler_id: uuid.UUID
+
+
+class JokerGabeSicht(BaseModel):
+    id: uuid.UUID
+    joker: str
+    #: Wer ihn bekommen hat - mit Team der Teamname.
+    an: str
+    angelegt: dt.datetime
 
 
 class JokerEinsetzen(BaseModel):
@@ -474,6 +490,51 @@ class JokerSicht(BaseModel):
     joker: str
     ziel: str | None = None
     geblockt: bool = False
+
+
+Tafelansicht = Literal["live", "bloecke", "statistik"]
+
+
+class TafelSchalter(BaseModel):
+    ansicht: Tafelansicht
+
+
+class BlockPlatz(BaseModel):
+    name: str
+    punkte: int
+    rang: int
+    #: Wem die Leitung einen Joker schenkt, wenn er den Block gewinnt -
+    #: mit Teams ein Mitglied, das Geschenk gehoert dann dem Team.
+    spieler_id: uuid.UUID | None = None
+
+
+class BlockSicht(BaseModel):
+    """Ein Themenblock: Fragen gleicher Kategorie in Folge."""
+
+    titel: str
+    anzahl: int
+    gespielt: int
+    fertig: bool
+    rangliste: list[BlockPlatz]
+
+
+class FrageQuoteSicht(BaseModel):
+    nummer: int
+    text: str
+    kategorie: str
+    richtig: int
+    antworten: int
+    quote: float | None
+
+
+class StatistikSicht(BaseModel):
+    je_frage: list[FrageQuoteSicht]
+    quote: float | None
+    schwerste: FrageQuoteSicht | None
+    leichteste: FrageQuoteSicht | None
+    #: Name -> Punkte nach jeder gespielten Frage.
+    verlauf: dict[str, list[int]]
+    joker: int
 
 
 class Steuerung(BaseModel):
@@ -495,6 +556,11 @@ class Steuerung(BaseModel):
     joker: list[str] = Field(default_factory=list)
     joker_einsaetze: list[JokerSicht] = Field(default_factory=list)
     reaktionen_an: bool = True
+    #: Joker, die es nur zu verdienen gibt - und wer welchen bekommen hat.
+    joker_verdienen: list[str] = Field(default_factory=list)
+    joker_gaben: list[JokerGabeSicht] = Field(default_factory=list)
+    tafel: Tafelansicht = "live"
+    block_ende: BlockSicht | None = None
 
 
 class AuswertungAntwort(BaseModel):
@@ -637,6 +703,8 @@ class JokerHilfe(BaseModel):
 
 class JokerMeins(BaseModel):
     verfuegbar: list[str] = Field(default_factory=list)
+    #: Wie oft - ein verdienter Joker kann ein zweites Mal da sein.
+    anzahl: dict[str, int] = Field(default_factory=dict)
     #: Davon die, die gerade passen (Phase, Fragetyp, Timer).
     passend: list[str] = Field(default_factory=list)
     eingesetzt: list[str] = Field(default_factory=list)
@@ -711,6 +779,13 @@ class Rundenstand(BaseModel):
     #: Die Auswahl an Reaktionen - und ob die Leitung sie zulaesst.
     reaktionen: list[str] = Field(default_factory=list)
     reaktionen_an: bool = True
+    #: Was die Tafel zeigt - die Leitung schaltet um.
+    tafel: Tafelansicht = "live"
+    #: Der Block, den die aufgeloeste Frage gerade abgeschlossen hat.
+    block_ende: BlockSicht | None = None
+    #: Nur fuer die Tafel (``?tafel=1``) - Handys brauchen es nicht.
+    bloecke: list[BlockSicht] = Field(default_factory=list)
+    statistik: StatistikSicht | None = None
 
 
 class Uebersicht(BaseModel):

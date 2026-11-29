@@ -226,6 +226,13 @@ dev-logs:
 dev-ps:
 	$(DEV) ps
 
+## quiz-probe: ein Quizabend mit vier Fenstern und Bots, mit Bildprotokoll
+#
+# Gegen die laufende Umgebung (make dev), ohne Konto. Weitere Optionen mit
+# A="--schritt --teams", eine andere Adresse mit URL=...
+quiz-probe:
+	cd $(WEB) && npm run probe:quiz -- --url $(or $(URL),http://localhost:5173) $(A)
+
 ## e2e: Oberflaechentests gegen eine EIGENE, frische Umgebung
 #
 # Eigene Datenbank, eigene Ports, eigener Projektname: die Tests legen Konten
@@ -259,7 +266,7 @@ E2E := DEV_PROJEKT=homepi-e2e DEV_API_PORT=$(E2E_API_PORT) DEV_DB_PORT=$(E2E_DB_
 #: damit die CI sie auf getrennte Laeufe verteilen kann: ein roter Weg eines
 #: Artefakts soll dort als dieses Artefakt erscheinen und nicht als
 #: "Oberflaechentests kaputt" -- und er soll die anderen nicht mitnehmen.
-E2E_SPECS ?= weg einrichtung staffelpilot quiz
+E2E_SPECS ?= weg einrichtung staffelpilot quiz quizabend
 
 # Jede Reise braucht eine **frische** Installation: die eine richtet die
 # Anlage ein, die zweite geht den Weg durch die Einrichtung des Artefakts,
@@ -362,4 +369,4 @@ pruefdienst-zusehen:
 smoke:
 	cd services/gateway && uv run pytest -m smoke -v
 
-.PHONY: artefakt backup cert check deploy-apps dev dev-logs dev-ps dev-reset dev-stop dev-testkonto down e2e e2e-bauen e2e-hoch e2e-runter e2e-token fmt funnel help install lint-ci logs modul pg-tunnel ps psql pull render smoke stats tdd-api tdd-web test test-infra test-modul test-python test-web up up-apps up-core up-data up-dns up-home update verify
+.PHONY: artefakt backup cert check deploy-apps dev dev-logs dev-ps dev-reset dev-stop dev-testkonto down e2e e2e-bauen e2e-hoch e2e-runter e2e-token fmt funnel help install lint-ci logs modul pg-tunnel ps psql pull quiz-probe render smoke stats tdd-api tdd-web test test-infra test-modul test-python test-web up up-apps up-core up-data up-dns up-home update verify

@@ -67,19 +67,28 @@ class TestKatalog:
 class TestWannErlaubt:
     def test_nur_was_die_leitung_gewaehlt_hat(self) -> None:
         with pytest.raises(joker.JokerUngueltig, match="nicht dabei"):
-            joker.pruefe_einsatz("doppelt", aktiv={"spion"}, benutzt=set(), lage=_lage())
+            joker.pruefe_einsatz(
+                "doppelt", aktiv={"spion"}, vorrat=dict.fromkeys({"spion"}, 1), lage=_lage()
+            )
 
     def test_jeder_joker_einmal_je_spieler_oder_team(self) -> None:
         with pytest.raises(joker.JokerUngueltig, match="schon eingesetzt"):
-            joker.pruefe_einsatz("doppelt", aktiv={"doppelt"}, benutzt={"doppelt"}, lage=_lage())
+            joker.pruefe_einsatz(
+                "doppelt", aktiv={"doppelt"}, vorrat={}, benutzt={"doppelt"}, lage=_lage()
+            )
 
     def test_die_meisten_nur_waehrend_die_frage_offen_ist(self) -> None:
         for phase in ("bereit", "gesperrt", "aufgeloest", "keine"):
             with pytest.raises(joker.JokerUngueltig):
                 joker.pruefe_einsatz(
-                    "doppelt", aktiv={"doppelt"}, benutzt=set(), lage=_lage(phase=phase)
+                    "doppelt",
+                    aktiv={"doppelt"},
+                    vorrat=dict.fromkeys({"doppelt"}, 1),
+                    lage=_lage(phase=phase),
                 )
-        joker.pruefe_einsatz("doppelt", aktiv={"doppelt"}, benutzt=set(), lage=_lage())
+        joker.pruefe_einsatz(
+            "doppelt", aktiv={"doppelt"}, vorrat=dict.fromkeys({"doppelt"}, 1), lage=_lage()
+        )
 
     @pytest.mark.parametrize(
         ("kennung", "daten"),
@@ -100,7 +109,11 @@ class TestWannErlaubt:
     def test_nur_beim_passenden_fragetyp(self, kennung: str, daten: object) -> None:
         with pytest.raises(joker.JokerUngueltig, match="passt nicht"):
             joker.pruefe_einsatz(
-                kennung, aktiv={kennung}, benutzt=set(), lage=_lage(daten=daten), ziel_ist_ich=False
+                kennung,
+                aktiv={kennung},
+                vorrat=dict.fromkeys({kennung}, 1),
+                lage=_lage(daten=daten),
+                ziel_ist_ich=False,
             )
 
     def test_fuenfzig_nicht_bei_mehreren_richtigen_oder_zu_wenigen_falschen(self) -> None:
@@ -115,7 +128,10 @@ class TestWannErlaubt:
         for daten in (mehrfach, knapp):
             with pytest.raises(joker.JokerUngueltig, match="passt nicht"):
                 joker.pruefe_einsatz(
-                    "fuenfzig", aktiv={"fuenfzig"}, benutzt=set(), lage=_lage(daten=daten)
+                    "fuenfzig",
+                    aktiv={"fuenfzig"},
+                    vorrat=dict.fromkeys({"fuenfzig"}, 1),
+                    lage=_lage(daten=daten),
                 )
 
     def test_zeit_joker_nur_mit_laufender_uhr(self) -> None:
@@ -124,7 +140,7 @@ class TestWannErlaubt:
                 joker.pruefe_einsatz(
                     kennung,
                     aktiv={kennung},
-                    benutzt=set(),
+                    vorrat=dict.fromkeys({kennung}, 1),
                     lage=_lage(hat_frist=False),
                     ziel_ist_ich=False,
                 )
@@ -132,22 +148,35 @@ class TestWannErlaubt:
     def test_nachspielzeit_erst_wenn_gesperrt_oder_die_zeit_um_ist(self) -> None:
         aktiv = {"nachspielzeit"}
         with pytest.raises(joker.JokerUngueltig):
-            joker.pruefe_einsatz("nachspielzeit", aktiv=aktiv, benutzt=set(), lage=_lage())
+            joker.pruefe_einsatz(
+                "nachspielzeit", aktiv=aktiv, vorrat=dict.fromkeys(aktiv, 1), lage=_lage()
+            )
         joker.pruefe_einsatz(
-            "nachspielzeit", aktiv=aktiv, benutzt=set(), lage=_lage(phase="gesperrt")
+            "nachspielzeit",
+            aktiv=aktiv,
+            vorrat=dict.fromkeys(aktiv, 1),
+            lage=_lage(phase="gesperrt"),
         )
         joker.pruefe_einsatz(
-            "nachspielzeit", aktiv=aktiv, benutzt=set(), lage=_lage(frist_vorbei=True)
+            "nachspielzeit",
+            aktiv=aktiv,
+            vorrat=dict.fromkeys(aktiv, 1),
+            lage=_lage(frist_vorbei=True),
         )
 
     def test_zweite_chance_erst_nach_einem_falschen_buzzer(self) -> None:
         lage = _lage(daten=BuzzerDaten(), mein_urteil="wartet")
         with pytest.raises(joker.JokerUngueltig, match="falsch"):
-            joker.pruefe_einsatz("zweite_chance", aktiv={"zweite_chance"}, benutzt=set(), lage=lage)
+            joker.pruefe_einsatz(
+                "zweite_chance",
+                aktiv={"zweite_chance"},
+                vorrat=dict.fromkeys({"zweite_chance"}, 1),
+                lage=lage,
+            )
         joker.pruefe_einsatz(
             "zweite_chance",
             aktiv={"zweite_chance"},
-            benutzt=set(),
+            vorrat=dict.fromkeys({"zweite_chance"}, 1),
             lage=_lage(daten=BuzzerDaten(), mein_urteil="falsch"),
         )
 
@@ -155,33 +184,54 @@ class TestWannErlaubt:
         aktiv = {"klau", "duell", "zeitdruck", "telefon"}
         for kennung in aktiv:
             with pytest.raises(joker.JokerUngueltig, match="wen"):
-                joker.pruefe_einsatz(kennung, aktiv=aktiv, benutzt=set(), lage=_lage())
+                joker.pruefe_einsatz(
+                    kennung, aktiv=aktiv, vorrat=dict.fromkeys(aktiv, 1), lage=_lage()
+                )
             with pytest.raises(joker.JokerUngueltig, match="dich selbst"):
                 joker.pruefe_einsatz(
-                    kennung, aktiv=aktiv, benutzt=set(), lage=_lage(), ziel_ist_ich=True
+                    kennung,
+                    aktiv=aktiv,
+                    vorrat=dict.fromkeys(aktiv, 1),
+                    lage=_lage(),
+                    ziel_ist_ich=True,
                 )
 
     def test_wette_zwischen_eins_und_fuenf(self) -> None:
         for einsatz in (None, 0, 6):
             with pytest.raises(joker.JokerUngueltig, match="1 und 5"):
                 joker.pruefe_einsatz(
-                    "wette", aktiv={"wette"}, benutzt=set(), lage=_lage(), einsatz=einsatz
+                    "wette",
+                    aktiv={"wette"},
+                    vorrat=dict.fromkeys({"wette"}, 1),
+                    lage=_lage(),
+                    einsatz=einsatz,
                 )
-        joker.pruefe_einsatz("wette", aktiv={"wette"}, benutzt=set(), lage=_lage(), einsatz=5)
+        joker.pruefe_einsatz(
+            "wette", aktiv={"wette"}, vorrat=dict.fromkeys({"wette"}, 1), lage=_lage(), einsatz=5
+        )
 
     def test_abschreiben_nicht_als_fuehrender(self) -> None:
         with pytest.raises(joker.JokerUngueltig, match="vorn"):
             joker.pruefe_einsatz(
-                "abschreiben", aktiv={"abschreiben"}, benutzt=set(), lage=_lage(bin_fuehrender=True)
+                "abschreiben",
+                aktiv={"abschreiben"},
+                vorrat=dict.fromkeys({"abschreiben"}, 1),
+                lage=_lage(bin_fuehrender=True),
             )
 
     def test_schild_jederzeit_waehrend_der_runde(self) -> None:
         joker.pruefe_einsatz(
-            "schild", aktiv={"schild"}, benutzt=set(), lage=_lage(phase="keine", daten=None)
+            "schild",
+            aktiv={"schild"},
+            vorrat=dict.fromkeys({"schild"}, 1),
+            lage=_lage(phase="keine", daten=None),
         )
         with pytest.raises(joker.JokerUngueltig):
             joker.pruefe_einsatz(
-                "schild", aktiv={"schild"}, benutzt=set(), lage=_lage(status="beendet")
+                "schild",
+                aktiv={"schild"},
+                vorrat=dict.fromkeys({"schild"}, 1),
+                lage=_lage(status="beendet"),
             )
 
 
@@ -320,3 +370,154 @@ class TestWertung:
         assert joker.duell(anna, ben, 2, richtig) == [(anna, 2), (ben, -2)]
         assert joker.duell(ben, anna, 2, richtig) == [(anna, 2), (ben, -2)]
         assert joker.duell(anna, uuid.uuid4(), 2, richtig) == []
+
+
+class TestVorrat:
+    """Start-Joker bekommt jeder einmal; zu verdienende nur, wem die Leitung
+    einen schenkt. Was eingesetzt ist, ist weg."""
+
+    SPIELER = uuid.UUID("00000000-0000-0000-0000-0000000000a1")
+    ANDERER = uuid.UUID("00000000-0000-0000-0000-0000000000b2")
+    TEAM = uuid.UUID("00000000-0000-0000-0000-0000000000c3")
+
+    def _einsatz(
+        self, kennung: str, wer: uuid.UUID, team: uuid.UUID | None = None, **wert: object
+    ) -> joker.Einsatz:
+        return joker.Einsatz(
+            id=uuid.uuid4(),
+            kennung=kennung,
+            spieler_id=wer,
+            team_id=team,
+            frage_id=None,
+            ziel_id=None,
+            wert=wert,
+        )
+
+    def _gabe(self, kennung: str, wer: uuid.UUID, team: uuid.UUID | None = None) -> joker.Gabe:
+        return joker.Gabe(kennung=kennung, spieler_id=wer, team_id=team)
+
+    def test_start_joker_einmal_fuer_jeden(self) -> None:
+        vorrat = joker.vorrat(
+            start={"doppelt", "spion"},
+            gaben=[],
+            einsaetze=[],
+            spieler_id=self.SPIELER,
+            team_id=None,
+        )
+        assert vorrat == {"spion": 1, "doppelt": 1}
+
+    def test_in_der_reihenfolge_des_katalogs(self) -> None:
+        vorrat = joker.vorrat(
+            start={"doppelt", "fuenfzig"},
+            gaben=[],
+            einsaetze=[],
+            spieler_id=self.SPIELER,
+            team_id=None,
+        )
+        assert list(vorrat) == ["fuenfzig", "doppelt"]
+
+    def test_geschenkte_kommen_dazu_auch_doppelt(self) -> None:
+        vorrat = joker.vorrat(
+            start={"doppelt"},
+            gaben=[self._gabe("doppelt", self.SPIELER), self._gabe("klau", self.SPIELER)],
+            einsaetze=[],
+            spieler_id=self.SPIELER,
+            team_id=None,
+        )
+        assert vorrat == {"doppelt": 2, "klau": 1}
+
+    def test_geschenke_an_andere_zaehlen_nicht(self) -> None:
+        vorrat = joker.vorrat(
+            start=set(),
+            gaben=[self._gabe("klau", self.ANDERER)],
+            einsaetze=[],
+            spieler_id=self.SPIELER,
+            team_id=None,
+        )
+        assert vorrat == {}
+
+    def test_eingesetzte_sind_weg(self) -> None:
+        vorrat = joker.vorrat(
+            start={"doppelt"},
+            gaben=[self._gabe("doppelt", self.SPIELER)],
+            einsaetze=[self._einsatz("doppelt", self.SPIELER)],
+            spieler_id=self.SPIELER,
+            team_id=None,
+        )
+        assert vorrat == {"doppelt": 1}
+
+    def test_was_das_gluecksrad_zieht_verbraucht_nichts(self) -> None:
+        vorrat = joker.vorrat(
+            start={"doppelt", "gluecksrad"},
+            gaben=[],
+            einsaetze=[
+                self._einsatz("gluecksrad", self.SPIELER),
+                self._einsatz("doppelt", self.SPIELER, gluecksrad=True),
+            ],
+            spieler_id=self.SPIELER,
+            team_id=None,
+        )
+        assert vorrat == {"doppelt": 1}
+
+    def test_mit_teams_gehoert_der_vorrat_dem_team(self) -> None:
+        vorrat = joker.vorrat(
+            start={"doppelt"},
+            gaben=[self._gabe("klau", self.ANDERER, self.TEAM)],
+            einsaetze=[self._einsatz("doppelt", self.ANDERER, self.TEAM)],
+            spieler_id=self.SPIELER,
+            team_id=self.TEAM,
+        )
+        assert vorrat == {"klau": 1}
+
+    def test_ein_geschenk_vor_der_teamwahl_bleibt_beim_spieler(self) -> None:
+        vorrat = joker.vorrat(
+            start=set(),
+            gaben=[self._gabe("klau", self.SPIELER)],
+            einsaetze=[],
+            spieler_id=self.SPIELER,
+            team_id=self.TEAM,
+        )
+        assert vorrat == {"klau": 1}
+
+    def test_einsetzen_nur_was_im_vorrat_ist(self) -> None:
+        with pytest.raises(joker.JokerUngueltig, match="erst verdienen"):
+            joker.pruefe_einsatz(
+                "klau", aktiv={"klau"}, vorrat={}, lage=_lage(), ziel_ist_ich=False
+            )
+        with pytest.raises(joker.JokerUngueltig, match="schon eingesetzt"):
+            joker.pruefe_einsatz(
+                "klau",
+                aktiv={"klau"},
+                vorrat={},
+                benutzt={"klau"},
+                lage=_lage(),
+                ziel_ist_ich=False,
+            )
+        joker.pruefe_einsatz(
+            "klau", aktiv={"klau"}, vorrat={"klau": 1}, lage=_lage(), ziel_ist_ich=False
+        )
+
+
+class TestPool:
+    def test_start_und_verdienen_getrennt(self) -> None:
+        assert joker.pruefe_pool(["spion", "fuenfzig"], ["klau"]) == (
+            ["fuenfzig", "spion"],
+            ["klau"],
+        )
+
+    def test_ein_joker_nicht_beides(self) -> None:
+        with pytest.raises(joker.JokerUngueltig, match="Spion"):
+            joker.pruefe_pool(["spion"], ["spion"])
+
+    def test_unbekannte_auch_beim_verdienen(self) -> None:
+        with pytest.raises(joker.JokerUngueltig, match="tanzen"):
+            joker.pruefe_pool([], ["tanzen"])
+
+    def test_schenken_nur_aus_dem_pool(self) -> None:
+        joker.pruefe_gabe("klau", pool={"klau"}, status="laeuft")
+        with pytest.raises(joker.JokerUngueltig, match="nicht dabei"):
+            joker.pruefe_gabe("spion", pool={"klau"}, status="laeuft")
+        with pytest.raises(joker.JokerUngueltig, match="vorbei"):
+            joker.pruefe_gabe("klau", pool={"klau"}, status="beendet")
+        with pytest.raises(joker.JokerUngueltig, match="gibt es nicht"):
+            joker.pruefe_gabe("tanzen", pool={"klau"}, status="laeuft")

@@ -64,7 +64,7 @@ describe("Joker - Leitung", () => {
       within(dialog).getByRole("checkbox", { name: /Doppelte Punkte/ }),
     );
     await userEvent.click(within(dialog).getByRole("button", { name: "Übernehmen" }));
-    expect(waehlen).toHaveBeenCalledWith("r1", ["fuenfzig", "doppelt"]);
+    expect(waehlen).toHaveBeenCalledWith("r1", ["fuenfzig", "doppelt"], []);
   });
 
   it("wählt alle oder keinen mit einem Klick", async () => {
@@ -78,6 +78,7 @@ describe("Joker - Leitung", () => {
     expect(waehlen).toHaveBeenLastCalledWith(
       "r1",
       JOKERKATALOG.map((j) => j.kennung),
+      [],
     );
   });
 
@@ -266,5 +267,85 @@ describe("Joker - API", () => {
       "PUT /quiz/leitung/r1/joker",
       "POST /quiz/runden/ABC234/joker",
     ]);
+  });
+});
+
+describe("Joker - verdienen", () => {
+  it("legt je Joker fest: für alle oder zu verdienen", async () => {
+    vi.spyOn(api, "ladeSteuerung").mockResolvedValue(
+      steuerung({ joker: ["fuenfzig"], joker_verdienen: ["klau"] }),
+    );
+    const waehlen = vi.spyOn(api, "waehleJoker").mockResolvedValue(steuerung());
+    zeige("leiten", "/modul/quiz/leiten?runde=r1");
+    await userEvent.click(await screen.findByRole("button", { name: "Joker der Runde" }));
+    const dialog = await screen.findByRole("dialog", { name: "Joker der Runde" });
+    const art = await within(dialog).findByRole("combobox", {
+      name: "Punkteklau: wie verteilen",
+    });
+    expect(art).toHaveValue("verdienen");
+    await userEvent.click(
+      within(dialog).getByRole("checkbox", { name: /Doppelte Punkte/ }),
+    );
+    await userEvent.selectOptions(
+      within(dialog).getByRole("combobox", { name: "Doppelte Punkte: wie verteilen" }),
+      "verdienen",
+    );
+    expect(within(dialog).getByText("1 für alle · 2 zu verdienen")).toBeInTheDocument();
+    await userEvent.click(within(dialog).getByRole("button", { name: "Übernehmen" }));
+    expect(waehlen).toHaveBeenCalledWith("r1", ["fuenfzig"], ["doppelt", "klau"]);
+  });
+
+  it("schenkt einem Spieler einen Joker und nimmt ihn zurück", async () => {
+    const mitGaben = steuerung({
+      joker: ["fuenfzig"],
+      joker_verdienen: ["klau"],
+      joker_gaben: [
+        { id: "g1", joker: "klau", an: "Anna", angelegt: "2026-11-29T20:00:00Z" },
+        { id: "g2", joker: "klau", an: "Ben", angelegt: "2026-11-29T20:01:00Z" },
+      ],
+    });
+    vi.spyOn(api, "ladeSteuerung").mockResolvedValue(mitGaben);
+    const schenken = vi.spyOn(api, "schenkeJoker").mockResolvedValue(mitGaben);
+    const zurueck = vi.spyOn(api, "nimmJokerZurueck").mockResolvedValue(mitGaben);
+    zeige("leiten", "/modul/quiz/leiten?runde=r1");
+    await userEvent.click(await screen.findByRole("button", { name: /^Anna/ }));
+    const dialog = await screen.findByRole("dialog", { name: "Anna" });
+    await userEvent.selectOptions(
+      await within(dialog).findByRole("combobox", { name: "Joker schenken" }),
+      "klau",
+    );
+    await userEvent.click(within(dialog).getByRole("button", { name: "Schenken" }));
+    expect(schenken).toHaveBeenCalledWith("r1", "klau", "s1");
+
+    // Nur die eigenen Geschenke stehen in Annas Dialog.
+    const liste = within(dialog).getByRole("list", { name: "Geschenkte Joker" });
+    expect(within(liste).getAllByRole("listitem")).toHaveLength(1);
+    await userEvent.click(within(liste).getByRole("button", { name: /zurücknehmen/ }));
+    expect(zurueck).toHaveBeenCalledWith("r1", "g1");
+  });
+
+  it("zeigt am Handy, wie oft ein Joker da ist - und meldet einen neuen", async () => {
+    const vorher = mitJoker({ verfuegbar: ["doppelt"], anzahl: { doppelt: 1 } });
+    const nachher = mitJoker({
+      verfuegbar: ["doppelt", "klau"],
+      anzahl: { doppelt: 2, klau: 1 },
+    });
+    const laden = vi.spyOn(api, "ladeRundenstand").mockResolvedValue(vorher);
+    zeige("spielen", "/modul/quiz/spielen?code=ABC234");
+    expect(await screen.findByRole("button", { name: "Joker (1)" })).toBeInTheDocument();
+    expect(screen.queryByText(/Neuer Joker/)).toBeNull();
+
+    laden.mockResolvedValue(nachher);
+    window.dispatchEvent(new Event("online"));
+    expect(
+      await screen.findByRole("button", { name: /Joker \(3\)/ }),
+    ).toBeInTheDocument();
+    expect(
+      await screen.findByText(/Neuer Joker: Doppelte Punkte, Punkteklau/),
+    ).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: /Joker \(3\)/ }));
+    const dialog = await screen.findByRole("dialog", { name: "Joker" });
+    expect(within(dialog).getByText("×2")).toBeInTheDocument();
   });
 });

@@ -25,10 +25,12 @@ Weitere Regeln, die hier gelten:
 from __future__ import annotations
 
 import asyncio
+import dataclasses
 import datetime as dt
 import random
 import uuid
-from collections.abc import AsyncIterator, Callable, Coroutine
+from collections import defaultdict
+from collections.abc import AsyncIterator, Callable, Coroutine, Hashable
 from dataclasses import dataclass
 from typing import Annotated, Any, cast
 
@@ -44,7 +46,7 @@ from homepi_core.deps import DbSitzung, Einstellungen
 from pydantic import TypeAdapter
 from starlette.background import BackgroundTask, BackgroundTasks
 
-from . import abschluss, austausch, dienst, joker, speicher
+from . import abschluss, austausch, dienst, joker, speicher, statistik, urkunde
 from .kanal import kanal
 from .modelle import Frage, Katalog, Runde, Spieler
 from .schemas import (
@@ -57,6 +59,8 @@ from .schemas import (
     BildauswahlDaten,
     BildDaten,
     BildSichtbar,
+    BlockPlatz,
+    BlockSicht,
     BuzzerSicht,
     BuzzerUrteil,
     EigeneAntwort,
@@ -65,6 +69,7 @@ from .schemas import (
     FrageAuswertung,
     FrageDaten,
     FrageEingabe,
+    FrageQuoteSicht,
     FrageWaehlen,
     FreierKatalog,
     Freigabe,
@@ -75,9 +80,11 @@ from .schemas import (
     ImportErgebnis,
     JokerEinsetzen,
     JokerEintrag,
+    JokerGabeSicht,
     JokerHilfe,
     JokerMeins,
     JokerPaar,
+    JokerSchenken,
     JokerSicht,
     JokerWahl,
     KatalogAusgabe,
@@ -99,7 +106,9 @@ from .schemas import (
     SchaetzDaten,
     SortierDaten,
     SpielerSicht,
+    StatistikSicht,
     Steuerung,
+    TafelSchalter,
     TeamAnlegen,
     TeamPlatz,
     TeamZuweisen,
@@ -481,6 +490,154 @@ async def _lage(sitzung: DbSitzung, runde: Runde) -> Lage:
     return Lage(leute, plaetze, teamplaetze, team_von, {t.id: t.name for t in teams})
 
 
+@dataclass
+class Wertung:
+    """Fragen, Ergebnisse und Teilnehmer - Stoff fuer Bloecke und Statistik.
+    Mit Teams sind die Teilnehmer die Teams."""
+
+    fragen: list[statistik.Fragebild]
+    reihe: list[statistik.Fragebild]
+    ergebnisse: list[statistik.Ergebnis]
+    teilnehmer: dict[Hashable, str]
+    #: Teilnehmer -> ein Spieler, dem die Leitung einen Joker schenken kann.
+    vertreter: dict[Hashable, uuid.UUID]
+
+
+async def _wertung(
+    sitzung: DbSitzung,
+    runde: Runde,
+    lage: Lage,
+    fragen: list[FrageAusgabe],
+    *,
+    je_spieler: bool = False,
+) -> Wertung:
+    bilder = [
+        statistik.Fragebild(id=str(f.id), nummer=i, text=f.text, kategorie=f.kategorie)
+        for i, f in enumerate(fragen, start=1)
+    ]
+    nach_id = {b.id: b for b in bilder}
+    punkte: dict[tuple[str, uuid.UUID], int] = defaultdict(int)
+    antwort: dict[tuple[str, uuid.UUID], tuple[bool | None, int | None]] = {}
+    buzzer: dict[tuple[str, uuid.UUID], str] = {}
+    for a in await speicher.alle_antworten(sitzung, runde.id):
+        schluessel = (str(a.frage_id), a.spieler_id)
+        punkte[schluessel] += a.punkte or 0
+        antwort[schluessel] = (a.richtig, a.punkte)
+    for d in await speicher.alle_druecke(sitzung, runde.id):
+        schluessel = (str(d.frage_id), d.spieler_id)
+        punkte[schluessel] += d.punkte or 0
+        buzzer[schluessel] = d.urteil
+    for k in await speicher.joker_korrekturen(sitzung, runde.id):
+        teile = k.grund.split(":")
+        if len(teile) > 1:
+            punkte[(teile[1], k.spieler_id)] += k.punkte
+
+    mit_teams = bool(lage.teams) and not je_spieler
+    if mit_teams:
+        teilnehmer: dict[Hashable, str] = {t.id: t.name for t in lage.teams}
+        vertreter: dict[Hashable, uuid.UUID] = {}
+        for s in lage.leute:
+            team = lage.team_von.get(s.id)
+            if team is not None:
+                vertreter.setdefault(team, s.id)
+    else:
+        teilnehmer = {s.id: s.name for s in lage.leute}
+        vertreter = {s.id: s.id for s in lage.leute}
+
+    ergebnisse: list[statistik.Ergebnis] = []
+    for schluessel in set(punkte) | set(antwort) | set(buzzer):
+        frage_id, spieler_id = schluessel
+        wer: Hashable | None = lage.team_von.get(spieler_id) if mit_teams else spieler_id
+        if wer is None or wer not in teilnehmer:
+            continue
+        ergebnisse.append(
+            statistik.Ergebnis(
+                frage_id=frage_id,
+                wer=wer,
+                punkte=punkte.get(schluessel, 0),
+                richtig=abschluss.urteil(
+                    antwort=antwort.get(schluessel), buzzer=buzzer.get(schluessel)
+                ),
+            )
+        )
+    return Wertung(
+        fragen=bilder,
+        reihe=[nach_id[k] for k in runde.erledigt if k in nach_id],
+        ergebnisse=ergebnisse,
+        teilnehmer=teilnehmer,
+        vertreter=vertreter,
+    )
+
+
+def _blocksicht(stand: statistik.Blockstand, wertung: Wertung) -> BlockSicht:
+    return BlockSicht(
+        titel=stand.titel,
+        anzahl=stand.anzahl,
+        gespielt=stand.gespielt,
+        fertig=stand.fertig,
+        rangliste=[
+            BlockPlatz(
+                name=r.name,
+                punkte=r.punkte,
+                rang=r.rang,
+                spieler_id=wertung.vertreter.get(r.schluessel),
+            )
+            for r in stand.rangliste
+        ],
+    )
+
+
+def _bloecke(wertung: Wertung, erledigt: set[str]) -> list[BlockSicht]:
+    return [
+        _blocksicht(
+            statistik.blockstand(
+                b, erledigt=erledigt, ergebnisse=wertung.ergebnisse, teilnehmer=wertung.teilnehmer
+            ),
+            wertung,
+        )
+        for b in statistik.bloecke(wertung.fragen)
+    ]
+
+
+async def _block_ende(
+    sitzung: DbSitzung, runde: Runde, lage: Lage, fragen: list[FrageAusgabe]
+) -> BlockSicht | None:
+    """Der Block, den die gerade aufgeloeste Frage abschliesst."""
+    if _phase(runde) != "aufgeloest" or runde.frage_id is None:
+        return None
+    wertung = await _wertung(sitzung, runde, lage, fragen)
+    erledigt = set(runde.erledigt)
+    block = statistik.block_ende(
+        statistik.bloecke(wertung.fragen), str(runde.frage_id), erledigt=erledigt
+    )
+    if block is None:
+        return None
+    return _blocksicht(
+        statistik.blockstand(
+            block, erledigt=erledigt, ergebnisse=wertung.ergebnisse, teilnehmer=wertung.teilnehmer
+        ),
+        wertung,
+    )
+
+
+async def _statistik(sitzung: DbSitzung, runde: Runde, wertung: Wertung) -> StatistikSicht:
+    s = statistik.statistik(
+        wertung.reihe, ergebnisse=wertung.ergebnisse, teilnehmer=wertung.teilnehmer
+    )
+
+    def sicht(q: statistik.FrageQuote | None) -> FrageQuoteSicht | None:
+        return FrageQuoteSicht(**dataclasses.asdict(q)) if q else None
+
+    return StatistikSicht(
+        je_frage=[FrageQuoteSicht(**dataclasses.asdict(q)) for q in s.je_frage],
+        quote=s.quote,
+        schwerste=sicht(s.schwerste),
+        leichteste=sicht(s.leichteste),
+        verlauf=s.verlauf,
+        joker=sum(1 for e in await _einsaetze(sitzung, runde.id) if not e.wert.get("gluecksrad")),
+    )
+
+
 def _teamplaetze(lage: Lage) -> list[TeamPlatz]:
     return [
         TeamPlatz(id=t.id, name=t.name, punkte=t.punkte, rang=t.rang, mitglieder=t.mitglieder)
@@ -501,6 +658,7 @@ async def _steuerung(sitzung: DbSitzung, runde: Runde) -> Steuerung:
     leute, plaetze = lage.leute, lage.plaetze
     namen = {s.id: s.name for s in leute}
     gesehen = {s.id: s.zuletzt_gesehen for s in leute}
+    arten = await speicher.rundenjoker_arten(sitzung, runde.id)
 
     antworten: list[AntwortSicht] = []
     buzzer: list[BuzzerSicht] = []
@@ -556,11 +714,25 @@ async def _steuerung(sitzung: DbSitzung, runde: Runde) -> Steuerung:
         antworten=antworten,
         buzzer=buzzer,
         teams=_teamplaetze(lage),
-        joker=_in_reihe(await speicher.rundenjoker(sitzung, runde.id)),
+        joker=_in_reihe({k for k, start in arten.items() if start}),
+        joker_verdienen=_in_reihe({k for k, start in arten.items() if not start}),
+        joker_gaben=[
+            JokerGabeSicht(
+                id=g.id,
+                joker=g.joker,
+                an=lage.teamname.get(g.team_id, namen.get(g.spieler_id, "?"))
+                if g.team_id
+                else namen.get(g.spieler_id, "?"),
+                angelegt=g.angelegt,
+            )
+            for g in await speicher.jokergaben(sitzung, runde.id)
+        ],
         joker_einsaetze=_joker_sichten(
             joker.bei_frage(await _einsaetze(sitzung, runde.id), runde.frage_id), namen
         ),
         reaktionen_an=await speicher.reaktionen_an(sitzung, runde.id),
+        tafel=cast(Any, await speicher.tafelansicht(sitzung, runde.id)),
+        block_ende=await _block_ende(sitzung, runde, lage, fragen),
     )
 
 
@@ -584,6 +756,30 @@ async def _einsaetze(sitzung: DbSitzung, runde_id: uuid.UUID) -> list[joker.Eins
         )
         for e in await speicher.jokereinsaetze(sitzung, runde_id)
     ]
+
+
+async def _gaben(sitzung: DbSitzung, runde_id: uuid.UUID) -> list[joker.Gabe]:
+    return [
+        joker.Gabe(kennung=g.joker, spieler_id=g.spieler_id, team_id=g.team_id)
+        for g in await speicher.jokergaben(sitzung, runde_id)
+    ]
+
+
+async def _vorrat(
+    sitzung: DbSitzung,
+    runde_id: uuid.UUID,
+    spieler_id: uuid.UUID,
+    team_id: uuid.UUID | None,
+    einsaetze: list[joker.Einsatz],
+) -> dict[str, int]:
+    arten = await speicher.rundenjoker_arten(sitzung, runde_id)
+    return joker.vorrat(
+        start={k for k, start in arten.items() if start},
+        gaben=await _gaben(sitzung, runde_id),
+        einsaetze=einsaetze,
+        spieler_id=spieler_id,
+        team_id=team_id,
+    )
 
 
 def _joker_sichten(einsaetze: list[joker.Einsatz], namen: dict[uuid.UUID, str]) -> list[JokerSicht]:
@@ -622,7 +818,6 @@ async def _joker_meins(
 ) -> JokerMeins:
     aktiv = await speicher.rundenjoker(sitzung, runde.id)
     einsaetze = await _einsaetze(sitzung, runde.id)
-    verbraucht = joker.benutzt(einsaetze, spieler.id, team_id)
     hier = joker.bei_frage(einsaetze, frage.id if frage else None)
     meine = joker.eigene(hier, spieler.id)
     hilfe = JokerHilfe(freilos="freilos" in meine, abschreiben="abschreiben" in meine)
@@ -648,7 +843,8 @@ async def _joker_meins(
             links, rechts = joker.zuordnenhilfe(d, frage.id)
             hilfe.paar = JokerPaar(links=links, rechts=rechts)
     druck = joker.zeitdruck_gegen(hier, spieler.id)
-    verfuegbar = [k for k in joker.KATALOG if k in aktiv and k not in verbraucht]
+    vorrat = await _vorrat(sitzung, runde.id, spieler.id, team_id, einsaetze)
+    verfuegbar = [k for k in vorrat if k in aktiv]
     lage = joker.JokerLage(
         status=_status(runde),
         phase=_phase(runde),
@@ -660,6 +856,7 @@ async def _joker_meins(
     )
     return JokerMeins(
         verfuegbar=verfuegbar,
+        anzahl={k: vorrat[k] for k in verfuegbar},
         passend=[k for k in verfuegbar if joker.anwendbar(k, lage)],
         eingesetzt=[e.kennung for e in hier if e.spieler_id == spieler.id],
         hilfe=hilfe,
@@ -673,7 +870,9 @@ async def _joker_meins(
     )
 
 
-async def _rundenstand(sitzung: DbSitzung, runde: Runde, spieler: Spieler | None) -> Rundenstand:
+async def _rundenstand(
+    sitzung: DbSitzung, runde: Runde, spieler: Spieler | None, *, tafel: bool = False
+) -> Rundenstand:
     fragen = await _fragen(sitzung, runde.katalog_id)
     aktuell = _aktuelle(fragen, runde)
     lage = await _lage(sitzung, runde)
@@ -763,7 +962,20 @@ async def _rundenstand(sitzung: DbSitzung, runde: Runde, spieler: Spieler | None
         ),
         reaktionen=list(abschluss.REAKTIONEN),
         reaktionen_an=await speicher.reaktionen_an(sitzung, runde.id),
+        tafel=cast(Any, await speicher.tafelansicht(sitzung, runde.id)),
+        block_ende=await _block_ende(sitzung, runde, lage, fragen),
+        **(await _tafeldaten(sitzung, runde, lage, fragen) if tafel else {}),
     )
+
+
+async def _tafeldaten(
+    sitzung: DbSitzung, runde: Runde, lage: Lage, fragen: list[FrageAusgabe]
+) -> dict[str, Any]:
+    wertung = await _wertung(sitzung, runde, lage, fragen)
+    return {
+        "bloecke": _bloecke(wertung, set(runde.erledigt)),
+        "statistik": await _statistik(sitzung, runde, wertung),
+    }
 
 
 async def _zusammenfassung(
@@ -807,7 +1019,11 @@ async def _zusammenfassung(
     mein = next(p for p in lage.plaetze if p.schluessel == spieler.id)
     team_id = lage.team_von.get(spieler.id)
     team = next((t for t in lage.teams if t.id == team_id), None) if team_id else None
-    eingesetzt = len(joker.benutzt(await _einsaetze(sitzung, runde.id), spieler.id, team_id))
+    eingesetzt = sum(
+        1
+        for e in await _einsaetze(sitzung, runde.id)
+        if joker.gehoert(e, spieler.id, team_id) and not e.wert.get("gluecksrad")
+    )
     return Zusammenfassung(
         platz=team.rang if team else mein.rang,
         von=len(lage.teams) if team else len(lage.plaetze),
@@ -819,6 +1035,77 @@ async def _zusammenfassung(
         verlauf=bilanz.verlauf,
         joker=eingesetzt,
         team=team.name if team else None,
+    )
+
+
+class UrkundeNichtMoeglich(dienst.AktionNichtMoeglich):
+    pass
+
+
+async def _urkunden(
+    sitzung: DbSitzung, runde: Runde, nur: Spieler | None = None
+) -> list[urkunde.UrkundenDaten]:
+    """Die Daten fuer die Urkunden - eine je Spieler, nach Platz."""
+    if runde.status != "beendet":
+        raise UrkundeNichtMoeglich("Die Urkunde gibt es am Ende der Runde.")
+    fragen = await _fragen(sitzung, runde.katalog_id)
+    lage = await _lage(sitzung, runde)
+    wertung = await _wertung(sitzung, runde, lage, fragen, je_spieler=True)
+    erledigt = set(runde.erledigt)
+    bloecke = [
+        statistik.blockstand(
+            b, erledigt=erledigt, ergebnisse=wertung.ergebnisse, teilnehmer=wertung.teilnehmer
+        )
+        for b in statistik.bloecke(wertung.fragen)
+    ]
+    titel = (await speicher.katalog(sitzung, runde.katalog_id)).titel
+    leute = {s.id: s for s in lage.leute}
+    seiten: list[urkunde.UrkundenDaten] = []
+    for platz in lage.plaetze:
+        wer = leute[cast(uuid.UUID, platz.schluessel)]
+        if nur is not None and wer.id != nur.id:
+            continue
+        z = await _zusammenfassung(sitzung, runde, wer, fragen, lage)
+        eigene = [
+            urkunde.Blockzeile(
+                titel=b.titel,
+                punkte=r.punkte,
+                rang=r.rang,
+                von=len(b.rangliste),
+            )
+            for b in bloecke
+            if b.gespielt > 0
+            for r in b.rangliste
+            if r.schluessel == wer.id
+        ]
+        seiten.append(
+            urkunde.UrkundenDaten(
+                quiz=titel,
+                datum=runde.angelegt.date(),
+                code=runde.code,
+                name=wer.name,
+                team=z.team,
+                platz=z.platz,
+                von=z.von,
+                punkte=z.punkte,
+                richtig=z.richtig,
+                gespielt=z.gespielt,
+                serie=z.serie,
+                beste_kategorie=z.beste_kategorie,
+                joker=z.joker,
+                verlauf=z.verlauf,
+                bloecke=eigene,
+            )
+        )
+    return seiten
+
+
+def _pdf(inhalt: bytes, dateiname: str) -> Response:
+    sicher = "".join(z if z.isalnum() or z in "-_" else "-" for z in dateiname)
+    return Response(
+        inhalt,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="{sicher}.pdf"'},
     )
 
 
@@ -999,6 +1286,19 @@ async def reagieren(daten: Reaktion, zugriff: SpielerZugriff, sitzung: DbSitzung
     kanal.reagieren(runde.id, daten.zeichen)
 
 
+@router.get(
+    "/runden/{code}/urkunde.pdf",
+    summary="Die eigene Urkunde als PDF - am Ende der Runde",
+    response_class=Response,
+    responses={200: {"content": {"application/pdf": {}}}},
+)
+async def meine_urkunde(zugriff: SpielerZugriff, sitzung: DbSitzung) -> Response:
+    spieler = zugriff.spieler
+    assert spieler is not None
+    seiten = await _urkunden(sitzung, zugriff.runde, nur=spieler)
+    return _pdf(urkunde.urkunden(seiten), f"Urkunde-{spieler.name}")
+
+
 @router.post("/runden/{code}/joker", summary="Einen Joker einsetzen")
 async def joker_einsetzen(
     daten: JokerEinsetzen, zugriff: SpielerZugriff, sitzung: DbSitzung
@@ -1046,6 +1346,7 @@ async def joker_einsetzen(
     joker.pruefe_einsatz(
         daten.joker,
         aktiv=aktiv,
+        vorrat=await _vorrat(sitzung, runde.id, spieler.id, team_id, einsaetze),
         benutzt=verbraucht,
         lage=jokerlage,
         ziel_ist_ich=(ziel.id == spieler.id) if ziel else None,
@@ -1152,12 +1453,15 @@ async def runden_ereignisse(
 
 
 @router.get("/runden/{code}", summary="Stand der Runde für Spieler und Anzeigetafel")
-async def rundenstand(zugriff: RundenZugriff, sitzung: DbSitzung) -> Rundenstand:
+async def rundenstand(
+    zugriff: RundenZugriff, sitzung: DbSitzung, tafel: bool = False
+) -> Rundenstand:
+    """Mit ``tafel`` dazu Bloecke und Statistik - die braucht nur die Anzeigetafel."""
     if zugriff.spieler is not None and dienst.gesehen_aktualisieren(
         zugriff.spieler.zuletzt_gesehen, _jetzt()
     ):
         zugriff.spieler.zuletzt_gesehen = _jetzt()
-    return await _rundenstand(sitzung, zugriff.runde, zugriff.spieler)
+    return await _rundenstand(sitzung, zugriff.runde, zugriff.spieler, tafel=tafel)
 
 
 @router.get(
@@ -1805,7 +2109,42 @@ async def meine_runden(request: Request, sitzung: DbSitzung) -> list[RundeAusgab
 @router.put("/leitung/{runde_id}/joker", summary="Joker der Runde wählen", dependencies=[FUEHREN])
 async def joker_waehlen(runde_id: uuid.UUID, daten: JokerWahl, sitzung: DbSitzung) -> Steuerung:
     runde = await speicher.runde(sitzung, runde_id)
-    await speicher.rundenjoker_setzen(sitzung, runde.id, joker.pruefe_wahl(daten.joker))
+    start, verdienen = joker.pruefe_pool(daten.joker, daten.verdienen)
+    await speicher.rundenjoker_setzen(sitzung, runde.id, start, verdienen)
+    return await _steuerung(sitzung, runde)
+
+
+@router.post(
+    "/leitung/{runde_id}/joker/gaben",
+    summary="Einen Joker verschenken - verdient im Lauf der Runde",
+    dependencies=[FUEHREN],
+)
+async def joker_schenken(
+    runde_id: uuid.UUID, daten: JokerSchenken, sitzung: DbSitzung
+) -> Steuerung:
+    runde = await speicher.runde(sitzung, runde_id)
+    empfaenger = await speicher.spieler(sitzung, runde.id, daten.spieler_id)
+    joker.pruefe_gabe(
+        daten.joker, pool=await speicher.rundenjoker(sitzung, runde.id), status=_status(runde)
+    )
+    lage = await _lage(sitzung, runde)
+    await speicher.joker_schenken(
+        sitzung, runde.id, daten.joker, empfaenger.id, lage.team_von.get(empfaenger.id)
+    )
+    return await _steuerung(sitzung, runde)
+
+
+@router.delete(
+    "/leitung/{runde_id}/joker/gaben/{gabe_id}",
+    summary="Ein Joker-Geschenk zurücknehmen",
+    dependencies=[FUEHREN],
+)
+async def joker_zuruecknehmen(
+    runde_id: uuid.UUID, gabe_id: uuid.UUID, sitzung: DbSitzung
+) -> Steuerung:
+    runde = await speicher.runde(sitzung, runde_id)
+    if not await speicher.jokergabe_loeschen(sitzung, runde.id, gabe_id):
+        raise joker.JokerUngueltig("Dieses Geschenk gibt es nicht (mehr).")
     return await _steuerung(sitzung, runde)
 
 
@@ -1819,6 +2158,19 @@ async def reaktionen_schalten(
 ) -> Steuerung:
     runde = await speicher.runde(sitzung, runde_id)
     await speicher.reaktionen_setzen(sitzung, runde.id, daten.an)
+    return await _steuerung(sitzung, await speicher.runde(sitzung, runde_id))
+
+
+@router.put(
+    "/leitung/{runde_id}/tafel",
+    summary="Umschalten, was die Anzeigetafel zeigt",
+    dependencies=[FUEHREN],
+)
+async def tafel_schalten(
+    runde_id: uuid.UUID, daten: TafelSchalter, sitzung: DbSitzung
+) -> Steuerung:
+    runde = await speicher.runde(sitzung, runde_id)
+    await speicher.tafelansicht_setzen(sitzung, runde.id, daten.ansicht)
     return await _steuerung(sitzung, await speicher.runde(sitzung, runde_id))
 
 
@@ -2137,6 +2489,21 @@ async def _auswertung(sitzung: DbSitzung, runde: Runde) -> list[FrageAuswertung]
 )
 async def auswertung(runde_id: uuid.UUID, sitzung: DbSitzung) -> list[FrageAuswertung]:
     return await _auswertung(sitzung, await speicher.runde(sitzung, runde_id))
+
+
+@router.get(
+    "/leitung/{runde_id}/urkunden.pdf",
+    summary="Alle Urkunden als ein PDF - eine Seite je Spieler",
+    response_class=Response,
+    responses={200: {"content": {"application/pdf": {}}}},
+    dependencies=[ZUSEHEN],
+)
+async def alle_urkunden(runde_id: uuid.UUID, sitzung: DbSitzung) -> Response:
+    runde = await speicher.runde(sitzung, runde_id)
+    seiten = await _urkunden(sitzung, runde)
+    if not seiten:
+        raise UrkundeNichtMoeglich("Ohne Mitspieler gibt es keine Urkunden.")
+    return _pdf(urkunde.urkunden(seiten), f"Urkunden-{runde.code}")
 
 
 @router.get(

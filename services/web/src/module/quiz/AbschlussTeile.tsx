@@ -1,14 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 
 import { meldung } from "../../api/client";
-import { reagiere, type Rundenstand, type Zusammenfassung } from "./api";
+import { reagiere, urkundeAdresse, type Rundenstand, type Zusammenfassung } from "./api";
 import { REAKTION_PAUSE, reaktionsname, type Schwebend } from "./reaktionen";
 import stil from "./Quiz.module.css";
 
 // ================================================================ Handy: Bilanz
 
 /** "Dein Abend" - die eigene Bilanz, sobald die Runde vorbei ist. */
-export function Bilanz({ z }: { z: Zusammenfassung }) {
+export function Bilanz({ z, code }: { z: Zusammenfassung; code: string }) {
   const quote = z.gespielt > 0 ? Math.round((z.richtig / z.gespielt) * 100) : 0;
   return (
     <section className={stil.bilanz} aria-labelledby="bilanz-titel">
@@ -66,6 +66,9 @@ export function Bilanz({ z }: { z: Zusammenfassung }) {
           ))}
         </ol>
       )}
+      <a className={stil.urkundenlink} href={urkundeAdresse(code)} download>
+        <span aria-hidden="true">★</span> Urkunde als PDF
+      </a>
     </section>
   );
 }

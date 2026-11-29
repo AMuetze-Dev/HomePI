@@ -296,3 +296,67 @@ async def test_wissens_joker_je_fragetyp(client: AsyncClient, spieler: Spielerfa
             antwort = await abend.joker("Anna", kennung)
             assert antwort.status_code == 200, antwort.text
             assert passt(antwort.json()["ich"]["joker"]["hilfe"]), kennung
+
+
+async def test_zu_verdienen_heisst_geschenkt(client: AsyncClient, spieler: Spielerfabrik) -> None:
+    async with _abend(client, spieler, "Anna", "Ben") as abend:
+        gewaehlt = await client.put(
+            f"/quiz/leitung/{abend.rid}/joker",
+            json={"joker": ["spion"], "verdienen": ["doppelt"]},
+        )
+        assert gewaehlt.status_code == 200, gewaehlt.text
+        steuerung = gewaehlt.json()
+        assert steuerung["joker"] == ["spion"]
+        assert steuerung["joker_verdienen"] == ["doppelt"]
+        anna = next(s["id"] for s in steuerung["spieler"] if s["name"] == "Anna")
+
+        await abend.frage(0)
+        stand = await abend.stand("Anna")
+        assert stand["joker"] == ["spion", "doppelt"]
+        assert stand["ich"]["joker"]["verfuegbar"] == ["spion"]
+        nicht = await abend.joker("Anna", "doppelt")
+        assert nicht.status_code == 409
+        assert "verdienen" in nicht.json()["detail"]
+
+        schenken = f"/quiz/leitung/{abend.rid}/joker/gaben"
+        geschenkt = await client.post(schenken, json={"joker": "doppelt", "spieler_id": anna})
+        assert geschenkt.status_code == 200, geschenkt.text
+        assert [(g["joker"], g["an"]) for g in geschenkt.json()["joker_gaben"]] == [
+            ("doppelt", "Anna")
+        ]
+        mein = (await abend.stand("Anna"))["ich"]["joker"]
+        assert mein["verfuegbar"] == ["spion", "doppelt"]
+        assert mein["anzahl"] == {"spion": 1, "doppelt": 1}
+        assert (await abend.stand("Ben"))["ich"]["joker"]["verfuegbar"] == ["spion"]
+        assert (await abend.joker("Anna", "doppelt")).status_code == 200
+        assert (await abend.stand("Anna"))["ich"]["joker"]["verfuegbar"] == ["spion"]
+
+        # Auch ein Start-Joker laesst sich ein zweites Mal verdienen.
+        await client.post(schenken, json={"joker": "spion", "spieler_id": anna})
+        assert (await abend.stand("Anna"))["ich"]["joker"]["anzahl"] == {"spion": 2}
+
+        # Verschenkt ist nicht endgueltig: die Leitung nimmt es zurueck.
+        letzte = (await client.get(f"/quiz/leitung/{abend.rid}")).json()["joker_gaben"][-1]
+        zurueck = await client.delete(f"{schenken}/{letzte['id']}")
+        assert zurueck.status_code == 200
+        assert (await abend.stand("Anna"))["ich"]["joker"]["anzahl"] == {"spion": 1}
+
+        fremd = await client.post(schenken, json={"joker": "klau", "spieler_id": anna})
+        assert fremd.status_code == 409
+        niemand = await client.post(
+            schenken,
+            json={"joker": "spion", "spieler_id": "00000000-0000-0000-0000-000000000000"},
+        )
+        assert niemand.status_code == 404
+        async with spieler() as gast:
+            assert (
+                await gast.post(schenken, json={"joker": "spion", "spieler_id": anna})
+            ).status_code == 401
+
+
+async def test_ein_joker_nicht_beides(client: AsyncClient, spieler: Spielerfabrik) -> None:
+    async with _abend(client, spieler, "Anna") as abend:
+        antwort = await client.put(
+            f"/quiz/leitung/{abend.rid}/joker", json={"joker": ["spion"], "verdienen": ["spion"]}
+        )
+        assert antwort.status_code == 409

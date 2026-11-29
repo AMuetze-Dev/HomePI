@@ -26,6 +26,7 @@ from .modelle import (
     Freigabe,
     Herkunft,
     Jokereinsatz,
+    Jokergabe,
     Katalog,
     Korrektur,
     Medium,
@@ -850,12 +851,54 @@ async def rundenjoker(sitzung: AsyncSession, runde_id: uuid.UUID) -> set[str]:
     )
 
 
+async def rundenjoker_arten(sitzung: AsyncSession, runde_id: uuid.UUID) -> dict[str, bool]:
+    """Joker der Runde -> ob ihn jeder zu Beginn bekommt."""
+    ergebnis = await sitzung.execute(
+        select(Rundenjoker.joker, Rundenjoker.start).where(Rundenjoker.runde_id == runde_id)
+    )
+    return {joker: start for joker, start in ergebnis.all()}
+
+
 async def rundenjoker_setzen(
-    sitzung: AsyncSession, runde_id: uuid.UUID, kennungen: Sequence[str]
+    sitzung: AsyncSession,
+    runde_id: uuid.UUID,
+    kennungen: Sequence[str],
+    verdienen: Sequence[str] = (),
 ) -> None:
     await sitzung.execute(delete(Rundenjoker).where(Rundenjoker.runde_id == runde_id))
-    sitzung.add_all(Rundenjoker(runde_id=runde_id, joker=k) for k in kennungen)
+    sitzung.add_all(Rundenjoker(runde_id=runde_id, joker=k, start=True) for k in kennungen)
+    sitzung.add_all(Rundenjoker(runde_id=runde_id, joker=k, start=False) for k in verdienen)
     await sitzung.flush()
+
+
+async def jokergaben(sitzung: AsyncSession, runde_id: uuid.UUID) -> list[Jokergabe]:
+    return list(
+        await sitzung.scalars(
+            select(Jokergabe)
+            .where(Jokergabe.runde_id == runde_id)
+            .order_by(Jokergabe.angelegt, Jokergabe.id)
+        )
+    )
+
+
+async def joker_schenken(
+    sitzung: AsyncSession,
+    runde_id: uuid.UUID,
+    kennung: str,
+    spieler_id: uuid.UUID,
+    team_id: uuid.UUID | None,
+) -> None:
+    sitzung.add(Jokergabe(runde_id=runde_id, joker=kennung, spieler_id=spieler_id, team_id=team_id))
+    await sitzung.flush()
+
+
+async def jokergabe_loeschen(
+    sitzung: AsyncSession, runde_id: uuid.UUID, gabe_id: uuid.UUID
+) -> bool:
+    ergebnis = await sitzung.execute(
+        delete(Jokergabe).where(Jokergabe.runde_id == runde_id, Jokergabe.id == gabe_id)
+    )
+    return bool(getattr(ergebnis, "rowcount", 0))
 
 
 async def reaktionen_an(sitzung: AsyncSession, runde_id: uuid.UUID) -> bool:
@@ -871,6 +914,31 @@ async def reaktionen_setzen(sitzung: AsyncSession, runde_id: uuid.UUID, an: bool
     )
     # Der naechste get() soll den neuen Wert sehen, nicht den gemerkten.
     sitzung.expire_all()
+
+
+async def tafelansicht(sitzung: AsyncSession, runde_id: uuid.UUID) -> str:
+    eintrag = await sitzung.get(Rundeneinstellung, runde_id)
+    return "live" if eintrag is None else eintrag.tafel
+
+
+async def tafelansicht_setzen(sitzung: AsyncSession, runde_id: uuid.UUID, ansicht: str) -> None:
+    await sitzung.execute(
+        insert(Rundeneinstellung)
+        .values(runde_id=runde_id, tafel=ansicht)
+        .on_conflict_do_update(index_elements=["runde_id"], set_={"tafel": ansicht})
+    )
+    sitzung.expire_all()
+
+
+async def joker_korrekturen(sitzung: AsyncSession, runde_id: uuid.UUID) -> list[Korrektur]:
+    """Was Wette und Duell gebracht haben - je Frage, am Grund erkennbar."""
+    return list(
+        await sitzung.scalars(
+            select(Korrektur).where(
+                Korrektur.runde_id == runde_id, Korrektur.grund.startswith("joker:")
+            )
+        )
+    )
 
 
 async def jokereinsaetze(sitzung: AsyncSession, runde_id: uuid.UUID) -> list[Jokereinsatz]:

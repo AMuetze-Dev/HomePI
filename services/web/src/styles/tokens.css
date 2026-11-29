@@ -121,6 +121,19 @@
   --farbe-fokus-schrift: var(--farbe-akzent-schrift);
   --farbe-auswahl: color-mix(in srgb, var(--farbe-akzent) 30%, transparent);
 
+  /* -------------------------------------------------------------- Datenreihen
+   * Für Diagramme: Identität, nicht Rang - eine Reihe behält ihre Farbe.
+   * In fester Reihenfolge, nie zyklisch; mehr als fünf gehören zusammengefasst.
+   * Geprüft (dataviz validate_palette) gegen beide Gründe: Farbsehschwäche-
+   * Abstand benachbarter Reihen >= 8,4, normales Sehen >= 19. Hell liegen
+   * vier Töne unter 3:1 zum Grund - darum tragen Linien ihren Namen direkt.
+   */
+  --reihe-1: light-dark(#2a78d6, #3987e5);
+  --reihe-2: light-dark(#eb6834, #d95926);
+  --reihe-3: light-dark(#1baf7a, #199e70);
+  --reihe-4: light-dark(#eda100, #c98500);
+  --reihe-5: light-dark(#e87ba4, #d55181);
+
   /* -------------------------------------------------------------- Signale
    * Entsättigt: sie sollen etwas mitteilen, nicht um Aufmerksamkeit kämpfen.
    * Die dunklen Flächen sind auf den neuen Grund gestimmt - auf #161826 saß

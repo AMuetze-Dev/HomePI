@@ -10,6 +10,7 @@ import {
   rundenmediumAdresse,
   type Platz,
   type Rundenstand,
+  type Tafelansicht,
   type TeamPlatz,
 } from "./api";
 import { Reaktionsflaeche } from "./AbschlussTeile";
@@ -17,6 +18,7 @@ import { useSchwebende } from "./reaktionen";
 import { JokerEinsaetze } from "./JokerTeile";
 import { tonMoeglich, useTafelKlang, useTonSchalter } from "./klang";
 import { Symbol, SymbolKnopf } from "./Symbol";
+import { BlockEnde, Bloeckeansicht, Statistikansicht, TafelReiter } from "./TafelTeile";
 import { Verbindung } from "./Verbindung";
 import stil from "./Quiz.module.css";
 
@@ -106,7 +108,13 @@ function useVollbild() {
 
 function Anzeige({ code }: { code: string }) {
   const { schwebende, dazu } = useSchwebende();
-  const { abruf, getrennt } = useRundenstand(code, { beiReaktion: dazu });
+  const { abruf, getrennt } = useRundenstand(code, { beiReaktion: dazu, tafel: true });
+  // Die Leitung bestimmt, was die Tafel zeigt. Wer sie auf dem eigenen Gerät
+  // hat, schaltet dort um - bis die Leitung wieder umschaltet.
+  const vorgabe = abruf.phase === "fertig" ? (abruf.stand.tafel ?? "live") : "live";
+  const [lokal, setLokal] = useState<Tafelansicht | null>(null);
+  useEffect(() => setLokal(null), [vorgabe]);
+  const ansicht = lokal ?? vorgabe;
   const basis = useBasisAdresse();
   const vollbild = useVollbild();
   const ton = useTonSchalter();
@@ -160,6 +168,7 @@ function Anzeige({ code }: { code: string }) {
             onClick={ton.umschalten}
           />
         )}
+        <TafelReiter ansicht={ansicht} waehlen={setLokal} />
         {vollbild.moeglich && (
           <SymbolKnopf
             symbol={vollbild.aktiv ? "vollbildAus" : "vollbild"}
@@ -170,7 +179,17 @@ function Anzeige({ code }: { code: string }) {
         )}
       </header>
 
-      {stand.status === "beendet" ? (
+      {ansicht === "bloecke" ? (
+        <Bloeckeansicht bloecke={stand.bloecke ?? []} />
+      ) : ansicht === "statistik" ? (
+        stand.statistik ? (
+          <Statistikansicht s={stand.statistik} />
+        ) : (
+          <div className={stil.gleich}>
+            <p className={stil.gleichText}>Noch keine Statistik.</p>
+          </div>
+        )
+      ) : stand.status === "beendet" ? (
         <Siegerehrung stand={stand} />
       ) : lobby ? (
         <Lobby stand={stand} adresse={adresse} />
@@ -386,6 +405,9 @@ function Fragefeld({ stand, versatz }: { stand: Rundenstand; versatz: number }) 
       )}
 
       <footer className={stil.tafelfuss}>
+        {stand.phase === "aufgeloest" && stand.block_ende && (
+          <BlockEnde block={stand.block_ende} />
+        )}
         {loesung ? (
           <p className={stil.tafelloesung}>
             <span className={stil.kapitaelchen}>Lösung</span>

@@ -183,6 +183,19 @@ export interface Steuerung {
   joker: string[];
   joker_einsaetze: JokerSicht[];
   reaktionen_an?: boolean;
+  /** Joker nur zum Verdienen - und wer welchen geschenkt bekam. */
+  joker_verdienen?: string[];
+  joker_gaben?: JokerGabe[];
+  tafel?: Tafelansicht;
+  block_ende?: BlockSicht | null;
+}
+
+export interface JokerGabe {
+  id: string;
+  joker: string;
+  /** Wer ihn bekam - mit Teams der Teamname. */
+  an: string;
+  angelegt: string;
 }
 
 export interface AuswertungAntwort {
@@ -302,12 +315,52 @@ export interface JokerHilfe {
 
 export interface JokerMeins {
   verfuegbar: string[];
+  /** Wie oft - ein verdienter Joker kann ein zweites Mal da sein. */
+  anzahl?: Record<string, number>;
   passend: string[];
   eingesetzt: string[];
   hilfe: JokerHilfe;
   frist: string | null;
   nachspielzeit_bis: string | null;
   schild: boolean;
+}
+
+export type Tafelansicht = "live" | "bloecke" | "statistik";
+
+export interface BlockPlatz {
+  name: string;
+  punkte: number;
+  rang: number;
+  /** Wem ein Joker fürs Gewinnen geschenkt werden kann. */
+  spieler_id: string | null;
+}
+
+/** Ein Themenblock: Fragen gleicher Kategorie in Folge. */
+export interface BlockSicht {
+  titel: string;
+  anzahl: number;
+  gespielt: number;
+  fertig: boolean;
+  rangliste: BlockPlatz[];
+}
+
+export interface FrageQuote {
+  nummer: number;
+  text: string;
+  kategorie: string;
+  richtig: number;
+  antworten: number;
+  quote: number | null;
+}
+
+export interface StatistikSicht {
+  je_frage: FrageQuote[];
+  quote: number | null;
+  schwerste: FrageQuote | null;
+  leichteste: FrageQuote | null;
+  /** Name -> Punkte nach jeder gespielten Frage. */
+  verlauf: Record<string, number[]>;
+  joker: number;
 }
 
 /** Der eigene Abend in Zahlen - erst, wenn die Runde beendet ist. */
@@ -356,6 +409,13 @@ export interface Rundenstand {
   /** Die Auswahl an Reaktionen - und ob die Leitung sie zulässt. */
   reaktionen?: string[];
   reaktionen_an?: boolean;
+  /** Was die Tafel zeigt - die Leitung schaltet um. */
+  tafel?: Tafelansicht;
+  /** Der Block, den die aufgelöste Frage gerade abgeschlossen hat. */
+  block_ende?: BlockSicht | null;
+  /** Nur für die Tafel geladen. */
+  bloecke?: BlockSicht[];
+  statistik?: StatistikSicht | null;
 }
 
 export interface AntwortEingabe {
@@ -373,11 +433,16 @@ export interface AntwortEingabe {
 
 const code = (wert: string) => `/runden/${encodeURIComponent(wert)}`;
 
+/** Mit `tafel` dazu Blöcke und Statistik - die braucht nur die Anzeigetafel. */
 export function ladeRundenstand(
   rundencode: string,
-  signal?: AbortSignal,
+  { tafel = false, signal }: { tafel?: boolean; signal?: AbortSignal } = {},
 ): Promise<Rundenstand> {
-  return anfrage<Rundenstand>(code(rundencode), {}, signal);
+  return anfrage<Rundenstand>(
+    `${code(rundencode)}${tafel ? "?tafel=1" : ""}`,
+    {},
+    signal,
+  );
 }
 
 export function trittBei(
@@ -639,6 +704,16 @@ export function ladeAuswertung(
   return anfrage<FrageAuswertung[]>(`/leitung/${rundeId}/auswertung`, {}, signal);
 }
 
+/** Alle Urkunden einer Runde, eine Seite je Spieler. */
+export function urkundenAdresse(rundeId: string): string {
+  return adresse(`/leitung/${rundeId}/urkunden.pdf`);
+}
+
+/** Die eigene Urkunde - am Handy, mit dem Spieler-Cookie. */
+export function urkundeAdresse(rundencode: string): string {
+  return adresse(`${code(rundencode)}/urkunde.pdf`);
+}
+
 export function ergebnisAdresse(rundeId: string): string {
   return adresse(`/leitung/${rundeId}/ergebnis.csv`);
 }
@@ -706,6 +781,11 @@ export function reagiere(rundencode: string, zeichen: string): Promise<void> {
   return sende<void>("POST", `${code(rundencode)}/reaktion`, { zeichen });
 }
 
+/** Umschalten, was die Anzeigetafel zeigt. */
+export function schalteTafel(rundeId: string, ansicht: Tafelansicht): Promise<Steuerung> {
+  return sende<Steuerung>("PUT", `/leitung/${rundeId}/tafel`, { ansicht });
+}
+
 /** Reaktionen der Spieler zulassen oder abschalten. */
 export function schalteReaktionen(rundeId: string, an: boolean): Promise<Steuerung> {
   return sende<Steuerung>("PUT", `/leitung/${rundeId}/reaktionen`, { an });
@@ -735,8 +815,28 @@ export function ladeJokerKatalog(signal?: AbortSignal): Promise<JokerEintrag[]> 
 }
 
 /** Die Joker der Runde wählen. */
-export function waehleJoker(rundeId: string, joker: string[]): Promise<Steuerung> {
-  return sende<Steuerung>("PUT", `/leitung/${rundeId}/joker`, { joker });
+export function waehleJoker(
+  rundeId: string,
+  joker: string[],
+  verdienen: string[] = [],
+): Promise<Steuerung> {
+  return sende<Steuerung>("PUT", `/leitung/${rundeId}/joker`, { joker, verdienen });
+}
+
+/** Einen Joker verschenken - verdient im Lauf der Runde. */
+export function schenkeJoker(
+  rundeId: string,
+  joker: string,
+  spielerId: string,
+): Promise<Steuerung> {
+  return sende<Steuerung>("POST", `/leitung/${rundeId}/joker/gaben`, {
+    joker,
+    spieler_id: spielerId,
+  });
+}
+
+export function nimmJokerZurueck(rundeId: string, gabeId: string): Promise<Steuerung> {
+  return sende<Steuerung>("DELETE", `/leitung/${rundeId}/joker/gaben/${gabeId}`);
 }
 
 /** Einen Joker einsetzen - mit Ziel oder Einsatz, wo er eines braucht. */

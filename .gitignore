@@ -38,6 +38,7 @@ coverage/
 # Playwright: Berichte und Spuren eines fehlgeschlagenen Laufs
 services/web/test-results/
 services/web/playwright-report/
+services/web/probe-ergebnis/
 services/web/blob-report/
 
 # Die Regeldateien eines oertlichen Prueflaufs (make pruefdienst-zusehen).
