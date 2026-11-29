@@ -296,6 +296,19 @@ void test_wartezeit_waechst_bei_fehlschlaegen_und_faellt_bei_erfolg() {
     TEST_ASSERT_EQUAL_UINT32(0, v.wartezeit_ms());
 }
 
+void test_wartend_zaehlt_arbeitsspeicher_und_flash() {
+    SpeicherPuffer puffer;
+    Versand v(puffer, 10);
+    TEST_ASSERT_EQUAL(0, v.wartend());
+    v.neu(ereignis(1, 1));
+    v.neu(ereignis(1, 2));
+    v.fehlschlag(v.stapel());
+    v.neu(ereignis(1, 3));
+    TEST_ASSERT_EQUAL(3, v.wartend());
+    v.erfolg(v.stapel());
+    TEST_ASSERT_EQUAL(0, v.wartend());
+}
+
 int main(int, char**) {
     UNITY_BEGIN();
     RUN_TEST(test_nummern_laufen_ab_eins);
@@ -322,5 +335,6 @@ int main(int, char**) {
     RUN_TEST(test_kaputte_zeilen_im_puffer_werden_uebergangen);
     RUN_TEST(test_puffer_hat_eine_obergrenze_und_wirft_das_aelteste_weg);
     RUN_TEST(test_wartezeit_waechst_bei_fehlschlaegen_und_faellt_bei_erfolg);
+    RUN_TEST(test_wartend_zaehlt_arbeitsspeicher_und_flash);
     return UNITY_END();
 }

@@ -8,6 +8,7 @@
 
 #include "pins.h"
 #include "uid.h"
+#include "logbuch.h"
 
 namespace leser {
 
@@ -44,7 +45,7 @@ bool einrichten() {
     if (!nfc.begin()) return false;
     uint32_t version = nfc.getFirmwareVersion();
     if (version == 0) return false;
-    Serial.printf("[leser] PN5%02X, Firmware %u.%u\n", static_cast<unsigned>((version >> 24) & 0xFF),
+    logbuch::schreibe("[leser] PN5%02X, Firmware %u.%u\n", static_cast<unsigned>((version >> 24) & 0xFF),
                   static_cast<unsigned>((version >> 16) & 0xFF),
                   static_cast<unsigned>((version >> 8) & 0xFF));
     nfc.SAMConfig();
@@ -53,7 +54,7 @@ bool einrichten() {
 
 void aufgabe(void*) {
     while (!einrichten()) {
-        Serial.println("[leser] kein PN532 gefunden, neuer Versuch in 5 s");
+        logbuch::schreibe("[leser] kein PN532 gefunden, neuer Versuch in 5 s\n");
         vTaskDelay(pdMS_TO_TICKS(5000));
     }
     kz::Praesenz praesenz;

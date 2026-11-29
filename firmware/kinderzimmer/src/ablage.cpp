@@ -5,6 +5,7 @@
 #include <sys/stat.h>
 
 #include "abgleich.h"
+#include "logbuch.h"
 
 namespace ablage {
 
@@ -42,12 +43,12 @@ bool lies_zeile(File& f, std::string& zeile) {
 bool beginnen() {
     // Beim allerersten Start ist der Bereich leer: dann formatieren.
     if (!LittleFS.begin(true, EINHAENGEPUNKT)) {
-        Serial.println("[ablage] LittleFS laesst sich nicht einhaengen");
+        logbuch::schreibe("[ablage] LittleFS laesst sich nicht einhaengen\n");
         return false;
     }
     if (!gibt_es(DATEIEN)) LittleFS.mkdir(DATEIEN);
     if (!gibt_es(NEU)) LittleFS.mkdir(NEU);
-    Serial.printf("[ablage] %u von %u KB frei\n", static_cast<unsigned>(frei() / 1024),
+    logbuch::schreibe("[ablage] %u von %u KB frei\n", static_cast<unsigned>(frei() / 1024),
                   static_cast<unsigned>(LittleFS.totalBytes() / 1024));
     return true;
 }

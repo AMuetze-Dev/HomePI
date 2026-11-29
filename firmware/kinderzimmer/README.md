@@ -72,6 +72,33 @@ Sonderfälle:
   mit dem ersten Abgleich.
 - `zeit` steht erst in den Ereignissen, wenn NTP lief, und zwar in UTC. Davor
   ist es `null`, und der Pi rechnet aus `jetzt_ms - ms` zurück.
+- Ohne WLAN versucht das Gerät nur alle 30 s, sich zu verbinden. Jeder Versuch
+  sucht alle Kanäle ab, und so lange verliert das Elternpult den Faden.
+
+### Elternpult
+
+Ein eigenes Gerät mit Display, per Funk (ESP-NOW), siehe
+[`../elternpult/README.md`](../elternpult/README.md). Das Spielgerät nimmt
+vom Pult Spielwahl, Stumm, Licht aus, Lautstärke, Helligkeit und „Jetzt Ruhe“
+an:
+
+- Lautstärke und Helligkeit sind ein Anteil an den Grenzen vom Pi. Mehr als
+  100 % gibt es nicht, und ein Spiel, das der Pi abgeschaltet hat, schaltet
+  auch das Pult nicht ein.
+- Stumm bricht einen laufenden Ton ab. Licht aus blendet ab.
+- Die Vorgaben bleiben über einen Neustart erhalten, „Ruhe“ nicht.
+- Der Pi erfährt davon nur, was ins Protokoll passt: `spiel` und `ruhe`.
+- Befehle gelten nur mit gültiger Signatur (`PULT_SCHLUESSEL` in
+  `secrets.h`), aus der laufenden Sitzung und mit neuer Nummer.
+- Fehlt der Schlüssel oder ist es noch der Beispielwert, bleibt der Funk aus.
+
+### Wenn etwas hängt
+
+- **Log:** Logzeilen gehen in eine Warteschlange. Eine eigene Aufgabe mit
+  niedrigster Priorität schreibt sie hinaus. Ohne PC am USB hing sonst das
+  ganze Gerät an einer Logzeile. Ist die Warteschlange voll, fällt eine Zeile
+  weg, und das Log meldet `[log] n Zeilen verloren`.
+- **Wachhund:** Steht die Hauptschleife länger als 5 s, startet das Gerät neu.
 
 ## Verdrahtung
 
@@ -106,7 +133,6 @@ in denselben Commit.
 | | GND | GND |
 | | DIN | GPIO 47 über 330 Ω |
 | **Knöpfe 1–8** | Mikroschalter | GPIO 12, 13, 14, 15, 16, 21, 39, 40, jeweils gegen GND |
-| frei (Elternpult) | TX / RX | GPIO 17 / 18 |
 
 - **Die LEDs laufen in Reihe.** LED 1 sitzt unter Knopf 1, LED 2 unter Knopf 2
   und so weiter. Die Firmware steuert 8 an; fehlen welche, schadet das nicht.
@@ -209,8 +235,11 @@ src/             dünne Schicht zur Hardware
   licht          WS2812B
   leser          PN532-Aufgabe
   netz           WLAN, NTP, HTTP, Abgleich, Versand (eigene Aufgabe)
+  pult           ESP-NOW zum Elternpult: Zustand senden, Befehle prüfen
+  logbuch        Log über eine Warteschlange, blockiert nie
   ablage         LittleFS
 test/            Unity, läuft mit `pio test -e native`
+../gemeinsam/pultfunk   Nachrichten und Signatur, mit dem Elternpult geteilt
 ```
 
 Flash-Aufteilung ([`partitions.csv`](partitions.csv)): 3 MB für die App,
@@ -219,6 +248,5 @@ fünf Minuten Aufnahmen im Format 1 (44 KB je Sekunde).
 
 ## Noch nicht drin
 
-- Das Elternpult auf dem Elegoo-Display. GPIO 17/18 sind dafür frei.
 - Updates über WLAN. Es gibt nur einen App-Bereich.
 - Spiele der Phase 2 und folgende.

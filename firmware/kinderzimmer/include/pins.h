@@ -28,6 +28,5 @@ constexpr int PIN_LEDS = 47;
 constexpr uint8_t KNOPF_ANZAHL = 8;
 constexpr int PIN_KNOPF[KNOPF_ANZAHL] = {12, 13, 14, 15, 16, 21, 39, 40};
 
-// Frei fuer das Elternpult (Elegoo-Display mit eigenem ESP32), spaeter.
-constexpr int PIN_PULT_TX = 17;
-constexpr int PIN_PULT_RX = 18;
+// GPIO 17 und 18 sind frei. Das Elternpult haengt nicht am Kabel, es funkt
+// (ESP-NOW, siehe src/pult.cpp und firmware/elternpult).

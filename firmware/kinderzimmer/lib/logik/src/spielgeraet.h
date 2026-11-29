@@ -30,6 +30,16 @@ struct Meldung {
     std::string spiel;
 };
 
+// Vorgaben vom Elternpult. Sie wirken nur unterhalb der Grenzen vom Pi:
+// 100 % ist die Grenze, mehr wird auf 100 gekappt.
+struct Pultvorgaben {
+    bool stumm = false;
+    bool licht_aus = false;
+    uint8_t lautstaerke = 100;  // Prozent von lautstaerke_max
+    uint8_t helligkeit = 100;   // Prozent von helligkeit_max
+    std::string spiel;          // leer = alle, die der Pi erlaubt
+};
+
 struct Ausgabe {
     std::vector<Meldung> meldungen;
     bool ton_stoppen = false;  // laufenden Ton abbrechen (vor einem neuen)
@@ -57,6 +67,14 @@ class Spielgeraet {
     void wiedergabe_ende(uint32_t ton_nr, uint32_t jetzt);
     Ausgabe tick(uint32_t jetzt);
 
+    // Vom Elternpult. Stumm bricht einen laufenden Ton ab, Licht aus blendet
+    // ab, eine andere Spielwahl erscheint als Ereignis "spiel".
+    Ausgabe pult(Pultvorgaben vorgaben, uint32_t jetzt);
+    const Pultvorgaben& pult() const { return pult_; }
+    // Wie nach ruhe_nach_min, nur sofort. Der naechste Druck weckt.
+    Ausgabe jetzt_ruhe(uint32_t jetzt);
+    const std::string& aktuelles_spiel() const { return aktuelles_spiel_; }
+
     // Gilt ab der naechsten Handlung. Nur aufrufen, wenn darf_abgleichen().
     void neuer_stand(Stand stand);
     const Stand& stand() const { return stand_; }
@@ -68,15 +86,19 @@ class Spielgeraet {
     bool spielt() const { return spielt_; }
 
     Farbe led(uint8_t index) const;
-    uint8_t lautstaerke() const { return stand_.lautstaerke_max; }
+    // Grenze vom Pi mal Anteil vom Pult; stumm = 0.
+    uint8_t lautstaerke() const;
 
    private:
     void handlung(uint32_t jetzt);
+    bool spiel_erlaubt(const char* spiel) const;
+    void alles_abblenden(uint32_t dauer_ms);
     void spielwechsel(const char* spiel, Ausgabe& a);
     void ton_stoppen(Ausgabe& a);
     void ton_starten(std::vector<std::string> ids, int led, Ausgabe& a);
 
     Stand stand_;
+    Pultvorgaben pult_;
     Blende blende_[LEDS];
     Farbe farbe_[LEDS];
     bool haelt_[LEDS] = {};

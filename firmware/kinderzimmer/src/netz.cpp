@@ -17,6 +17,7 @@
 
 #if __has_include("secrets.h")
 #include "secrets.h"
+#include "logbuch.h"
 #else
 #error "include/secrets.h fehlt. Vorlage kopieren: cp include/secrets.beispiel.h include/secrets.h"
 #endif
@@ -32,6 +33,7 @@ const char* const PFAD_EREIGNISSE = "/kinderzimmer/geraet/ereignisse";
 constexpr uint32_t ERSTER_VERSUCH_OFFLINE_MS = 15000;  // so lange darf das WLAN beim Start brauchen
 constexpr uint32_t ABGLEICH_WARTEN_MS = 60000;           // nach einem gescheiterten Abgleich
 constexpr size_t FLASH_RESERVE = 64 * 1024;              // fuer Puffer und Stand
+constexpr uint32_t WLAN_VERSUCH_MS = 30000;              // ohne WLAN: so oft neu versuchen
 
 // Ereignis als festes Paket fuer die Warteschlange (keine std::string darin).
 struct Paket {
@@ -59,6 +61,17 @@ kz::Stand bereit_;
 bool ist_bereit_ = false;
 kz::Stand zum_aufraeumen_;  // der Stand, mit dem jetzt gespielt wird
 bool aufraeumen_ = false;
+
+// Fuer das Elternpult, ohne Sperre gelesen: einzelne Werte, die nur diese
+// Aufgabe schreibt.
+volatile bool pi_ok_ = false;
+volatile uint32_t pi_zuletzt_ms_ = 0;  // 0 = noch nie erreicht
+volatile uint32_t wartend_ = 0;
+
+void pi_erreicht(bool ok) {
+    pi_ok_ = ok;
+    if (ok) pi_zuletzt_ms_ = millis() == 0 ? 1 : millis();
+}
 
 volatile bool darf_ = true;
 volatile bool abgleich_noetig_ = true;  // der Start gleicht immer ab
@@ -129,7 +142,7 @@ bool laden(const kz::Datei& d) {
     if (!oeffnen(http, String(PFAD_DATEIEN) + d.id.c_str())) return false;
     int code = http.GET();
     if (code != 200) {
-        Serial.printf("[netz] Datei %s: HTTP %d\n", d.id.c_str(), code);
+        logbuch::schreibe("[netz] Datei %s: HTTP %d\n", d.id.c_str(), code);
         http.end();
         return false;
     }
@@ -172,7 +185,7 @@ bool laden(const kz::Datei& d) {
 
     ok = ok && gesamt == d.bytes && kz::sha_gleich(hex(summe, 32), d.sha256);
     if (!ok) {
-        Serial.printf("[netz] Datei %s unvollstaendig oder falsch (%u Bytes)\n", d.id.c_str(),
+        logbuch::schreibe("[netz] Datei %s unvollstaendig oder falsch (%u Bytes)\n", d.id.c_str(),
                       static_cast<unsigned>(gesamt));
         LittleFS.remove(ziel.c_str());
     }
@@ -186,8 +199,9 @@ void abgleichen() {
     int code = http.GET();
     String rumpf = code == 200 ? http.getString() : String();
     http.end();
+    pi_erreicht(code == 200);
     if (code != 200) {
-        Serial.printf("[netz] Stand: HTTP %d\n", code);
+        logbuch::schreibe("[netz] Stand: HTTP %d\n", code);
         abgleich_noetig_ = true;
         abgleich_ab_ = millis() + ABGLEICH_WARTEN_MS;
         return;
@@ -199,11 +213,11 @@ void abgleichen() {
     if (erg == kz::LeseErgebnis::format_zu_neu) {
         // Vertrag: alten Stand behalten und melden. Gemeldet wird hier ueber
         // die serielle Schnittstelle; der Pi sieht es am alten Stand im Kopf.
-        Serial.println("[netz] Der Pi liefert ein neueres Format. Der alte Stand bleibt.");
+        logbuch::schreibe("[netz] Der Pi liefert ein neueres Format. Der alte Stand bleibt.\n");
         return;
     }
     if (erg != kz::LeseErgebnis::ok) {
-        Serial.println("[netz] Stand nicht lesbar");
+        logbuch::schreibe("[netz] Stand nicht lesbar\n");
         abgleich_noetig_ = true;
         abgleich_ab_ = millis() + ABGLEICH_WARTEN_MS;
         return;
@@ -212,12 +226,12 @@ void abgleichen() {
 
     kz::Plan plan = kz::plane_abgleich(neu, [](const std::string& sha) { return ablage::vorhanden(sha); });
     if (plan.bytes + FLASH_RESERVE > ablage::frei()) {
-        Serial.printf("[netz] Zu wenig Flash: %u KB noetig, %u KB frei. Der alte Stand bleibt.\n",
+        logbuch::schreibe("[netz] Zu wenig Flash: %u KB noetig, %u KB frei. Der alte Stand bleibt.\n",
                       static_cast<unsigned>(plan.bytes / 1024),
                       static_cast<unsigned>(ablage::frei() / 1024));
         return;
     }
-    Serial.printf("[netz] Abgleich auf %s: %u Dateien, %u KB\n", neu.stand.c_str(),
+    logbuch::schreibe("[netz] Abgleich auf %s: %u Dateien, %u KB\n", neu.stand.c_str(),
                   static_cast<unsigned>(plan.laden.size()), static_cast<unsigned>(plan.bytes / 1024));
 
     // Erst alles in den Zwischenordner. Der alte Stand spielt derweil weiter.
@@ -234,7 +248,7 @@ void abgleichen() {
     // Dann umschalten. Neue Dateien stoeren die alten nicht (Name = Pruefsumme).
     for (const auto& d : plan.laden) ablage::uebernehmen(d.sha256);
     if (!ablage::stand_schreiben(json)) {
-        Serial.println("[netz] Stand liess sich nicht speichern");
+        logbuch::schreibe("[netz] Stand liess sich nicht speichern\n");
         abgleich_noetig_ = true;
         abgleich_ab_ = millis() + ABGLEICH_WARTEN_MS;
         return;
@@ -247,7 +261,7 @@ void abgleichen() {
 
 void aufraeumen(const kz::Stand& stand) {
     for (const auto& sha : kz::ueberfluessig(stand, ablage::vorhandene())) {
-        Serial.printf("[netz] weg: %s\n", sha.c_str());
+        logbuch::schreibe("[netz] weg: %s\n", sha.c_str());
         ablage::entferne(sha);
     }
 }
@@ -277,22 +291,24 @@ void senden() {
         http.end();
     }
 
+    // 400/422 heisst: Der Pi war da, nur der Inhalt passte ihm nicht.
+    pi_erreicht(code == 200 || code == 400 || code == 422);
     if (code == 200) {
         versand->erfolg(stapel);
         std::string neu;
         if (kz::antwort_lesen(antwort.c_str(), neu) && !bekannt(neu)) {
-            Serial.printf("[netz] Der Pi hat einen neuen Stand: %s\n", neu.c_str());
+            logbuch::schreibe("[netz] Der Pi hat einen neuen Stand: %s\n", neu.c_str());
             abgleich_noetig_ = true;
             abgleich_ab_ = 0;
         }
     } else if (code == 400 || code == 422) {
         // Der Pi lehnt den Inhalt ab. Ein zweiter Versuch aendert daran nichts,
         // und ein haengender Stapel hielte alle folgenden auf.
-        Serial.printf("[netz] Ereignisse abgelehnt (HTTP %d), %u verworfen\n", code,
+        logbuch::schreibe("[netz] Ereignisse abgelehnt (HTTP %d), %u verworfen\n", code,
                       static_cast<unsigned>(stapel.ereignisse.size()));
         versand->erfolg(stapel);
     } else {
-        Serial.printf("[netz] Ereignisse: HTTP %d, %u im Flash\n", code,
+        logbuch::schreibe("[netz] Ereignisse: HTTP %d, %u im Flash\n", code,
                       static_cast<unsigned>(puffer.anzahl() + stapel.aus_ram));
         versand->fehlschlag(stapel);
         naechster_versand_ = millis() + versand->wartezeit_ms();
@@ -307,8 +323,12 @@ bool uhr_gestellt() {
 
 void aufgabe(void*) {
     WiFi.mode(WIFI_STA);
-    WiFi.setAutoReconnect(true);
+    // Kein staendiges Wiederverbinden: Jeder Versuch sucht alle Kanaele ab,
+    // und solange er sucht, verliert das Elternpult (ESP-NOW) den Faden.
+    // Deshalb hoechstens alle WLAN_VERSUCH_MS ein Versuch.
+    WiFi.setAutoReconnect(false);
     WiFi.begin(WLAN_NAME, WLAN_PASSWORT);
+    uint32_t letzter_versuch = millis();
     bool jemals_verbunden = false;
     bool ntp_gestartet = false;
     uint32_t verbunden_seit = 0;
@@ -336,11 +356,18 @@ void aufgabe(void*) {
             verbunden_seit = 0;
             // Ohne Verbindung sofort in den Flash: Ausschalten kostet dann nichts.
             if (jemals_verbunden || millis() > ERSTER_VERSUCH_OFFLINE_MS) versand->offline();
+            wartend_ = versand->wartend();
+            pi_ok_ = false;
+            if (millis() - letzter_versuch >= WLAN_VERSUCH_MS) {
+                WiFi.disconnect();
+                WiFi.begin(WLAN_NAME, WLAN_PASSWORT);
+                letzter_versuch = millis();
+            }
             ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(1000));
             continue;
         }
         if (!jemals_verbunden) {
-            Serial.printf("[netz] WLAN verbunden, %s\n", WiFi.localIP().toString().c_str());
+            logbuch::schreibe("[netz] WLAN verbunden, %s\n", WiFi.localIP().toString().c_str());
         }
         jemals_verbunden = true;
         if (verbunden_seit == 0) verbunden_seit = millis();
@@ -359,6 +386,7 @@ void aufgabe(void*) {
             abgleichen();
 
         aufnehmen();
+        wartend_ = versand->wartend();
         if (versand->offen() && static_cast<int32_t>(millis() - naechster_versand_) >= 0) {
             senden();
             continue;  // gleich weiter, falls mehr als ein Stapel wartet
@@ -385,7 +413,7 @@ void beginnen(uint32_t start, const kz::Stand& stand) {
     // Reste eines abgebrochenen Abgleichs und Dateien, die keiner mehr braucht.
     ablage::zwischenordner_leeren();
     aufraeumen(stand);
-    Serial.printf("[netz] %u Ereignisse warten im Flash\n", static_cast<unsigned>(puffer.anzahl()));
+    logbuch::schreibe("[netz] %u Ereignisse warten im Flash\n", static_cast<unsigned>(puffer.anzahl()));
     xTaskCreatePinnedToCore(aufgabe, "netz", 12288, nullptr, 2, &aufgabe_, 0);
 }
 
@@ -400,7 +428,7 @@ void melde(const kz::Ereignis& e) {
     std::strncpy(p.zeit, e.zeit.c_str(), sizeof(p.zeit) - 1);
     std::strncpy(p.uid, e.uid.c_str(), sizeof(p.uid) - 1);
     std::strncpy(p.spiel, e.spiel.c_str(), sizeof(p.spiel) - 1);
-    if (xQueueSend(eingang, &p, 0) != pdTRUE) Serial.println("[netz] Warteschlange voll, Ereignis fehlt");
+    if (xQueueSend(eingang, &p, 0) != pdTRUE) logbuch::schreibe("[netz] Warteschlange voll, Ereignis fehlt\n");
     if (aufgabe_ != nullptr) xTaskNotifyGive(aufgabe_);
 }
 
@@ -425,6 +453,17 @@ void stand_uebernommen(const kz::Stand& stand) {
         aufraeumen_ = true;
     }
     if (aufgabe_ != nullptr) xTaskNotifyGive(aufgabe_);
+}
+
+Zustand zustand() {
+    Zustand z;
+    z.wlan = WiFi.status() == WL_CONNECTED;
+    z.rssi = z.wlan ? static_cast<int8_t>(WiFi.RSSI()) : 0;
+    z.pi = pi_ok_;
+    uint32_t zuletzt = pi_zuletzt_ms_;
+    z.sek_seit_pi = zuletzt == 0 ? 0xFFFFFFFF : (millis() - zuletzt) / 1000;
+    z.wartend = wartend_;
+    return z;
 }
 
 std::string uhrzeit() {

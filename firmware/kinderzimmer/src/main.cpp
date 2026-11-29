@@ -9,7 +9,9 @@
 
 #include <Arduino.h>
 #include <Preferences.h>
+#include <WiFi.h>
 
+#include <cstring>
 #include <memory>
 
 #include "ablage.h"
@@ -19,14 +21,17 @@
 #include "netz.h"
 #include "pins.h"
 #include "protokoll.h"
+#include "pult.h"
 #include "spielgeraet.h"
 #include "ton.h"
+#include "logbuch.h"
 
 namespace {
 
 std::unique_ptr<kz::Spielgeraet> geraet;
 std::unique_ptr<kz::Protokoll> protokoll;
 kz::Entpreller knoepfe[KNOPF_ANZAHL];
+uint32_t start_nr = 0;
 
 // Startzaehler im NVS, steigt bei jedem Einschalten.
 uint32_t naechster_start() {
@@ -44,8 +49,104 @@ void melde(kz::Art art, uint8_t knopf = 0, const std::string& uid = "", const st
     e.uid = uid;
     e.spiel = spiel;
     // Im Monitor sichtbar, auch ohne Pi: jeder Knopf, jede Figur samt UID.
-    Serial.printf("[ereignis] %s\n", kz::logzeile(e).c_str());
+    logbuch::schreibe("[ereignis] %s\n", kz::logzeile(e).c_str());
     netz::melde(e);
+}
+
+// --- Elternpult -------------------------------------------------------------
+
+kz::Pultvorgaben aus_funk(const pf::Vorgaben& v) {
+    kz::Pultvorgaben p;
+    p.stumm = v.stumm;
+    p.licht_aus = v.licht_aus;
+    p.lautstaerke = v.lautstaerke;
+    p.helligkeit = v.helligkeit;
+    p.spiel = pf::spiel_name(v.spiel);
+    return p;
+}
+
+pf::Vorgaben fuer_funk(const kz::Pultvorgaben& p) {
+    pf::Vorgaben v;
+    v.stumm = p.stumm;
+    v.licht_aus = p.licht_aus;
+    v.lautstaerke = p.lautstaerke;
+    v.helligkeit = p.helligkeit;
+    v.spiel = pf::spiel_nummer(p.spiel.c_str());
+    return v;
+}
+
+// Vorgaben vom Pult ueberdauern einen Neustart. "Jetzt Ruhe" nicht: Nach dem
+// Einschalten ist das Geraet wach.
+kz::Pultvorgaben vorgaben_laden() {
+    Preferences p;
+    p.begin("kinderzimmer", true);
+    pf::Vorgaben v;
+    v.stumm = p.getBool("p_stumm", false);
+    v.licht_aus = p.getBool("p_licht_aus", false);
+    v.lautstaerke = p.getUChar("p_laut", 100);
+    v.helligkeit = p.getUChar("p_hell", 100);
+    v.spiel = p.getUChar("p_spiel", pf::SPIEL_ALLE);
+    p.end();
+    return aus_funk(v);
+}
+
+void vorgaben_speichern(const pf::Vorgaben& v) {
+    Preferences p;
+    p.begin("kinderzimmer", false);
+    p.putBool("p_stumm", v.stumm);
+    p.putBool("p_licht_aus", v.licht_aus);
+    p.putUChar("p_laut", v.lautstaerke);
+    p.putUChar("p_hell", v.helligkeit);
+    p.putUChar("p_spiel", v.spiel);
+    p.end();
+}
+
+pf::Zustand zustand_fuers_pult() {
+    pf::Zustand z;
+    netz::Zustand n = netz::zustand();
+    const kz::Stand& s = geraet->stand();
+    z.start = start_nr;
+    z.laufzeit_s = millis() / 1000;
+    z.wlan = n.wlan;
+    z.rssi = n.rssi;
+    z.pi = n.pi;
+    z.sek_seit_pi = n.sek_seit_pi;
+    z.puffer = static_cast<uint16_t>(n.wartend > 0xFFFF ? 0xFFFF : n.wartend);
+    z.ruht = geraet->ruht();
+    z.spiel_jetzt = pf::spiel_nummer(geraet->aktuelles_spiel().c_str());
+    if (s.spiel_aktiv("licht-und-klang")) z.spiele_aktiv |= 1 << (pf::SPIEL_LICHT_UND_KLANG - 1);
+    if (s.spiel_aktiv("stimmen")) z.spiele_aktiv |= 1 << (pf::SPIEL_STIMMEN - 1);
+    z.lautstaerke_max = s.lautstaerke_max;
+    z.helligkeit_max = s.helligkeit_max;
+    z.vorgaben = fuer_funk(geraet->pult());
+    std::strncpy(z.stand, s.stand.c_str(), sizeof(z.stand) - 1);
+    std::strncpy(z.firmware, netz::FIRMWARE, sizeof(z.firmware) - 1);
+    return z;
+}
+
+void verarbeite(const kz::Ausgabe& a);
+
+void pult_bedienen(uint32_t jetzt) {
+    pult::Eingang e;
+    while (pult::naechste(e)) {
+        if (e.befehl) {
+            if (e.b.art == pf::Befehlsart::ruhe) {
+                logbuch::schreibe("[pult] Jetzt Ruhe\n");
+                verarbeite(geraet->jetzt_ruhe(jetzt));
+            } else {
+                verarbeite(geraet->pult(aus_funk(e.b.vorgaben), jetzt));
+                // Gespeichert wird, was das Geraet daraus gemacht hat (gekappt).
+                pf::Vorgaben gilt = fuer_funk(geraet->pult());
+                vorgaben_speichern(gilt);
+                logbuch::schreibe("[pult] Ton %s %u %%, Licht %s %u %%, Spiel %s\n",
+                              gilt.stumm ? "stumm" : "an", gilt.lautstaerke,
+                              gilt.licht_aus ? "aus" : "an", gilt.helligkeit,
+                              gilt.spiel == pf::SPIEL_ALLE ? "alle" : pf::spiel_name(gilt.spiel));
+            }
+        }
+        // Auf jedes Hallo und jeden Befehl: der Zustand danach.
+        pult::antworte(e.mac, zustand_fuers_pult());
+    }
 }
 
 void verarbeite(const kz::Ausgabe& a) {
@@ -75,6 +176,8 @@ void setup() {
     Serial.setTxTimeoutMs(20);
 #endif
     Serial.begin(115200);
+    // Ab hier schreibt keine Aufgabe mehr selbst auf die Schnittstelle.
+    logbuch::beginnen();
 #if ARDUINO_USB_CDC_ON_BOOT
     // Nur am PC: kurz warten, damit der Monitor nach dem Flashen die
     // Startzeilen noch mitbekommt. Am Netzteil gibt es keinen Host, keine Pause.
@@ -82,7 +185,8 @@ void setup() {
 #endif
     delay(50);
     uint32_t start = naechster_start();
-    Serial.printf("\n[kinderzimmer] Firmware %s, Start %u\n", netz::FIRMWARE, static_cast<unsigned>(start));
+    start_nr = start;
+    logbuch::schreibe("\n[kinderzimmer] Firmware %s, Start %u\n", netz::FIRMWARE, static_cast<unsigned>(start));
 
     for (int pin : PIN_KNOPF) pinMode(pin, INPUT_PULLUP);
     licht::beginnen();
@@ -92,17 +196,26 @@ void setup() {
     // Ohne Pi mit dem letzten Stand; ohne jeden Stand mit den Vorgaben.
     kz::Stand stand;
     if (ablage::stand_laden(stand)) {
-        Serial.printf("[kinderzimmer] Stand %s aus dem Flash\n", stand.stand.c_str());
+        logbuch::schreibe("[kinderzimmer] Stand %s aus dem Flash\n", stand.stand.c_str());
     } else {
         stand = kz::stand_vorgabe();
-        Serial.println("[kinderzimmer] Noch kein Stand, spiele mit den Vorgaben");
+        logbuch::schreibe("[kinderzimmer] Noch kein Stand, spiele mit den Vorgaben\n");
     }
 
     protokoll.reset(new kz::Protokoll(start));
     geraet.reset(new kz::Spielgeraet(stand));
+    // Gespeicherte Vorgaben vom Pult vor dem Start setzen. Was pult() dabei
+    // meldet, faellt weg: start() meldet gleich "start" und das richtige Spiel.
+    geraet->pult(vorgaben_laden(), 0);
+    // ESP-NOW braucht das WLAN im Stationsmodus; netz verbindet danach.
+    WiFi.mode(WIFI_STA);
+    pult::beginnen();
     netz::beginnen(start, stand);
     leser::beginnen();
     verarbeite(geraet->start(millis()));
+    // Wachhund: Steht die Hauptschleife laenger als 5 s, startet das Geraet
+    // neu. Lieber kurz neu als ein Spielzeug, das nicht mehr reagiert.
+    enableLoopWDT();
 }
 
 void loop() {
@@ -121,6 +234,8 @@ void loop() {
     uint32_t nr;
     while (ton::fertig(nr)) geraet->wiedergabe_ende(nr, jetzt);
 
+    pult_bedienen(jetzt);
+
     verarbeite(geraet->tick(jetzt));
     licht::zeigen(*geraet);
 
@@ -129,7 +244,7 @@ void loop() {
     netz::darf_abgleichen(pause);
     kz::Stand neu;
     if (pause && netz::neuer_stand(neu)) {
-        Serial.printf("[kinderzimmer] Spiele ab jetzt mit Stand %s\n", neu.stand.c_str());
+        logbuch::schreibe("[kinderzimmer] Spiele ab jetzt mit Stand %s\n", neu.stand.c_str());
         geraet->neuer_stand(neu);
         netz::stand_uebernommen(neu);
         melde(kz::Art::abgleich);

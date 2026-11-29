@@ -1,0 +1,10 @@
+{
+  "name": "bedienung",
+  "version": "0.1.0",
+  "description": "Bedienlogik des Elternpults. Kein Arduino, auf dem PC getestet.",
+  "frameworks": "*",
+  "platforms": "*",
+  "dependencies": {
+    "pultfunk": "*"
+  }
+}

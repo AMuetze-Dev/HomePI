@@ -407,6 +407,168 @@ void test_neuer_stand_gilt_sofort_fuer_den_naechsten_knopf() {
     TEST_ASSERT_EQUAL_STRING("k9", a.ton[0].c_str());
 }
 
+// --- Vorgaben vom Elternpult -------------------------------------------------
+// Das Pult macht nur leiser, dunkler oder stiller, nie mehr als der Pi erlaubt.
+
+static Pultvorgaben vorgaben() {
+    return Pultvorgaben{};
+}
+
+void test_ohne_pult_gelten_die_grenzen_vom_pi() {
+    Spielgeraet g(stand());
+    TEST_ASSERT_EQUAL_UINT8(50, g.lautstaerke());
+    TEST_ASSERT_TRUE(g.pult().spiel.empty());
+}
+
+void test_stumm_spielt_keinen_ton_aber_licht() {
+    Spielgeraet g(stand());
+    g.start(0);
+    Pultvorgaben v = vorgaben();
+    v.stumm = true;
+    g.pult(v, 500);
+    Ausgabe a = g.knopf(1, 1000);
+    TEST_ASSERT_TRUE(hat(a, Art::knopf));
+    TEST_ASSERT_FALSE(a.ton_starten);
+    laufe(g, 1000, 1000 + Spielgeraet::AN_MS);
+    TEST_ASSERT_GREATER_THAN_UINT8(0, g.led(0).r);
+    TEST_ASSERT_EQUAL_UINT8(0, g.lautstaerke());
+}
+
+void test_stumm_schalten_bricht_den_laufenden_ton_ab() {
+    Spielgeraet g(stand());
+    g.start(0);
+    g.knopf(1, 1000);
+    Pultvorgaben v = vorgaben();
+    v.stumm = true;
+    Ausgabe a = g.pult(v, 1100);
+    TEST_ASSERT_TRUE(a.ton_stoppen);
+    TEST_ASSERT_FALSE(g.spielt());
+}
+
+void test_lautstaerke_vom_pult_ist_ein_anteil_der_grenze() {
+    Spielgeraet g(stand());  // lautstaerke_max 50
+    Pultvorgaben v = vorgaben();
+    v.lautstaerke = 50;
+    g.pult(v, 0);
+    TEST_ASSERT_EQUAL_UINT8(25, g.lautstaerke());
+}
+
+void test_pult_kann_nicht_ueber_die_grenze_vom_pi() {
+    Spielgeraet g(stand());
+    Pultvorgaben v = vorgaben();
+    v.lautstaerke = 250;
+    v.helligkeit = 250;
+    g.pult(v, 0);
+    TEST_ASSERT_EQUAL_UINT8(50, g.lautstaerke());
+    TEST_ASSERT_EQUAL_UINT8(100, g.pult().lautstaerke);
+    g.start(0);
+    g.knopf(1, 1000);
+    laufe(g, 1000, 1000 + Spielgeraet::AN_MS);
+    TEST_ASSERT_LESS_OR_EQUAL_UINT8(gedimmt({0xFF, 0xB0, 0}, 40, 255).r, g.led(0).r);
+}
+
+void test_helligkeit_vom_pult_dimmt_unter_der_grenze() {
+    Spielgeraet g(stand());  // helligkeit_max 40
+    g.start(0);
+    Pultvorgaben v = vorgaben();
+    v.helligkeit = 50;
+    g.pult(v, 0);
+    g.knopf(1, 1000);
+    laufe(g, 1000, 1000 + Spielgeraet::AN_MS);
+    TEST_ASSERT_EQUAL_UINT8(gedimmt({0xFF, 0xB0, 0}, 20, 255).r, g.led(0).r);
+}
+
+void test_licht_aus_blendet_ab_und_bleibt_bei_knoepfen_dunkel() {
+    Spielgeraet g(stand());
+    g.start(0);
+    g.knopf(1, 1000);
+    laufe(g, 1000, 1000 + Spielgeraet::AN_MS);
+    Pultvorgaben v = vorgaben();
+    v.licht_aus = true;
+    g.pult(v, 1200);
+    g.tick(1210);
+    TEST_ASSERT_GREATER_THAN_UINT8(0, g.led(0).r);  // kein Sprung, es blendet
+    laufe(g, 1200, 1200 + Spielgeraet::AUS_MS + 20);
+    TEST_ASSERT_EQUAL_UINT8(0, g.led(0).r);
+    Ausgabe a = g.knopf(1, 5000);
+    TEST_ASSERT_TRUE(a.ton_starten);  // Ton bleibt
+    laufe(g, 5000, 5000 + Spielgeraet::AN_MS);
+    TEST_ASSERT_EQUAL_UINT8(0, g.led(0).r);
+}
+
+void test_spielwahl_laesst_nur_das_gewaehlte_spiel_antworten() {
+    Spielgeraet g(stand());
+    g.start(0);
+    Pultvorgaben v = vorgaben();
+    v.spiel = "stimmen";
+    Ausgabe a = g.pult(v, 500);
+    TEST_ASSERT_TRUE(hat(a, Art::spiel));
+    TEST_ASSERT_EQUAL_STRING("stimmen", g.aktuelles_spiel().c_str());
+    Ausgabe k = g.knopf(1, 1000);
+    TEST_ASSERT_TRUE(hat(k, Art::knopf));
+    TEST_ASSERT_FALSE(k.ton_starten);
+    Ausgabe f = g.figur_auf("DEADBEEF", 2000);
+    TEST_ASSERT_TRUE(f.ton_starten);
+}
+
+void test_spielwahl_kann_kein_abgeschaltetes_spiel_einschalten() {
+    std::string json = ohne("stimmen");
+    Spielgeraet g(stand(json.c_str()));
+    g.start(0);
+    Pultvorgaben v = vorgaben();
+    v.spiel = "stimmen";
+    g.pult(v, 500);
+    Ausgabe f = g.figur_auf("DEADBEEF", 1000);
+    TEST_ASSERT_FALSE(f.ton_starten);
+}
+
+void test_gleiche_vorgaben_melden_kein_spiel_erneut() {
+    Spielgeraet g(stand());
+    g.start(0);
+    Pultvorgaben v = vorgaben();
+    v.spiel = "stimmen";
+    g.pult(v, 500);
+    Ausgabe a = g.pult(v, 600);
+    TEST_ASSERT_FALSE(hat(a, Art::spiel));
+}
+
+void test_jetzt_ruhe_macht_still_und_dunkel() {
+    Spielgeraet g(stand());
+    g.start(0);
+    g.knopf(1, 1000);
+    Ausgabe a = g.jetzt_ruhe(1500);
+    TEST_ASSERT_TRUE(hat(a, Art::ruhe));
+    TEST_ASSERT_TRUE(a.ton_stoppen);
+    TEST_ASSERT_TRUE(g.ruht());
+    TEST_ASSERT_FALSE(g.spielt());
+    laufe(g, 1500, 1500 + Spielgeraet::RUHE_AUS_MS + 20);
+    TEST_ASSERT_EQUAL_UINT8(0, g.led(0).r);
+    // Der naechste Druck weckt.
+    Ausgabe k = g.knopf(1, 9000);
+    TEST_ASSERT_TRUE(k.ton_starten);
+    TEST_ASSERT_FALSE(g.ruht());
+}
+
+void test_gespeicherte_spielwahl_gilt_ab_dem_start() {
+    // Nach einem Neustart setzt das Geraet die gespeicherten Vorgaben vor
+    // start(). Dann meldet der Start das gewaehlte Spiel, nicht das Startspiel.
+    Spielgeraet g(stand());
+    Pultvorgaben v = vorgaben();
+    v.spiel = "stimmen";
+    g.pult(v, 0);
+    Ausgabe a = g.start(0);
+    TEST_ASSERT_EQUAL(Art::spiel, a.meldungen[1].art);
+    TEST_ASSERT_EQUAL_STRING("stimmen", a.meldungen[1].spiel.c_str());
+}
+
+void test_jetzt_ruhe_zweimal_meldet_einmal() {
+    Spielgeraet g(stand());
+    g.start(0);
+    g.jetzt_ruhe(100);
+    Ausgabe a = g.jetzt_ruhe(200);
+    TEST_ASSERT_FALSE(hat(a, Art::ruhe));
+}
+
 // --- Entpreller --------------------------------------------------------------
 
 void test_prellen_ergibt_einen_druck() {
@@ -512,6 +674,19 @@ int main(int, char**) {
     RUN_TEST(test_kurz_nach_einer_handlung_kein_abgleich);
     RUN_TEST(test_solange_eine_figur_liegt_kein_abgleich);
     RUN_TEST(test_neuer_stand_gilt_sofort_fuer_den_naechsten_knopf);
+    RUN_TEST(test_ohne_pult_gelten_die_grenzen_vom_pi);
+    RUN_TEST(test_stumm_spielt_keinen_ton_aber_licht);
+    RUN_TEST(test_stumm_schalten_bricht_den_laufenden_ton_ab);
+    RUN_TEST(test_lautstaerke_vom_pult_ist_ein_anteil_der_grenze);
+    RUN_TEST(test_pult_kann_nicht_ueber_die_grenze_vom_pi);
+    RUN_TEST(test_helligkeit_vom_pult_dimmt_unter_der_grenze);
+    RUN_TEST(test_licht_aus_blendet_ab_und_bleibt_bei_knoepfen_dunkel);
+    RUN_TEST(test_spielwahl_laesst_nur_das_gewaehlte_spiel_antworten);
+    RUN_TEST(test_spielwahl_kann_kein_abgeschaltetes_spiel_einschalten);
+    RUN_TEST(test_gleiche_vorgaben_melden_kein_spiel_erneut);
+    RUN_TEST(test_jetzt_ruhe_macht_still_und_dunkel);
+    RUN_TEST(test_jetzt_ruhe_zweimal_meldet_einmal);
+    RUN_TEST(test_gespeicherte_spielwahl_gilt_ab_dem_start);
     RUN_TEST(test_prellen_ergibt_einen_druck);
     RUN_TEST(test_kurzer_stoerimpuls_ist_kein_druck);
     RUN_TEST(test_loslassen_und_wieder_druecken_sind_zwei_drucke);

@@ -19,5 +19,11 @@
 // und wird dort genau einmal angezeigt.
 #define GERAET_TOKEN "hier-das-token-einfuegen"
 
+// Schluessel fuer den Funk zum Elternpult: 32 Hexzeichen, auf beiden Geraeten
+// gleich (firmware/elternpult/include/secrets.h). Erzeugen, z. B. in PowerShell:
+//   -join (1..16 | % { '{0:x2}' -f (Get-Random -Max 256) })
+// Fehlt er, bleibt der Funk zum Pult aus.
+#define PULT_SCHLUESSEL "00000000000000000000000000000000"
+
 // Optional: eigenes Wurzelzertifikat (PEM) statt Let's Encrypt.
 // #define PI_CA_ZERTIFIKAT "-----BEGIN CERTIFICATE-----\n...\n-----END CERTIFICATE-----\n"

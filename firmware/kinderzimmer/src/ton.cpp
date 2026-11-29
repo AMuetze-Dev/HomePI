@@ -9,6 +9,7 @@
 #include "pegel.h"
 #include "pins.h"
 #include "wav.h"
+#include "logbuch.h"
 
 namespace ton {
 
@@ -42,7 +43,7 @@ void stille() {
 bool datei_spielen(const char* pfad, uint16_t faktor) {
     File f = LittleFS.open(pfad, "r");
     if (!f) {
-        Serial.printf("[ton] fehlt: %s\n", pfad);
+        logbuch::schreibe("[ton] fehlt: %s\n", pfad);
         return true;
     }
     uint8_t kopf[512];
@@ -50,7 +51,7 @@ bool datei_spielen(const char* pfad, uint16_t faktor) {
     kz::WavInfo info;
     kz::WavFehler fehler = kz::wav_lesen(kopf, n, info);
     if (fehler != kz::WavFehler::keiner) {
-        Serial.printf("[ton] kein WAV im Format 1: %s\n", pfad);
+        logbuch::schreibe("[ton] kein WAV im Format 1: %s\n", pfad);
         return true;
     }
     f.seek(info.daten_ab);
