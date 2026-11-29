@@ -42,7 +42,10 @@ export type Symbolname =
   | "kopieren"
   | "teilen"
   | "suche"
-  | "verlinken";
+  | "verlinken"
+  | "joker"
+  | "tonAus"
+  | "reaktion";
 
 const PFADE: Record<Symbolname, string[]> = {
   qr: [
@@ -91,6 +94,13 @@ const PFADE: Record<Symbolname, string[]> = {
     "M8 20h8",
   ],
   ton: ["M4 9h4l5-4v14l-5-4H4z", "M17 9a4 4 0 0 1 0 6"],
+  tonAus: ["M4 9h4l5-4v14l-5-4H4z", "M17 9l5 6", "M22 9l-5 6"],
+  reaktion: [
+    "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z",
+    "M8 14a5 5 0 0 0 8 0",
+    "M9 9h.01",
+    "M15 9h.01",
+  ],
   zurueck: ["M15 5l-7 7 7 7"],
   spieler: ["M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z", "M4 21a8 8 0 0 1 16 0"],
   pause: ["M8 5v14", "M16 5v14"],
@@ -109,6 +119,7 @@ const PFADE: Record<Symbolname, string[]> = {
   ],
   kopieren: ["M9 9h11v11H9z", "M5 15H4V4h11v1"],
   suche: ["M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14z", "M21 21l-5-5"],
+  joker: ["M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"],
   verlinken: [
     "M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1",
     "M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1",

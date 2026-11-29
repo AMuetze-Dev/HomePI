@@ -20,6 +20,8 @@ import {
   steuere,
   stelleWiederkehrAus,
   weiseTeamZu,
+  waehleJoker,
+  schalteReaktionen,
   type Aktion,
   type AntwortSicht,
   type Frage,
@@ -41,6 +43,7 @@ import {
   zeitFuer,
   type Handlung,
 } from "./leitung";
+import { JokerEinsaetze, JokerWahl } from "./JokerTeile";
 import { useLive } from "./live";
 import { Symbol, SymbolKnopf } from "./Symbol";
 import { Verbindung } from "./Verbindung";
@@ -60,6 +63,7 @@ type Fenster =
   | "code"
   | "ende"
   | "tasten"
+  | "joker"
   | { spieler: SpielerSicht };
 
 const PHASEWORT: Record<Steuerung["phase"], string> = {
@@ -314,6 +318,25 @@ export function Dashboard({ id, zurueck }: { id: string; zurueck: () => void }) 
               onClick={() => tu({ art: "beitritt", offen: !runde.beitritt_offen })}
             />
           )}
+          <SymbolKnopf
+            symbol="reaktion"
+            name={
+              s.reaktionen_an === false ? "Reaktionen zulassen" : "Reaktionen abschalten"
+            }
+            text={s.reaktionen_an === false ? "Reaktionen aus" : "Reaktionen"}
+            aria-pressed={s.reaktionen_an !== false}
+            aktiv={s.reaktionen_an !== false}
+            onClick={() =>
+              void handeln(() => schalteReaktionen(id, s.reaktionen_an === false))
+            }
+          />
+          <SymbolKnopf
+            symbol="joker"
+            name="Joker der Runde"
+            text={s.joker.length > 0 ? `Joker ${s.joker.length}` : "Joker"}
+            aktiv={s.joker.length > 0}
+            onClick={() => setFenster("joker")}
+          />
           <SymbolKnopf
             symbol="auswertung"
             name="Auswertung"
@@ -595,6 +618,24 @@ export function Dashboard({ id, zurueck }: { id: string; zurueck: () => void }) 
       </Dialog>
 
       <Dialog
+        titel="Joker der Runde"
+        offen={fenster === "joker"}
+        schliessen={() => setFenster(null)}
+        breit
+      >
+        <JokerWahl
+          aktiv={s.joker}
+          uebernehmen={(joker) =>
+            void handeln(async () => {
+              const neu = await waehleJoker(id, joker);
+              setFenster(null);
+              return neu;
+            })
+          }
+        />
+      </Dialog>
+
+      <Dialog
         titel="Tastenkürzel"
         offen={fenster === "tasten"}
         schliessen={() => setFenster(null)}
@@ -754,6 +795,7 @@ function Buehne({
         )}
       </div>
       <h2 className={stil.buehnenFrage}>{frage.text}</h2>
+      <JokerEinsaetze einsaetze={s.joker_einsaetze} />
       <p className={stil.loesungszeile}>
         <Symbol name="haken" /> {loesungstext(frage)}
       </p>

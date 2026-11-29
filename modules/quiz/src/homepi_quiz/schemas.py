@@ -444,6 +444,38 @@ class TeamPlatz(BaseModel):
     mitglieder: int
 
 
+class JokerEintrag(BaseModel):
+    """Ein Joker im Katalog - Name und Erklaerung fuer Leitung und Handy."""
+
+    kennung: str
+    name: str
+    beschreibung: str
+    gruppe: str
+    ziel: bool
+    einsatz: bool
+
+
+class JokerWahl(BaseModel):
+    joker: list[str] = Field(default_factory=list, max_length=40)
+
+
+class JokerEinsetzen(BaseModel):
+    joker: str = Field(min_length=1, max_length=20)
+    #: Name des Mitspielers, den der Joker trifft (Klau, Duell, Zeitdruck, Telefon).
+    ziel: str | None = Field(default=None, max_length=40)
+    #: Punkte der Wette.
+    einsatz: int | None = None
+
+
+class JokerSicht(BaseModel):
+    """Ein Einsatz bei der aktuellen Frage - fuer Tafel und Leitung."""
+
+    name: str
+    joker: str
+    ziel: str | None = None
+    geblockt: bool = False
+
+
 class Steuerung(BaseModel):
     """Alles, was die Leitung waehrend der Runde braucht."""
 
@@ -459,6 +491,10 @@ class Steuerung(BaseModel):
     antworten: list[AntwortSicht]
     buzzer: list[BuzzerSicht]
     teams: list[TeamPlatz] = Field(default_factory=list)
+    #: Die Joker dieser Runde und ihre Einsaetze bei der aktuellen Frage.
+    joker: list[str] = Field(default_factory=list)
+    joker_einsaetze: list[JokerSicht] = Field(default_factory=list)
+    reaktionen_an: bool = True
 
 
 class AuswertungAntwort(BaseModel):
@@ -579,6 +615,63 @@ class EigeneAntwort(BaseModel):
     richtig: bool | None
 
 
+class JokerPaar(BaseModel):
+    links: str
+    rechts: str
+
+
+class JokerHilfe(BaseModel):
+    """Was die eigenen Joker bei der aktuellen Frage verraten - nur fuer mich."""
+
+    weg: list[int] = Field(default_factory=list)
+    spion: list[int] = Field(default_factory=list)
+    buchstabe: str | None = None
+    laenge: int | None = None
+    bereich: list[float] | None = None
+    richtung: str | None = None
+    fest: Element | None = None
+    paar: JokerPaar | None = None
+    freilos: bool = False
+    abschreiben: bool = False
+
+
+class JokerMeins(BaseModel):
+    verfuegbar: list[str] = Field(default_factory=list)
+    #: Davon die, die gerade passen (Phase, Fragetyp, Timer).
+    passend: list[str] = Field(default_factory=list)
+    eingesetzt: list[str] = Field(default_factory=list)
+    hilfe: JokerHilfe = Field(default_factory=JokerHilfe)
+    #: Die eigene Frist, wenn Joker sie verschieben (Mehr Zeit, Zeitdruck).
+    frist: dt.datetime | None = None
+    nachspielzeit_bis: dt.datetime | None = None
+    schild: bool = False
+
+
+class Zusammenfassung(BaseModel):
+    """Der eigene Abend in Zahlen - erst, wenn die Runde beendet ist."""
+
+    platz: int
+    #: Von wie vielen Plaetzen - Spieler, oder Teams, wenn in Teams gespielt wurde.
+    von: int
+    punkte: int
+    richtig: int
+    gespielt: int
+    serie: int
+    beste_kategorie: str | None
+    verlauf: list[Literal["richtig", "falsch", "offen"]]
+    joker: int
+    #: Mit Teams: Platz und Punkte gehoeren dem Team.
+    team: str | None = None
+
+
+class Reaktion(BaseModel):
+    zeichen: str = Field(min_length=1, max_length=8)
+
+
+class ReaktionenSchalter(BaseModel):
+    an: bool
+
+
 class Ich(BaseModel):
     """Was nur der Spieler selbst sieht, erkannt am Cookie."""
 
@@ -590,6 +683,8 @@ class Ich(BaseModel):
     buzzer_position: int | None
     buzzer_urteil: Literal["wartet", "richtig", "falsch"] | None
     team: str | None = None
+    joker: JokerMeins = Field(default_factory=JokerMeins)
+    zusammenfassung: Zusammenfassung | None = None
 
 
 class Rundenstand(BaseModel):
@@ -611,6 +706,11 @@ class Rundenstand(BaseModel):
     #: Zur Wahl beim Beitritt und als Team-Rangliste. Leer: jeder fuer sich.
     teams: list[TeamPlatz] = Field(default_factory=list)
     beitritt_offen: bool = True
+    joker: list[str] = Field(default_factory=list)
+    joker_einsaetze: list[JokerSicht] = Field(default_factory=list)
+    #: Die Auswahl an Reaktionen - und ob die Leitung sie zulaesst.
+    reaktionen: list[str] = Field(default_factory=list)
+    reaktionen_an: bool = True
 
 
 class Uebersicht(BaseModel):

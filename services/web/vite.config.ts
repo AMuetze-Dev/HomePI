@@ -28,6 +28,13 @@ const API_PROXY: Record<string, ProxyOptions> = {
       // also auch lokal die Meldung, die sie spaeter zeigen wuerde.
       proxy.on("error", (fehler, _anfrage, antwort) => {
         if (!("writeHead" in antwort)) return;
+        // Ein offener Stream (SSE) hat seine Kopfzeilen schon geschickt. Ein
+        // zweites writeHead risse den ganzen Entwicklungsserver mit - also
+        // nur beenden; der Browser verbindet von selbst neu.
+        if (antwort.headersSent) {
+          antwort.end();
+          return;
+        }
         antwort.writeHead(503, { "Content-Type": "application/problem+json" });
         antwort.end(
           JSON.stringify({

@@ -1,4 +1,6 @@
 import type {
+  JokerEintrag,
+  JokerMeins,
   Frage,
   Katalog,
   OeffentlicheFrage,
@@ -55,6 +57,8 @@ export function rundenstand(mehr: Partial<Rundenstand> = {}): Rundenstand {
     buzzer: null,
     teams: [],
     beitritt_offen: true,
+    joker: [],
+    joker_einsaetze: [],
     ich: {
       name: "Anna",
       punkte: 4,
@@ -63,6 +67,7 @@ export function rundenstand(mehr: Partial<Rundenstand> = {}): Rundenstand {
       buzzer_position: null,
       buzzer_urteil: null,
       team: null,
+      joker: jokerMeins(),
     },
     ...mehr,
   };
@@ -164,6 +169,83 @@ export function steuerung(mehr: Partial<Steuerung> = {}): Steuerung {
     ],
     buzzer: [],
     teams: [],
+    joker: [],
+    joker_einsaetze: [],
     ...mehr,
   };
 }
+
+export function jokerMeins(mehr: Partial<JokerMeins> = {}): JokerMeins {
+  return {
+    verfuegbar: [],
+    passend: [],
+    eingesetzt: [],
+    hilfe: {
+      weg: [],
+      spion: [],
+      buchstabe: null,
+      laenge: null,
+      bereich: null,
+      richtung: null,
+      fest: null,
+      paar: null,
+      freilos: false,
+      abschreiben: false,
+    },
+    frist: null,
+    nachspielzeit_bis: null,
+    schild: false,
+    ...mehr,
+  };
+}
+
+export const JOKERKATALOG: JokerEintrag[] = [
+  {
+    kennung: "fuenfzig",
+    name: "50:50",
+    beschreibung: "Zwei falsche Antworten verschwinden.",
+    gruppe: "Wissen",
+    ziel: false,
+    einsatz: false,
+  },
+  {
+    kennung: "buchstabe",
+    name: "Erster Buchstabe",
+    beschreibung: "Zeigt den ersten Buchstaben.",
+    gruppe: "Wissen",
+    ziel: false,
+    einsatz: false,
+  },
+  {
+    kennung: "doppelt",
+    name: "Doppelte Punkte",
+    beschreibung: "Diese Frage zählt doppelt.",
+    gruppe: "Punkte",
+    ziel: false,
+    einsatz: false,
+  },
+  {
+    kennung: "wette",
+    name: "Wette",
+    beschreibung: "Setz 1 bis 5 Punkte.",
+    gruppe: "Punkte",
+    ziel: false,
+    einsatz: true,
+  },
+  {
+    kennung: "freilos",
+    name: "Freilos",
+    beschreibung: "Halbe Punkte ohne Antwort.",
+    gruppe: "Punkte",
+    ziel: false,
+    einsatz: false,
+  },
+  {
+    kennung: "klau",
+    name: "Punkteklau",
+    beschreibung: "Nimmt jemandem einen Punkt.",
+    gruppe: "Gegeneinander",
+    ziel: true,
+    einsatz: false,
+  },
+];

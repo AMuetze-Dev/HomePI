@@ -25,11 +25,14 @@ from .modelle import (
     Frage,
     Freigabe,
     Herkunft,
+    Jokereinsatz,
     Katalog,
     Korrektur,
     Medium,
     Moderation,
     Runde,
+    Rundeneinstellung,
+    Rundenjoker,
     Spieler,
     Team,
     Teammitglied,
@@ -801,6 +804,11 @@ async def antworten_umhaengen(
         .where(Runde.frage_id == alt, Runde.katalog_id == katalog_id)
         .values(frage_id=neu)
     )
+    await sitzung.execute(
+        update(Jokereinsatz)
+        .where(Jokereinsatz.frage_id == alt, Jokereinsatz.runde_id.in_(runden))
+        .values(frage_id=neu)
+    )
     await sitzung.flush()
 
 
@@ -831,3 +839,100 @@ async def zuletzt_gespielt(
         abfrage = abfrage.where(Runde.id != ausser)
     ergebnis = await sitzung.execute(abfrage)
     return {uuid.UUID(wert): zeit for wert, zeit in ergebnis.all()}
+
+
+# ------------------------------------------------------------- Joker
+
+
+async def rundenjoker(sitzung: AsyncSession, runde_id: uuid.UUID) -> set[str]:
+    return set(
+        await sitzung.scalars(select(Rundenjoker.joker).where(Rundenjoker.runde_id == runde_id))
+    )
+
+
+async def rundenjoker_setzen(
+    sitzung: AsyncSession, runde_id: uuid.UUID, kennungen: Sequence[str]
+) -> None:
+    await sitzung.execute(delete(Rundenjoker).where(Rundenjoker.runde_id == runde_id))
+    sitzung.add_all(Rundenjoker(runde_id=runde_id, joker=k) for k in kennungen)
+    await sitzung.flush()
+
+
+async def reaktionen_an(sitzung: AsyncSession, runde_id: uuid.UUID) -> bool:
+    eintrag = await sitzung.get(Rundeneinstellung, runde_id)
+    return True if eintrag is None else eintrag.reaktionen
+
+
+async def reaktionen_setzen(sitzung: AsyncSession, runde_id: uuid.UUID, an: bool) -> None:
+    await sitzung.execute(
+        insert(Rundeneinstellung)
+        .values(runde_id=runde_id, reaktionen=an)
+        .on_conflict_do_update(index_elements=["runde_id"], set_={"reaktionen": an})
+    )
+    # Der naechste get() soll den neuen Wert sehen, nicht den gemerkten.
+    sitzung.expire_all()
+
+
+async def jokereinsaetze(sitzung: AsyncSession, runde_id: uuid.UUID) -> list[Jokereinsatz]:
+    return list(
+        await sitzung.scalars(
+            select(Jokereinsatz)
+            .where(Jokereinsatz.runde_id == runde_id)
+            .order_by(Jokereinsatz.angelegt, Jokereinsatz.id)
+        )
+    )
+
+
+async def joker_einsetzen(
+    sitzung: AsyncSession,
+    *,
+    runde_id: uuid.UUID,
+    frage_id: uuid.UUID | None,
+    kennung: str,
+    spieler_id: uuid.UUID,
+    team_id: uuid.UUID | None,
+    ziel_id: uuid.UUID | None = None,
+    wert: dict[str, Any] | None = None,
+) -> Jokereinsatz:
+    eintrag = Jokereinsatz(
+        runde_id=runde_id,
+        frage_id=frage_id,
+        joker=kennung,
+        spieler_id=spieler_id,
+        team_id=team_id,
+        ziel_id=ziel_id,
+        wert=wert or {},
+        angelegt=dt.datetime.now(dt.UTC),
+    )
+    sitzung.add(eintrag)
+    await sitzung.flush()
+    return eintrag
+
+
+async def jokereinsatz_markieren(
+    sitzung: AsyncSession, einsatz_id: uuid.UUID, wert: dict[str, Any]
+) -> None:
+    await sitzung.execute(
+        update(Jokereinsatz).where(Jokereinsatz.id == einsatz_id).values(wert=wert)
+    )
+    await sitzung.flush()
+
+
+async def korrekturen_loeschen(sitzung: AsyncSession, runde_id: uuid.UUID, grund: str) -> None:
+    await sitzung.execute(
+        delete(Korrektur).where(Korrektur.runde_id == runde_id, Korrektur.grund.startswith(grund))
+    )
+    await sitzung.flush()
+
+
+async def buzzer_von_loeschen(
+    sitzung: AsyncSession, runde_id: uuid.UUID, frage_id: uuid.UUID, spieler_id: uuid.UUID
+) -> None:
+    await sitzung.execute(
+        delete(Buzzer).where(
+            Buzzer.runde_id == runde_id,
+            Buzzer.frage_id == frage_id,
+            Buzzer.spieler_id == spieler_id,
+        )
+    )
+    await sitzung.flush()

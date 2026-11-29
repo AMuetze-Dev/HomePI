@@ -12,6 +12,10 @@ import {
   type Rundenstand,
   type TeamPlatz,
 } from "./api";
+import { Reaktionsflaeche } from "./AbschlussTeile";
+import { useSchwebende } from "./reaktionen";
+import { JokerEinsaetze } from "./JokerTeile";
+import { tonMoeglich, useTafelKlang, useTonSchalter } from "./klang";
 import { Symbol, SymbolKnopf } from "./Symbol";
 import { Verbindung } from "./Verbindung";
 import stil from "./Quiz.module.css";
@@ -101,9 +105,16 @@ function useVollbild() {
 }
 
 function Anzeige({ code }: { code: string }) {
-  const { abruf, getrennt } = useRundenstand(code);
+  const { schwebende, dazu } = useSchwebende();
+  const { abruf, getrennt } = useRundenstand(code, { beiReaktion: dazu });
   const basis = useBasisAdresse();
   const vollbild = useVollbild();
+  const ton = useTonSchalter();
+  useTafelKlang(
+    abruf.phase === "fertig" ? abruf.stand : null,
+    abruf.phase === "fertig" ? abruf.versatz : 0,
+    ton.an,
+  );
 
   if (abruf.phase === "laedt") {
     return (
@@ -134,11 +145,21 @@ function Anzeige({ code }: { code: string }) {
       data-vollbild={vollbild.aktiv}
     >
       <Verbindung getrennt={getrennt} />
+      {stand.reaktionen_an !== false && <Reaktionsflaeche schwebende={schwebende} />}
       <header className={stil.tafelkopf}>
         <h1 className={stil.tafeltitel}>{stand.titel}</h1>
         <span className={stil.tafelcode}>
           <span className={stil.kapitaelchen}>Code</span> {stand.code}
         </span>
+        {tonMoeglich() && (
+          <SymbolKnopf
+            symbol={ton.an ? "ton" : "tonAus"}
+            name={ton.an ? "Ton ausschalten" : "Ton einschalten"}
+            aria-pressed={ton.an}
+            className={stil.vollbildknopf}
+            onClick={ton.umschalten}
+          />
+        )}
         {vollbild.moeglich && (
           <SymbolKnopf
             symbol={vollbild.aktiv ? "vollbildAus" : "vollbild"}
@@ -245,6 +266,7 @@ function Fragefeld({ stand, versatz }: { stand: Rundenstand; versatz: number }) 
       </div>
 
       <h2 className={stil.tafelfrage}>{frage.text}</h2>
+      <JokerEinsaetze einsaetze={stand.joker_einsaetze} />
 
       {frage.hat_ton && (
         <audio

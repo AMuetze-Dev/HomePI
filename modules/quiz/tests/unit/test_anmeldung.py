@@ -28,15 +28,20 @@ OHNE_KONTO = {
     "POST /starten": "jeder startet und leitet eine Runde aus einem freigegebenen Katalog",
     "POST /starten/eigenes": "jeder startet mit eigenem Quiz; Groesse und Zahl begrenzt",
     "POST /leitung/zugang": "Wiedereinstieg mit dem Moderatorcode",
+    "GET /joker": "Namen und Erklaerungen der Joker - keine Runde, keine Daten",
     "GET /leitung/meine": "Runden, deren Moderatorcode dieses Geraet im Cookie hat",
     "POST /runden/{code}/beitreten": "Name waehlen - das Einzige, was ohne Token gehen muss",
     "PUT /runden/{code}/antwort": "nur mit Spielertoken",
     "POST /runden/{code}/buzzer": "nur mit Spielertoken",
+    "POST /runden/{code}/joker": "nur mit Spielertoken",
+    "POST /runden/{code}/reaktion": "nur mit Spielertoken",
 }
 #: Diese verlangen das Token im Cookie, ohne geht nichts.
 MIT_SPIELERTOKEN = {
     "PUT /runden/{code}/antwort",
     "POST /runden/{code}/buzzer",
+    "POST /runden/{code}/joker",
+    "POST /runden/{code}/reaktion",
     "PUT /runden/{code}/team",
 }
 

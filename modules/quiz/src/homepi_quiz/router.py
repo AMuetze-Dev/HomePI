@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import asyncio
 import datetime as dt
+import random
 import uuid
 from collections.abc import AsyncIterator, Callable, Coroutine
 from dataclasses import dataclass
@@ -43,19 +44,23 @@ from homepi_core.deps import DbSitzung, Einstellungen
 from pydantic import TypeAdapter
 from starlette.background import BackgroundTask, BackgroundTasks
 
-from . import austausch, dienst, speicher
+from . import abschluss, austausch, dienst, joker, speicher
 from .kanal import kanal
 from .modelle import Frage, Katalog, Runde, Spieler
 from .schemas import (
     AntwortEingabe,
     AntwortSicht,
+    AuswahlDaten,
     AuswertungAntwort,
     Beitritt,
     BeitrittOffen,
+    BildauswahlDaten,
+    BildDaten,
     BildSichtbar,
     BuzzerSicht,
     BuzzerUrteil,
     EigeneAntwort,
+    Element,
     FrageAusgabe,
     FrageAuswertung,
     FrageDaten,
@@ -63,9 +68,18 @@ from .schemas import (
     FrageWaehlen,
     FreierKatalog,
     Freigabe,
+    FreitextDaten,
     Herkunftsangabe,
+    HotspotDaten,
     Ich,
     ImportErgebnis,
+    JokerEinsetzen,
+    JokerEintrag,
+    JokerHilfe,
+    JokerMeins,
+    JokerPaar,
+    JokerSicht,
+    JokerWahl,
     KatalogAusgabe,
     KatalogDetail,
     KatalogEingabe,
@@ -73,6 +87,8 @@ from .schemas import (
     Phase,
     Platz,
     PunkteSetzen,
+    Reaktion,
+    ReaktionenSchalter,
     Reihenfolge,
     RundeAnlegen,
     RundeAusgabe,
@@ -80,6 +96,8 @@ from .schemas import (
     Rundenstand,
     Rundenstatus,
     RundeStarten,
+    SchaetzDaten,
+    SortierDaten,
     SpielerSicht,
     Steuerung,
     TeamAnlegen,
@@ -89,8 +107,11 @@ from .schemas import (
     VerweiseEingabe,
     VerweisQuelle,
     Wiederkehrcode,
+    ZahlDaten,
     Zeigen,
     Zugang,
+    ZuordnenDaten,
+    Zusammenfassung,
 )
 
 ARTEFAKT = "quiz"
@@ -128,6 +149,9 @@ async def _melden_code(code: str) -> None:
 def _aufgabe(request: Request) -> BackgroundTask | None:
     """Welche Runde eine Aenderung betrifft - aus dem Pfad."""
     if request.method in ("GET", "HEAD", "OPTIONS"):
+        return None
+    # Eine Reaktion ist kein neuer Stand - sie geht eigens an die Tafel.
+    if request.url.path.endswith("/reaktion"):
         return None
     params = request.path_params
     if "runde_id" in params:
@@ -532,6 +556,120 @@ async def _steuerung(sitzung: DbSitzung, runde: Runde) -> Steuerung:
         antworten=antworten,
         buzzer=buzzer,
         teams=_teamplaetze(lage),
+        joker=_in_reihe(await speicher.rundenjoker(sitzung, runde.id)),
+        joker_einsaetze=_joker_sichten(
+            joker.bei_frage(await _einsaetze(sitzung, runde.id), runde.frage_id), namen
+        ),
+        reaktionen_an=await speicher.reaktionen_an(sitzung, runde.id),
+    )
+
+
+# ------------------------------------------------------------- Joker
+
+
+def _in_reihe(kennungen: set[str]) -> list[str]:
+    return [k for k in joker.KATALOG if k in kennungen]
+
+
+async def _einsaetze(sitzung: DbSitzung, runde_id: uuid.UUID) -> list[joker.Einsatz]:
+    return [
+        joker.Einsatz(
+            id=e.id,
+            kennung=e.joker,
+            spieler_id=e.spieler_id,
+            team_id=e.team_id,
+            frage_id=e.frage_id,
+            ziel_id=e.ziel_id,
+            wert=e.wert,
+        )
+        for e in await speicher.jokereinsaetze(sitzung, runde_id)
+    ]
+
+
+def _joker_sichten(einsaetze: list[joker.Einsatz], namen: dict[uuid.UUID, str]) -> list[JokerSicht]:
+    return [
+        JokerSicht(
+            name=namen.get(e.spieler_id, "?"),
+            joker=e.kennung,
+            ziel=namen.get(e.ziel_id) if e.ziel_id else None,
+            geblockt=bool(e.wert.get("geblockt")),
+        )
+        for e in einsaetze
+    ]
+
+
+def _nachspielzeit(hier: list[joker.Einsatz], spieler_id: uuid.UUID) -> dt.datetime | None:
+    bis = next(
+        (
+            e.wert.get("bis")
+            for e in hier
+            if e.kennung == "nachspielzeit" and e.spieler_id == spieler_id
+        ),
+        None,
+    )
+    return dt.datetime.fromisoformat(str(bis)) if bis else None
+
+
+async def _joker_meins(
+    sitzung: DbSitzung,
+    runde: Runde,
+    spieler: Spieler,
+    frage: FrageAusgabe | None,
+    team_id: uuid.UUID | None,
+    *,
+    urteil: str | None,
+    bin_fuehrender: bool,
+) -> JokerMeins:
+    aktiv = await speicher.rundenjoker(sitzung, runde.id)
+    einsaetze = await _einsaetze(sitzung, runde.id)
+    verbraucht = joker.benutzt(einsaetze, spieler.id, team_id)
+    hier = joker.bei_frage(einsaetze, frage.id if frage else None)
+    meine = joker.eigene(hier, spieler.id)
+    hilfe = JokerHilfe(freilos="freilos" in meine, abschreiben="abschreiben" in meine)
+    if frage is not None:
+        d = frage.daten
+        if "fuenfzig" in meine and isinstance(d, AuswahlDaten | BildauswahlDaten):
+            hilfe.weg = joker.fuenfzig_weg(d, frage.id)
+        if "spion" in meine:
+            andere = await speicher.antworten(sitzung, runde.id, frage.id)
+            hilfe.spion = dienst.verteilung(
+                d, [a.wert for a in andere if a.spieler_id != spieler.id]
+            )
+        if "buchstabe" in meine and isinstance(d, FreitextDaten | BildDaten) and d.loesungen:
+            hilfe.buchstabe, hilfe.laenge = joker.buchstabe(d)
+        if "eingrenzen" in meine and isinstance(d, SchaetzDaten):
+            hilfe.bereich = list(joker.eingrenzen(d, frage.id))
+        if "richtung" in meine and isinstance(d, ZahlDaten):
+            hilfe.richtung = joker.richtung(d, frage.id)
+        if "sortierhilfe" in meine and isinstance(d, SortierDaten):
+            kennung, text = joker.sortierhilfe(d, frage.id)
+            hilfe.fest = Element(kennung=kennung, text=text)
+        if "zuordnenhilfe" in meine and isinstance(d, ZuordnenDaten):
+            links, rechts = joker.zuordnenhilfe(d, frage.id)
+            hilfe.paar = JokerPaar(links=links, rechts=rechts)
+    druck = joker.zeitdruck_gegen(hier, spieler.id)
+    verfuegbar = [k for k in joker.KATALOG if k in aktiv and k not in verbraucht]
+    lage = joker.JokerLage(
+        status=_status(runde),
+        phase=_phase(runde),
+        daten=frage.daten if frage else None,
+        hat_frist=runde.frist is not None,
+        frist_vorbei=runde.frist is not None and _jetzt() > runde.frist,
+        mein_urteil=urteil,
+        bin_fuehrender=bin_fuehrender,
+    )
+    return JokerMeins(
+        verfuegbar=verfuegbar,
+        passend=[k for k in verfuegbar if joker.anwendbar(k, lage)],
+        eingesetzt=[e.kennung for e in hier if e.spieler_id == spieler.id],
+        hilfe=hilfe,
+        frist=(
+            joker.persoenliche_frist(runde.frist, eigene=meine, zeitdruck=druck)
+            if "mehrzeit" in meine or druck
+            else None
+        ),
+        nachspielzeit_bis=_nachspielzeit(hier, spieler.id),
+        schild=joker.aktiver_schild(einsaetze, spieler.id, team_id) is not None,
     )
 
 
@@ -584,6 +722,20 @@ async def _rundenstand(sitzung: DbSitzung, runde: Runde, spieler: Spieler | None
             buzzer_position=position,
             buzzer_urteil=druecke[position - 1][1] if position else None,  # type: ignore[arg-type]
             team=_team_des(lage, spieler.id),
+            joker=await _joker_meins(
+                sitzung,
+                runde,
+                spieler,
+                aktuell[1] if aktuell else None,
+                lage.team_von.get(spieler.id),
+                urteil=druecke[position - 1][1] if position else None,
+                bin_fuehrender=mein.rang == 1,
+            ),
+            zusammenfassung=(
+                await _zusammenfassung(sitzung, runde, spieler, fragen, lage)
+                if runde.status == "beendet"
+                else None
+            ),
         )
 
     return Rundenstand(
@@ -604,6 +756,69 @@ async def _rundenstand(sitzung: DbSitzung, runde: Runde, spieler: Spieler | None
         ich=ich,
         teams=_teamplaetze(lage),
         beitritt_offen=runde.beitritt_offen,
+        joker=_in_reihe(await speicher.rundenjoker(sitzung, runde.id)),
+        joker_einsaetze=_joker_sichten(
+            joker.bei_frage(await _einsaetze(sitzung, runde.id), runde.frage_id),
+            {s.id: s.name for s in lage.leute},
+        ),
+        reaktionen=list(abschluss.REAKTIONEN),
+        reaktionen_an=await speicher.reaktionen_an(sitzung, runde.id),
+    )
+
+
+async def _zusammenfassung(
+    sitzung: DbSitzung,
+    runde: Runde,
+    spieler: Spieler,
+    fragen: list[FrageAusgabe],
+    lage: Lage,
+) -> Zusammenfassung:
+    """Die eigene Bilanz - in der Reihenfolge, in der gespielt wurde."""
+    nach_id = {str(f.id): f for f in fragen}
+    antworten = {
+        a.frage_id: a
+        for a in await speicher.alle_antworten(sitzung, runde.id)
+        if a.spieler_id == spieler.id
+    }
+    druecke = {
+        d.frage_id: d
+        for d in await speicher.alle_druecke(sitzung, runde.id)
+        if d.spieler_id == spieler.id
+    }
+    gespielt: list[abschluss.Gespielt] = []
+    for kennung in runde.erledigt:
+        frage = nach_id.get(kennung)
+        if frage is None:
+            continue
+        antwort = antworten.get(frage.id)
+        druck = druecke.get(frage.id)
+        gespielt.append(
+            abschluss.Gespielt(
+                kategorie=frage.kategorie,
+                punkte=((antwort.punkte or 0) if antwort else 0)
+                + ((druck.punkte or 0) if druck else 0),
+                richtig=abschluss.urteil(
+                    antwort=(antwort.richtig, antwort.punkte) if antwort else None,
+                    buzzer=druck.urteil if druck else None,
+                ),
+            )
+        )
+    bilanz = abschluss.zusammenfassung(gespielt)
+    mein = next(p for p in lage.plaetze if p.schluessel == spieler.id)
+    team_id = lage.team_von.get(spieler.id)
+    team = next((t for t in lage.teams if t.id == team_id), None) if team_id else None
+    eingesetzt = len(joker.benutzt(await _einsaetze(sitzung, runde.id), spieler.id, team_id))
+    return Zusammenfassung(
+        platz=team.rang if team else mein.rang,
+        von=len(lage.teams) if team else len(lage.plaetze),
+        punkte=team.punkte if team else mein.punkte,
+        richtig=bilanz.richtig,
+        gespielt=bilanz.gespielt,
+        serie=bilanz.serie,
+        beste_kategorie=bilanz.beste_kategorie,
+        verlauf=bilanz.verlauf,
+        joker=eingesetzt,
+        team=team.name if team else None,
     )
 
 
@@ -623,14 +838,64 @@ async def _eine_frage(sitzung: DbSitzung, frage: Frage) -> FrageAusgabe:
 
 
 async def _auswerten(sitzung: DbSitzung, runde: Runde, frage: FrageAusgabe) -> None:
+    einsaetze = [
+        e
+        for e in joker.bei_frage(await _einsaetze(sitzung, runde.id), frage.id)
+        if not e.wert.get("geblockt")
+    ]
+    # Abschreiben: Wer den Joker gezogen hat, antwortet mit der Antwort der Spitze.
+    for e in einsaetze:
+        if e.kennung == "abschreiben" and e.ziel_id is not None:
+            vorlage = await speicher.antwort_von(sitzung, e.ziel_id, frage.id)
+            await speicher.antwort_speichern(
+                sitzung,
+                runde.id,
+                frage.id,
+                e.spieler_id,
+                vorlage.wert if vorlage else {"abgeschrieben": True},
+                True,
+            )
     eintraege = await speicher.antworten(sitzung, runde.id, frage.id)
     bewertungen = dienst.bewerte(
         frage.daten, frage.punkte, {e.id: e.wert for e in eintraege}, frage.id
     )
+    mit_lupe = {e.spieler_id for e in einsaetze if e.kennung == "lupe"}
+    if mit_lupe and isinstance(frage.daten, HotspotDaten):
+        bewertungen.update(
+            dienst.bewerte(
+                joker.lupen_daten(frage.daten),
+                frage.punkte,
+                {e.id: e.wert for e in eintraege if e.spieler_id in mit_lupe},
+                frage.id,
+            )
+        )
+    richtige = sum(1 for b in bewertungen.values() if b.richtig)
+    richtig_von: dict[uuid.UUID, bool | None] = {}
     for eintrag in eintraege:
-        bewertung = bewertungen.get(eintrag.id)
-        if bewertung is not None:
-            eintrag.punkte, eintrag.richtig = bewertung.punkte, bewertung.richtig
+        basis = bewertungen.get(eintrag.id)
+        if basis is None:
+            continue
+        richtig_von[eintrag.spieler_id] = basis.richtig
+        bewertung = joker.wertung(
+            basis,
+            frage.punkte,
+            joker.eigene(einsaetze, eintrag.spieler_id),
+            einzig=basis.richtig is True and richtige == 1,
+        )
+        eintrag.punkte, eintrag.richtig = bewertung.punkte, bewertung.richtig
+    # Wette und Duell als Korrekturen - je Frage genau einmal.
+    grund = f"joker:{frage.id}"
+    await speicher.korrekturen_loeschen(sitzung, runde.id, grund)
+    for e in einsaetze:
+        aenderungen: list[tuple[uuid.UUID, int]] = []
+        if e.kennung == "wette":
+            aenderungen = joker.wette(e.spieler_id, int(str(e.wert.get("einsatz", 0))), richtig_von)
+        elif e.kennung == "duell" and e.ziel_id is not None:
+            aenderungen = joker.duell(e.spieler_id, e.ziel_id, frage.punkte, richtig_von)
+        for spieler_id, punkte in aenderungen:
+            await speicher.korrektur_anlegen(
+                sitzung, runde.id, spieler_id, punkte, f"{grund}:{e.kennung}"
+            )
     _erledigen(runde, frage.id)
 
 
@@ -650,27 +915,41 @@ async def uebersicht(sitzung: DbSitzung) -> Uebersicht:
     return Uebersicht(laufende_runden=await speicher.anzahl_laufend(sitzung))
 
 
-def _strom(request: Request, runde_id: uuid.UUID) -> StreamingResponse:
+def _strom(request: Request, runde_id: uuid.UUID, *, reaktionen: bool = False) -> StreamingResponse:
     """Server-Sent Events: nur "es hat sich etwas geaendert" mit Version.
 
     Den Stand holt sich das Geraet danach ueber die gewohnten Endpunkte - mit
     deren Pruefungen. Das erste Ereignis kommt sofort: Nach einem
     Wiederverbinden holt das Geraet so nach, was es verpasst hat.
+
+    Mit ``reaktionen`` kommen zusaetzlich die Reaktionen der Spieler als
+    eigenes Ereignis - das Zeichen selbst, kein Name. Nur die Tafel fragt
+    danach; Handys und Leitung bleiben davon unbehelligt.
     """
 
     async def ereignisse() -> AsyncIterator[str]:
         uhr = asyncio.get_running_loop()
         ende = uhr.time() + STROM_DAUER
         gesehen = kanal.version(runde_id)
+        # Was vor dem Verbinden war, ist vorbei - eine Reaktion lebt Sekunden.
+        reaktion = kanal.reaktionsstand(runde_id) if reaktionen else None
         yield f"retry: {WIEDERVERBINDEN_MS}\nevent: stand\ndata: {gesehen}\n\n"
         while (rest := ende - uhr.time()) > 0:
             if await request.is_disconnected():
                 return
-            neu = await kanal.naechste(runde_id, gesehen, warte=min(LEBENSZEICHEN, rest))
+            neu = await kanal.naechste(
+                runde_id, gesehen, warte=min(LEBENSZEICHEN, rest), reaktion=reaktion
+            )
+            geschickt = False
+            if reaktion is not None and kanal.reaktionsstand(runde_id) != reaktion:
+                for zeichen in kanal.reaktionen_seit(runde_id, reaktion):
+                    yield f"event: reaktion\ndata: {zeichen}\n\n"
+                reaktion = kanal.reaktionsstand(runde_id)
+                geschickt = True
             if neu != gesehen:
                 gesehen = neu
                 yield f"event: stand\ndata: {gesehen}\n\n"
-            else:
+            elif not geschickt:
                 yield ": lebenszeichen\n\n"
 
     return StreamingResponse(
@@ -685,16 +964,191 @@ _STROM_ANTWORT: dict[int | str, dict[str, object]] = {
 }
 
 
+@router.get("/joker", summary="Alle Joker mit Namen und Erklärung")
+async def joker_katalog() -> list[JokerEintrag]:
+    return [
+        JokerEintrag(
+            kennung=j.kennung,
+            name=j.name,
+            beschreibung=j.beschreibung,
+            gruppe=j.gruppe,
+            ziel=j.ziel,
+            einsatz=j.einsatz,
+        )
+        for j in joker.KATALOG.values()
+    ]
+
+
+@router.post(
+    "/runden/{code}/reaktion",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Eine Reaktion an die Tafel schicken",
+)
+async def reagieren(daten: Reaktion, zugriff: SpielerZugriff, sitzung: DbSitzung) -> None:
+    runde, spieler = zugriff.runde, zugriff.spieler
+    assert spieler is not None
+    jetzt = asyncio.get_running_loop().time()
+    abschluss.pruefe_reaktion(
+        daten.zeichen,
+        an=await speicher.reaktionen_an(sitzung, runde.id),
+        phase=_phase(runde),
+        letzte=kanal.letzte_reaktion(spieler.id),
+        jetzt=jetzt,
+    )
+    kanal.reaktion_merken(spieler.id, jetzt)
+    kanal.reagieren(runde.id, daten.zeichen)
+
+
+@router.post("/runden/{code}/joker", summary="Einen Joker einsetzen")
+async def joker_einsetzen(
+    daten: JokerEinsetzen, zugriff: SpielerZugriff, sitzung: DbSitzung
+) -> Rundenstand:
+    runde, spieler = zugriff.runde, zugriff.spieler
+    assert spieler is not None
+    jetzt = _jetzt()
+    aktiv = await speicher.rundenjoker(sitzung, runde.id)
+    einsaetze = await _einsaetze(sitzung, runde.id)
+    lage = await _lage(sitzung, runde)
+    team_id = lage.team_von.get(spieler.id)
+    frage = (
+        await _eine_frage(sitzung, await speicher.frage(sitzung, runde.frage_id))
+        if (runde.frage_id)
+        else None
+    )
+    ziel = None
+    if daten.ziel:
+        ziel = await speicher.spieler_mit_name(
+            sitzung, runde.id, dienst.pruefe_spielername(daten.ziel)[1]
+        )
+        if ziel is None:
+            raise dienst.SpielerUnbekannt(f"„{daten.ziel}“ spielt in dieser Runde nicht mit.")
+    urteil = None
+    if frage is not None and frage.daten.typ == "buzzer":
+        urteil = next(
+            (
+                d.urteil
+                for d in await speicher.druecke(sitzung, runde.id, frage.id)
+                if d.spieler_id == spieler.id
+            ),
+            None,
+        )
+    vorn = [cast(uuid.UUID, p.schluessel) for p in lage.plaetze if p.rang == 1]
+    jokerlage = joker.JokerLage(
+        status=_status(runde),
+        phase=_phase(runde),
+        daten=frage.daten if frage else None,
+        hat_frist=runde.frist is not None,
+        frist_vorbei=runde.frist is not None and jetzt > runde.frist,
+        mein_urteil=urteil,
+        bin_fuehrender=spieler.id in vorn,
+    )
+    verbraucht = joker.benutzt(einsaetze, spieler.id, team_id)
+    joker.pruefe_einsatz(
+        daten.joker,
+        aktiv=aktiv,
+        benutzt=verbraucht,
+        lage=jokerlage,
+        ziel_ist_ich=(ziel.id == spieler.id) if ziel else None,
+        einsatz=daten.einsatz,
+    )
+    kennung = daten.joker
+    extra: dict[str, object] = {}
+    if kennung == "gluecksrad":
+        await speicher.joker_einsetzen(
+            sitzung,
+            runde_id=runde.id,
+            frage_id=frage.id if frage else None,
+            kennung="gluecksrad",
+            spieler_id=spieler.id,
+            team_id=team_id,
+        )
+        kennung = joker.gluecksrad(aktiv, verbraucht, jokerlage, random.Random())
+        extra = {"gluecksrad": True}
+    await _joker_wirken(
+        sitzung,
+        runde,
+        spieler,
+        team_id,
+        frage,
+        kennung,
+        ziel=ziel,
+        einsatz=daten.einsatz,
+        vorn=next((s for s in vorn if s != spieler.id), None),
+        einsaetze=einsaetze,
+        team_von=lage.team_von,
+        extra=extra,
+    )
+    return await _rundenstand(sitzung, runde, spieler)
+
+
+async def _joker_wirken(
+    sitzung: DbSitzung,
+    runde: Runde,
+    spieler: Spieler,
+    team_id: uuid.UUID | None,
+    frage: FrageAusgabe | None,
+    kennung: str,
+    *,
+    ziel: Spieler | None,
+    einsatz: int | None,
+    vorn: uuid.UUID | None,
+    einsaetze: list[joker.Einsatz],
+    team_von: dict[uuid.UUID, uuid.UUID],
+    extra: dict[str, object],
+) -> None:
+    """Was ein Joker sofort tut. Alles andere wirkt beim Aufloesen."""
+    wert: dict[str, object] = dict(extra)
+    ziel_id = ziel.id if ziel else None
+    if kennung in joker.ANGRIFFE and ziel is not None:
+        schild = joker.aktiver_schild(einsaetze, ziel.id, team_von.get(ziel.id))
+        if schild is not None:
+            await speicher.jokereinsatz_markieren(
+                sitzung, schild.id, {**schild.wert, "verbraucht": True}
+            )
+            wert["geblockt"] = True
+    if kennung == "klau" and ziel is not None and not wert.get("geblockt"):
+        await speicher.korrektur_anlegen(
+            sitzung, runde.id, ziel.id, -joker.KLAU_PUNKTE, "Joker: Punkteklau"
+        )
+        await speicher.korrektur_anlegen(
+            sitzung, runde.id, spieler.id, joker.KLAU_PUNKTE, "Joker: Punkteklau"
+        )
+    if kennung == "zweite_chance" and frage is not None:
+        await speicher.buzzer_von_loeschen(sitzung, runde.id, frage.id, spieler.id)
+    if kennung == "nachspielzeit":
+        wert["bis"] = joker.nachspielzeit_bis(_jetzt()).isoformat()
+    if kennung == "wette":
+        wert["einsatz"] = einsatz
+    if kennung == "freilos" and frage is not None:
+        await speicher.antwort_speichern(
+            sitzung, runde.id, frage.id, spieler.id, {"freilos": True}, True
+        )
+    if kennung == "abschreiben":
+        ziel_id = vorn
+    await speicher.joker_einsetzen(
+        sitzung,
+        runde_id=runde.id,
+        frage_id=frage.id if frage else None,
+        kennung=kennung,
+        spieler_id=spieler.id,
+        team_id=team_id,
+        ziel_id=ziel_id,
+        wert=wert,
+    )
+
+
 @router.get(
     "/runden/{code}/ereignisse",
     summary="Änderungen der Runde als Stream - für Spieler und Anzeigetafel",
     response_class=StreamingResponse,
     responses=_STROM_ANTWORT,
 )
-async def runden_ereignisse(code: str, request: Request, sitzung: DbSitzung) -> StreamingResponse:
+async def runden_ereignisse(
+    code: str, request: Request, sitzung: DbSitzung, reaktionen: bool = False
+) -> StreamingResponse:
     runde = await speicher.runde_mit_code(sitzung, dienst.normalisiere_code(code))
     kanal.merke(runde.code, runde.id)
-    return _strom(request, runde.id)
+    return _strom(request, runde.id, reaktionen=reaktionen)
 
 
 @router.get("/runden/{code}", summary="Stand der Runde für Spieler und Anzeigetafel")
@@ -775,8 +1229,19 @@ async def antworten(
     runde, spieler = zugriff.runde, zugriff.spieler
     assert spieler is not None
     frage = await _aktuelle_frage(sitzung, runde)
+    hier = joker.bei_frage(await _einsaetze(sitzung, runde.id), frage.id)
+    meine = joker.eigene(hier, spieler.id)
+    if "freilos" in meine:
+        raise dienst.AntwortNichtMoeglich("Für diese Frage hast du ein Freilos gezogen.")
     dienst.pruefe_antwort_erlaubt(
-        _status(runde), _phase(runde), frage.daten.typ, runde.frist, _jetzt()
+        _status(runde),
+        _phase(runde),
+        frage.daten.typ,
+        joker.persoenliche_frist(
+            runde.frist, eigene=meine, zeitdruck=joker.zeitdruck_gegen(hier, spieler.id)
+        ),
+        _jetzt(),
+        nachspielzeit_bis=_nachspielzeit(hier, spieler.id),
     )
     wert = dienst.pruefe_antwort(frage.daten, daten, frage.id)
     await speicher.antwort_speichern(
@@ -1335,6 +1800,26 @@ async def meine_runden(request: Request, sitzung: DbSitzung) -> list[RundeAusgab
             continue
         runden.append(await _runde_ausgabe(sitzung, await speicher.runde(sitzung, runde_id)))
     return runden
+
+
+@router.put("/leitung/{runde_id}/joker", summary="Joker der Runde wählen", dependencies=[FUEHREN])
+async def joker_waehlen(runde_id: uuid.UUID, daten: JokerWahl, sitzung: DbSitzung) -> Steuerung:
+    runde = await speicher.runde(sitzung, runde_id)
+    await speicher.rundenjoker_setzen(sitzung, runde.id, joker.pruefe_wahl(daten.joker))
+    return await _steuerung(sitzung, runde)
+
+
+@router.put(
+    "/leitung/{runde_id}/reaktionen",
+    summary="Reaktionen der Spieler zulassen oder abschalten",
+    dependencies=[FUEHREN],
+)
+async def reaktionen_schalten(
+    runde_id: uuid.UUID, daten: ReaktionenSchalter, sitzung: DbSitzung
+) -> Steuerung:
+    runde = await speicher.runde(sitzung, runde_id)
+    await speicher.reaktionen_setzen(sitzung, runde.id, daten.an)
+    return await _steuerung(sitzung, await speicher.runde(sitzung, runde_id))
 
 
 @router.get(

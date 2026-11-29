@@ -33,10 +33,13 @@ export const GETRENNT_NACH = 4_000;
 export function useLive(
   adresse: string | null,
   holen: () => Promise<boolean>,
+  beiReaktion?: (zeichen: string) => void,
 ): { getrennt: boolean } {
   const [getrennt, setGetrennt] = useState(false);
   const holenAktuell = useRef(holen);
   holenAktuell.current = holen;
+  const reaktionAktuell = useRef(beiReaktion);
+  reaktionAktuell.current = beiReaktion;
 
   useEffect(() => {
     if (!adresse) return;
@@ -55,6 +58,11 @@ export function useLive(
     if (Quelle) {
       quelle = new Quelle(adresse, { withCredentials: true });
       quelle.addEventListener("stand", () => void nachfragen());
+      // Eine Reaktion ist kein neuer Stand - nur weiterreichen, nicht nachladen.
+      quelle.addEventListener("reaktion", (ereignis) => {
+        const zeichen = (ereignis as MessageEvent<string>).data;
+        if (zeichen) reaktionAktuell.current?.(zeichen);
+      });
       quelle.onopen = () => {
         window.clearTimeout(warnung);
         setGetrennt(false);

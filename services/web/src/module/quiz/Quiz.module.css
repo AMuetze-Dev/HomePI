@@ -2148,6 +2148,308 @@ li[data-richtig="true"] > .optionsbuchstabe {
   cursor: default;
 }
 
+/* ================================================================ Joker */
+
+/* Einsaetze bei der Frage: klein, leise, lenken nicht ab. */
+.jokerchips {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--raum-2);
+}
+
+.jokerchips li {
+  padding: var(--raum-1) var(--raum-3);
+  border: 1px solid var(--farbe-linie);
+  border-radius: var(--rundung-voll);
+  font-size: var(--text-xs);
+  color: var(--farbe-text-gedaempft);
+}
+
+.jokerchips li[data-geblockt="true"] {
+  text-decoration: line-through;
+}
+
+.jokergruppen {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+  gap: var(--raum-4);
+}
+
+.jokergruppe {
+  display: flex;
+  flex-direction: column;
+  gap: var(--raum-2);
+  margin: 0;
+  padding: var(--raum-3);
+  border: 1px solid var(--farbe-linie);
+  border-radius: var(--rundung-md);
+}
+
+.jokergruppe legend {
+  padding: 0 var(--raum-1);
+  font-size: var(--text-xs);
+  font-weight: var(--gewicht-mittel);
+  letter-spacing: var(--laufweite-weit);
+  text-transform: uppercase;
+  color: var(--farbe-text-gedaempft);
+}
+
+.jokerwahl {
+  display: flex;
+  align-items: baseline;
+  gap: var(--raum-2);
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+.jokerwahl input {
+  flex: none;
+  width: 1.125rem;
+  height: 1.125rem;
+  accent-color: var(--farbe-akzent);
+}
+
+.jokerknopf {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--raum-2);
+  min-height: 2.5rem;
+  padding: 0 var(--raum-4);
+  border: 1px solid var(--farbe-akzent);
+  border-radius: var(--rundung-voll);
+  background: none;
+  color: var(--farbe-akzent-schrift);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: var(--gewicht-mittel);
+  cursor: pointer;
+}
+
+.jokerknopf:focus-visible,
+.jokereintrag:focus-visible {
+  outline: 2px solid var(--farbe-fokus);
+  outline-offset: 2px;
+}
+
+.jokerliste {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--raum-2);
+}
+
+.jokereintrag {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--raum-1);
+  width: 100%;
+  padding: var(--raum-3);
+  border: 1px solid var(--farbe-rand);
+  border-radius: var(--rundung-md);
+  background: none;
+  color: var(--farbe-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.jokereintrag[aria-pressed="true"] {
+  border-color: var(--farbe-akzent);
+  background: var(--farbe-akzent-spur);
+}
+
+.jokereintrag:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.jokerhinweise {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--raum-1);
+  padding: var(--raum-2) var(--raum-3);
+  border-left: 2px solid var(--farbe-akzent);
+  font-size: var(--text-sm);
+}
+
+.jokerhinweise p {
+  margin: 0;
+}
+
+/* ================================================================ Abschluss */
+
+/* Die eigene Bilanz am Handy: ruhig, eine Karte, keine Konfetti. */
+.bilanz {
+  display: flex;
+  flex-direction: column;
+  gap: var(--raum-3);
+  padding: var(--raum-4);
+  border: 1px solid var(--farbe-linie);
+  border-radius: var(--rundung-md);
+}
+
+.bilanzTitel {
+  margin: 0;
+  font-size: var(--text-xs);
+  font-weight: var(--gewicht-mittel);
+  letter-spacing: var(--laufweite-weit);
+  text-transform: uppercase;
+  color: var(--farbe-text-gedaempft);
+}
+
+.bilanzPlatz {
+  margin: 0;
+  font-size: var(--text-2xl);
+}
+
+.bilanzZahlen {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+  gap: var(--raum-3);
+  margin: 0;
+}
+
+.bilanzZahlen div {
+  display: flex;
+  flex-direction: column;
+  gap: var(--raum-1);
+}
+
+.bilanzZahlen dt {
+  font-size: var(--text-xs);
+  color: var(--farbe-text-gedaempft);
+}
+
+.bilanzZahlen dd {
+  margin: 0;
+  font-weight: var(--gewicht-mittel);
+}
+
+.verlauf {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--raum-1);
+}
+
+.verlauf li {
+  width: 0.75rem;
+  height: 0.75rem;
+  border-radius: var(--rundung-voll);
+  border: 1px solid var(--farbe-linie);
+}
+
+.verlauf li[data-urteil="richtig"] {
+  border-color: var(--signal-gut);
+  background: var(--signal-gut);
+}
+
+.verlauf li[data-urteil="falsch"] {
+  border-color: var(--farbe-text-gedaempft);
+}
+
+/* Reaktionen am Handy: eine leise Zeile, kein Bedienfeld. */
+.reaktionen {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--raum-1);
+}
+
+.reaktionsleiste {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--raum-2);
+}
+
+.reaktionsknopf {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border: 1px solid var(--farbe-linie);
+  border-radius: var(--rundung-voll);
+  background: none;
+  font-size: var(--text-xl);
+  line-height: 1;
+  cursor: pointer;
+  transition: opacity var(--dauer-normal);
+}
+
+.reaktionsknopf:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.reaktionsknopf:focus-visible {
+  outline: 2px solid var(--farbe-fokus);
+  outline-offset: 2px;
+}
+
+/* Reaktionen auf der Tafel: am rechten unteren Rand, klein, verblassend. */
+.schwebeflaeche {
+  position: fixed;
+  inset: auto 0 0 auto;
+  width: 100%;
+  height: 40vh;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: var(--ebene-klebend);
+}
+
+.schwebend {
+  position: absolute;
+  bottom: var(--raum-4);
+  font-size: var(--text-3xl);
+  opacity: 0;
+  animation: aufsteigen 3s ease-out forwards;
+}
+
+@keyframes aufsteigen {
+  0% {
+    opacity: 0;
+    transform: translateY(0) scale(0.8);
+  }
+  15% {
+    opacity: 0.85;
+    transform: translateY(-2rem) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-14rem) scale(1);
+  }
+}
+
+@keyframes verblassen {
+  0% {
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.85;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .schwebend {
+    animation-name: verblassen;
+  }
+}
+
 /* ================================================================ Bewegung */
 
 @keyframes einblenden {

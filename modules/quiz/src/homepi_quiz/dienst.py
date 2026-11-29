@@ -420,11 +420,21 @@ def pruefe_antwort_erlaubt(
     typ: str,
     frist: dt.datetime | None,
     jetzt: dt.datetime,
+    *,
+    nachspielzeit_bis: dt.datetime | None = None,
 ) -> None:
     if status != "laeuft":
         raise AntwortNichtMoeglich("Die Runde läuft gerade nicht.")
     if typ == "buzzer":
         raise AntwortNichtMoeglich("Bei dieser Frage zählt der Buzzer, nicht die Eingabe.")
+    # Der Joker "Nachspielzeit": nach dem Sperren oder nach der Frist noch
+    # kurz antworten - aber nicht mehr nach dem Aufloesen.
+    if (
+        nachspielzeit_bis is not None
+        and phase in ("offen", "gesperrt")
+        and jetzt <= nachspielzeit_bis
+    ):
+        return
     if phase != "offen":
         raise AntwortNichtMoeglich(
             "Die Eingabe ist gesperrt." if phase == "gesperrt" else "Gerade ist keine Frage offen."

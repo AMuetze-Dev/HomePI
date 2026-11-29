@@ -32,7 +32,9 @@ import {
   vollstaendig,
   type Entwurf,
 } from "./entwurf";
+import { Bilanz, Reaktionsleiste } from "./AbschlussTeile";
 import { Rangliste } from "./Rangliste";
+import { JokerHinweise, JokerKnopf } from "./JokerTeile";
 import { Verbindung } from "./Verbindung";
 import stil from "./Quiz.module.css";
 
@@ -350,6 +352,8 @@ function Spiel({
     return (
       <>
         <Hinweis ton="gut">Die Runde ist vorbei - danke fürs Mitspielen!</Hinweis>
+        {ich?.zusammenfassung && <Bilanz z={ich.zusammenfassung} />}
+        <Reaktionsleiste stand={stand} />
         <Rangliste plaetze={stand.rangliste} hervorheben={ich?.name} />
       </>
     );
@@ -379,12 +383,24 @@ function Spiel({
             ? `Kategorie: ${frage.kategorie}. Die Frage erscheint hier von selbst.`
             : "Die Spielleitung startet die nächste Frage. Sie erscheint hier von selbst."}
         </Leerzustand>
+        <Reaktionsleiste stand={stand} />
         <Rangliste plaetze={stand.rangliste} hervorheben={ich?.name} />
       </>
     );
   }
 
-  const offen = stand.phase === "offen";
+  const meins = ich?.joker;
+  // Nachspielzeit: nach dem Sperren noch kurz antworten duerfen.
+  const nachspielzeit =
+    meins?.nachspielzeit_bis != null && Date.parse(meins.nachspielzeit_bis) > Date.now();
+  const offen = stand.phase === "offen" || (stand.phase === "gesperrt" && nachspielzeit);
+  // Freilos und Abschreiben ersetzen die eigene Antwort - kein Feld anbieten.
+  const ohneEingabe = Boolean(meins?.hilfe.freilos || meins?.hilfe.abschreiben);
+  const bereich = meins?.hilfe.bereich;
+  const sichtFrage =
+    bereich && bereich.length === 2
+      ? { ...frage, minimum: bereich[0]!, maximum: bereich[1]! }
+      : frage;
   const bild =
     stand.bild_sichtbar && frage.hat_bild
       ? rundenbildAdresse(stand.code, frage.nummer)
@@ -396,6 +412,12 @@ function Spiel({
   return (
     <div className={stil.spiel}>
       <FrageKopf stand={stand} versatz={versatz} />
+      {meins && stand.phase !== "aufgeloest" && (
+        <>
+          <JokerHinweise frage={frage} meins={meins} />
+          <JokerKnopf stand={stand} uebernehmen={uebernehmen} />
+        </>
+      )}
       {bild && frage.typ !== "hotspot" && (
         <img src={bild} alt="Bild zur Frage" className={stil.bild} />
       )}
@@ -409,7 +431,8 @@ function Spiel({
           druecken={() => void handeln(() => buzzere(stand.code))}
         />
       ) : (
-        entwurf && (
+        entwurf &&
+        !ohneEingabe && (
           <form
             className={stil.formular}
             onSubmit={(e) => {
@@ -418,7 +441,8 @@ function Spiel({
             }}
           >
             <Eingabe
-              frage={frage}
+              frage={sichtFrage}
+              ausgeblendet={meins?.hilfe.weg}
               entwurf={entwurf}
               aendern={(neu) => {
                 setEntwurf(neu);
@@ -462,6 +486,7 @@ function Spiel({
           {fehler}
         </Hinweis>
       )}
+      <Reaktionsleiste stand={stand} />
     </div>
   );
 }
@@ -479,8 +504,8 @@ export function FrageKopf({ stand, versatz }: { stand: Rundenstand; versatz: num
         <Etikett ton="akzent">
           {frage.punkte} {frage.punkte === 1 ? "Punkt" : "Punkte"}
         </Etikett>
-        {stand.frist && stand.phase === "offen" && (
-          <Countdown frist={stand.frist} versatz={versatz} />
+        {(stand.ich?.joker.frist ?? stand.frist) && stand.phase === "offen" && (
+          <Countdown frist={(stand.ich?.joker.frist ?? stand.frist)!} versatz={versatz} />
         )}
       </div>
       <h2 className={stil.fragetext}>{frage.text}</h2>

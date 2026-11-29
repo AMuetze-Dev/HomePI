@@ -13,6 +13,8 @@ interface Props {
   gesperrt: boolean;
   /** Adresse eines Mediums der gezeigten Frage, etwa "option-0". */
   medienAdresse?: ((schluessel: string) => string) | undefined;
+  /** Antworten, die ein Joker weggenommen hat (50:50). */
+  ausgeblendet?: number[] | undefined;
 }
 
 export function Eingabe({
@@ -22,6 +24,7 @@ export function Eingabe({
   bildAdresse,
   gesperrt,
   medienAdresse,
+  ausgeblendet,
 }: Props) {
   switch (frage.typ) {
     case "zuordnen":
@@ -36,6 +39,7 @@ export function Eingabe({
           aendern={aendern}
           gesperrt={gesperrt}
           medienAdresse={medienAdresse}
+          ausgeblendet={ausgeblendet}
         />
       );
     case "zahl":
@@ -59,7 +63,13 @@ export function Eingabe({
       );
     case "auswahl":
       return (
-        <Auswahl frage={frage} entwurf={entwurf} aendern={aendern} gesperrt={gesperrt} />
+        <Auswahl
+          frage={frage}
+          entwurf={entwurf}
+          aendern={aendern}
+          gesperrt={gesperrt}
+          ausgeblendet={ausgeblendet}
+        />
       );
     case "hotspot":
       return (
@@ -165,7 +175,11 @@ function Auswahl({
   aendern,
   gesperrt,
   medienAdresse,
-}: TeilProps & { medienAdresse?: ((schluessel: string) => string) | undefined }) {
+  ausgeblendet = [],
+}: TeilProps & {
+  medienAdresse?: ((schluessel: string) => string) | undefined;
+  ausgeblendet?: number[] | undefined;
+}) {
   const mitBild = frage.typ === "bildauswahl";
   const optionen = mitBild ? frage.bildoptionen : frage.optionen;
   function waehle(index: number) {
@@ -188,6 +202,7 @@ function Auswahl({
         {frage.mehrfach ? "Mehrere Antworten sind richtig" : "Eine Antwort ist richtig"}
       </legend>
       {optionen.map((option, index) => {
+        if (ausgeblendet.includes(index)) return null;
         // Ohne Alternativtext waere das Bild fuer einen Screenreader stumm.
         const name = option || `Bild ${index + 1}`;
         return (

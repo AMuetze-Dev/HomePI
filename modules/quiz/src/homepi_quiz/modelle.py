@@ -109,6 +109,64 @@ class Herkunft(Base):
     )
 
 
+class Rundenjoker(Base):
+    """Welche Joker die Leitung fuer eine Runde gewaehlt hat."""
+
+    __tablename__ = "quiz_rundenjoker"
+
+    runde_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("quiz_runden.id", ondelete="CASCADE"), primary_key=True
+    )
+    joker: Mapped[str] = mapped_column(String(20), primary_key=True)
+
+
+class Rundeneinstellung(Base):
+    """Schalter einer Runde, die nicht zum Spielablauf gehoeren.
+
+    Eigene Tabelle statt Spalte an der Runde: neue Tabellen legt der Start
+    selbst an, neue Spalten braeuchten eine Migration. Fehlt die Zeile,
+    gelten die Voreinstellungen.
+    """
+
+    __tablename__ = "quiz_einstellungen"
+
+    runde_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("quiz_runden.id", ondelete="CASCADE"), primary_key=True
+    )
+    reaktionen: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+
+
+class Jokereinsatz(Base):
+    """Wer wann welchen Joker eingesetzt hat - und was er dabei gewaehlt hat."""
+
+    __tablename__ = "quiz_jokereinsaetze"
+
+    id: Mapped[uuid.UUID] = _id()
+    runde_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("quiz_runden.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    #: Die Frage, bei der er eingesetzt wurde. Leer beim Schild vor der ersten Frage.
+    frage_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("quiz_fragen.id", ondelete="SET NULL"), nullable=True
+    )
+    joker: Mapped[str] = mapped_column(String(20), nullable=False)
+    spieler_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("quiz_spieler.id", ondelete="CASCADE"), nullable=False
+    )
+    #: Mit Teams gehoert der Joker dem Team, nicht dem Spieler.
+    team_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("quiz_teams.id", ondelete="SET NULL"), nullable=True
+    )
+    ziel_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("quiz_spieler.id", ondelete="SET NULL"), nullable=True
+    )
+    #: Einsatz der Wette, Ende der Nachspielzeit, "geblockt", "verbraucht" ...
+    wert: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict)
+    angelegt: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+
 class Freigabe(Base):
     """Ein Katalog, aus dem jeder ohne Konto eine Runde starten darf."""
 

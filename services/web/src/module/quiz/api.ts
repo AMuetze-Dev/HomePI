@@ -180,6 +180,9 @@ export interface Steuerung {
   antworten: AntwortSicht[];
   buzzer: BuzzerSicht[];
   teams: TeamPlatz[];
+  joker: string[];
+  joker_einsaetze: JokerSicht[];
+  reaktionen_an?: boolean;
 }
 
 export interface AuswertungAntwort {
@@ -266,6 +269,61 @@ export interface EigeneAntwort {
   richtig: boolean | null;
 }
 
+export interface JokerEintrag {
+  kennung: string;
+  name: string;
+  beschreibung: string;
+  gruppe: string;
+  /** Braucht ein Ziel - einen anderen Mitspieler. */
+  ziel: boolean;
+  /** Braucht einen Einsatz (Wette). */
+  einsatz: boolean;
+}
+
+export interface JokerSicht {
+  name: string;
+  joker: string;
+  ziel: string | null;
+  geblockt: boolean;
+}
+
+export interface JokerHilfe {
+  weg: number[];
+  spion: number[];
+  buchstabe: string | null;
+  laenge: number | null;
+  bereich: number[] | null;
+  richtung: string | null;
+  fest: Element | null;
+  paar: { links: string; rechts: string } | null;
+  freilos: boolean;
+  abschreiben: boolean;
+}
+
+export interface JokerMeins {
+  verfuegbar: string[];
+  passend: string[];
+  eingesetzt: string[];
+  hilfe: JokerHilfe;
+  frist: string | null;
+  nachspielzeit_bis: string | null;
+  schild: boolean;
+}
+
+/** Der eigene Abend in Zahlen - erst, wenn die Runde beendet ist. */
+export interface Zusammenfassung {
+  platz: number;
+  von: number;
+  punkte: number;
+  richtig: number;
+  gespielt: number;
+  serie: number;
+  beste_kategorie: string | null;
+  verlauf: ("richtig" | "falsch" | "offen")[];
+  joker: number;
+  team: string | null;
+}
+
 export interface Ich {
   name: string;
   punkte: number;
@@ -274,6 +332,8 @@ export interface Ich {
   buzzer_position: number | null;
   buzzer_urteil: Urteil | null;
   team: string | null;
+  joker: JokerMeins;
+  zusammenfassung?: Zusammenfassung | null;
 }
 
 export interface Rundenstand {
@@ -291,6 +351,11 @@ export interface Rundenstand {
   ich: Ich | null;
   teams: TeamPlatz[];
   beitritt_offen: boolean;
+  joker: string[];
+  joker_einsaetze: JokerSicht[];
+  /** Die Auswahl an Reaktionen - und ob die Leitung sie zulässt. */
+  reaktionen?: string[];
+  reaktionen_an?: boolean;
 }
 
 export interface AntwortEingabe {
@@ -625,9 +690,25 @@ export function ladeMeineRunden(signal?: AbortSignal): Promise<Runde[]> {
   return anfrage<Runde[]>("/leitung/meine", {}, signal);
 }
 
-/** Der Stream der Runde für Handy und Tafel: meldet jede Änderung sofort. */
-export function rundenEreignisAdresse(rundencode: string): string {
-  return adresse(`${code(rundencode)}/ereignisse`);
+/**
+ * Der Stream der Runde für Handy und Tafel: meldet jede Änderung sofort.
+ * Mit `reaktionen` (nur die Tafel) kommen die Reaktionen der Spieler mit.
+ */
+export function rundenEreignisAdresse(
+  rundencode: string,
+  { reaktionen = false }: { reaktionen?: boolean } = {},
+): string {
+  return adresse(`${code(rundencode)}/ereignisse${reaktionen ? "?reaktionen=1" : ""}`);
+}
+
+/** Eine Reaktion an die Tafel - nur das Zeichen, kein Name. */
+export function reagiere(rundencode: string, zeichen: string): Promise<void> {
+  return sende<void>("POST", `${code(rundencode)}/reaktion`, { zeichen });
+}
+
+/** Reaktionen der Spieler zulassen oder abschalten. */
+export function schalteReaktionen(rundeId: string, an: boolean): Promise<Steuerung> {
+  return sende<Steuerung>("PUT", `/leitung/${rundeId}/reaktionen`, { an });
 }
 
 /** Der Stream der Runde für die Leitung. */
@@ -646,4 +727,22 @@ export function verlinkeFragen(
 /** Einen Verweis entfernen - die Frage bleibt in ihrem Katalog. */
 export function entferneVerweis(katalogId: string, frageId: string): Promise<void> {
   return sende<void>("DELETE", `/kataloge/${katalogId}/verweise/${frageId}`);
+}
+
+/** Alle Joker mit Namen und Erklärung - ändert sich nicht, einmal laden genügt. */
+export function ladeJokerKatalog(signal?: AbortSignal): Promise<JokerEintrag[]> {
+  return anfrage<JokerEintrag[]>("/joker", {}, signal);
+}
+
+/** Die Joker der Runde wählen. */
+export function waehleJoker(rundeId: string, joker: string[]): Promise<Steuerung> {
+  return sende<Steuerung>("PUT", `/leitung/${rundeId}/joker`, { joker });
+}
+
+/** Einen Joker einsetzen - mit Ziel oder Einsatz, wo er eines braucht. */
+export function setzeJoker(
+  rundencode: string,
+  einsatz: { joker: string; ziel?: string; einsatz?: number },
+): Promise<Rundenstand> {
+  return sende<Rundenstand>("POST", `${code(rundencode)}/joker`, einsatz);
 }

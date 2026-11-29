@@ -79,6 +79,27 @@ Die **Anzeigetafel** passt in die Bildschirmhöhe (auch 1280×720) und geht
 mit dem Symbol oder der Taste F ins Vollbild. Am Handy gibt die
 Einfachauswahl mit einem Tipp ab.
 
+## Joker
+
+Die Leitung wählt im Dashboard („Joker“), welche der 24 Joker es in der Runde
+gibt - jederzeit änderbar. Jeder gewählte Joker steht jedem Spieler einmal zur
+Verfügung, mit Teams jedem Team einmal. Am Handy öffnet „Joker (n)“ die Liste;
+was gerade nicht passt (Fragetyp, Phase, Timer), ist ausgegraut. Einsätze
+stehen klein bei der Frage - auf der Tafel und im Dashboard.
+
+| Gruppe | Joker |
+| --- | --- |
+| Wissen | 50:50, Spion, Erster Buchstabe, Eingrenzen, Richtung, Sortierhilfe, Zuordnungshilfe, Lupe, Telefonjoker |
+| Punkte | Doppelte Punkte, Alles oder nichts, Sicherheitsnetz, Freilos, Wette (1-5), Jackpot |
+| Gegeneinander | Punkteklau, Duell, Schild, Abschreiben |
+| Zeit | Mehr Zeit (+15 s), Nachspielzeit (10 s nach dem Sperren), Zweite Chance (Buzzer), Zeitdruck (-10 s) |
+| Zufall | Glücksrad - zieht einen passenden Joker ohne Ziel und Einsatz |
+
+Punkte-Joker wirken beim Auflösen auf automatisch bewertete Fragen; von Hand
+bewertete bleiben unberührt. Wette und Duell erscheinen als Korrekturen. Das
+Schild wehrt einmal Punkteklau, Duell oder Zeitdruck ab. Die Regeln stehen in
+`joker.py`, rein wie `dienst.py`.
+
 ## Fragetypen
 
 Alle aus Battle.Net, jeweils mit eigener Eingabe am Handy - die acht aus der
@@ -175,10 +196,29 @@ kommt nur noch zurück, wer einen Wiederkehrcode hat.
 
 ## Live
 
-Kein WebSocket: Handy, Tafel und Leitung fragen alle anderthalb Sekunden nach,
-wie die Tischtennis-Tafel. Die Frist rechnet mit der Uhr des Servers (`jetzt`
+Server-Sent Events statt WebSocket: Handy, Tafel und Leitung hören auf
+`/runden/{code}/ereignisse` bzw. `/leitung/{id}/ereignisse`. Der Stream meldet
+nur "geändert" mit einer Versionsnummer, den Stand holt sich jedes Gerät über
+die gewohnten Endpunkte. Alle 20 s fragt es trotzdem nach, ohne EventSource
+alle anderthalb Sekunden. Die Frist rechnet mit der Uhr des Servers (`jetzt`
 in jeder Antwort), die Buzzer-Reihenfolge ist die Reihenfolge des Eintreffens
 (Sequenz in der Datenbank), nicht die Uhr des Handys.
+
+## Ende des Abends
+
+- **Dein Abend:** Ist die Runde beendet, zeigt jedes Handy die eigene Bilanz:
+  Platz (mit Teams der des Teams), Punkte, richtig von gespielt, längste
+  Serie, stärkste Kategorie (erst ab zwei Kategorien) und eingesetzte Joker.
+  Gerechnet wird in `abschluss.py`, rein wie `dienst.py`.
+- **Reaktionen:** Fünf Zeichen (Applaus, Lachen, Staunen, Feuer, Grübeln),
+  höchstens eines alle drei Sekunden je Spieler, still während eine Frage
+  läuft. Sie steigen auf der Tafel am rechten Rand kurz auf, ohne Namen. Sie
+  sind kein neuer Stand: Nur die Tafel bekommt sie (`?reaktionen=1`), Handys
+  laden ihretwegen nicht nach. Die Leitung kann sie je Runde abschalten
+  (`quiz_einstellungen`).
+- **Ton:** Die Tafel klingt, wenn sie es soll: neue Frage, die letzten fünf
+  Sekunden, Auflösung, Ende. Erzeugt über Web Audio, voreingestellt aus,
+  je Gerät gemerkt.
 
 ## Entwickeln
 

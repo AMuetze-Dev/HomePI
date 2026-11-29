@@ -33,7 +33,10 @@ export function restSekunden(frist: string, versatz: number, jetzt = Date.now())
  * Der Stand einer Runde, live: Der Server meldet jede Änderung, und das
  * Gerät holt den Stand dann sofort - siehe `useLive`.
  */
-export function useRundenstand(code: string | null) {
+export function useRundenstand(
+  code: string | null,
+  { beiReaktion }: { beiReaktion?: (zeichen: string) => void } = {},
+) {
   const [abruf, setAbruf] = useState<Abruf>({ phase: "laedt" });
   const aktuell = useRef(code);
   aktuell.current = code;
@@ -68,7 +71,11 @@ export function useRundenstand(code: string | null) {
     if (code) setAbruf({ phase: "laedt" });
   }, [code]);
 
-  const { getrennt } = useLive(code ? rundenEreignisAdresse(code) : null, holen);
+  const { getrennt } = useLive(
+    code ? rundenEreignisAdresse(code, { reaktionen: Boolean(beiReaktion) }) : null,
+    holen,
+    beiReaktion,
+  );
 
   return { abruf, uebernehmen, neuLaden: holen, getrennt };
 }
