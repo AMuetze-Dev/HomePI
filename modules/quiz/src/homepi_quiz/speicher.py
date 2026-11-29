@@ -12,7 +12,7 @@ import uuid
 from collections.abc import Sequence
 from typing import Any
 
-from sqlalchemy import Select, delete, func, select, update
+from sqlalchemy import Select, delete, func, select, true, union_all, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -24,6 +24,7 @@ from .modelle import (
     Buzzer,
     Frage,
     Freigabe,
+    Herkunft,
     Katalog,
     Korrektur,
     Medium,
@@ -32,6 +33,7 @@ from .modelle import (
     Spieler,
     Team,
     Teammitglied,
+    Verweis,
 )
 from .schemas import FrageEingabe, KatalogEingabe
 
@@ -39,7 +41,13 @@ from .schemas import FrageEingabe, KatalogEingabe
 
 
 async def kataloge(sitzung: AsyncSession) -> list[tuple[Katalog, int]]:
-    anzahl = select(Frage.katalog_id, func.count().label("n")).group_by(Frage.katalog_id).subquery()
+    alle = union_all(
+        select(Frage.katalog_id.label("katalog_id")),
+        select(Verweis.katalog_id.label("katalog_id")),
+    ).subquery()
+    anzahl = (
+        select(alle.c.katalog_id, func.count().label("n")).group_by(alle.c.katalog_id).subquery()
+    )
     ergebnis = await sitzung.execute(
         select(Katalog, func.coalesce(anzahl.c.n, 0))
         .outerjoin(anzahl, anzahl.c.katalog_id == Katalog.id)
@@ -151,13 +159,22 @@ def _felder(eingabe: FrageEingabe) -> dict[str, Any]:
     }
 
 
+async def naechste_position(sitzung: AsyncSession, katalog_id: uuid.UUID) -> int:
+    """Hinter die letzte eigene Frage UND hinter den letzten Verweis."""
+    eigene = await sitzung.scalar(
+        select(func.max(Frage.position)).where(Frage.katalog_id == katalog_id)
+    )
+    verlinkte = await sitzung.scalar(
+        select(func.max(Verweis.position)).where(Verweis.katalog_id == katalog_id)
+    )
+    return max(eigene or 0, verlinkte or 0) + 1
+
+
 async def frage_anlegen(
     sitzung: AsyncSession, katalog_id: uuid.UUID, eingabe: FrageEingabe
 ) -> Frage:
-    letzte = await sitzung.scalar(
-        select(func.max(Frage.position)).where(Frage.katalog_id == katalog_id)
-    )
-    eintrag = Frage(katalog_id=katalog_id, position=(letzte or 0) + 1, **_felder(eingabe))
+    position = await naechste_position(sitzung, katalog_id)
+    eintrag = Frage(katalog_id=katalog_id, position=position, **_felder(eingabe))
     sitzung.add(eintrag)
     await sitzung.flush()
     await sitzung.refresh(eintrag)
@@ -171,9 +188,21 @@ async def frage_kopieren(sitzung: AsyncSession, quelle: Frage, text: str) -> Fra
         .where(Frage.katalog_id == quelle.katalog_id, Frage.position > quelle.position)
         .values(position=Frage.position + 1)
     )
+    await sitzung.execute(
+        update(Verweis)
+        .where(Verweis.katalog_id == quelle.katalog_id, Verweis.position > quelle.position)
+        .values(position=Verweis.position + 1)
+    )
+    return await kopie_anlegen(sitzung, quelle, quelle.katalog_id, quelle.position + 1, text)
+
+
+async def kopie_anlegen(
+    sitzung: AsyncSession, quelle: Frage, katalog_id: uuid.UUID, position: int, text: str
+) -> Frage:
+    """Eine eigenstaendige Kopie an gegebener Stelle - samt Bild und Medien."""
     kopie = Frage(
-        katalog_id=quelle.katalog_id,
-        position=quelle.position + 1,
+        katalog_id=katalog_id,
+        position=position,
         text=text,
         kategorie=quelle.kategorie,
         punkte=quelle.punkte,
@@ -212,9 +241,22 @@ async def frage_loeschen(sitzung: AsyncSession, eintrag: Frage) -> None:
     await sitzung.flush()
 
 
-async def reihenfolge_setzen(sitzung: AsyncSession, ids: Sequence[uuid.UUID]) -> None:
+async def reihenfolge_setzen(
+    sitzung: AsyncSession, katalog_id: uuid.UUID, ids: Sequence[uuid.UUID]
+) -> None:
+    # Jede Kennung ist entweder eine eigene Frage oder ein Verweis - beide
+    # Aktualisierungen laufen, eine davon trifft.
     for position, frage_id in enumerate(ids, start=1):
-        await sitzung.execute(update(Frage).where(Frage.id == frage_id).values(position=position))
+        await sitzung.execute(
+            update(Frage)
+            .where(Frage.id == frage_id, Frage.katalog_id == katalog_id)
+            .values(position=position)
+        )
+        await sitzung.execute(
+            update(Verweis)
+            .where(Verweis.frage_id == frage_id, Verweis.katalog_id == katalog_id)
+            .values(position=position)
+        )
     await sitzung.flush()
 
 
@@ -670,3 +712,122 @@ async def runde_und_katalog_loeschen(
     if katalog_id is not None:
         await sitzung.execute(delete(Katalog).where(Katalog.id == katalog_id))
     await sitzung.flush()
+
+
+# ------------------------------------------------------------- Verweise
+
+
+async def verweise(
+    sitzung: AsyncSession, katalog_id: uuid.UUID
+) -> list[tuple[Verweis, Frage, Katalog]]:
+    """Die Verweise eines Katalogs - mit der Frage und ihrem Quellkatalog."""
+    ergebnis = await sitzung.execute(
+        select(Verweis, Frage, Katalog)
+        .join(Frage, Frage.id == Verweis.frage_id)
+        .join(Katalog, Katalog.id == Frage.katalog_id)
+        .where(Verweis.katalog_id == katalog_id)
+        .order_by(Verweis.position)
+    )
+    return [(v, f, k) for v, f, k in ergebnis.all()]
+
+
+async def verweise_auf(sitzung: AsyncSession, frage_ids: Sequence[uuid.UUID]) -> list[Verweis]:
+    if not frage_ids:
+        return []
+    return list(await sitzung.scalars(select(Verweis).where(Verweis.frage_id.in_(frage_ids))))
+
+
+async def fragen_herkunft(
+    sitzung: AsyncSession, frage_ids: Sequence[uuid.UUID]
+) -> list[tuple[uuid.UUID, uuid.UUID, bool]]:
+    """(Frage, ihr Katalog, gehoert einer Runde ohne Konto) - fuer das Verlinken."""
+    ergebnis = await sitzung.execute(
+        select(Frage.id, Frage.katalog_id, Frage.katalog_id.in_(_eigene_kataloge())).where(
+            Frage.id.in_(frage_ids)
+        )
+    )
+    return [(fid, kid, bool(eigener)) for fid, kid, eigener in ergebnis.all()]
+
+
+async def verweise_anlegen(
+    sitzung: AsyncSession, katalog_id: uuid.UUID, frage_ids: Sequence[uuid.UUID]
+) -> None:
+    start = await naechste_position(sitzung, katalog_id)
+    for versatz, frage_id in enumerate(frage_ids):
+        sitzung.add(Verweis(katalog_id=katalog_id, frage_id=frage_id, position=start + versatz))
+    await sitzung.flush()
+
+
+async def verweis_loeschen(
+    sitzung: AsyncSession, katalog_id: uuid.UUID, frage_id: uuid.UUID
+) -> None:
+    await sitzung.execute(
+        delete(Verweis).where(Verweis.katalog_id == katalog_id, Verweis.frage_id == frage_id)
+    )
+    await sitzung.flush()
+
+
+async def herkunft_setzen(sitzung: AsyncSession, frage_id: uuid.UUID, quelle: str) -> None:
+    sitzung.add(Herkunft(frage_id=frage_id, quelle=quelle[:120]))
+    await sitzung.flush()
+
+
+async def herkuenfte(
+    sitzung: AsyncSession, frage_ids: Sequence[uuid.UUID]
+) -> dict[uuid.UUID, Herkunft]:
+    if not frage_ids:
+        return {}
+    eintraege = await sitzung.scalars(select(Herkunft).where(Herkunft.frage_id.in_(frage_ids)))
+    return {h.frage_id: h for h in eintraege}
+
+
+async def antworten_umhaengen(
+    sitzung: AsyncSession, katalog_id: uuid.UUID, alt: uuid.UUID, neu: uuid.UUID
+) -> None:
+    """Alles, was Runden dieses Katalogs an der alten Frage festhalten, an die neue."""
+    runden = select(Runde.id).where(Runde.katalog_id == katalog_id)
+    await sitzung.execute(
+        update(Antwort)
+        .where(Antwort.frage_id == alt, Antwort.runde_id.in_(runden))
+        .values(frage_id=neu)
+    )
+    await sitzung.execute(
+        update(Buzzer)
+        .where(Buzzer.frage_id == alt, Buzzer.runde_id.in_(runden))
+        .values(frage_id=neu)
+    )
+    await sitzung.execute(
+        update(Runde)
+        .where(Runde.frage_id == alt, Runde.katalog_id == katalog_id)
+        .values(frage_id=neu)
+    )
+    await sitzung.flush()
+
+
+async def runden_von(sitzung: AsyncSession, katalog_id: uuid.UUID) -> list[Runde]:
+    return list(await sitzung.scalars(select(Runde).where(Runde.katalog_id == katalog_id)))
+
+
+# ------------------------------------------------------------- Gespielt
+
+
+async def zuletzt_gespielt(
+    sitzung: AsyncSession, frage_ids: Sequence[uuid.UUID], ausser: uuid.UUID | None
+) -> dict[uuid.UUID, dt.datetime]:
+    """Wann eine Frage zuletzt in einer Runde aufgeloest wurde - ueber alle
+    Runden und Kataloge, auch ueber Verweise. Die Runde ``ausser`` zaehlt
+    nicht: in ihr ist "schon gespielt" etwas anderes."""
+    if not frage_ids:
+        return {}
+    eintrag = func.jsonb_array_elements_text(Runde.erledigt).table_valued("value").alias("e")
+    abfrage = (
+        select(eintrag.c.value, func.max(Runde.angelegt))
+        .select_from(Runde)
+        .join(eintrag, true())
+        .where(eintrag.c.value.in_([str(f) for f in frage_ids]))
+        .group_by(eintrag.c.value)
+    )
+    if ausser is not None:
+        abfrage = abfrage.where(Runde.id != ausser)
+    ergebnis = await sitzung.execute(abfrage)
+    return {uuid.UUID(wert): zeit for wert, zeit in ergebnis.all()}

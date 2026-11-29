@@ -5,7 +5,7 @@ import {
   type ClipboardEvent as ReactClipboardEvent,
   type FormEvent,
 } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 
 import { meldung } from "../../api/client";
 import {
@@ -42,12 +42,15 @@ import {
   gibFrei,
   dupliziereFrage,
   csvVorlageAdresse,
+  verlinkeFragen,
+  entferneVerweis,
 } from "./api";
+import { Dialog } from "./Dialog";
 import { FrageFormular } from "./FrageFormular";
 import { kategorienVon, OHNE_KATEGORIE, passt } from "./katalogsuche";
 import { Symbol } from "./Symbol";
 import { LEERE_FRAGE } from "./vorlage";
-import { loesungstext, TYPWORT } from "./texte";
+import { kurzdatum, loesungstext, TYPWORT } from "./texte";
 import stil from "./Quiz.module.css";
 
 /** Fragenkataloge - Liste oder ein Katalog, je nach `?katalog=`. */
@@ -66,6 +69,7 @@ export function KatalogTafel({
   if (id) {
     return (
       <KatalogBearbeiten
+        key={id}
         id={id}
         darfLeiten={darfLeiten}
         darfVerwalten={darfVerwalten}
@@ -221,6 +225,7 @@ function KatalogBearbeiten({
   const [version, setVersion] = useState(0);
   const [suche, setSuche] = useState("");
   const [kategorie, setKategorie] = useState("");
+  const [verlinken, setVerlinken] = useState(false);
 
   const laden = useCallback(
     async (signal?: AbortSignal) => {
@@ -435,8 +440,27 @@ function KatalogBearbeiten({
                   <span className={stil.nebensache}>
                     {" "}
                     · {TYPWORT[frage.daten.typ]} · {loesungstext(frage)}
+                    {frage.herkunft &&
+                      ` · Kopie - Quelle „${frage.herkunft.quelle}“ gelöscht am ${kurzdatum(frage.herkunft.seit)}`}
                   </span>
+                  {frage.gespielt && (
+                    <span className={stil.gespielt}>
+                      {" "}
+                      · gespielt am {kurzdatum(frage.gespielt)}
+                    </span>
+                  )}
                 </span>
+                {frage.verlinkt_aus && (
+                  <span className={stil.verlinkt}>
+                    <Etikett>verlinkt</Etikett>
+                    <Link
+                      className={stil.verweis}
+                      to={`/modul/quiz/kataloge?katalog=${frage.verlinkt_aus.katalog_id}`}
+                    >
+                      aus „{frage.verlinkt_aus.titel}“
+                    </Link>
+                  </span>
+                )}
                 {frage.hat_bild && <Etikett>Bild</Etikett>}
                 {frage.medien.includes("ton") && <Etikett>Ton</Etikett>}
                 {darfLeiten && (
@@ -462,34 +486,48 @@ function KatalogBearbeiten({
                     >
                       ↓
                     </Knopf>
-                    <Knopf
-                      auspraegung="leise"
-                      groesse="sm"
-                      onClick={() => void handeln(() => dupliziereFrage(frage.id))}
-                      aria-label={`Frage ${index + 1} duplizieren`}
-                      title="Duplizieren - die Kopie steht direkt dahinter"
-                    >
-                      <Symbol name="kopieren" />
-                    </Knopf>
-                    <Knopf
-                      auspraegung="leise"
-                      groesse="sm"
-                      onClick={() => setOffen(frage.id)}
-                      aria-label={`Frage ${index + 1} bearbeiten`}
-                    >
-                      Bearbeiten
-                    </Knopf>
-                    <Knopf
-                      auspraegung="leise"
-                      groesse="sm"
-                      onClick={() => {
-                        if (window.confirm("Diese Frage löschen?"))
-                          void handeln(() => loescheFrage(frage.id));
-                      }}
-                      aria-label={`Frage ${index + 1} löschen`}
-                    >
-                      ×
-                    </Knopf>
+                    {frage.verlinkt_aus ? (
+                      <Knopf
+                        auspraegung="leise"
+                        groesse="sm"
+                        onClick={() => void handeln(() => entferneVerweis(id, frage.id))}
+                        aria-label={`Verweis auf Frage ${index + 1} entfernen`}
+                        title="Verweis entfernen - die Frage bleibt in ihrem Katalog"
+                      >
+                        ×
+                      </Knopf>
+                    ) : (
+                      <>
+                        <Knopf
+                          auspraegung="leise"
+                          groesse="sm"
+                          onClick={() => void handeln(() => dupliziereFrage(frage.id))}
+                          aria-label={`Frage ${index + 1} duplizieren`}
+                          title="Duplizieren - die Kopie steht direkt dahinter"
+                        >
+                          <Symbol name="kopieren" />
+                        </Knopf>
+                        <Knopf
+                          auspraegung="leise"
+                          groesse="sm"
+                          onClick={() => setOffen(frage.id)}
+                          aria-label={`Frage ${index + 1} bearbeiten`}
+                        >
+                          Bearbeiten
+                        </Knopf>
+                        <Knopf
+                          auspraegung="leise"
+                          groesse="sm"
+                          onClick={() => {
+                            if (window.confirm("Diese Frage löschen?"))
+                              void handeln(() => loescheFrage(frage.id));
+                          }}
+                          aria-label={`Frage ${index + 1} löschen`}
+                        >
+                          ×
+                        </Knopf>
+                      </>
+                    )}
                   </span>
                 )}
               </div>
@@ -497,6 +535,15 @@ function KatalogBearbeiten({
           </li>
         ))}
       </ol>
+
+      {verlinken && (
+        <VerlinkenDialog
+          katalogId={id}
+          vorhanden={new Set(reihen)}
+          schliessen={() => setVerlinken(false)}
+          verlinkt={() => void laden()}
+        />
+      )}
 
       {darfLeiten &&
         (offen === "neu" ? (
@@ -515,6 +562,9 @@ function KatalogBearbeiten({
         ) : (
           <div className={stil.knopfzeile}>
             <Knopf onClick={() => setOffen("neu")}>Frage hinzufügen</Knopf>
+            <Knopf auspraegung="sekundaer" onClick={() => setVerlinken(true)}>
+              <Symbol name="verlinken" /> Fragen verlinken
+            </Knopf>
             {darfVerwalten && (
               <Knopf
                 auspraegung="leise"
@@ -762,4 +812,164 @@ function einfuegen(
   if (!bild) return;
   e.preventDefault();
   void handeln(() => hochladen(bild));
+}
+
+/**
+ * Fragen eines anderen Katalogs verlinken. Bearbeitet werden sie weiter an
+ * der Quelle - eine Korrektur dort gilt hier mit. Was schon im Katalog
+ * steht, lässt sich nicht noch einmal wählen.
+ */
+function VerlinkenDialog({
+  katalogId,
+  vorhanden,
+  schliessen,
+  verlinkt,
+}: {
+  katalogId: string;
+  vorhanden: Set<string>;
+  schliessen: () => void;
+  verlinkt: () => void;
+}) {
+  const [kataloge, setKataloge] = useState<Katalog[] | null>(null);
+  const [quelle, setQuelle] = useState("");
+  const [fragen, setFragen] = useState<Frage[] | null>(null);
+  const [gewaehlt, setGewaehlt] = useState<string[]>([]);
+  const [suche, setSuche] = useState("");
+  const [fehler, setFehler] = useState("");
+
+  useEffect(() => {
+    const controller = new AbortController();
+    ladeKataloge(controller.signal)
+      .then((alle) => {
+        const andere = alle.filter((k) => k.id !== katalogId && k.anzahl_fragen > 0);
+        setKataloge(andere);
+        setQuelle(andere[0]?.id ?? "");
+      })
+      .catch((grund: unknown) => {
+        if (!controller.signal.aborted) setFehler(meldung(grund));
+      });
+    return () => controller.abort();
+  }, [katalogId]);
+
+  useEffect(() => {
+    if (!quelle) return;
+    const controller = new AbortController();
+    setFragen(null);
+    setGewaehlt([]);
+    ladeKatalog(quelle, controller.signal)
+      .then((detail) => setFragen(detail.fragen))
+      .catch((grund: unknown) => {
+        if (!controller.signal.aborted) setFehler(meldung(grund));
+      });
+    return () => controller.abort();
+  }, [quelle]);
+
+  async function los() {
+    setFehler("");
+    try {
+      await verlinkeFragen(katalogId, gewaehlt);
+      verlinkt();
+      schliessen();
+    } catch (grund) {
+      setFehler(meldung(grund));
+    }
+  }
+
+  const sichtbar = (fragen ?? []).filter((f) => passt(f, suche, ""));
+  return (
+    <Dialog titel="Fragen verlinken" offen schliessen={schliessen} breit>
+      <div className={stil.formular}>
+        <p className={stil.nebensache}>
+          Verlinkte Fragen bearbeitest du in ihrem Katalog - eine Korrektur dort gilt hier
+          mit. Wird die Quelle gelöscht, bleibt hier eine eigene Kopie.
+        </p>
+        {fehler && (
+          <Hinweis ton="fehler" dringend>
+            {fehler}
+          </Hinweis>
+        )}
+        {kataloge === null ? (
+          <div role="status" aria-label="Kataloge werden geladen">
+            <Platzhalter hoehe="6rem" />
+          </div>
+        ) : kataloge.length === 0 ? (
+          <Leerzustand titel="Kein anderer Katalog mit Fragen">
+            Lege zuerst einen Katalog mit Fragen an - dann lassen sie sich hier verlinken.
+          </Leerzustand>
+        ) : (
+          <>
+            <div className={stil.suchleiste}>
+              <label className={stil.auswahl}>
+                <span>Aus Katalog</span>
+                <select value={quelle} onChange={(e) => setQuelle(e.target.value)}>
+                  {kataloge.map((k) => (
+                    <option key={k.id} value={k.id}>
+                      {k.titel}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className={stil.suchfeld}>
+                <span className="nur-vorlesen">In diesem Katalog suchen</span>
+                <Symbol name="suche" />
+                <input
+                  type="search"
+                  value={suche}
+                  placeholder="Suchen"
+                  onChange={(e) => setSuche(e.target.value)}
+                />
+              </label>
+            </div>
+            {fragen === null ? (
+              <div role="status" aria-label="Fragen werden geladen">
+                <Platzhalter hoehe="6rem" />
+              </div>
+            ) : (
+              <ul className={stil.verlinkliste}>
+                {sichtbar.map((frage) => {
+                  const drin = vorhanden.has(frage.id);
+                  return (
+                    <li key={frage.id}>
+                      <label className={stil.verlinkzeile} data-drin={drin || undefined}>
+                        <input
+                          type="checkbox"
+                          disabled={drin}
+                          checked={drin || gewaehlt.includes(frage.id)}
+                          onChange={(e) =>
+                            setGewaehlt((vorher) =>
+                              e.target.checked
+                                ? [...vorher, frage.id]
+                                : vorher.filter((x) => x !== frage.id),
+                            )
+                          }
+                        />
+                        <span className={stil.zeilentext}>
+                          {frage.text}
+                          <span className={stil.nebensache}>
+                            {" "}
+                            · {TYPWORT[frage.daten.typ]}
+                            {drin && " · schon in diesem Katalog"}
+                          </span>
+                        </span>
+                      </label>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </>
+        )}
+        <div className={stil.steuerzeile}>
+          <Knopf disabled={gewaehlt.length === 0} onClick={() => void los()}>
+            {gewaehlt.length === 1
+              ? "1 Frage verlinken"
+              : `${gewaehlt.length} Fragen verlinken`}
+          </Knopf>
+          <Knopf auspraegung="leise" onClick={schliessen}>
+            Abbrechen
+          </Knopf>
+        </div>
+      </div>
+    </Dialog>
+  );
 }

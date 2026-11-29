@@ -571,6 +571,22 @@ describe("Dashboard", () => {
     expect(bewerten).toHaveBeenCalledWith("r1", "a2", 1);
   });
 
+  it("zeigt dezent, welche Frage schon in einer früheren Runde lief", async () => {
+    const basis = steuerung();
+    vi.spyOn(api, "ladeSteuerung").mockResolvedValue(
+      steuerung({
+        fragen: [
+          { ...basis.fragen[0]!, gespielt: "2026-11-27T20:00:00Z" },
+          basis.fragen[1]!,
+        ],
+      }),
+    );
+    dashboard();
+    const fragen = await screen.findByRole("region", { name: "Fragen" });
+    expect(within(fragen).getByText(/gespielt am 27\.11\./)).toBeInTheDocument();
+    expect(within(fragen).getAllByText(/gespielt am/)).toHaveLength(1);
+  });
+
   it("nennt, seit wann ein Spieler weg ist", async () => {
     const basis = steuerung();
     vi.spyOn(api, "ladeSteuerung").mockResolvedValue(

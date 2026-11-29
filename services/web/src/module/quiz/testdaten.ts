@@ -79,6 +79,9 @@ export function frage(mehr: Partial<Frage> = {}): Frage {
     hat_bild: false,
     medien: [],
     daten: { typ: "freitext", loesungen: ["Paris"] },
+    verlinkt_aus: null,
+    herkunft: null,
+    gespielt: null,
     ...mehr,
   };
 }

@@ -45,7 +45,7 @@ from starlette.background import BackgroundTask, BackgroundTasks
 
 from . import austausch, dienst, speicher
 from .kanal import kanal
-from .modelle import Frage, Runde, Spieler
+from .modelle import Frage, Katalog, Runde, Spieler
 from .schemas import (
     AntwortEingabe,
     AntwortSicht,
@@ -63,6 +63,7 @@ from .schemas import (
     FrageWaehlen,
     FreierKatalog,
     Freigabe,
+    Herkunftsangabe,
     Ich,
     ImportErgebnis,
     KatalogAusgabe,
@@ -85,6 +86,8 @@ from .schemas import (
     TeamPlatz,
     TeamZuweisen,
     Uebersicht,
+    VerweiseEingabe,
+    VerweisQuelle,
     Wiederkehrcode,
     Zeigen,
     Zugang,
@@ -310,11 +313,21 @@ def _setze_cookie(antwort: Response, code: str, token: str, einstellungen: Einst
 
 
 def _frage_ausgabe(
-    frage: Frage, bilder: set[uuid.UUID], medien: dict[uuid.UUID, list[str]] | None = None
+    frage: Frage,
+    bilder: set[uuid.UUID],
+    medien: dict[uuid.UUID, list[str]] | None = None,
+    *,
+    position: int | None = None,
+    verlinkt_aus: VerweisQuelle | None = None,
+    herkunft: Herkunftsangabe | None = None,
+    gespielt: dt.datetime | None = None,
 ) -> FrageAusgabe:
     return FrageAusgabe(
         id=frage.id,
-        position=frage.position,
+        position=frage.position if position is None else position,
+        verlinkt_aus=verlinkt_aus,
+        herkunft=herkunft,
+        gespielt=gespielt,
         text=frage.text,
         kategorie=frage.kategorie,
         punkte=frage.punkte,
@@ -325,17 +338,64 @@ def _frage_ausgabe(
     )
 
 
-async def _fragen(sitzung: DbSitzung, katalog_id: uuid.UUID) -> list[FrageAusgabe]:
-    alle = await speicher.fragen(sitzung, katalog_id)
-    ids = [f.id for f in alle]
+@dataclass(slots=True)
+class Eintrag:
+    """Eine Frage im Katalog - eigene oder verlinkte."""
+
+    frage: Frage
+    position: int
+    quelle: Katalog | None = None
+
+
+async def _eintraege(sitzung: DbSitzung, katalog_id: uuid.UUID) -> list[Eintrag]:
+    """Eigene Fragen und Verweise eines Katalogs, in seiner Reihenfolge."""
+    eigene = {f.id: Eintrag(f, f.position) for f in await speicher.fragen(sitzung, katalog_id)}
+    verlinkte = {
+        f.id: Eintrag(f, v.position, k) for v, f, k in await speicher.verweise(sitzung, katalog_id)
+    }
+    reihe = dienst.ordne_eintraege(
+        [(i, e.position) for i, e in eigene.items()],
+        [(i, e.position) for i, e in verlinkte.items()],
+    )
+    return [eigene.get(i) or verlinkte[i] for i in reihe]
+
+
+async def _fragen(
+    sitzung: DbSitzung,
+    katalog_id: uuid.UUID,
+    *,
+    gespielt: bool = False,
+    ausser_runde: uuid.UUID | None = None,
+) -> list[FrageAusgabe]:
+    eintraege = await _eintraege(sitzung, katalog_id)
+    ids = [e.frage.id for e in eintraege]
     bilder = await speicher.mit_bild(sitzung, ids)
     medien = await speicher.medien_von(sitzung, ids)
-    return [_frage_ausgabe(f, bilder, medien) for f in alle]
+    herkuenfte = await speicher.herkuenfte(sitzung, ids)
+    zuletzt = await speicher.zuletzt_gespielt(sitzung, ids, ausser_runde) if gespielt else {}
+    return [
+        _frage_ausgabe(
+            e.frage,
+            bilder,
+            medien,
+            position=e.position,
+            verlinkt_aus=(
+                VerweisQuelle(katalog_id=e.quelle.id, titel=e.quelle.titel) if e.quelle else None
+            ),
+            herkunft=(
+                Herkunftsangabe(quelle=h.quelle, seit=h.seit)
+                if (h := herkuenfte.get(e.frage.id))
+                else None
+            ),
+            gespielt=zuletzt.get(e.frage.id),
+        )
+        for e in eintraege
+    ]
 
 
 async def _katalog_detail(sitzung: DbSitzung, katalog_id: uuid.UUID) -> KatalogDetail:
     eintrag = await speicher.katalog(sitzung, katalog_id)
-    fragen = await _fragen(sitzung, katalog_id)
+    fragen = await _fragen(sitzung, katalog_id, gespielt=True)
     return KatalogDetail(
         id=eintrag.id,
         titel=eintrag.titel,
@@ -411,7 +471,7 @@ def _team_des(lage: Lage, spieler_id: object) -> str | None:
 
 async def _steuerung(sitzung: DbSitzung, runde: Runde) -> Steuerung:
     jetzt = _jetzt()
-    fragen = await _fragen(sitzung, runde.katalog_id)
+    fragen = await _fragen(sitzung, runde.katalog_id, gespielt=True, ausser_runde=runde.id)
     aktuell = _aktuelle(fragen, runde)
     lage = await _lage(sitzung, runde)
     leute, plaetze = lage.leute, lage.plaetze
@@ -875,7 +935,8 @@ async def katalog(katalog_id: uuid.UUID, sitzung: DbSitzung) -> KatalogDetail:
 )
 async def katalog_exportieren(katalog_id: uuid.UUID, sitzung: DbSitzung) -> Response:
     eintrag = await speicher.katalog(sitzung, katalog_id)
-    fragen = await speicher.fragen(sitzung, katalog_id)
+    # Verlinkte Fragen kommen als eigene ins Paket - ein Paket steht allein.
+    fragen = [e.frage for e in await _eintraege(sitzung, katalog_id)]
     medien = await speicher.alle_medien(sitzung, [f.id for f in fragen])
     paket = austausch.schreibe_paket(
         eintrag.titel,
@@ -936,7 +997,26 @@ async def katalog_aendern(
 async def katalog_loeschen(katalog_id: uuid.UUID, sitzung: DbSitzung) -> None:
     eintrag = await speicher.katalog(sitzung, katalog_id)
     dienst.pruefe_katalog_loeschbar(await speicher.laufende_runden_mit(sitzung, katalog_id))
+    await _verweise_aufloesen(sitzung, await speicher.fragen(sitzung, katalog_id), eintrag.titel)
     await speicher.katalog_loeschen(sitzung, eintrag)
+
+
+async def _verweise_aufloesen(sitzung: DbSitzung, fragen: list[Frage], quelle: str) -> None:
+    """Die Quelle verschwindet: Wo eine dieser Fragen verlinkt ist, wird der
+    Verweis zur eigenen Kopie - an derselben Stelle, samt Bild und Medien.
+    Runden dieses Katalogs behalten ihre Antworten; sie haengen danach an
+    der Kopie."""
+    nach_id = {f.id: f for f in fragen}
+    for verweis in await speicher.verweise_auf(sitzung, list(nach_id)):
+        alt = nach_id[verweis.frage_id]
+        kopie = await speicher.kopie_anlegen(
+            sitzung, alt, verweis.katalog_id, verweis.position, alt.text
+        )
+        await speicher.herkunft_setzen(sitzung, kopie.id, quelle)
+        await speicher.antworten_umhaengen(sitzung, verweis.katalog_id, alt.id, kopie.id)
+        for runde in await speicher.runden_von(sitzung, verweis.katalog_id):
+            runde.erledigt = dienst.ersetze_erledigt(runde.erledigt, alt.id, kopie.id)
+        await speicher.verweis_loeschen(sitzung, verweis.katalog_id, alt.id)
 
 
 @router.post(
@@ -952,15 +1032,48 @@ async def frage_anlegen(
     return _frage_ausgabe(await speicher.frage_anlegen(sitzung, katalog_id, daten), set())
 
 
+@router.post(
+    "/kataloge/{katalog_id}/verweise",
+    summary="Fragen anderer Kataloge verlinken - bearbeitet werden sie an der Quelle",
+    dependencies=[LEITEN],
+)
+async def verweise_anlegen(
+    katalog_id: uuid.UUID, daten: VerweiseEingabe, sitzung: DbSitzung
+) -> KatalogDetail:
+    await speicher.katalog(sitzung, katalog_id)
+    kandidaten = await speicher.fragen_herkunft(sitzung, daten.fragen)
+    if len(kandidaten) != len(set(daten.fragen)):
+        raise dienst.FrageUnbekannt("Mindestens eine dieser Fragen gibt es nicht.")
+    eintraege = await _eintraege(sitzung, katalog_id)
+    neu = dienst.neue_verweise(
+        katalog_id,
+        sorted(kandidaten, key=lambda k: daten.fragen.index(k[0])),
+        vorhanden={e.frage.id for e in eintraege},
+        anzahl=len(eintraege),
+    )
+    await speicher.verweise_anlegen(sitzung, katalog_id, neu)
+    return await _katalog_detail(sitzung, katalog_id)
+
+
+@router.delete(
+    "/kataloge/{katalog_id}/verweise/{frage_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Verweis entfernen - die Frage bleibt in ihrem Katalog",
+    dependencies=[LEITEN],
+)
+async def verweis_entfernen(katalog_id: uuid.UUID, frage_id: uuid.UUID, sitzung: DbSitzung) -> None:
+    await speicher.verweis_loeschen(sitzung, katalog_id, frage_id)
+
+
 @router.put(
     "/kataloge/{katalog_id}/reihenfolge", summary="Fragen umsortieren", dependencies=[LEITEN]
 )
 async def reihenfolge(
     katalog_id: uuid.UUID, daten: Reihenfolge, sitzung: DbSitzung
 ) -> KatalogDetail:
-    vorhanden = [f.id for f in await speicher.fragen(sitzung, katalog_id)]
+    vorhanden = [e.frage.id for e in await _eintraege(sitzung, katalog_id)]
     dienst.pruefe_reihenfolge(vorhanden, daten.fragen)
-    await speicher.reihenfolge_setzen(sitzung, daten.fragen)
+    await speicher.reihenfolge_setzen(sitzung, katalog_id, daten.fragen)
     return await _katalog_detail(sitzung, katalog_id)
 
 
@@ -992,7 +1105,10 @@ async def frage_aendern(
     dependencies=[LEITEN],
 )
 async def frage_loeschen(frage_id: uuid.UUID, sitzung: DbSitzung) -> None:
-    await speicher.frage_loeschen(sitzung, await speicher.frage(sitzung, frage_id))
+    frage = await speicher.frage(sitzung, frage_id)
+    katalog = await speicher.katalog(sitzung, frage.katalog_id)
+    await _verweise_aufloesen(sitzung, [frage], katalog.titel)
+    await speicher.frage_loeschen(sitzung, frage)
 
 
 @router.get(
@@ -1120,7 +1236,7 @@ async def runden(sitzung: DbSitzung) -> list[RundeAusgabe]:
 )
 async def runde_anlegen(daten: RundeAnlegen, sitzung: DbSitzung) -> RundeAusgabe:
     await speicher.katalog(sitzung, daten.katalog_id)
-    dienst.pruefe_katalog_spielbar(len(await speicher.fragen(sitzung, daten.katalog_id)))
+    dienst.pruefe_katalog_spielbar(len(await _eintraege(sitzung, daten.katalog_id)))
     runde = await speicher.runde_anlegen(sitzung, daten.katalog_id)
     await _moderation_anlegen(sitzung, runde, ohne_konto=False)
     return await _runde_ausgabe(sitzung, runde)
@@ -1144,7 +1260,7 @@ async def starten(
     dienst.pruefe_startkatalog(
         freigegeben=await speicher.ist_frei(sitzung, daten.katalog_id), mit_recht=mit_recht
     )
-    dienst.pruefe_katalog_spielbar(len(await speicher.fragen(sitzung, daten.katalog_id)))
+    dienst.pruefe_katalog_spielbar(len(await _eintraege(sitzung, daten.katalog_id)))
     if not mit_recht:
         dienst.pruefe_neue_runde(await speicher.offene_ohne_konto(sitzung))
     runde = await speicher.runde_anlegen(sitzung, daten.katalog_id)
@@ -1255,7 +1371,7 @@ async def runde_loeschen(runde_id: uuid.UUID, sitzung: DbSitzung) -> None:
 async def frage_waehlen(runde_id: uuid.UUID, daten: FrageWaehlen, sitzung: DbSitzung) -> Steuerung:
     runde = await speicher.runde(sitzung, runde_id)
     frage = await speicher.frage(sitzung, daten.frage_id)
-    if frage.katalog_id != runde.katalog_id:
+    if frage.id not in {e.frage.id for e in await _eintraege(sitzung, runde.katalog_id)}:
         raise dienst.FrageUnbekannt("Diese Frage gehört nicht zum Katalog der Runde.")
     dienst.naechste_phase(_status(runde), _phase(runde), "waehlen")
     runde.phase = dienst.phase_nach_wahl(erledigt=str(frage.id) in runde.erledigt)

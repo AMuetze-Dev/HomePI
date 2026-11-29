@@ -75,6 +75,40 @@ class Bild(Base):
     inhalt: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
 
 
+class Verweis(Base):
+    """Eine Frage eines anderen Katalogs, in diesen verlinkt.
+
+    Eigene Tabelle statt einer Spalte an ``quiz_fragen``: Die laeuft schon
+    auf dem Pi, und neue Tabellen legt ``homepi schema anlegen`` ohne
+    Migration an. Die Position teilt sich den Zahlenraum mit den eigenen
+    Fragen des Katalogs.
+    """
+
+    __tablename__ = "quiz_verweise"
+
+    katalog_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("quiz_kataloge.id", ondelete="CASCADE"), primary_key=True
+    )
+    frage_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("quiz_fragen.id", ondelete="CASCADE"), primary_key=True, index=True
+    )
+    position: Mapped[int] = mapped_column(Integer, nullable=False)
+
+
+class Herkunft(Base):
+    """Eine Kopie, die beim Loeschen ihrer Quelle aus einem Verweis wurde."""
+
+    __tablename__ = "quiz_herkunft"
+
+    frage_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("quiz_fragen.id", ondelete="CASCADE"), primary_key=True
+    )
+    quelle: Mapped[str] = mapped_column(String(120), nullable=False)
+    seit: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+
 class Freigabe(Base):
     """Ein Katalog, aus dem jeder ohne Konto eine Runde starten darf."""
 

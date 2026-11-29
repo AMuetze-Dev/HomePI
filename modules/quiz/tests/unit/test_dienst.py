@@ -891,3 +891,55 @@ class TestKopie:
         lang = "x" * 500
         assert len(dienst.kopietext(lang)) <= 500
         assert dienst.kopietext(lang).endswith("(Kopie)")
+
+
+class TestVerweise:
+    """Fragen aus anderen Katalogen verlinken - geaendert wird an der Quelle."""
+
+    def test_eigene_und_verlinkte_nach_position(self) -> None:
+        eigene = [("a", 1), ("c", 3)]
+        verlinkte = [("b", 2), ("d", 4)]
+        assert dienst.ordne_eintraege(eigene, verlinkte) == ["a", "b", "c", "d"]
+
+    def test_bei_gleicher_position_die_eigene_zuerst(self) -> None:
+        assert dienst.ordne_eintraege([("a", 2)], [("b", 2)]) == ["a", "b"]
+
+    def test_neue_verweise_ohne_doppelte(self) -> None:
+        ziel = uuid.uuid4()
+        fremd = uuid.uuid4()
+        f1, f2, f3 = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
+        neu = dienst.neue_verweise(
+            ziel,
+            [(f1, fremd, False), (f2, fremd, False), (f1, fremd, False), (f3, fremd, False)],
+            vorhanden={f3},
+            anzahl=5,
+        )
+        assert neu == [f1, f2]
+
+    def test_keine_frage_aus_dem_eigenen_katalog(self) -> None:
+        ziel = uuid.uuid4()
+        with pytest.raises(dienst.VerweisUngueltig, match="schon in diesem Katalog"):
+            dienst.neue_verweise(ziel, [(uuid.uuid4(), ziel, False)], vorhanden=set(), anzahl=0)
+
+    def test_kein_quiz_einer_runde_ohne_konto(self) -> None:
+        with pytest.raises(dienst.VerweisUngueltig, match="Runde ohne Konto"):
+            dienst.neue_verweise(
+                uuid.uuid4(), [(uuid.uuid4(), uuid.uuid4(), True)], vorhanden=set(), anzahl=0
+            )
+
+    def test_nicht_ueber_die_grenze_eines_katalogs(self) -> None:
+        with pytest.raises(dienst.VerweisUngueltig, match="300"):
+            dienst.neue_verweise(
+                uuid.uuid4(),
+                [(uuid.uuid4(), uuid.uuid4(), False)],
+                vorhanden=set(),
+                anzahl=dienst.MAX_FRAGEN_JE_KATALOG,
+            )
+
+    def test_erledigt_zeigt_nach_dem_loeschen_auf_die_kopie(self) -> None:
+        alt, neu, andere = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
+        assert dienst.ersetze_erledigt([str(andere), str(alt)], alt, neu) == [
+            str(andere),
+            str(neu),
+        ]
+        assert dienst.ersetze_erledigt([str(andere)], alt, neu) == [str(andere)]

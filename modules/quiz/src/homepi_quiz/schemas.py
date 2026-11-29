@@ -253,6 +253,24 @@ class FrageEingabe(_Getrimmt):
     daten: FrageDaten
 
 
+class VerweisQuelle(BaseModel):
+    """Woher eine verlinkte Frage kommt - dort wird sie bearbeitet."""
+
+    katalog_id: uuid.UUID
+    titel: str
+
+
+class Herkunftsangabe(BaseModel):
+    """Eine Kopie, deren Quelle geloescht wurde."""
+
+    quelle: str
+    seit: dt.datetime
+
+
+class VerweiseEingabe(BaseModel):
+    fragen: list[uuid.UUID] = Field(min_length=1, max_length=300)
+
+
 class FrageAusgabe(BaseModel):
     """Eine Frage samt Loesung - nur fuer die Leitung."""
 
@@ -266,6 +284,12 @@ class FrageAusgabe(BaseModel):
     #: Weitere Medien an der Frage: ``ton`` und ``option-<n>`` (Bildauswahl).
     medien: list[str] = Field(default_factory=list)
     daten: FrageDaten
+    #: Verlinkt aus einem anderen Katalog - None bei eigenen Fragen.
+    verlinkt_aus: VerweisQuelle | None = None
+    #: Aus einem Verweis entstanden, als die Quelle geloescht wurde.
+    herkunft: Herkunftsangabe | None = None
+    #: Zuletzt in einer (anderen) Runde aufgeloest - None, wenn nie.
+    gespielt: dt.datetime | None = None
 
 
 class KatalogDetail(KatalogAusgabe):

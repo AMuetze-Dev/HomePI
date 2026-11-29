@@ -41,7 +41,8 @@ export type Symbolname =
   | "tastatur"
   | "kopieren"
   | "teilen"
-  | "suche";
+  | "suche"
+  | "verlinken";
 
 const PFADE: Record<Symbolname, string[]> = {
   qr: [
@@ -108,6 +109,10 @@ const PFADE: Record<Symbolname, string[]> = {
   ],
   kopieren: ["M9 9h11v11H9z", "M5 15H4V4h11v1"],
   suche: ["M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14z", "M21 21l-5-5"],
+  verlinken: [
+    "M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1",
+    "M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1",
+  ],
   teilen: [
     "M18 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6z",
     "M6 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z",

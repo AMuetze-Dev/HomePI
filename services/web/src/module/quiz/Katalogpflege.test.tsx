@@ -212,3 +212,126 @@ describe("API für die Katalogpflege", () => {
     expect(api.csvVorlageAdresse()).toBe("/quiz/kataloge/vorlage.csv");
   });
 });
+
+describe("Verlinkte Fragen", () => {
+  const VERLINKT = frage({
+    id: "q1",
+    text: "Längster Fluss der Welt?",
+    verlinkt_aus: { katalog_id: "k2", titel: "Erdkunde" },
+  });
+
+  it("zeigt Herkunft, Kopie und bereits Gespieltes dezent an", async () => {
+    vi.mocked(api.ladeKatalog).mockResolvedValue({
+      ...katalog(),
+      fragen: [
+        frage({ id: "f1", gespielt: "2026-11-28T20:00:00Z" }),
+        VERLINKT,
+        frage({
+          id: "f3",
+          text: "Kopie?",
+          herkunft: { quelle: "Alte Quelle", seit: "2026-11-29T10:00:00Z" },
+        }),
+      ],
+    });
+    zeige();
+    const liste = await screen.findByRole("list", { name: "Fragen" });
+    const [erste, zweite, dritte] = within(liste).getAllByRole("listitem");
+    expect(erste).toHaveTextContent("gespielt am 28.11.");
+    expect(within(zweite!).getByText("verlinkt")).toBeInTheDocument();
+    expect(within(zweite!).getByRole("link", { name: "aus „Erdkunde“" })).toHaveAttribute(
+      "href",
+      "/modul/quiz/kataloge?katalog=k2",
+    );
+    expect(dritte).toHaveTextContent("Quelle „Alte Quelle“ gelöscht");
+  });
+
+  it("bearbeitet verlinkte Fragen nicht hier - entfernt nur den Verweis", async () => {
+    vi.mocked(api.ladeKatalog).mockResolvedValue({ ...katalog(), fragen: [VERLINKT] });
+    const entfernen = vi.spyOn(api, "entferneVerweis").mockResolvedValue();
+    zeige();
+    await screen.findByRole("list", { name: "Fragen" });
+    expect(
+      screen.queryByRole("button", { name: "Frage 1 bearbeiten" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Frage 1 duplizieren" }),
+    ).not.toBeInTheDocument();
+    await userEvent.click(
+      screen.getByRole("button", { name: "Verweis auf Frage 1 entfernen" }),
+    );
+    expect(entfernen).toHaveBeenCalledWith("k1", "q1");
+  });
+
+  it("verlinkt ausgewählte Fragen aus einem anderen Katalog", async () => {
+    vi.mocked(api.ladeKatalog).mockImplementation((id: string) =>
+      Promise.resolve(
+        id === "k1"
+          ? { ...katalog(), fragen: [frage({ id: "f1" }), VERLINKT] }
+          : {
+              ...katalog({ id: "k2", titel: "Erdkunde" }),
+              fragen: [
+                frage({ id: "q1", text: "Längster Fluss der Welt?" }),
+                frage({ id: "q2", text: "Höchster Berg?" }),
+                frage({ id: "q3", text: "Größter See?" }),
+              ],
+            },
+      ),
+    );
+    vi.spyOn(api, "ladeKataloge").mockResolvedValue([
+      katalog(),
+      katalog({ id: "k2", titel: "Erdkunde" }),
+    ]);
+    const verlinken = vi
+      .spyOn(api, "verlinkeFragen")
+      .mockResolvedValue({ ...katalog(), fragen: [] });
+    zeige();
+
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Fragen verlinken" }),
+    );
+    const dialog = await screen.findByRole("dialog", { name: "Fragen verlinken" });
+    const quelle = within(dialog).getByRole("combobox", { name: "Aus Katalog" });
+    expect(
+      within(quelle)
+        .getAllByRole("option")
+        .map((o) => o.textContent),
+    ).toEqual(["Erdkunde"]);
+    // Schon verlinkt: nicht noch einmal anzubieten.
+    expect(
+      await within(dialog).findByRole("checkbox", { name: /Längster Fluss/ }),
+    ).toBeDisabled();
+    await userEvent.click(
+      within(dialog).getByRole("checkbox", { name: /Höchster Berg/ }),
+    );
+    await userEvent.click(within(dialog).getByRole("checkbox", { name: /Größter See/ }));
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "2 Fragen verlinken" }),
+    );
+    expect(verlinken).toHaveBeenCalledWith("k1", ["q2", "q3"]);
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("dialog", { name: "Fragen verlinken" }),
+      ).not.toBeInTheDocument(),
+    );
+  });
+
+  it("schickt Verweise an die richtigen Pfade", async () => {
+    const aufrufe: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((url: string, init: RequestInit) => {
+        aufrufe.push(
+          `${init.method ?? "GET"} ${url} ${typeof init.body === "string" ? init.body : ""}`,
+        );
+        return Promise.resolve(new Response("{}", { status: 200 }));
+      }),
+    );
+    await api.verlinkeFragen("k1", ["q1"]);
+    await api.entferneVerweis("k1", "q1");
+    vi.unstubAllGlobals();
+    expect(aufrufe).toEqual([
+      'POST /quiz/kataloge/k1/verweise {"fragen":["q1"]}',
+      "DELETE /quiz/kataloge/k1/verweise/q1 ",
+    ]);
+  });
+});

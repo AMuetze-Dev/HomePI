@@ -44,7 +44,7 @@ import {
 import { useLive } from "./live";
 import { Symbol, SymbolKnopf } from "./Symbol";
 import { Verbindung } from "./Verbindung";
-import { loesungstext, TYPWORT } from "./texte";
+import { kurzdatum, loesungstext, TYPWORT } from "./texte";
 import stil from "./Quiz.module.css";
 
 type Stand =
@@ -384,6 +384,12 @@ export function Dashboard({ id, zurueck }: { id: string; zurueck: () => void }) 
                       <span className={stil.fragenkurz}>{f.text}</span>
                       <span className={stil.nebensache}>
                         {TYPWORT[f.daten.typ]}
+                        {f.gespielt && !gespielt && (
+                          <span className={stil.gespielt}>
+                            {" "}
+                            · gespielt am {kurzdatum(f.gespielt)}
+                          </span>
+                        )}
                         {problem && (
                           <span className={stil.fragenwarnung}>
                             {" "}

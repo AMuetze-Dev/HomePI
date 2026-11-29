@@ -146,6 +146,15 @@ kommt nur noch zurück, wer einen Wiederkehrcode hat.
   Trenner; UTF-8 oder das cp1252 eines deutschen Excel. Der Dateiname wird zum
   Titel. Bild-, Hotspot- und Bildauswahlfragen gehen nicht per Tabelle - die
   Zeile wird genannt und übersprungen. Auch „Eigenes Quiz“ ohne Konto nimmt CSV.
+- **Verlinken:** Ein Katalog kann Fragen anderer Kataloge verlinken („Fragen
+  verlinken“). Bearbeitet werden sie an der Quelle - eine Korrektur gilt
+  überall. Wird die Quelle (Frage oder Katalog) gelöscht, wird jeder Verweis
+  zur eigenen Kopie an derselben Stelle, samt Bild und Ton; Runden des
+  verlinkenden Katalogs behalten ihre Antworten. Ein eigenes Quiz einer Runde
+  ohne Konto ist keine Quelle.
+- **Bereits gespielt:** Jede Frage zeigt dezent, wann sie zuletzt in einer
+  Runde aufgelöst wurde - über alle Runden und Verweise hinweg, im Katalog und
+  in der Fragenleiste des Dashboards (dort ohne die laufende Runde).
 - **Pflegen:** Fragen duplizieren (die Kopie steht direkt dahinter, samt Bild
   und Ton), durchsuchen (Frage, Lösung, Antworten) und nach Kategorie filtern.
   Bilder lassen sich mit Strg+V einfügen - in das markierte Bildfeld oder,

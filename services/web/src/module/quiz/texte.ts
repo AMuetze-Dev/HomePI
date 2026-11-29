@@ -52,3 +52,16 @@ export function loesungstext(frage: Frage): string {
         .join(", ");
   }
 }
+
+/**
+ * "28.11." - im laufenden Jahr ohne Jahreszahl, sonst "28.11.2025". Für
+ * "gespielt am" und "gelöscht am", wo der Tag zählt, nicht die Uhrzeit.
+ */
+export function kurzdatum(iso: string, jetzt: Date = new Date()): string {
+  const datum = new Date(iso);
+  if (Number.isNaN(datum.getTime())) return "";
+  const tag = `${String(datum.getDate()).padStart(2, "0")}.${String(datum.getMonth() + 1).padStart(2, "0")}.`;
+  return datum.getFullYear() === jetzt.getFullYear()
+    ? tag
+    : `${tag}${datum.getFullYear()}`;
+}

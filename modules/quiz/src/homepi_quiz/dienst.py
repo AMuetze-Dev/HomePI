@@ -1157,3 +1157,60 @@ def kopietext(text: str) -> str:
     """Eine Kopie soll man in der Liste vom Original unterscheiden koennen -
     ohne die Grenze fuer den Fragetext zu reissen."""
     return text[: MAX_FRAGETEXT - len(_KOPIE)] + _KOPIE
+
+
+# ------------------------------------------------------------- Verweise
+#
+# Ein Katalog kann Fragen anderer Kataloge verlinken statt sie zu kopieren:
+# Wer an der Quelle eine Loesung korrigiert, korrigiert sie ueberall. Wird
+# die Quelle geloescht, wird aus dem Verweis eine eigene Kopie - verloren
+# geht dabei nichts (Entscheidung 2026-11-29).
+
+
+class VerweisUngueltig(ServiceError):
+    status = 422
+    title = "Verweis ungültig"
+
+
+#: So viele Fragen hat ein Katalog hoechstens - eigene und verlinkte zusammen.
+MAX_FRAGEN_JE_KATALOG = 300
+
+
+def ordne_eintraege[K](
+    eigene: Sequence[tuple[K, int]], verlinkte: Sequence[tuple[K, int]]
+) -> list[K]:
+    """Eigene Fragen und Verweise in einer Reihe, nach Position. Bei gleicher
+    Position die eigene zuerst - das ist stabil und erklaert sich."""
+    alle = [(position, 0, schluessel) for schluessel, position in eigene] + [
+        (position, 1, schluessel) for schluessel, position in verlinkte
+    ]
+    return [schluessel for _, _, schluessel in sorted(alle, key=lambda e: (e[0], e[1]))]
+
+
+def neue_verweise(
+    ziel: uuid.UUID,
+    kandidaten: Sequence[tuple[uuid.UUID, uuid.UUID, bool]],
+    *,
+    vorhanden: set[uuid.UUID],
+    anzahl: int,
+) -> list[uuid.UUID]:
+    """Welche Fragen neu verlinkt werden. ``kandidaten``: (frage, ihr Katalog,
+    gehoert einer Runde ohne Konto). Schon vorhandene und doppelte fallen
+    still heraus - zweimal dieselbe Frage in einer Runde ergaebe zwei
+    Fragen mit denselben Antworten."""
+    neu: list[uuid.UUID] = []
+    for frage_id, katalog_id, eigener in kandidaten:
+        if katalog_id == ziel:
+            raise VerweisUngueltig("Diese Frage liegt schon in diesem Katalog.")
+        if eigener:
+            raise VerweisUngueltig("Diese Frage gehört zum eigenen Quiz einer Runde ohne Konto.")
+        if frage_id not in vorhanden and frage_id not in neu:
+            neu.append(frage_id)
+    if anzahl + len(neu) > MAX_FRAGEN_JE_KATALOG:
+        raise VerweisUngueltig(f"Ein Katalog hat höchstens {MAX_FRAGEN_JE_KATALOG} Fragen.")
+    return neu
+
+
+def ersetze_erledigt(erledigt: Sequence[str], alt: uuid.UUID, neu: uuid.UUID) -> list[str]:
+    """Wird aus einem Verweis eine Kopie, zeigt die Runde auf die Kopie."""
+    return [str(neu) if eintrag == str(alt) else eintrag for eintrag in erledigt]

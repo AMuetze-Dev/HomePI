@@ -79,6 +79,12 @@ export interface Frage extends FrageEingabe {
   hat_bild: boolean;
   /** Weitere Medien: "ton" und "option-<n>" (Bildauswahl). */
   medien: string[];
+  /** Verlinkt aus einem anderen Katalog - dort wird sie bearbeitet. */
+  verlinkt_aus: { katalog_id: string; titel: string } | null;
+  /** Eine Kopie, die beim Löschen ihrer Quelle aus einem Verweis wurde. */
+  herkunft: { quelle: string; seit: string } | null;
+  /** Zuletzt in einer (anderen) Runde aufgelöst. */
+  gespielt: string | null;
 }
 
 export interface Katalog {
@@ -627,4 +633,17 @@ export function rundenEreignisAdresse(rundencode: string): string {
 /** Der Stream der Runde für die Leitung. */
 export function leitungsEreignisAdresse(rundeId: string): string {
   return adresse(`/leitung/${rundeId}/ereignisse`);
+}
+
+/** Fragen anderer Kataloge verlinken - bearbeitet werden sie an der Quelle. */
+export function verlinkeFragen(
+  katalogId: string,
+  fragen: string[],
+): Promise<KatalogDetail> {
+  return sende<KatalogDetail>("POST", `/kataloge/${katalogId}/verweise`, { fragen });
+}
+
+/** Einen Verweis entfernen - die Frage bleibt in ihrem Katalog. */
+export function entferneVerweis(katalogId: string, frageId: string): Promise<void> {
+  return sende<void>("DELETE", `/kataloge/${katalogId}/verweise/${frageId}`);
 }
