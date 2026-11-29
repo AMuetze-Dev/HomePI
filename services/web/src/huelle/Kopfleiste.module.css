@@ -130,3 +130,14 @@
     display: none;
   }
 }
+
+/* Unter 40 rem darf die Kopfleiste zweizeilig werden - fuer die Bereiche
+   (siehe Bereichsleiste.module.css). Ohne Bereiche bleibt sie eine Zeile. */
+@media (width < 40rem) {
+  .leiste {
+    flex-wrap: wrap;
+    height: auto;
+    min-height: var(--hoehe-kopf);
+    row-gap: 0;
+  }
+}

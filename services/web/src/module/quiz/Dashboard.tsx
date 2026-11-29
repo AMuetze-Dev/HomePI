@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 
 import { meldung } from "../../api/client";
 import { QrKarte } from "../../seiten/QrKarte";
@@ -29,8 +29,18 @@ import {
   type TeamPlatz,
   type Wiederkehrcode,
 } from "./api";
+import { CodeTeilen } from "./CodeTeilen";
 import { Countdown } from "./Countdown";
 import { Dialog } from "./Dialog";
+import {
+  bildProblem,
+  naechsteHandlung,
+  offlineSeit,
+  sortierteAntworten,
+  verteilungAus,
+  zeitFuer,
+  type Handlung,
+} from "./leitung";
 import { Symbol, SymbolKnopf } from "./Symbol";
 import { loesungstext, TYPWORT } from "./texte";
 import stil from "./Quiz.module.css";
@@ -41,7 +51,14 @@ type Stand =
   | { phase: "fehler"; nachricht: string };
 
 type Fenster =
-  null | "qr" | "teams" | "auswertung" | "code" | "ende" | { spieler: SpielerSicht };
+  | null
+  | "qr"
+  | "teams"
+  | "auswertung"
+  | "code"
+  | "ende"
+  | "tasten"
+  | { spieler: SpielerSicht };
 
 const PHASEWORT: Record<Steuerung["phase"], string> = {
   keine: "Keine Frage gewählt",
@@ -51,6 +68,44 @@ const PHASEWORT: Record<Steuerung["phase"], string> = {
   aufgeloest: "Aufgelöst",
 };
 
+const BUCHSTABEN = "ABCDEFGH";
+
+/** Die Tastenkürzel - im Dialog „?“ und hier an einer Stelle. */
+const TASTEN: [string, string][] = [
+  ["Leertaste", "die nächste Handlung: zeigen, sperren, auflösen, weiter"],
+  ["→ / ←", "nächste / vorige Frage wählen"],
+  ["A", "auflösen"],
+  ["Q", "QR-Code zum Mitspielen"],
+  ["T", "Anzeigetafel öffnen"],
+  ["?", "diese Übersicht"],
+];
+
+function rundenzeitLesen(id: string): number | null {
+  try {
+    const wert = Number(window.localStorage.getItem(`homepi-quiz-zeit-${id}`));
+    return wert >= 5 && wert <= 600 ? wert : null;
+  } catch {
+    return null;
+  }
+}
+
+function rundenzeitMerken(id: string, sekunden: number) {
+  try {
+    window.localStorage.setItem(`homepi-quiz-zeit-${id}`, String(sekunden));
+  } catch {
+    // Ohne Speicher gilt die Zeit eben nur bis zum Neuladen.
+  }
+}
+
+/** Ob ein Tastendruck einem Eingabefeld gilt - dann gehört er nicht uns. */
+function tipptGerade(ziel: EventTarget | null): boolean {
+  return (
+    ziel instanceof HTMLElement &&
+    (ziel.isContentEditable ||
+      ["INPUT", "TEXTAREA", "SELECT", "BUTTON", "A", "AUDIO"].includes(ziel.tagName))
+  );
+}
+
 /**
  * Die Leitung einer Runde - ein Dashboard, kein Formular.
  *
@@ -58,19 +113,26 @@ const PHASEWORT: Record<Steuerung["phase"], string> = {
  * mit der einen nächsten Handlung, rechts die Spieler. Nichts davon zwingt
  * die Seite zum Scrollen; was länger wird, scrollt in seiner Spalte. Alles,
  * was gebraucht wird, aber nicht dauernd zu sehen sein muss, liegt hinter
- * einem Symbol in der Kopfleiste und öffnet sich als Dialog.
+ * einem Symbol in der Kopfleiste und öffnet sich als Dialog. Die Leertaste
+ * tut, was als Nächstes dran ist.
  */
 export function Dashboard({ id, zurueck }: { id: string; zurueck: () => void }) {
   const [stand, setStand] = useState<Stand>({ phase: "laedt" });
   const [fehler, setFehler] = useState("");
   const [fenster, setFenster] = useState<Fenster>(null);
   const [timer, setTimer] = useState(true);
+  const [rundenzeit, setRundenzeit] = useState<number | null>(() => rundenzeitLesen(id));
+  // Je Frage, was gerade im Sekundenfeld steht - als Text, damit sich das
+  // Feld leeren und neu tippen lässt.
+  const [zeitEingabe, setZeitEingabe] = useState<Record<string, string>>({});
   const [code, setCode] = useState<string | null>(null);
+  const [loeschenFragen, setLoeschenFragen] = useState(false);
   const [wiederkehr, setWiederkehr] = useState<{
     name: string;
     code: Wiederkehrcode;
   } | null>(null);
   const basis = useBasisAdresse();
+  const tasten = useRef<(e: KeyboardEvent) => void>(() => undefined);
 
   const holen = useCallback(
     async (signal?: AbortSignal) => {
@@ -102,6 +164,12 @@ export function Dashboard({ id, zurueck }: { id: string; zurueck: () => void }) 
       window.clearInterval(uhr);
     };
   }, [holen]);
+
+  useEffect(() => {
+    const hoeren = (e: KeyboardEvent) => tasten.current(e);
+    window.addEventListener("keydown", hoeren);
+    return () => window.removeEventListener("keydown", hoeren);
+  }, []);
 
   async function handeln(aktion: () => Promise<Steuerung | void>): Promise<boolean> {
     setFehler("");
@@ -159,6 +227,46 @@ export function Dashboard({ id, zurueck }: { id: string; zurueck: () => void }) 
     s.fragen[index + 1];
   const tafel = `/modul/quiz/tafel?code=${runde.code}`;
 
+  const eingabe = frage ? zeitEingabe[frage.id] : undefined;
+  const vorschlag = frage ? zeitFuer(frage, rundenzeit) : 0;
+  const getippt = Number(eingabe);
+  const sekunden =
+    eingabe !== undefined && getippt >= 5 && getippt <= 600 ? getippt : vorschlag;
+  const haupt = naechsteHandlung(s, naechste, { timer, sekunden });
+
+  function zeitAendern(wert: string) {
+    if (!frage) return;
+    setZeitEingabe((vorher) => ({ ...vorher, [frage.id]: wert }));
+    const zahl = Number(wert);
+    // Gilt auch für alle weiteren Fragen ohne eigene Zeit - so gestaltet die
+    // Leitung ihre Runde, ohne jede Frage einzeln anzufassen.
+    if (frage.zeitlimit === null && zahl >= 5 && zahl <= 600) {
+      setRundenzeit(zahl);
+      rundenzeitMerken(id, zahl);
+    }
+  }
+
+  function waehle(versatz: number) {
+    const ziel = s.fragen[index + versatz];
+    if (ziel && !beendet) tu({ art: "frage", frage_id: ziel.id });
+  }
+
+  tasten.current = (e: KeyboardEvent) => {
+    if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (tipptGerade(e.target) || document.querySelector("dialog[open]")) return;
+    const taste = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+    if (taste === " ") {
+      e.preventDefault();
+      if (haupt) tu(haupt.aktion);
+    } else if (taste === "ArrowRight") waehle(1);
+    else if (taste === "ArrowLeft") waehle(-1);
+    else if (taste === "a" && (s.phase === "offen" || s.phase === "gesperrt"))
+      tu({ art: "aufloesen" });
+    else if (taste === "q") setFenster("qr");
+    else if (taste === "t") window.open(tafel, "_blank", "noopener");
+    else if (taste === "?") setFenster("tasten");
+  };
+
   return (
     <div className={stil.dashboard}>
       {/* ---------------------------------------------------------- Kopfleiste */}
@@ -179,10 +287,12 @@ export function Dashboard({ id, zurueck }: { id: string; zurueck: () => void }) 
           <SymbolKnopf
             symbol="qr"
             name="QR-Code zum Mitspielen"
+            text="QR-Code"
             onClick={() => setFenster("qr")}
           />
           <a
             className={stil.symbolknopf}
+            data-text="true"
             href={tafel}
             target="_blank"
             rel="noopener"
@@ -190,10 +300,14 @@ export function Dashboard({ id, zurueck }: { id: string; zurueck: () => void }) 
             title="Anzeigetafel öffnen"
           >
             <Symbol name="tafel" />
+            <span className={stil.symbolText} aria-hidden="true">
+              Tafel
+            </span>
           </a>
           <SymbolKnopf
             symbol="teams"
             name="Teams einteilen"
+            text="Teams"
             aktiv={s.teams.length > 0}
             onClick={() => setFenster("teams")}
           />
@@ -201,6 +315,7 @@ export function Dashboard({ id, zurueck }: { id: string; zurueck: () => void }) 
             <SymbolKnopf
               symbol={runde.beitritt_offen ? "offen" : "schloss"}
               name={runde.beitritt_offen ? "Beitritt schließen" : "Beitritt öffnen"}
+              text={runde.beitritt_offen ? "Beitritt offen" : "Beitritt zu"}
               aktiv={!runde.beitritt_offen}
               onClick={() => tu({ art: "beitritt", offen: !runde.beitritt_offen })}
             />
@@ -208,17 +323,29 @@ export function Dashboard({ id, zurueck }: { id: string; zurueck: () => void }) 
           <SymbolKnopf
             symbol="auswertung"
             name="Auswertung"
+            text="Auswertung"
             onClick={() => setFenster("auswertung")}
           />
           <SymbolKnopf
             symbol="schluessel"
             name="Moderatorcode"
+            text="Moderatorcode"
             onClick={() => setFenster("code")}
+          />
+          <SymbolKnopf
+            symbol="tastatur"
+            name="Tastenkürzel"
+            text="Tasten"
+            onClick={() => setFenster("tasten")}
           />
           <SymbolKnopf
             symbol="mehr"
             name="Runde beenden oder löschen"
-            onClick={() => setFenster("ende")}
+            text="Runde"
+            onClick={() => {
+              setLoeschenFragen(false);
+              setFenster("ende");
+            }}
           />
         </nav>
       </header>
@@ -242,6 +369,7 @@ export function Dashboard({ id, zurueck }: { id: string; zurueck: () => void }) 
             {s.fragen.map((f, i) => {
               const aktuell = f.id === frage?.id;
               const gespielt = s.beantwortet.includes(f.id);
+              const problem = bildProblem(f);
               return (
                 <li key={f.id}>
                   <button
@@ -249,16 +377,26 @@ export function Dashboard({ id, zurueck }: { id: string; zurueck: () => void }) 
                     className={stil.fragenknopf}
                     aria-current={aktuell ? "true" : undefined}
                     data-gespielt={gespielt || undefined}
+                    data-problem={problem ? true : undefined}
                     disabled={beendet || aktuell}
                     onClick={() => tu({ art: "frage", frage_id: f.id })}
-                    aria-label={`Frage ${i + 1} wählen: ${f.text}`}
+                    aria-label={`Frage ${i + 1} wählen: ${f.text}${problem ? " - Bild fehlt" : ""}`}
+                    title={problem ?? undefined}
                   >
                     <span className={stil.fragennummer}>
                       {gespielt ? <Symbol name="haken" /> : i + 1}
                     </span>
                     <span className={stil.fragenzeile}>
                       <span className={stil.fragenkurz}>{f.text}</span>
-                      <span className={stil.nebensache}>{TYPWORT[f.daten.typ]}</span>
+                      <span className={stil.nebensache}>
+                        {TYPWORT[f.daten.typ]}
+                        {problem && (
+                          <span className={stil.fragenwarnung}>
+                            {" "}
+                            <Symbol name="warnung" /> Bild fehlt
+                          </span>
+                        )}
+                      </span>
                     </span>
                   </button>
                 </li>
@@ -275,9 +413,11 @@ export function Dashboard({ id, zurueck }: { id: string; zurueck: () => void }) 
               frage={frage}
               index={index}
               versatz={stand.versatz}
+              haupt={haupt}
               timer={timer}
               setTimer={setTimer}
-              naechste={naechste}
+              zeit={eingabe ?? String(vorschlag)}
+              setZeit={zeitAendern}
               beendet={beendet}
               tu={tu}
               rundeId={id}
@@ -336,29 +476,35 @@ export function Dashboard({ id, zurueck }: { id: string; zurueck: () => void }) 
             </p>
           ) : (
             <ol className={stil.spielerleiste}>
-              {s.spieler.map((wer) => (
-                <li key={wer.id}>
-                  <button
-                    type="button"
-                    className={stil.spielerknopf}
-                    onClick={() => setFenster({ spieler: wer })}
-                    aria-label={`${wer.name}, Platz ${wer.rang}, ${wer.punkte} Punkte - Aktionen`}
-                  >
-                    <span className={stil.rang}>{wer.rang}</span>
-                    <span className={stil.verbindung} data-verbunden={wer.verbunden} />
-                    <span className={stil.platzname}>
-                      {wer.name}
-                      {wer.team_id && (
-                        <span className={stil.nebensache}>
-                          {" "}
-                          · {s.teams.find((t) => t.id === wer.team_id)?.name}
-                        </span>
-                      )}
-                    </span>
-                    <span className={stil.platzpunkte}>{wer.punkte}</span>
-                  </button>
-                </li>
-              ))}
+              {s.spieler.map((wer) => {
+                const weg = wer.verbunden
+                  ? ""
+                  : offlineSeit(wer.zuletzt_gesehen, s.jetzt);
+                return (
+                  <li key={wer.id}>
+                    <button
+                      type="button"
+                      className={stil.spielerknopf}
+                      onClick={() => setFenster({ spieler: wer })}
+                      aria-label={`${wer.name}${weg ? `, offline ${weg}` : ""}, Platz ${wer.rang}, ${wer.punkte} Punkte - Aktionen`}
+                    >
+                      <span className={stil.rang}>{wer.rang}</span>
+                      <span className={stil.verbindung} data-verbunden={wer.verbunden} />
+                      <span className={stil.platzname}>
+                        {wer.name}
+                        {wer.team_id && (
+                          <span className={stil.nebensache}>
+                            {" "}
+                            · {s.teams.find((t) => t.id === wer.team_id)?.name}
+                          </span>
+                        )}
+                        {weg && <span className={stil.offline}>{weg}</span>}
+                      </span>
+                      <span className={stil.platzpunkte}>{wer.punkte}</span>
+                    </button>
+                  </li>
+                );
+              })}
             </ol>
           )}
         </section>
@@ -419,6 +565,10 @@ export function Dashboard({ id, zurueck }: { id: string; zurueck: () => void }) 
             <>
               <QrKarte url={basis === null ? null : leitungsAdresse(basis, code)} />
               <p className={stil.grosserCode}>{code}</p>
+              <CodeTeilen
+                code={code}
+                adresse={basis === null ? null : leitungsAdresse(basis, code)}
+              />
               <p className={stil.nebensache}>
                 Damit übernimmt ein anderes Gerät die Leitung. Der vorige Code gilt nicht
                 mehr.
@@ -445,6 +595,27 @@ export function Dashboard({ id, zurueck }: { id: string; zurueck: () => void }) 
       </Dialog>
 
       <Dialog
+        titel="Tastenkürzel"
+        offen={fenster === "tasten"}
+        schliessen={() => setFenster(null)}
+      >
+        <dl className={stil.tastenliste}>
+          {TASTEN.map(([taste, wirkung]) => (
+            <div key={taste}>
+              <dt>
+                <kbd>{taste}</kbd>
+              </dt>
+              <dd>{wirkung}</dd>
+            </div>
+          ))}
+        </dl>
+        <p className={stil.nebensache}>
+          Die Kürzel gelten, solange kein Dialog offen ist und kein Eingabefeld den Fokus
+          hat.
+        </p>
+      </Dialog>
+
+      <Dialog
         titel="Runde"
         offen={fenster === "ende"}
         schliessen={() => setFenster(null)}
@@ -461,17 +632,34 @@ export function Dashboard({ id, zurueck }: { id: string; zurueck: () => void }) 
               Runde beenden - danach tritt niemand mehr bei
             </Knopf>
           )}
-          <Knopf
-            auspraegung="leise"
-            onClick={() =>
-              void handeln(async () => {
-                await loescheRunde(id);
-                zurueck();
-              })
-            }
-          >
-            Runde mit allen Punkten löschen
-          </Knopf>
+          {loeschenFragen ? (
+            <div className={stil.rueckfrage} role="group" aria-label="Löschen bestätigen">
+              <Hinweis ton="warnung">
+                Die Runde verschwindet mit allen Spielern, Antworten und Punkten. Das
+                lässt sich nicht rückgängig machen.
+              </Hinweis>
+              <div className={stil.steuerzeile}>
+                <Knopf
+                  auspraegung="primaer"
+                  onClick={() =>
+                    void handeln(async () => {
+                      await loescheRunde(id);
+                      zurueck();
+                    })
+                  }
+                >
+                  Ja, endgültig löschen
+                </Knopf>
+                <Knopf auspraegung="leise" onClick={() => setLoeschenFragen(false)}>
+                  Abbrechen
+                </Knopf>
+              </div>
+            </div>
+          ) : (
+            <Knopf auspraegung="leise" onClick={() => setLoeschenFragen(true)}>
+              Runde mit allen Punkten löschen
+            </Knopf>
+          )}
         </div>
       </Dialog>
 
@@ -486,6 +674,7 @@ export function Dashboard({ id, zurueck }: { id: string; zurueck: () => void }) 
         {typeof fenster === "object" && fenster && (
           <SpielerDialog
             wer={s.spieler.find((x) => x.id === fenster.spieler.id) ?? fenster.spieler}
+            jetzt={s.jetzt}
             wiederkehr={
               wiederkehr?.name === fenster.spieler.name ? wiederkehr.code : null
             }
@@ -522,9 +711,11 @@ function Buehne({
   frage,
   index,
   versatz,
+  haupt,
   timer,
   setTimer,
-  naechste,
+  zeit,
+  setZeit,
   beendet,
   tu,
   rundeId,
@@ -534,9 +725,11 @@ function Buehne({
   frage: Frage;
   index: number;
   versatz: number;
+  haupt: Handlung | null;
   timer: boolean;
   setTimer: (an: boolean) => void;
-  naechste: Frage | undefined;
+  zeit: string;
+  setZeit: (wert: string) => void;
   beendet: boolean;
   tu: (aktion: Aktion) => void;
   rundeId: string;
@@ -544,30 +737,7 @@ function Buehne({
 }) {
   const buzzer = frage.daten.typ === "buzzer";
   const offenOderZu = s.phase === "offen" || s.phase === "gesperrt";
-  // Haben alle geantwortet, gibt es nichts mehr zu sperren - dann ist das
-  // Auflösen dran.
-  const alleDa = s.spieler.length > 0 && s.antworten.length >= s.spieler.length;
-
-  /* Die eine Handlung, die jetzt dran ist - groß. Alles andere klein daneben. */
-  let haupt: {
-    wort: string;
-    symbol: "start" | "pause" | "auge" | "weiter";
-    aktion: Aktion;
-  } | null = null;
-  if (!beendet) {
-    if (s.phase === "bereit")
-      haupt = { wort: "Frage zeigen", symbol: "start", aktion: { art: "zeigen", timer } };
-    else if (s.phase === "offen" && !buzzer && !alleDa)
-      haupt = { wort: "Eingabe sperren", symbol: "pause", aktion: { art: "sperren" } };
-    else if (offenOderZu)
-      haupt = { wort: "Auflösen", symbol: "auge", aktion: { art: "aufloesen" } };
-    else if (s.phase === "aufgeloest" && naechste)
-      haupt = {
-        wort: "Nächste Frage",
-        symbol: "weiter",
-        aktion: { art: "frage", frage_id: naechste.id },
-      };
-  }
+  const problem = bildProblem(frage);
 
   return (
     <>
@@ -588,28 +758,47 @@ function Buehne({
         <Symbol name="haken" /> {loesungstext(frage)}
       </p>
 
+      {problem && !beendet && s.phase === "bereit" && (
+        <Hinweis ton="warnung">{problem}</Hinweis>
+      )}
+
       <div className={stil.steuerzeile}>
         {haupt && (
           <button
             type="button"
             className={stil.hauptknopf}
             onClick={() => tu(haupt.aktion)}
+            title={`${haupt.wort} (Leertaste)`}
           >
             <Symbol name={haupt.symbol} gefuellt={haupt.symbol === "start"} />
             {haupt.wort}
           </button>
         )}
-        {!beendet && s.phase === "bereit" && frage.zeitlimit !== null && (
-          <SymbolKnopf
-            symbol="pause"
-            name={
-              timer
-                ? `Ohne Timer zeigen (sonst ${frage.zeitlimit} s)`
-                : `Mit Timer ${frage.zeitlimit} s zeigen`
-            }
-            aktiv={!timer}
-            onClick={() => setTimer(!timer)}
-          />
+        {!beendet && s.phase === "bereit" && !problem && (
+          <div className={stil.zeitwahl}>
+            <label className={stil.zeitschalter}>
+              <input
+                type="checkbox"
+                checked={timer}
+                onChange={(e) => setTimer(e.target.checked)}
+              />
+              Mit Timer
+            </label>
+            <label className={stil.zeitfeld}>
+              <input
+                type="number"
+                min={5}
+                max={600}
+                step={5}
+                inputMode="numeric"
+                value={zeit}
+                disabled={!timer}
+                aria-label="Sekunden"
+                onChange={(e) => setZeit(e.target.value)}
+              />
+              <span aria-hidden="true">s</span>
+            </label>
+          </div>
         )}
         {haupt?.aktion.art === "sperren" && (
           <SymbolKnopf
@@ -625,10 +814,17 @@ function Buehne({
             onClick={() => tu({ art: "oeffnen" })}
           />
         )}
-        {frage.hat_bild && s.phase !== "bereit" && !beendet && (
+        {!beendet && s.phase !== "bereit" && (
           <SymbolKnopf
             symbol={s.bild_sichtbar ? "verborgen" : "bild"}
-            name={s.bild_sichtbar ? "Bild verbergen" : "Bild zeigen"}
+            name={
+              !frage.hat_bild
+                ? "Diese Frage hat kein Bild"
+                : s.bild_sichtbar
+                  ? "Bild verbergen"
+                  : "Bild zeigen"
+            }
+            disabled={!frage.hat_bild}
             onClick={() => tu({ art: "bild", sichtbar: !s.bild_sichtbar })}
           />
         )}
@@ -647,6 +843,7 @@ function Buehne({
           <BuzzerReihe s={s} darf={!beendet && offenOderZu} tu={tu} />
         ) : (
           <Antworten
+            frage={frage}
             antworten={s.antworten}
             anzahlSpieler={s.spieler.length}
             aufgeloest={s.phase === "aufgeloest"}
@@ -724,17 +921,20 @@ function BuzzerReihe({
 }
 
 function Antworten({
+  frage,
   antworten,
   anzahlSpieler,
   aufgeloest,
   bewerten,
 }: {
+  frage: Frage;
   antworten: AntwortSicht[];
   anzahlSpieler: number;
   aufgeloest: boolean;
   bewerten: (antwort: AntwortSicht, punkte: number) => void;
 }) {
   const anteil = anzahlSpieler ? antworten.length / anzahlSpieler : 0;
+  const verteilung = verteilungAus(frage, antworten);
   return (
     <div className={stil.antwortbereich}>
       <div
@@ -748,27 +948,97 @@ function Antworten({
           <span style={{ width: `${Math.round(anteil * 100)}%` }} />
         </span>
       </div>
+      {verteilung && antworten.length > 0 && (
+        <Verteilung frage={frage} zaehler={verteilung} gesamt={antworten.length} />
+      )}
       {antworten.length === 0 ? (
         <p className={stil.nebensache}>Noch keine Antwort.</p>
       ) : (
         <ul className={stil.antwortgitter}>
-          {antworten.map((antwort) => (
-            <li
+          {sortierteAntworten(antworten, aufgeloest).map((antwort) => (
+            <AntwortKarte
               key={antwort.id}
-              className={stil.antwortkarte}
-              data-richtig={antwort.richtig === null ? undefined : antwort.richtig}
-            >
-              <span className={stil.antwortname}>
-                {antwort.spieler}
-                {!antwort.eingeloggt && <span className={stil.nebensache}> · tippt</span>}
-              </span>
-              <span className={stil.antworttext}>{antwort.anzeige}</span>
-              {aufgeloest && <PunkteFeld antwort={antwort} bewerten={bewerten} />}
-            </li>
+              antwort={antwort}
+              aufgeloest={aufgeloest}
+              bewerten={bewerten}
+            />
           ))}
         </ul>
       )}
     </div>
+  );
+}
+
+function Verteilung({
+  frage,
+  zaehler,
+  gesamt,
+}: {
+  frage: Frage;
+  zaehler: number[];
+  gesamt: number;
+}) {
+  const d = frage.daten;
+  const optionen = d.typ === "auswahl" || d.typ === "bildauswahl" ? d.optionen : [];
+  return (
+    <ol className={stil.verteilung} aria-label="Verteilung">
+      {optionen.map((option, i) => (
+        <li key={i} data-richtig={option.richtig || undefined}>
+          <span className={stil.optionsbuchstabe} aria-hidden="true">
+            {BUCHSTABEN[i]}
+          </span>
+          <span className={stil.verteilungText}>{option.text || `Bild ${i + 1}`}</span>
+          <span className={stil.verteilungBalken} aria-hidden="true">
+            <span
+              style={{ width: `${Math.round(((zaehler[i] ?? 0) / gesamt) * 100)}%` }}
+            />
+          </span>
+          <span className={stil.verteilungZahl}>{zaehler[i] ?? 0}</span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+function AntwortKarte({
+  antwort,
+  aufgeloest,
+  bewerten,
+}: {
+  antwort: AntwortSicht;
+  aufgeloest: boolean;
+  bewerten: (antwort: AntwortSicht, punkte: number) => void;
+}) {
+  // Automatisch bewertet: die Punkte als Etikett, das Feld nur auf Wunsch.
+  // Von Hand zu bewerten: das Feld sofort - dort wartet die Leitung.
+  const [aendern, setAendern] = useState(false);
+  const vonHand = antwort.richtig === null;
+  return (
+    <li
+      className={stil.antwortkarte}
+      aria-label={`Antwort von ${antwort.spieler}`}
+      data-richtig={antwort.richtig === null ? undefined : antwort.richtig}
+    >
+      <span className={stil.antwortname}>
+        {antwort.spieler}
+        {!antwort.eingeloggt && <span className={stil.nebensache}> · tippt</span>}
+      </span>
+      <span className={stil.antworttext}>{antwort.anzeige}</span>
+      {aufgeloest &&
+        (vonHand || aendern ? (
+          <PunkteFeld antwort={antwort} bewerten={bewerten} />
+        ) : (
+          <button
+            type="button"
+            className={stil.punkteChip}
+            aria-label={`Punkte für ${antwort.spieler} ändern`}
+            title="Punkte ändern"
+            onClick={() => setAendern(true)}
+          >
+            {antwort.punkte ?? 0} P.
+          </button>
+        ))}
+    </li>
   );
 }
 
@@ -816,12 +1086,14 @@ function PunkteFeld({
 
 function SpielerDialog({
   wer,
+  jetzt,
   wiederkehr,
   korrigieren,
   codeAusstellen,
   entfernen,
 }: {
   wer: SpielerSicht;
+  jetzt: string;
   wiederkehr: Wiederkehrcode | null;
   korrigieren: (punkte: number) => void;
   codeAusstellen: () => void;
@@ -832,6 +1104,11 @@ function SpielerDialog({
       <p className={stil.dialogZahl}>
         {wer.punkte} <span className={stil.nebensache}>Punkte · Platz {wer.rang}</span>
       </p>
+      {!wer.verbunden && (
+        <p className={stil.nebensache}>
+          Offline - zuletzt gesehen {offlineSeit(wer.zuletzt_gesehen, jetzt)}.
+        </p>
+      )}
       <div className={stil.steuerzeile}>
         <Knopf
           auspraegung="sekundaer"

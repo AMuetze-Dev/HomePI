@@ -38,6 +38,8 @@ homepi benutzer recht <name> quiz nutzer
   Gespeichert wird nur sein SHA-256; das Gerät, das ihn eingelöst hat, merkt
   sich die Leitung in einem Cookie je Runde. Wer ihn verloren hat, stellt im
   Dashboard einen neuen aus - der alte gilt dann nicht mehr.
+- **Wiedereinstieg auf demselben Gerät:** Unter „Leiten“ stehen die Runden,
+  deren Code dieses Gerät im Cookie hat (`GET /quiz/leitung/meine`).
 - **Freigabe:** Wer `nutzer` hat, gibt im Katalog „Für alle frei“. Ohne
   Freigabe kann ein Gast den Katalog nicht starten und nicht einmal sehen.
 - **Aufräumen:** Runden ohne Konto verschwinden **48 Stunden nach der letzten
@@ -58,6 +60,24 @@ dauernd zu sehen sein muss, liegt hinter einem Symbol in der Kopfleiste und
 öffnet sich als Dialog: QR-Code zum Mitspielen, Anzeigetafel, Teams,
 Beitritt, Auswertung, Moderatorcode, Beenden. Ein Klick auf einen Spieler
 öffnet Punktkorrektur, Wiederkehrcode und Entfernen.
+
+- **Timer:** Vor dem Zeigen bietet das Dashboard die Zeit an - die des
+  Katalogs, sonst die der Runde (Voreinstellung 30 s). Die Leitung ändert
+  sie je Frage; eine Zeit bei einer Frage ohne eigene gilt für die weiteren
+  Fragen der Runde mit (Rundengestaltung).
+- **Tastatur:** Leertaste für die nächste Handlung, ←/→ für die Fragen, A
+  auflösen, Q QR-Code, T Tafel, ? Übersicht.
+- **Nach dem Auflösen:** richtige Antworten zuerst; Punkte stehen als
+  Etikett, ein Klick darauf ändert sie. Bei Auswahlfragen die Verteilung je
+  Option - im Dashboard und nach dem Auflösen auf der Tafel.
+- **Bilder:** Hat eine Frage kein Bild, ist das Einblenden aus. Nur Bild-,
+  Hotspot- und Bildauswahlfragen ohne Bild sind ein Problem: in der Leiste
+  markiert, und „Frage zeigen“ fehlt, bis das Bild im Katalog ist.
+- **Spieler:** offline mit „vor 3 min“; Runde löschen fragt nach.
+
+Die **Anzeigetafel** passt in die Bildschirmhöhe (auch 1280×720) und geht
+mit dem Symbol oder der Taste F ins Vollbild. Am Handy gibt die
+Einfachauswahl mit einem Tipp ab.
 
 ## Fragetypen
 

@@ -242,6 +242,8 @@ export interface OeffentlicheFrage {
   bildoptionen: string[];
   hat_ton: boolean;
   loesung: Loesung | null;
+  /** Je Option, wie viele sie angekreuzt haben - erst nach dem Auflösen. */
+  verteilung: number[];
 }
 
 export interface Platz {
@@ -471,7 +473,7 @@ export function ladeSteuerung(id: string, signal?: AbortSignal): Promise<Steueru
 
 export type Aktion =
   | { art: "frage"; frage_id: string }
-  | { art: "zeigen"; timer: boolean }
+  | { art: "zeigen"; timer: boolean; sekunden?: number }
   | { art: "sperren" }
   | { art: "oeffnen" }
   | { art: "aufloesen" }
@@ -591,4 +593,9 @@ export function leitungsmediumAdresse(
   return adresse(
     `/leitung/${rundeId}/medien/${schluessel}?stand=${encodeURIComponent(stand)}`,
   );
+}
+
+/** Runden, deren Moderatorcode dieses Gerät im Cookie hat - auch ohne Konto. */
+export function ladeMeineRunden(signal?: AbortSignal): Promise<Runde[]> {
+  return anfrage<Runde[]>("/leitung/meine", {}, signal);
 }

@@ -236,3 +236,86 @@ async def test_leitung_holt_ton_und_bild_der_aktuellen_frage(
         await moderator.post(f"/quiz/leitung/{rid}/frage", json={"frage_id": frage})
         ton = await moderator.get(f"/quiz/leitung/{rid}/medien/ton")
         assert ton.status_code == 200 and ton.headers["content-type"] == "audio/mpeg"
+
+
+AUSWAHL = {
+    "text": "Welche Farbe?",
+    "punkte": 1,
+    "daten": {
+        "typ": "auswahl",
+        "optionen": [{"text": "Rot", "richtig": True}, {"text": "Blau"}, {"text": "Grün"}],
+    },
+}
+
+
+async def test_eigene_zeit_fuer_eine_frage_ohne_zeitlimit(
+    client: AsyncClient, spieler: Spielerfabrik
+) -> None:
+    katalog_id = await _katalog(client)
+    async with spieler() as moderator:
+        rid = (await moderator.post("/quiz/starten", json={"katalog_id": katalog_id})).json()[
+            "runde"
+        ]["id"]
+        frage = (await moderator.get(f"/quiz/leitung/{rid}")).json()["fragen"][0]
+        assert frage["zeitlimit"] is None
+        await moderator.post(f"/quiz/leitung/{rid}/frage", json={"frage_id": frage["id"]})
+        stand = (
+            await moderator.post(
+                f"/quiz/leitung/{rid}/zeigen", json={"timer": True, "sekunden": 20}
+            )
+        ).json()
+        frist = dt.datetime.fromisoformat(stand["frist"])
+        jetzt = dt.datetime.fromisoformat(stand["jetzt"])
+        assert 19 <= (frist - jetzt).total_seconds() <= 20
+
+        zu_kurz = await moderator.post(f"/quiz/leitung/{rid}/zeigen", json={"sekunden": 2})
+        assert zu_kurz.status_code == 422
+
+
+async def test_verteilung_erst_nach_dem_aufloesen(
+    client: AsyncClient, spieler: Spielerfabrik
+) -> None:
+    katalog_id: str = (await client.post("/quiz/kataloge", json={"titel": "Farben"})).json()["id"]
+    await client.post(f"/quiz/kataloge/{katalog_id}/fragen", json=AUSWAHL)
+    runde = (await client.post("/quiz/leitung", json={"katalog_id": katalog_id})).json()
+    rid, code = runde["id"], runde["code"]
+    frage = (await client.get(f"/quiz/leitung/{rid}")).json()["fragen"][0]["id"]
+    async with spieler() as anna, spieler() as ben, spieler() as tafel:
+        for wer, name in ((anna, "Anna"), (ben, "Ben")):
+            await wer.post(f"/quiz/runden/{code}/beitreten", json={"name": name})
+        await client.post(f"/quiz/leitung/{rid}/frage", json={"frage_id": frage})
+        await client.post(f"/quiz/leitung/{rid}/zeigen", json={"timer": False})
+        await anna.put(f"/quiz/runden/{code}/antwort", json={"auswahl": [0]})
+        await ben.put(f"/quiz/runden/{code}/antwort", json={"auswahl": [2]})
+
+        offen = (await tafel.get(f"/quiz/runden/{code}")).json()
+        assert offen["frage"]["verteilung"] == []
+
+        await client.post(f"/quiz/leitung/{rid}/aufloesen")
+        aufgeloest = (await tafel.get(f"/quiz/runden/{code}")).json()
+        assert aufgeloest["frage"]["verteilung"] == [1, 0, 1]
+
+
+async def test_ein_geraet_kennt_seine_runden(client: AsyncClient, spieler: Spielerfabrik) -> None:
+    katalog_id = await _katalog(client)
+    async with spieler() as moderator, spieler() as fremd:
+        leer = await moderator.get("/quiz/leitung/meine")
+        assert leer.status_code == 200
+        assert leer.json() == []
+
+        erste = (await moderator.post("/quiz/starten", json={"katalog_id": katalog_id})).json()
+        zweite = (await moderator.post("/quiz/starten", json={"katalog_id": katalog_id})).json()
+        meine = (await moderator.get("/quiz/leitung/meine")).json()
+        assert {r["id"] for r in meine} == {erste["runde"]["id"], zweite["runde"]["id"]}
+
+        # Ein fremdes Geraet sieht keine davon - auch nicht mit geratenem Cookie.
+        assert (await fremd.get("/quiz/leitung/meine")).json() == []
+        fremd.cookies.set(
+            f"homepi_quiz_leitung_{erste['runde']['id'].replace('-', '')}", "AAAA-AAAA-AAAA-AAAA"
+        )
+        assert (await fremd.get("/quiz/leitung/meine")).json() == []
+
+        # Beendete Runden bleiben drin - mit ihrem Stand, fuer die Auswertung.
+        await moderator.post(f"/quiz/leitung/{zweite['runde']['id']}/beenden")
+        meine = (await moderator.get("/quiz/leitung/meine")).json()
+        assert [r["status"] for r in meine if r["id"] == zweite["runde"]["id"]] == ["beendet"]

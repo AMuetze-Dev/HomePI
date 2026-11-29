@@ -7,6 +7,7 @@ import { QrKarte } from "../../seiten/QrKarte";
 import { Feld, Hinweis, Knopf, Leerzustand, Platzhalter, Tafel } from "../../ui";
 import { leitungsAdresse, useBasisAdresse } from "./adresse";
 import {
+  ladeMeineRunden,
   ladeFreieKataloge,
   ladeKataloge,
   ladeRunden,
@@ -17,6 +18,7 @@ import {
   type Runde,
   type RundeGestartet,
 } from "./api";
+import { CodeTeilen } from "./CodeTeilen";
 import { Dashboard } from "./Dashboard";
 import { Symbol } from "./Symbol";
 import stil from "./Quiz.module.css";
@@ -92,6 +94,12 @@ function CodeEinmal({
             url={basis === null ? null : leitungsAdresse(basis, gestartet.moderatorcode)}
           />
           <p className={stil.grosserCode}>{gestartet.moderatorcode}</p>
+          <CodeTeilen
+            code={gestartet.moderatorcode}
+            adresse={
+              basis === null ? null : leitungsAdresse(basis, gestartet.moderatorcode)
+            }
+          />
           <p className={stil.nebensache}>
             Mit diesem Code - oder dem QR-Code - übernimmst du die Runde auf jedem Gerät.
             Er steht hier nur jetzt. Dieses Gerät merkt ihn sich.
@@ -155,6 +163,17 @@ function Start({
   const [fehler, setFehler] = useState("");
   const [sendet, setSendet] = useState(false);
   const [code, setCode] = useState("");
+  const [meine, setMeine] = useState<Runde[]>([]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    // Die Runden dieses Geraets sind eine Zugabe: Laedt die Liste nicht,
+    // bleibt der Start trotzdem benutzbar.
+    ladeMeineRunden(controller.signal)
+      .then(setMeine)
+      .catch(() => undefined);
+    return () => controller.abort();
+  }, []);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -203,6 +222,31 @@ function Start({
     }
   }
 
+  const gross = liste.phase === "fertig" && liste.kataloge.length === 0;
+  const hochladen = (
+    <label className={stil.hochladeknopf} data-gross={gross || undefined}>
+      <Symbol name="hochladen" />
+      <span>{gross ? "Eigenes Quiz hochladen" : "Eigenes Quiz"}</span>
+      <input
+        type="file"
+        accept=".zip,.json,application/zip,application/json"
+        aria-label="Eigenes Quiz hochladen und starten"
+        disabled={sendet}
+        onChange={(e) => {
+          const datei = e.target.files?.[0];
+          if (datei) void los(() => starteEigenes(datei));
+        }}
+      />
+    </label>
+  );
+
+  // Die Runden dieses Geraets zuerst, dann die des Kontos - jede einmal.
+  const kontoRunden = liste.phase === "fertig" ? liste.runden : [];
+  const runden = [
+    ...meine,
+    ...kontoRunden.filter((r) => !meine.some((m) => m.id === r.id)),
+  ];
+
   return (
     <Tafel titel="Leiten">
       {fehler && (
@@ -227,10 +271,12 @@ function Start({
           )}
           {liste.phase === "fertig" &&
             (liste.kataloge.length === 0 ? (
-              <Leerzustand titel="Noch kein Quiz freigegeben">
-                Lade dein eigenes Quiz hoch - ein gespeichertes Battle.Net-Quiz oder ein
-                hier gesichertes ZIP.
-              </Leerzustand>
+              <>
+                <Leerzustand titel="Noch kein Quiz freigegeben">
+                  Starte mit deinem eigenen Quiz - einem gespeicherten Battle.Net-Quiz
+                  (ZIP oder JSON) oder einem hier gesicherten ZIP.
+                </Leerzustand>
+              </>
             ) : (
               <fieldset className={stil.katalogwahl}>
                 <legend className={stil.nebensache}>Quiz wählen</legend>
@@ -266,20 +312,7 @@ function Start({
                 <Symbol name="start" gefuellt /> Runde starten
               </button>
             )}
-            <label className={stil.hochladeknopf}>
-              <Symbol name="hochladen" />
-              <span>Eigenes Quiz</span>
-              <input
-                type="file"
-                accept=".zip,.json,application/zip,application/json"
-                aria-label="Eigenes Quiz hochladen und starten"
-                disabled={sendet}
-                onChange={(e) => {
-                  const datei = e.target.files?.[0];
-                  if (datei) void los(() => starteEigenes(datei));
-                }}
-              />
-            </label>
+            {hochladen}
           </div>
           <p className={stil.nebensache}>
             Ohne Konto: Eine Runde und ein eigenes Quiz verschwinden zwei Tage nach der
@@ -309,11 +342,13 @@ function Start({
               Übernehmen
             </Knopf>
           </form>
-          {liste.phase === "fertig" && liste.runden.length > 0 && (
+          {runden.length > 0 && (
             <>
-              <h3 className={stil.nebensache}>Laufende Runden (mit deinem Konto)</h3>
-              <ul className={stil.liste}>
-                {liste.runden.map((r) => (
+              <h3 className={stil.nebensache} id="meine">
+                Deine Runden auf diesem Gerät
+              </h3>
+              <ul className={stil.liste} aria-labelledby="meine">
+                {runden.map((r) => (
                   <li key={r.id}>
                     <button
                       type="button"
@@ -322,7 +357,11 @@ function Start({
                     >
                       <span className={stil.code}>{r.code}</span>
                       <span className={stil.zeilentext}>{r.katalog_titel}</span>
-                      <span className={stil.nebensache}>{r.anzahl_spieler} Spieler</span>
+                      <span className={stil.nebensache}>
+                        {r.status === "beendet"
+                          ? "beendet"
+                          : `${r.anzahl_spieler} Spieler`}
+                      </span>
                     </button>
                   </li>
                 ))}

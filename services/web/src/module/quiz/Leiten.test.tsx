@@ -53,6 +53,7 @@ async function dialog(knopf: string, titel: string): Promise<HTMLElement> {
 
 beforeEach(() => {
   vi.spyOn(client, "fetchOeffentlicheUrl").mockResolvedValue("https://quiz.example");
+  vi.spyOn(api, "ladeMeineRunden").mockResolvedValue([]);
 });
 
 afterEach(() => {
@@ -194,6 +195,78 @@ describe("Leiten - Start", () => {
   });
 });
 
+describe("Leiten - Start, ergänzt", () => {
+  it("macht ohne freigegebenen Katalog das eigene Quiz zur Hauptsache", async () => {
+    vi.spyOn(api, "ladeFreieKataloge").mockResolvedValue([]);
+    zeige("/modul/quiz/leiten");
+    const neu = await screen.findByRole("region", { name: /Neue Runde/ });
+    const hochladen = await within(neu).findByLabelText(
+      "Eigenes Quiz hochladen und starten",
+    );
+    expect(hochladen.closest("label")).toHaveAttribute("data-gross", "true");
+    expect(within(neu).getByText(/Battle\.Net/)).toBeInTheDocument();
+  });
+
+  it("listet die Runden, die dieses Gerät leitet - ohne Konto", async () => {
+    vi.spyOn(api, "ladeFreieKataloge").mockResolvedValue([]);
+    vi.spyOn(api, "ladeMeineRunden").mockResolvedValue([
+      runde(),
+      runde({ id: "r9", code: "ZZZ999", status: "beendet", katalog_titel: "Altes Quiz" }),
+    ]);
+    vi.spyOn(api, "ladeSteuerung").mockResolvedValue(steuerung());
+    zeige("/modul/quiz/leiten");
+
+    const liste = await screen.findByRole("list", {
+      name: "Deine Runden auf diesem Gerät",
+    });
+    expect(within(liste).getByText("ZZZ999").closest("li")).toHaveTextContent("beendet");
+    await userEvent.click(within(liste).getByRole("button", { name: /ABC234/ }));
+    expect(await screen.findByLabelText("Adresse")).toHaveTextContent("?runde=r1");
+  });
+
+  it("zeigt mit Konto jede Runde nur einmal", async () => {
+    vi.spyOn(api, "ladeKataloge").mockResolvedValue([katalog()]);
+    vi.spyOn(api, "ladeRunden").mockResolvedValue([runde()]);
+    vi.spyOn(api, "ladeMeineRunden").mockResolvedValue([runde()]);
+    zeige("/modul/quiz/leiten", LEITUNG);
+    const liste = await screen.findByRole("list", {
+      name: "Deine Runden auf diesem Gerät",
+    });
+    expect(within(liste).getAllByRole("button", { name: /ABC234/ })).toHaveLength(1);
+  });
+
+  it("übersteht eine Liste, die nicht lädt", async () => {
+    vi.spyOn(api, "ladeFreieKataloge").mockResolvedValue([]);
+    vi.spyOn(api, "ladeMeineRunden").mockRejectedValue(new ApiError("weg", 503));
+    zeige("/modul/quiz/leiten");
+    expect(await screen.findByText("Noch kein Quiz freigegeben")).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("kopiert den Moderatorcode samt Adresse", async () => {
+    const kopieren = vi.fn(() => Promise.resolve());
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: { writeText: kopieren },
+    });
+    vi.spyOn(api, "ladeFreieKataloge").mockResolvedValue([
+      { id: "k1", titel: "Kneipenquiz", beschreibung: "", anzahl_fragen: 2 },
+    ]);
+    vi.spyOn(api, "starteRunde").mockResolvedValue(GESTARTET);
+    vi.spyOn(api, "ladeSteuerung").mockResolvedValue(steuerung());
+    zeige("/modul/quiz/leiten");
+
+    await userEvent.click(await screen.findByRole("button", { name: "Runde starten" }));
+    const code = await screen.findByRole("dialog", { name: "Dein Moderatorcode" });
+    await userEvent.click(within(code).getByRole("button", { name: /Kopieren/ }));
+    expect(kopieren).toHaveBeenCalledWith(
+      "ABCD-EFGH-JKLM-NPQR\nhttps://quiz.example/modul/quiz/leiten?zugang=ABCD-EFGH-JKLM-NPQR",
+    );
+    expect(await within(code).findByText("Kopiert.")).toBeInTheDocument();
+    delete (navigator as { clipboard?: unknown }).clipboard;
+  });
+});
+
 // ======================================================= Zugang per QR
 
 describe("Leiten - Zugang über den QR-Code", () => {
@@ -281,12 +354,10 @@ describe("Dashboard", () => {
       .mockResolvedValue(steuerung({ phase: "offen" }));
     dashboard();
 
-    await userEvent.click(
-      await screen.findByRole("button", { name: "Ohne Timer zeigen (sonst 30 s)" }),
-    );
-    expect(
-      screen.getByRole("button", { name: "Mit Timer 30 s zeigen" }),
-    ).toBeInTheDocument();
+    const timer = await screen.findByRole("checkbox", { name: "Mit Timer" });
+    expect(timer).toBeChecked();
+    await userEvent.click(timer);
+    expect(screen.getByLabelText("Sekunden")).toBeDisabled();
     await userEvent.click(screen.getByRole("button", { name: "Frage zeigen" }));
     expect(steuern).toHaveBeenCalledWith("r1", { art: "zeigen", timer: false });
 
@@ -395,6 +466,156 @@ describe("Dashboard", () => {
     expect(await screen.findByRole("button", { name: /Frage 1 wählen/ })).toBeDisabled();
     await userEvent.click(screen.getByRole("button", { name: /Frage 2 wählen/ }));
     expect(steuern).toHaveBeenCalledWith("r1", { art: "frage", frage_id: "f2" });
+  });
+
+  it("bietet die Zeit der Runde an und lässt sie anpassen", async () => {
+    vi.spyOn(api, "ladeSteuerung").mockResolvedValue(
+      steuerung({ phase: "bereit", frage: frage({ zeitlimit: null }) }),
+    );
+    const steuern = vi
+      .spyOn(api, "steuere")
+      .mockResolvedValue(steuerung({ phase: "offen" }));
+    dashboard();
+
+    const sekunden = await screen.findByLabelText("Sekunden");
+    expect(sekunden).toHaveValue(30);
+    await userEvent.clear(sekunden);
+    await userEvent.type(sekunden, "45");
+    await userEvent.click(screen.getByRole("button", { name: "Frage zeigen" }));
+    expect(steuern).toHaveBeenCalledWith("r1", {
+      art: "zeigen",
+      timer: true,
+      sekunden: 45,
+    });
+  });
+
+  it("blendet ohne Bild nichts ein - und warnt nur bei Bildfragen", async () => {
+    const laden = vi.spyOn(api, "ladeSteuerung").mockResolvedValue(steuerung());
+    const { unmount } = dashboard();
+    expect(
+      await screen.findByRole("button", { name: "Diese Frage hat kein Bild" }),
+    ).toBeDisabled();
+    expect(screen.queryByText(/braucht ein Bild/)).not.toBeInTheDocument();
+    unmount();
+
+    const ohneBild = frage({ id: "f1", daten: { typ: "bild", loesungen: [] } });
+    laden.mockResolvedValue(
+      steuerung({ phase: "bereit", frage: ohneBild, fragen: [ohneBild] }),
+    );
+    dashboard();
+    expect(await screen.findByText(/braucht ein Bild/)).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Frage zeigen" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /Frage 1 wählen.*Bild fehlt/ }),
+    ).toBeInTheDocument();
+  });
+
+  it("zeigt die Verteilung je Option", async () => {
+    const auswahl = frage({
+      id: "f1",
+      daten: {
+        typ: "auswahl",
+        optionen: [
+          { text: "Rot", richtig: true },
+          { text: "Blau", richtig: false },
+        ],
+      },
+    });
+    const vorlage = steuerung().antworten[0]!;
+    vi.spyOn(api, "ladeSteuerung").mockResolvedValue(
+      steuerung({
+        frage: auswahl,
+        fragen: [auswahl],
+        antworten: [
+          { ...vorlage, wert: { auswahl: [0] } },
+          { ...vorlage, id: "a2", wert: { auswahl: [1] } },
+          { ...vorlage, id: "a3", wert: { auswahl: [0] } },
+        ],
+      }),
+    );
+    dashboard();
+    const verteilung = await screen.findByRole("list", { name: "Verteilung" });
+    expect(within(verteilung).getByText("Rot").closest("li")).toHaveTextContent("2");
+    expect(within(verteilung).getByText("Blau").closest("li")).toHaveTextContent("1");
+  });
+
+  it("stellt nach dem Auflösen die richtigen nach vorn, Punkte auf Wunsch", async () => {
+    const vorlage = steuerung().antworten[0]!;
+    vi.spyOn(api, "ladeSteuerung").mockResolvedValue(
+      steuerung({
+        phase: "aufgeloest",
+        antworten: [
+          { ...vorlage, id: "a1", spieler: "Ben", richtig: false, punkte: 0 },
+          { ...vorlage, id: "a2", spieler: "Anna", richtig: true, punkte: 2 },
+        ],
+      }),
+    );
+    const bewerten = vi.spyOn(api, "bewerteAntwort").mockResolvedValue(steuerung());
+    dashboard();
+
+    const karten = await screen.findAllByRole("listitem", { name: /Antwort von/ });
+    expect(karten.map((k) => k.getAttribute("aria-label"))).toEqual([
+      "Antwort von Anna",
+      "Antwort von Ben",
+    ]);
+    expect(screen.queryByLabelText("Punkte für Anna")).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Punkte für Anna ändern" }));
+    const feld = screen.getByLabelText("Punkte für Anna");
+    await userEvent.clear(feld);
+    await userEvent.type(feld, "1");
+    await userEvent.click(
+      screen.getByRole("button", { name: "Punkte für Anna speichern" }),
+    );
+    expect(bewerten).toHaveBeenCalledWith("r1", "a2", 1);
+  });
+
+  it("nennt, seit wann ein Spieler weg ist", async () => {
+    const basis = steuerung();
+    vi.spyOn(api, "ladeSteuerung").mockResolvedValue(
+      steuerung({
+        spieler: [
+          basis.spieler[0]!,
+          { ...basis.spieler[1]!, zuletzt_gesehen: "2026-11-28T19:55:00Z" },
+        ],
+      }),
+    );
+    dashboard();
+    expect(
+      await screen.findByRole("button", { name: /^Ben, offline vor 5 min/ }),
+    ).toBeInTheDocument();
+  });
+
+  it("lässt sich mit der Tastatur führen", async () => {
+    vi.spyOn(api, "ladeSteuerung").mockResolvedValue(
+      steuerung({ phase: "aufgeloest", beantwortet: ["f1"] }),
+    );
+    const steuern = vi
+      .spyOn(api, "steuere")
+      .mockResolvedValue(steuerung({ phase: "aufgeloest", beantwortet: ["f1"] }));
+    dashboard();
+    await screen.findByRole("region", { name: "Aktuelle Frage" });
+
+    await userEvent.keyboard(" ");
+    expect(steuern).toHaveBeenLastCalledWith("r1", { art: "frage", frage_id: "f2" });
+    await userEvent.keyboard("{ArrowRight}");
+    expect(steuern).toHaveBeenCalledTimes(2);
+    await userEvent.keyboard("{ArrowLeft}");
+    // Vor Frage 1 gibt es keine - nichts passiert.
+    expect(steuern).toHaveBeenCalledTimes(2);
+
+    await userEvent.keyboard("q");
+    const qr = await screen.findByRole("dialog", { name: "Mitspielen" });
+    // Im offenen Dialog gilt die Tastatur dem Dialog.
+    await userEvent.keyboard(" ");
+    expect(steuern).toHaveBeenCalledTimes(2);
+    await userEvent.click(within(qr).getByRole("button", { name: "Schließen" }));
+
+    await userEvent.keyboard("?");
+    expect(await screen.findByRole("dialog", { name: "Tastenkürzel" })).toHaveTextContent(
+      "Leertaste",
+    );
   });
 
   it("schaltet das Bild und spielt den Ton der aktuellen Frage", async () => {
@@ -610,6 +831,20 @@ describe("Dashboard - Dialoge", () => {
     await userEvent.click(
       within(nochmal).getByRole("button", { name: "Runde mit allen Punkten löschen" }),
     );
+    // Erst die Rückfrage - ein Klick allein löscht nichts.
+    expect(loeschen).not.toHaveBeenCalled();
+    expect(within(nochmal).getByText(/nicht rückgängig/)).toBeInTheDocument();
+    await userEvent.click(within(nochmal).getByRole("button", { name: "Abbrechen" }));
+    expect(
+      within(nochmal).queryByRole("button", { name: "Ja, endgültig löschen" }),
+    ).not.toBeInTheDocument();
+
+    await userEvent.click(
+      within(nochmal).getByRole("button", { name: "Runde mit allen Punkten löschen" }),
+    );
+    await userEvent.click(
+      within(nochmal).getByRole("button", { name: "Ja, endgültig löschen" }),
+    );
     expect(loeschen).toHaveBeenCalledWith("r1");
     expect(
       await screen.findByRole("heading", { name: /Neue Runde/ }),
@@ -626,7 +861,10 @@ describe("Dashboard - Dialoge", () => {
     const entfernen = vi.spyOn(api, "entferneSpieler").mockResolvedValue();
     dashboard();
 
-    const ben = await dialog("Ben, Platz 2, 1 Punkte - Aktionen", "Ben");
+    const ben = await dialog(
+      "Ben, offline gerade eben, Platz 2, 1 Punkte - Aktionen",
+      "Ben",
+    );
     expect(within(ben).getByText(/Platz 2/)).toBeInTheDocument();
     await userEvent.click(
       within(ben).getByRole("button", { name: "Ben einen Punkt geben" }),

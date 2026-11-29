@@ -388,6 +388,8 @@ function Spiel({
       ? rundenbildAdresse(stand.code, frage.nummer)
       : null;
   const abgegeben = ich?.antwort?.eingeloggt ?? false;
+  const sofort =
+    (frage.typ === "auswahl" || frage.typ === "bildauswahl") && !frage.mehrfach;
 
   return (
     <div className={stil.spiel}>
@@ -416,21 +418,37 @@ function Spiel({
             <Eingabe
               frage={frage}
               entwurf={entwurf}
-              aendern={setEntwurf}
+              aendern={(neu) => {
+                setEntwurf(neu);
+                // Eine Antwort, ein Tipp: Bei der Einfachauswahl ist das
+                // Antippen schon die Abgabe. Ein zweiter Tipp ändert sie.
+                if (sofort && offen && !sendet && vollstaendig(frage, neu))
+                  void handeln(() => antworte(stand.code, alsEingabe(frage, neu)));
+              }}
               bildAdresse={bild}
               gesperrt={!offen}
               medienAdresse={(schluessel) =>
                 rundenmediumAdresse(stand.code, schluessel, frage.nummer)
               }
             />
-            <div className={stil.knopfzeile}>
-              <Knopf
-                type="submit"
-                disabled={!offen || sendet || !vollstaendig(frage, entwurf)}
-              >
-                {abgegeben ? "Antwort ändern" : "Antwort abgeben"}
-              </Knopf>
+            <div className={stil.abgabeleiste}>
+              {!sofort && (
+                <Knopf
+                  type="submit"
+                  className={stil.abgabeknopf}
+                  disabled={!offen || sendet || !vollstaendig(frage, entwurf)}
+                >
+                  {abgegeben ? "Antwort ändern" : "Antwort abgeben"}
+                </Knopf>
+              )}
               {abgegeben && <Etikett ton="gut">Abgegeben</Etikett>}
+              {sofort && offen && (
+                <span className={stil.nebensache}>
+                  {abgegeben
+                    ? "Tippe eine andere, um zu ändern."
+                    : "Tippe deine Antwort an."}
+                </span>
+              )}
               {!offen && <Etikett ton="warnung">Eingabe gesperrt</Etikett>}
             </div>
           </form>

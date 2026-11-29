@@ -194,6 +194,19 @@ test.describe("Ein Quizabend", () => {
     expect(breite[0]).toBeLessThanOrEqual(breite[1]!);
     await anna.close();
 
+    // Die Anzeigetafel passt auf einen Beamer mit 720 Zeilen - samt Lösung.
+    const beamer = await (
+      await browser.newContext({ viewport: { width: 1280, height: 720 } })
+    ).newPage();
+    await beamer.goto(`/modul/quiz/tafel?code=${code}`);
+    await expect(beamer.getByText("Lösung")).toBeVisible();
+    const tafelhoehe = await beamer.evaluate(() => [
+      document.documentElement.scrollHeight,
+      document.documentElement.clientHeight,
+    ]);
+    expect(tafelhoehe[0]).toBeLessThanOrEqual(tafelhoehe[1]!);
+    await beamer.close();
+
     // Das Dashboard der Leitung scrollt auf dem Desktop nicht.
     const hoehe = await leitung.evaluate(() => [
       document.documentElement.scrollHeight,

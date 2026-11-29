@@ -34,7 +34,13 @@ export type Symbolname =
   | "spieler"
   | "pause"
   | "bild"
-  | "liste";
+  | "liste"
+  | "warnung"
+  | "vollbild"
+  | "vollbildAus"
+  | "tastatur"
+  | "kopieren"
+  | "teilen";
 
 const PFADE: Record<Symbolname, string[]> = {
   qr: [
@@ -88,6 +94,25 @@ const PFADE: Record<Symbolname, string[]> = {
   pause: ["M8 5v14", "M16 5v14"],
   bild: ["M3 5h18v14H3z", "M3 16l5-5 4 4 3-3 6 6", "M15 9h.01"],
   liste: ["M9 6h12", "M9 12h12", "M9 18h12", "M4 6h.01", "M4 12h.01", "M4 18h.01"],
+  warnung: ["M12 3l10 18H2z", "M12 10v4", "M12 17h.01"],
+  vollbild: ["M4 9V4h5", "M20 9V4h-5", "M4 15v5h5", "M20 15v5h-5"],
+  vollbildAus: ["M9 4v5H4", "M15 4v5h5", "M9 20v-5H4", "M15 20v-5h5"],
+  tastatur: [
+    "M2 6h20v12H2z",
+    "M6 10h.01",
+    "M10 10h.01",
+    "M14 10h.01",
+    "M18 10h.01",
+    "M7 14h10",
+  ],
+  kopieren: ["M9 9h11v11H9z", "M5 15H4V4h11v1"],
+  teilen: [
+    "M18 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6z",
+    "M6 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z",
+    "M18 22a3 3 0 1 0 0-6 3 3 0 0 0 0 6z",
+    "M8.6 13.5l6.8 4",
+    "M15.4 6.5l-6.8 4",
+  ],
 };
 
 export function Symbol({
@@ -125,12 +150,15 @@ export function Symbol({
 export function SymbolKnopf({
   symbol,
   name,
+  text,
   aktiv = false,
   className,
   ...rest
 }: {
   symbol: Symbolname;
   name: string;
+  /** Kurze Beschriftung neben dem Symbol - nur, wo Platz ist (CSS). */
+  text?: string;
   aktiv?: boolean;
 } & Omit<ButtonHTMLAttributes<HTMLButtonElement>, "children" | "aria-label">) {
   return (
@@ -139,10 +167,16 @@ export function SymbolKnopf({
       aria-label={name}
       title={name}
       data-aktiv={aktiv || undefined}
+      data-text={text ? true : undefined}
       className={[stil.symbolknopf, className].filter(Boolean).join(" ")}
       {...rest}
     >
       <Symbol name={symbol} />
+      {text && (
+        <span className={stil.symbolText} aria-hidden="true">
+          {text}
+        </span>
+      )}
     </button>
   );
 }

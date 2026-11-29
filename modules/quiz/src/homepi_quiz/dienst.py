@@ -402,10 +402,16 @@ def pruefe_zeigbar(frage: FrageAusgabe) -> None:
             )
 
 
-def frist_fuer(zeitlimit: int | None, timer: bool, jetzt: dt.datetime) -> dt.datetime | None:
-    if not timer or zeitlimit is None:
+def frist_fuer(
+    zeitlimit: int | None, timer: bool, jetzt: dt.datetime, *, sekunden: int | None = None
+) -> dt.datetime | None:
+    """Die Frist der Frage. ``sekunden`` ist die Zeit, die die Leitung fuer
+    diese Runde gewaehlt hat - sie geht dem Katalog vor und gilt auch dort,
+    wo der Katalog keine Zeit kennt."""
+    dauer = sekunden if sekunden is not None else zeitlimit
+    if not timer or dauer is None:
         return None
-    return jetzt + dt.timedelta(seconds=zeitlimit)
+    return jetzt + dt.timedelta(seconds=dauer)
 
 
 def pruefe_antwort_erlaubt(
@@ -628,7 +634,9 @@ def _bewerte_eine(
         return Bewertung(punkte if treffer else 0, treffer)
     if isinstance(daten, ZahlDaten):
         zahl = wert.get("zahl")
-        treffer = isinstance(zahl, int | float) and abs(zahl - daten.loesung) <= daten.toleranz
+        treffer = isinstance(zahl, int | float) and _innerhalb(
+            abs(zahl - daten.loesung), daten.toleranz, daten.loesung
+        )
         return Bewertung(punkte if treffer else 0, treffer)
     if isinstance(daten, AuswahlDaten | BildauswahlDaten):
         return _bewerte_auswahl(daten, punkte, set(_indizes(wert.get("auswahl"))))
@@ -657,6 +665,13 @@ def _bewerte_eine(
     return Bewertung(None, None)
 
 
+def _innerhalb(abstand: float, toleranz: float, bezug: float) -> bool:
+    """``abstand <= toleranz``, ohne an der Darstellung von Kommazahlen zu
+    scheitern: 1,3 - 1,2 ist im Rechner 0,10000000000000009, und wer genau
+    auf der Grenze liegt, liegt laut Tafel richtig."""
+    return abstand <= toleranz + 1e-9 * max(1.0, abs(bezug))
+
+
 def _bewerte_auswahl(
     daten: AuswahlDaten | BildauswahlDaten, punkte: int, gewaehlt: set[int]
 ) -> Bewertung:
@@ -683,6 +698,10 @@ def _bewerte_schaetzung[K: Hashable](
     if not abstaende:
         return {}
     bester = min(abstaende.values())
+    if math.isinf(bester):
+        # Niemand hat eine Zahl - etwa nach einer Typaenderung. Dann liegt
+        # auch niemand "am naechsten".
+        return {spieler: Bewertung(0, False) for spieler in abstaende}
     return {
         spieler: Bewertung(punkte, True) if abstand == bester else Bewertung(0, False)
         for spieler, abstand in abstaende.items()
@@ -888,7 +907,7 @@ class MediumUngueltig(ServiceError):
 
 MAX_TON_BYTES = 8 * 1024 * 1024
 TONFORMATE = frozenset({"audio/mpeg", "audio/ogg", "audio/wav", "audio/mp4", "audio/webm"})
-_OPTION = re.compile(r"^option-(\d)$")
+_OPTION = re.compile(r"option-(\d)")
 
 
 def pruefe_medium(schluessel: str, daten: FrageDaten, mime: str, groesse: int) -> str:
@@ -905,7 +924,7 @@ def pruefe_medium(schluessel: str, daten: FrageDaten, mime: str, groesse: int) -
                 f"Ein Ton darf höchstens {MAX_TON_BYTES // (1024 * 1024)} MB haben."
             )
         return art
-    treffer = _OPTION.match(schluessel)
+    treffer = _OPTION.fullmatch(schluessel)
     if (
         treffer is None
         or not isinstance(daten, BildauswahlDaten)
@@ -947,12 +966,13 @@ def csv_zelle(wert: str) -> str:
     return wert
 
 
+_DEZIMALZAHL = re.compile(r"-?\d+(?:[.,]\d+)?")
+
+
 def _ist_zahl(wert: str) -> bool:
-    try:
-        float(wert.replace(",", "."))
-    except ValueError:
-        return False
-    return True
+    """Nur eine gewoehnliche Dezimalzahl. ``float`` naehme auch ``-inf`` und
+    ``-nan`` - in Excel waeren das Formeln."""
+    return _DEZIMALZAHL.fullmatch(wert) is not None
 
 
 def ergebnistabelle(
@@ -1082,3 +1102,46 @@ def aufraeumgrenze(jetzt: dt.datetime) -> dt.datetime:
 
 def aktivitaet_merken(zuletzt: dt.datetime | None, jetzt: dt.datetime) -> bool:
     return zuletzt is None or jetzt - zuletzt >= AKTIVITAET_TAKT
+
+
+# ------------------------------------------------------------- Verteilung
+
+
+def verteilung(daten: FrageDaten, werte: Iterable[Mapping[str, object]]) -> list[int]:
+    """Wie viele je Option angekreuzt haben - fuer Leitung und Tafel nach dem
+    Aufloesen. Nur bei Auswahl und Bildauswahl; sonst gibt es keine Optionen."""
+    if not isinstance(daten, AuswahlDaten | BildauswahlDaten):
+        return []
+    zaehler = [0] * len(daten.optionen)
+    for wert in werte:
+        for index in set(_indizes(wert.get("auswahl"))):
+            if 0 <= index < len(zaehler):
+                zaehler[index] += 1
+    return zaehler
+
+
+# ------------------------------------------------------------- Eigene Runden
+
+#: So viele Runden zeigt ein Geraet hoechstens als "deine Runden" - jedes
+#: Cookie kostet eine Abfrage.
+MAX_EIGENE_RUNDEN = 20
+
+
+def geleitete_runden(cookies: Mapping[str, str], praefix: str) -> list[tuple[uuid.UUID, str]]:
+    """Die Runden, fuer die dieses Geraet einen Moderatorcode im Cookie hat.
+
+    Ob der Code noch stimmt, prueft der Aufrufer gegen den gespeicherten
+    Hash - hier wird nur gelesen, was ueberhaupt in Frage kommt.
+    """
+    gefunden: list[tuple[uuid.UUID, str]] = []
+    for name, wert in cookies.items():
+        if not name.startswith(praefix) or not wert:
+            continue
+        try:
+            runde_id = uuid.UUID(hex=name.removeprefix(praefix))
+        except ValueError:
+            continue
+        gefunden.append((runde_id, wert))
+        if len(gefunden) == MAX_EIGENE_RUNDEN:
+            break
+    return gefunden

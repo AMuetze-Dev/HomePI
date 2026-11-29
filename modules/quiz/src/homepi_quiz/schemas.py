@@ -86,8 +86,8 @@ class FreitextDaten(_Getrimmt):
 
 class ZahlDaten(_Getrimmt):
     typ: Literal["zahl"] = "zahl"
-    loesung: float
-    toleranz: float = Field(default=0, ge=0)
+    loesung: float = Field(allow_inf_nan=False)
+    toleranz: float = Field(default=0, ge=0, allow_inf_nan=False)
     einheit: str = Field(default="", max_length=20)
 
 
@@ -95,10 +95,11 @@ class SchaetzDaten(_Getrimmt):
     """Schaetzfrage mit Schieberegler. Wer am naechsten liegt, gewinnt."""
 
     typ: Literal["schaetzung"] = "schaetzung"
-    minimum: float
-    maximum: float
-    schritt: float = Field(default=1, gt=0)
-    loesung: float
+    # Endlich: ein Regler bis "unendlich" laesst sich nicht schieben.
+    minimum: float = Field(allow_inf_nan=False)
+    maximum: float = Field(allow_inf_nan=False)
+    schritt: float = Field(default=1, gt=0, allow_inf_nan=False)
+    loesung: float = Field(allow_inf_nan=False)
     einheit: str = Field(default="", max_length=20)
 
     @model_validator(mode="after")
@@ -336,6 +337,9 @@ class FrageWaehlen(BaseModel):
 class Zeigen(BaseModel):
     #: Mit Zeitlimit der Frage starten. Ohne bleibt sie offen, bis gesperrt wird.
     timer: bool = True
+    #: Die Zeit, die die Leitung fuer diese Runde gewaehlt hat. Geht dem
+    #: Zeitlimit des Katalogs vor - und gilt auch, wo der Katalog keines hat.
+    sekunden: int | None = Field(default=None, ge=5, le=600)
 
 
 class BildSichtbar(BaseModel):
@@ -530,6 +534,9 @@ class OeffentlicheFrage(BaseModel):
     bildoptionen: list[str] = Field(default_factory=list)
     hat_ton: bool = False
     loesung: Loesung | None = None
+    #: Je Option, wie viele sie angekreuzt haben - erst nach dem Aufloesen,
+    #: sonst laese man an der Tafel ab, was die anderen tippen.
+    verteilung: list[int] = Field(default_factory=list)
 
 
 class Platz(BaseModel):

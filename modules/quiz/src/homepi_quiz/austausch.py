@@ -24,8 +24,10 @@ from __future__ import annotations
 
 import base64
 import binascii
+import codecs
 import io
 import json
+import math
 import re
 import zipfile
 from collections.abc import Callable, Sequence
@@ -110,7 +112,8 @@ def lies_paket(roh: bytes) -> Paket:
         raise ImportUngueltig(f"Die Datei ist größer als {MAX_PAKET_BYTES // (1024 * 1024)} MB.")
     if roh[:2] == b"PK":
         return _lies_zip(roh)
-    if roh.lstrip()[:1] == b"{":
+    # Windows-Editoren setzen gern ein BOM vor die JSON-Datei.
+    if roh.removeprefix(codecs.BOM_UTF8).lstrip()[:1] == b"{":
         daten = _json(roh)
         if daten.get("format") == FORMAT:
             return _lies_eigenes(daten, {})
@@ -234,7 +237,9 @@ def _battlenet_frage(nummer: int, q: dict[str, Any], hinweise: list[str]) -> Imp
 
 def _punkte(wert: object) -> int:
     zahl = _zahl_oder_none(wert)
-    return 1 if zahl is None else min(100, max(1, int(zahl)))
+    if zahl is None or not math.isfinite(zahl):
+        return 1
+    return min(100, max(1, int(zahl)))
 
 
 def _grund(fehler: Exception) -> str:
@@ -357,9 +362,12 @@ def _medium(
 
 def _fremdes_bild(nummer: int, adresse: object, hinweise: list[str]) -> None:
     if isinstance(adresse, str) and adresse.startswith(("http://", "https://")):
+        try:
+            herkunft = urlparse(adresse).hostname or "einer fremden Adresse"
+        except ValueError:
+            herkunft = "einer fremden Adresse"
         hinweise.append(
-            f"Frage {nummer}: Bild von {urlparse(adresse).hostname} nicht geholt - "
-            "lade es im Katalog selbst hoch."
+            f"Frage {nummer}: Bild von {herkunft} nicht geholt - lade es im Katalog selbst hoch."
         )
 
 
@@ -386,11 +394,25 @@ def _lies_eigenes(daten: dict[str, Any], dateien: dict[str, bytes]) -> Paket:
             paket.hinweise.append(f"Frage {nummer}: nicht übernommen ({_grund(fehler)}).")
             continue
         medien: Medien = {}
+        if not isinstance(verweise, dict):
+            paket.hinweise.append(f"Frage {nummer}: Medien nicht lesbar, ohne übernommen.")
+            verweise = {}
         for schluessel, verweis in verweise.items():
             inhalt = dateien.get(str(verweis))
             mime = _mime_aus_name(str(verweis))
             if inhalt is None or mime is None:
                 paket.hinweise.append(f"Frage {nummer}: {verweis} fehlt im Paket.")
+                continue
+            # Dieselben Regeln wie beim Hochladen: ein selbst gebautes Paket
+            # ist kein Weg an Groesse, Format und Schluessel vorbei.
+            try:
+                mime = (
+                    dienst.pruefe_bild(mime, len(inhalt))
+                    if schluessel == "bild"
+                    else dienst.pruefe_medium(str(schluessel), eingabe.daten, mime, len(inhalt))
+                )
+            except ServiceError as fehler:
+                paket.hinweise.append(f"Frage {nummer}: {verweis} nicht übernommen ({fehler}).")
                 continue
             medien[str(schluessel)] = (mime, inhalt)
         paket.fragen.append(ImportFrage(eingabe=eingabe, medien=medien))

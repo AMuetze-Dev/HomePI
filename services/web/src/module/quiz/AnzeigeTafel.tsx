@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { useSearchParams } from "react-router-dom";
 
 import { QrKarte } from "../../seiten/QrKarte";
@@ -12,7 +12,7 @@ import {
   type Rundenstand,
   type TeamPlatz,
 } from "./api";
-import { Symbol } from "./Symbol";
+import { Symbol, SymbolKnopf } from "./Symbol";
 import stil from "./Quiz.module.css";
 
 const BUCHSTABEN = "ABCDEFGH";
@@ -61,9 +61,48 @@ export function AnzeigeTafel() {
   return <Anzeige code={code} />;
 }
 
+/**
+ * Vollbild für den Beamer: ohne Kopfleiste der Hülle, ohne Browserrahmen.
+ * Angeboten nur, wo der Browser es kann; die Taste F schaltet um.
+ */
+function useVollbild() {
+  const flaeche = useRef<HTMLDivElement>(null);
+  const [aktiv, setAktiv] = useState(false);
+  const moeglich =
+    typeof document !== "undefined" &&
+    typeof document.documentElement.requestFullscreen === "function";
+
+  useEffect(() => {
+    const merken = () => setAktiv(document.fullscreenElement != null);
+    document.addEventListener("fullscreenchange", merken);
+    return () => document.removeEventListener("fullscreenchange", merken);
+  }, []);
+
+  const umschalten = () => {
+    if (document.fullscreenElement) void document.exitFullscreen?.();
+    else void flaeche.current?.requestFullscreen?.();
+  };
+
+  useEffect(() => {
+    if (!moeglich) return;
+    const taste = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented) return;
+      const ziel = e.target;
+      if (ziel instanceof HTMLElement && ["INPUT", "TEXTAREA"].includes(ziel.tagName))
+        return;
+      if (e.key === "f" || e.key === "F") umschalten();
+    };
+    window.addEventListener("keydown", taste);
+    return () => window.removeEventListener("keydown", taste);
+  });
+
+  return { flaeche, aktiv, moeglich, umschalten };
+}
+
 function Anzeige({ code }: { code: string }) {
   const { abruf } = useRundenstand(code);
   const basis = useBasisAdresse();
+  const vollbild = useVollbild();
 
   if (abruf.phase === "laedt") {
     return (
@@ -88,12 +127,24 @@ function Anzeige({ code }: { code: string }) {
   const lobby = !stand.frage && stand.status !== "beendet";
 
   return (
-    <div className={stil.buehnenbild}>
+    <div
+      className={stil.buehnenbild}
+      ref={vollbild.flaeche}
+      data-vollbild={vollbild.aktiv}
+    >
       <header className={stil.tafelkopf}>
         <h1 className={stil.tafeltitel}>{stand.titel}</h1>
         <span className={stil.tafelcode}>
           <span className={stil.kapitaelchen}>Code</span> {stand.code}
         </span>
+        {vollbild.moeglich && (
+          <SymbolKnopf
+            symbol={vollbild.aktiv ? "vollbildAus" : "vollbild"}
+            name={vollbild.aktiv ? "Vollbild beenden" : "Vollbild"}
+            className={stil.vollbildknopf}
+            onClick={vollbild.umschalten}
+          />
+        )}
       </header>
 
       {stand.status === "beendet" ? (
@@ -225,7 +276,7 @@ function Fragefeld({ stand, versatz }: { stand: Rundenstand; versatz: number }) 
       )}
 
       {frage.optionen.length > 0 && (
-        <ol className={stil.tafeloptionen}>
+        <ol className={stil.tafeloptionen} aria-label="Antworten">
           {frage.optionen.map((option, index) => (
             <li
               key={index}
@@ -236,6 +287,13 @@ function Fragefeld({ stand, versatz }: { stand: Rundenstand; versatz: number }) 
               </span>
               <span className={stil.optionstext}>{option}</span>
               {loesung?.optionen.includes(index) && <Symbol name="haken" />}
+              {loesung && frage.verteilung.length > 0 && (
+                <Stimmen
+                  name={option}
+                  zahl={frage.verteilung[index] ?? 0}
+                  gesamt={frage.verteilung.reduce((a, b) => a + b, 0)}
+                />
+              )}
             </li>
           ))}
         </ol>
@@ -256,6 +314,13 @@ function Fragefeld({ stand, versatz }: { stand: Rundenstand; versatz: number }) 
                 alt={text || `Bild ${index + 1}`}
                 className={stil.optionsbild}
               />
+              {loesung && frage.verteilung.length > 0 && (
+                <Stimmen
+                  name={text || `Bild ${index + 1}`}
+                  zahl={frage.verteilung[index] ?? 0}
+                  gesamt={frage.verteilung.reduce((a, b) => a + b, 0)}
+                />
+              )}
             </li>
           ))}
         </ol>
@@ -315,6 +380,20 @@ function Fragefeld({ stand, versatz }: { stand: Rundenstand; versatz: number }) 
         )}
       </footer>
     </div>
+  );
+}
+
+/** Wie viele eine Option gewählt haben - als Linie unter der Option. */
+function Stimmen({ name, zahl, gesamt }: { name: string; zahl: number; gesamt: number }) {
+  return (
+    <span className={stil.stimmen} aria-label={`${name}: ${zahl} Stimmen`}>
+      <span className={stil.stimmenZahl} aria-hidden="true">
+        {zahl}
+      </span>
+      <span className={stil.stimmenBalken} aria-hidden="true">
+        <span style={{ width: `${gesamt ? Math.round((zahl / gesamt) * 100) : 0}%` }} />
+      </span>
+    </span>
   );
 }
 
@@ -384,15 +463,55 @@ function Zeitring({ frist, versatz }: { frist: string; versatz: number }) {
 
 // ================================================================ Ranglisten
 
+/**
+ * Platzwechsel gleiten, statt zu springen - so sieht der Saal, wer
+ * überholt hat. FLIP: alte Lage merken, neue messen, mit dem Unterschied
+ * starten und zurückgleiten. Ohne Bewegungswunsch des Systems: gar nicht.
+ */
+function usePlatzwechsel(schluessel: string) {
+  const liste = useRef<HTMLOListElement>(null);
+  const vorher = useRef(new Map<string, number>());
+
+  useLayoutEffect(() => {
+    const element = liste.current;
+    if (!element) return;
+    const ruhig =
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const jetzt = new Map<string, number>();
+    for (const zeile of Array.from(element.children) as HTMLElement[]) {
+      const name = zeile.dataset.name ?? "";
+      const oben = zeile.getBoundingClientRect().top;
+      jetzt.set(name, oben);
+      const alt = vorher.current.get(name);
+      if (
+        ruhig ||
+        alt === undefined ||
+        alt === oben ||
+        typeof zeile.animate !== "function"
+      )
+        continue;
+      zeile.animate(
+        [{ transform: `translateY(${alt - oben}px)` }, { transform: "translateY(0)" }],
+        { duration: 250, easing: "cubic-bezier(0.2, 0, 0, 1)" },
+      );
+    }
+    vorher.current = jetzt;
+  }, [schluessel]);
+
+  return liste;
+}
+
 function Bestenliste({ plaetze }: { plaetze: Platz[] }) {
+  const liste = usePlatzwechsel(plaetze.map((p) => `${p.name}:${p.punkte}`).join("|"));
   if (plaetze.length === 0) {
     return <p className={stil.nebensache}>Noch spielt niemand mit.</p>;
   }
   const spitze = Math.max(1, ...plaetze.map((p) => p.punkte));
   return (
-    <ol className={stil.bestenliste} aria-label="Rangliste">
+    <ol className={stil.bestenliste} aria-label="Rangliste" ref={liste}>
       {plaetze.slice(0, 10).map((p) => (
-        <li key={p.name} data-rang={p.rang <= 3 ? p.rang : undefined}>
+        <li key={p.name} data-name={p.name} data-rang={p.rang <= 3 ? p.rang : undefined}>
           <span className={stil.bestenrang}>{p.rang}</span>
           <span className={stil.bestenname}>
             {p.name}

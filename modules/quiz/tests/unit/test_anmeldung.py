@@ -27,6 +27,7 @@ OHNE_KONTO = {
     "POST /starten": "jeder startet und leitet eine Runde aus einem freigegebenen Katalog",
     "POST /starten/eigenes": "jeder startet mit eigenem Quiz; Groesse und Zahl begrenzt",
     "POST /leitung/zugang": "Wiedereinstieg mit dem Moderatorcode",
+    "GET /leitung/meine": "Runden, deren Moderatorcode dieses Geraet im Cookie hat",
     "POST /runden/{code}/beitreten": "Name waehlen - das Einzige, was ohne Token gehen muss",
     "PUT /runden/{code}/antwort": "nur mit Spielertoken",
     "POST /runden/{code}/buzzer": "nur mit Spielertoken",

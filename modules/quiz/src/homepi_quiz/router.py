@@ -415,6 +415,10 @@ async def _rundenstand(sitzung: DbSitzung, runde: Runde, spieler: Spieler | None
     if aktuell is not None:
         index, frage = aktuell
         sicht = dienst.oeffentliche_frage(frage, index, len(fragen), phase)
+        if phase == "aufgeloest":
+            sicht.verteilung = dienst.verteilung(
+                frage.daten, [e.wert for e in await speicher.antworten(sitzung, runde.id, frage.id)]
+            )
         anzahl_antworten = await speicher.anzahl_antworten(sitzung, runde.id, frage.id)
         druecke = [
             (d.spieler_id, d.urteil) for d in await speicher.druecke(sitzung, runde.id, frage.id)
@@ -1052,6 +1056,22 @@ async def leitung_uebernehmen(
     return await _runde_ausgabe(sitzung, await speicher.runde(sitzung, eintrag.runde_id))
 
 
+@router.get("/leitung/meine", summary="Runden, die dieses Gerät leitet")
+async def meine_runden(request: Request, sitzung: DbSitzung) -> list[RundeAusgabe]:
+    """Fuer den Wiedereinstieg ohne Konto: was dieses Geraet mit einem noch
+    gueltigen Moderatorcode im Cookie leitet. Ein geratenes Cookie bringt
+    nichts - der Code wird gegen den gespeicherten Hash geprueft."""
+    runden: list[RundeAusgabe] = []
+    for runde_id, token in dienst.geleitete_runden(request.cookies, LEITUNG_COOKIE):
+        eintrag = await speicher.moderation(sitzung, runde_id)
+        if eintrag is None or not dienst.leitung_erlaubt(
+            mit_recht=False, gespeicherter_hash=eintrag.code_hash, token=token
+        ):
+            continue
+        runden.append(await _runde_ausgabe(sitzung, await speicher.runde(sitzung, runde_id)))
+    return runden
+
+
 @router.get("/leitung/{runde_id}", summary="Steuerung einer Runde", dependencies=[ZUSEHEN])
 async def steuerung(runde_id: uuid.UUID, sitzung: DbSitzung) -> Steuerung:
     return await _steuerung(sitzung, await speicher.runde(sitzung, runde_id))
@@ -1093,7 +1113,7 @@ async def zeigen(runde_id: uuid.UUID, daten: Zeigen, sitzung: DbSitzung) -> Steu
     frage = await _aktuelle_frage(sitzung, runde)
     runde.phase = dienst.naechste_phase(_status(runde), _phase(runde), "zeigen")
     dienst.pruefe_zeigbar(frage)
-    runde.frist = dienst.frist_fuer(frage.zeitlimit, daten.timer, _jetzt())
+    runde.frist = dienst.frist_fuer(frage.zeitlimit, daten.timer, _jetzt(), sekunden=daten.sekunden)
     runde.bild_sichtbar = frage.hat_bild
     await speicher.speichern(sitzung, runde)
     return await _steuerung(sitzung, runde)

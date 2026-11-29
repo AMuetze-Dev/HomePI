@@ -71,3 +71,24 @@
     min-height: 2.5rem;
   }
 }
+
+/*
+ * Auf dem Telefon reicht die eine Zeile nicht: Konto und Einstellungen
+ * nehmen so viel Platz, dass von den Bereichen nur ein halbes Wort blieb.
+ * Darunter bekommen sie deshalb eine eigene Zeile ueber die volle Breite -
+ * wenige verteilen sich gleichmaessig, viele scrollen weiter waagerecht.
+ */
+@media (width < 40rem) {
+  .leiste {
+    order: 1;
+    flex: 1 0 100%;
+    margin-left: 0;
+    padding-bottom: var(--raum-2);
+  }
+
+  .bereich,
+  .bereichAktiv {
+    flex: 1 0 auto;
+    justify-content: center;
+  }
+}

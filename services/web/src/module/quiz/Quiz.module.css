@@ -2043,6 +2043,464 @@ li[data-richtig="true"] > .optionsbuchstabe {
   }
 }
 
+/* ================================================================ Anzeigetafel in Bildschirmhöhe
+
+   Ein Beamer hat 720 oder 1080 Zeilen und keine Bildlaufleiste, die
+   jemand bedient. Die Tafel nimmt deshalb genau die Höhe, die die Hülle
+   übrig lässt, und die Schrift richtet sich nach Breite UND Höhe - auf
+   einem flachen Bild wird sie kleiner statt über den Rand zu laufen. */
+
+.buehnenbild {
+  height: calc(100dvh - var(--hoehe-kopf) - var(--raum-10) - var(--raum-16));
+  min-height: 0;
+  gap: var(--raum-5);
+  overflow: hidden;
+}
+
+/* Im Vollbild gibt es keine Hülle - die ganze Fläche gehört der Tafel. */
+.buehnenbild:fullscreen {
+  height: 100dvh;
+  padding: var(--raum-8) var(--raum-12);
+  background: var(--farbe-grund);
+  color: var(--farbe-text);
+}
+
+.buehnenbild::backdrop {
+  background: var(--farbe-grund);
+}
+
+.tafelkopf {
+  align-items: center;
+  padding-bottom: var(--raum-3);
+}
+
+.tafelcode {
+  margin-left: auto;
+  font-size: clamp(var(--text-xl), 1.4vw + 1.4vh, var(--text-3xl));
+}
+
+.vollbildknopf {
+  margin-left: var(--raum-2);
+}
+
+.tafelraster {
+  min-height: 0;
+  gap: clamp(var(--raum-6), 3vw, var(--raum-12));
+}
+
+.tafelhaupt {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.tafelseite {
+  min-height: 0;
+  overflow: hidden;
+  gap: var(--raum-5);
+}
+
+.tafelqr {
+  width: min(12rem, 21vh);
+  max-width: none;
+  flex: none;
+}
+
+.fragebuehne {
+  gap: clamp(var(--raum-3), 2.2vh, var(--raum-8));
+  min-height: 0;
+}
+
+.fragezeileOben {
+  min-height: 0;
+}
+
+.tafelfrage {
+  font-size: clamp(var(--text-2xl), 1.6vw + 2.6vh, calc(var(--text-4xl) * 1.6));
+}
+
+.tafelbild {
+  max-height: 36vh;
+}
+
+.tafeloptionen li {
+  position: relative;
+  padding: clamp(var(--raum-2), 1.4vh, var(--raum-4)) var(--raum-5);
+  font-size: clamp(var(--text-lg), 1vw + 1.4vh, var(--text-2xl));
+}
+
+.optionsbuchstabe {
+  width: clamp(2rem, 4.5vh, 2.75rem);
+  height: clamp(2rem, 4.5vh, 2.75rem);
+}
+
+.tafelfuss {
+  padding-top: clamp(var(--raum-3), 2vh, var(--raum-6));
+}
+
+.tafelloesung strong,
+.tafelbuzzer {
+  font-size: clamp(var(--text-xl), 1vw + 2vh, var(--text-3xl));
+}
+
+.tafelfortschritt {
+  font-size: clamp(var(--text-md), 0.8vw + 1.4vh, var(--text-xl));
+}
+
+.zeitring {
+  width: clamp(3.5rem, 8vh, 5rem);
+  height: clamp(3.5rem, 8vh, 5rem);
+}
+
+.bestenliste li {
+  padding: clamp(var(--raum-1), 1.1vh, var(--raum-3)) 0;
+  font-size: clamp(var(--text-md), 0.8vw + 1.4vh, var(--text-xl));
+}
+
+.lobbyCode > span {
+  font-size: min(calc(var(--text-4xl) * 2), 13vh);
+}
+
+.lobbyQr {
+  width: min(22rem, 40vw, 48vh);
+}
+
+/* Wie viele eine Option gewählt haben: Zahl und eine Linie am unteren
+   Rand der Option - Akzent nur als Linie, auch hier. */
+.stimmen {
+  display: contents;
+}
+
+.stimmenZahl {
+  margin-left: auto;
+  padding-left: var(--raum-3);
+  font-family: var(--schrift-mono);
+  font-weight: var(--gewicht-halbfett);
+  font-variant-numeric: tabular-nums;
+  color: var(--farbe-text-gedaempft);
+}
+
+li[data-richtig="true"] .stimmenZahl {
+  color: var(--signal-gut);
+}
+
+.stimmenBalken {
+  position: absolute;
+  left: var(--raum-5);
+  right: var(--raum-5);
+  bottom: var(--raum-1);
+  height: 2px;
+  background: var(--farbe-linie);
+}
+
+.stimmenBalken > span {
+  display: block;
+  height: 100%;
+  background: var(--farbe-rand-stark);
+  transition: width var(--dauer-normal) var(--verlauf);
+}
+
+li[data-richtig="true"] .stimmenBalken > span {
+  background: var(--signal-gut);
+}
+
+.anzeigeBilder li {
+  position: relative;
+}
+
+/* ================================================================ Dashboard, ergänzt */
+
+/* Beschriftung neben dem Symbol - nur, wo die Kopfleiste Platz hat, oder
+   auf Tablets, die keinen Tooltip zeigen können. */
+.symbolText {
+  display: none;
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}
+
+.symbolknopf[data-text="true"] {
+  gap: var(--raum-2);
+}
+
+@media (width >= 80rem), (hover: none) and (width >= 48rem) {
+  .symbolknopf[data-text="true"] {
+    display: inline-flex;
+    align-items: center;
+    width: auto;
+    padding-inline: var(--raum-3);
+  }
+
+  .symbolText {
+    display: inline;
+  }
+}
+
+.fragenknopf[data-problem="true"] .fragennummer {
+  border-color: var(--signal-warnung);
+  color: var(--signal-warnung);
+}
+
+.fragenwarnung {
+  color: var(--signal-warnung);
+  white-space: nowrap;
+}
+
+.offline {
+  display: block;
+  font-size: var(--text-xs);
+  color: var(--farbe-text-leise);
+}
+
+.zeitwahl {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--raum-3);
+  padding: var(--raum-1) var(--raum-3);
+  border: 1px solid var(--farbe-linie);
+  border-radius: var(--rundung-md);
+}
+
+.zeitschalter {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--raum-2);
+  font-size: var(--text-sm);
+  color: var(--farbe-text-gedaempft);
+  cursor: pointer;
+}
+
+.zeitschalter input {
+  width: 1.125rem;
+  height: 1.125rem;
+  accent-color: var(--farbe-akzent);
+}
+
+.zeitfeld {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--raum-1);
+  font-family: var(--schrift-mono);
+  color: var(--farbe-text-gedaempft);
+}
+
+.zeitfeld input {
+  width: 4.5rem;
+  padding: var(--raum-1) var(--raum-2);
+  font: inherit;
+  color: var(--farbe-text);
+  background: var(--farbe-flaeche);
+  border: 1px solid var(--farbe-rand);
+  border-radius: var(--rundung-sm);
+}
+
+.zeitfeld input:disabled {
+  opacity: 0.45;
+}
+
+.zeitfeld input:focus-visible {
+  outline: 2px solid var(--farbe-fokus);
+  outline-offset: 1px;
+}
+
+.verteilung {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--raum-2);
+}
+
+.verteilung li {
+  display: grid;
+  grid-template-columns: auto minmax(6rem, 14rem) minmax(0, 1fr) 2.5rem;
+  align-items: center;
+  gap: var(--raum-3);
+  font-size: var(--text-sm);
+}
+
+.verteilung .optionsbuchstabe {
+  width: 1.75rem;
+  height: 1.75rem;
+  font-size: var(--text-xs);
+}
+
+.verteilung li[data-richtig="true"] .optionsbuchstabe {
+  border-color: var(--signal-gut);
+  color: var(--signal-gut);
+}
+
+.verteilungText {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.verteilungBalken {
+  display: block;
+  height: 0.375rem;
+  border-radius: var(--rundung-voll);
+  background: var(--farbe-linie);
+  overflow: hidden;
+}
+
+.verteilungBalken > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--farbe-rand-stark);
+  transition: width var(--dauer-normal) var(--verlauf);
+}
+
+.verteilung li[data-richtig="true"] .verteilungBalken > span {
+  background: var(--signal-gut);
+}
+
+.verteilungZahl {
+  font-family: var(--schrift-mono);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.punkteChip {
+  align-self: flex-start;
+  margin-top: var(--raum-1);
+  padding: var(--raum-1) var(--raum-3);
+  border: 1px solid var(--farbe-rand);
+  border-radius: var(--rundung-voll);
+  background: none;
+  color: var(--farbe-text-gedaempft);
+  font: inherit;
+  font-family: var(--schrift-mono);
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+.antwortkarte[data-richtig="true"] .punkteChip {
+  color: var(--signal-gut);
+  border-color: var(--signal-gut);
+}
+
+.punkteChip:hover {
+  color: var(--farbe-text);
+}
+
+.punkteChip:focus-visible {
+  outline: 2px solid var(--farbe-fokus);
+  outline-offset: 2px;
+}
+
+.rueckfrage {
+  display: flex;
+  flex-direction: column;
+  gap: var(--raum-3);
+}
+
+.tastenliste {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--raum-2);
+}
+
+.tastenliste div {
+  display: grid;
+  grid-template-columns: 7rem minmax(0, 1fr);
+  gap: var(--raum-3);
+  align-items: baseline;
+}
+
+.tastenliste dd {
+  margin: 0;
+  color: var(--farbe-text-gedaempft);
+}
+
+.tastenliste kbd {
+  display: inline-block;
+  padding: 0 var(--raum-2);
+  border: 1px solid var(--farbe-rand-stark);
+  border-bottom-width: 2px;
+  border-radius: var(--rundung-sm);
+  font-family: var(--schrift-mono);
+  font-size: var(--text-sm);
+}
+
+.teilenzeile {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--raum-2);
+}
+
+.teilenknopf {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--raum-2);
+  min-height: 2.5rem;
+  padding: 0 var(--raum-4);
+  border: 1px solid var(--farbe-rand);
+  border-radius: var(--rundung-md);
+  background: none;
+  color: var(--farbe-text);
+  font: inherit;
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+.teilenknopf:hover {
+  border-color: var(--farbe-rand-stark);
+}
+
+.teilenknopf:focus-visible {
+  outline: 2px solid var(--farbe-fokus);
+  outline-offset: 2px;
+}
+
+/* ================================================================ Start, ergänzt */
+
+/* Gibt es nichts Freigegebenes, ist das eigene Quiz der Weg - groß. */
+.hochladeknopf[data-gross="true"] {
+  flex: 1 1 100%;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--raum-2);
+  min-height: 8rem;
+  padding: var(--raum-6);
+  border-width: 2px;
+  font-size: var(--text-lg);
+  color: var(--farbe-text);
+  text-align: center;
+}
+
+.hochladeknopf[data-gross="true"] .symbol {
+  width: 2rem;
+  height: 2rem;
+  color: var(--farbe-akzent-schrift);
+}
+
+/* ================================================================ Handy, ergänzt */
+
+/* Abgeben unten mittig, dort wo der Daumen ist - und es bleibt dort,
+   auch wenn die Antworten länger sind als der Bildschirm. */
+.abgabeleiste {
+  position: sticky;
+  bottom: var(--raum-4);
+  z-index: var(--ebene-klebend);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--raum-2) var(--raum-3);
+  padding: var(--raum-2) 0;
+  background: linear-gradient(to top, var(--farbe-grund) 70%, transparent);
+}
+
+.abgabeknopf {
+  flex: 0 1 22rem;
+  min-height: 3rem;
+}
+
 /* ================================================================ Schmale Schirme
 
    Unter 60 rem stapeln sich die Spalten, und die Seite darf scrollen: Auf
@@ -2086,6 +2544,12 @@ li[data-richtig="true"] > .optionsbuchstabe {
     grid-template-columns: minmax(0, 1fr);
   }
 
+  /* Auf dem Handy ist die Tafel eine Seite zum Scrollen, kein Beamer. */
+  .buehnenbild {
+    height: auto;
+    overflow: visible;
+  }
+
   .tafelseite {
     padding-left: 0;
     border-left: 0;
@@ -2112,7 +2576,9 @@ li[data-richtig="true"] > .optionsbuchstabe {
   .tafeloptionen li,
   .fortschrittsbalken > span,
   .bestenbalken > span,
-  .zeitringRest {
+  .zeitringRest,
+  .stimmenBalken > span,
+  .verteilungBalken > span {
     transition: none;
   }
 

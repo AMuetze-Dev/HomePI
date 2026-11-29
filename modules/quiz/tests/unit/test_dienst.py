@@ -821,3 +821,63 @@ class TestAufraeumen:
 
     def test_aufraeumgrenze(self) -> None:
         assert dienst.aufraeumgrenze(JETZT) == JETZT - dt.timedelta(hours=48)
+
+
+class TestZeitAnpassen:
+    """Die Leitung gestaltet die Runde: eine eigene Zeit je Frage, auch dort,
+    wo der Katalog keine kennt - etwa bei jedem importierten Quiz."""
+
+    def test_eigene_zeit_ersetzt_die_des_katalogs(self) -> None:
+        assert dienst.frist_fuer(30, True, JETZT, sekunden=15) == JETZT + dt.timedelta(seconds=15)
+
+    def test_eigene_zeit_auch_ohne_zeitlimit_im_katalog(self) -> None:
+        assert dienst.frist_fuer(None, True, JETZT, sekunden=20) == JETZT + dt.timedelta(seconds=20)
+
+    def test_ohne_timer_hilft_auch_keine_eigene_zeit(self) -> None:
+        assert dienst.frist_fuer(30, False, JETZT, sekunden=20) is None
+
+    def test_ohne_eigene_zeit_gilt_der_katalog(self) -> None:
+        assert dienst.frist_fuer(30, True, JETZT) == JETZT + dt.timedelta(seconds=30)
+
+
+class TestVerteilung:
+    def test_zaehlt_je_option(self) -> None:
+        daten = AuswahlDaten(
+            optionen=[Option(text="A", richtig=True), Option(text="B"), Option(text="C")]
+        )
+        werte = [{"auswahl": [0]}, {"auswahl": [2]}, {"auswahl": [0]}, {"auswahl": [0, 2]}]
+        assert dienst.verteilung(daten, werte) == [3, 0, 2]
+
+    def test_bildauswahl_ebenso(self) -> None:
+        daten = BildauswahlDaten(optionen=[BildOption(richtig=True), BildOption()])
+        assert dienst.verteilung(daten, [{"auswahl": [1]}]) == [0, 1]
+
+    def test_ueberspringt_unsinn(self) -> None:
+        daten = AuswahlDaten(optionen=[Option(text="A", richtig=True), Option(text="B")])
+        werte = [{"auswahl": [5, -1, "0"]}, {"text": "x"}, {"auswahl": None}]
+        assert dienst.verteilung(daten, werte) == [0, 0]
+
+    def test_andere_typen_haben_keine(self) -> None:
+        assert dienst.verteilung(FreitextDaten(loesungen=["a"]), [{"text": "a"}]) == []
+
+
+class TestEigeneRunden:
+    """Welche Runden dieses Geraet leitet - aus den Cookies, ohne Konto."""
+
+    def test_liest_nur_leitungs_cookies_mit_gueltiger_kennung(self) -> None:
+        eins, zwei = uuid.uuid4(), uuid.uuid4()
+        cookies = {
+            f"homepi_quiz_leitung_{eins.hex}": "CODE-1",
+            f"homepi_quiz_leitung_{zwei.hex}": "CODE-2",
+            "homepi_quiz_ABC234": "spieler",
+            "homepi_quiz_leitung_kaputt": "x",
+            f"homepi_quiz_leitung_{uuid.uuid4().hex}": "",
+        }
+        assert dienst.geleitete_runden(cookies, "homepi_quiz_leitung_") == [
+            (eins, "CODE-1"),
+            (zwei, "CODE-2"),
+        ]
+
+    def test_hoechstens_zwanzig(self) -> None:
+        cookies = {f"homepi_quiz_leitung_{uuid.uuid4().hex}": "C" for _ in range(30)}
+        assert len(dienst.geleitete_runden(cookies, "homepi_quiz_leitung_")) == 20

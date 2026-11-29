@@ -32,6 +32,7 @@ export function oeffentlicheFrage(
     bildoptionen: [],
     hat_ton: false,
     loesung: null,
+    verteilung: [],
     ...mehr,
   };
 }

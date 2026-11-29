@@ -29,7 +29,9 @@ export function versatzVon(serverJetzt: string, empfangen: number): number {
 
 /** Ganze Sekunden bis zur Frist, nie unter null. */
 export function restSekunden(frist: string, versatz: number, jetzt = Date.now()): number {
-  return Math.max(0, Math.ceil((Date.parse(frist) - (jetzt + versatz)) / 1000));
+  const rest = Math.ceil((Date.parse(frist) - (jetzt + versatz)) / 1000);
+  // Eine unlesbare Frist ist keine laufende Zeit - lieber 0 als "NaN" am Beamer.
+  return Number.isFinite(rest) ? Math.max(0, rest) : 0;
 }
 
 /** Der Stand einer Runde, im Takt nachgefragt. */

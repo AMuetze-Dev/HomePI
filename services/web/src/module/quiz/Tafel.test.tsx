@@ -1,0 +1,94 @@
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { MemoryRouter } from "react-router-dom";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import * as client from "../../api/client";
+import { mitAnmeldung } from "../../testhilfen";
+import * as api from "./api";
+import { QuizSeite } from "./QuizSeite";
+import { oeffentlicheFrage, rundenstand } from "./testdaten";
+
+function tafel() {
+  return render(
+    <MemoryRouter initialEntries={["/modul/quiz/tafel?code=ABC234"]}>
+      {mitAnmeldung(<QuizSeite unterseite="tafel" />, null)}
+    </MemoryRouter>,
+  );
+}
+
+const AUFGELOEST = rundenstand({
+  phase: "aufgeloest",
+  frage: oeffentlicheFrage({
+    typ: "auswahl",
+    optionen: ["Rot", "Blau", "Grün"],
+    verteilung: [2, 0, 1],
+    loesung: {
+      anzeige: "Rot",
+      texte: [],
+      zahl: null,
+      toleranz: null,
+      optionen: [0],
+      ziele: [],
+      reihenfolge: [],
+      zuordnung: {},
+    },
+  }),
+});
+
+beforeEach(() => {
+  vi.spyOn(client, "fetchOeffentlicheUrl").mockResolvedValue("https://quiz.example");
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+describe("Anzeigetafel - nach dem Auflösen", () => {
+  it("zeigt je Option, wie viele sie gewählt haben", async () => {
+    vi.spyOn(api, "ladeRundenstand").mockResolvedValue(AUFGELOEST);
+    tafel();
+    const optionen = await screen.findByRole("list", { name: "Antworten" });
+    const rot = within(optionen).getByText("Rot").closest("li")!;
+    expect(rot).toHaveTextContent("2");
+    expect(rot).toHaveAttribute("data-richtig", "true");
+    expect(within(optionen).getByText("Blau").closest("li")).toHaveTextContent("0");
+    expect(within(optionen).getByLabelText("Rot: 2 Stimmen")).toBeInTheDocument();
+  });
+
+  it("zeigt vor dem Auflösen keine Zahlen", async () => {
+    vi.spyOn(api, "ladeRundenstand").mockResolvedValue(
+      rundenstand({
+        frage: oeffentlicheFrage({ typ: "auswahl", optionen: ["Rot", "Blau"] }),
+      }),
+    );
+    tafel();
+    const optionen = await screen.findByRole("list", { name: "Antworten" });
+    expect(within(optionen).queryByLabelText(/Stimmen/)).not.toBeInTheDocument();
+  });
+});
+
+describe("Anzeigetafel - Vollbild", () => {
+  it("schaltet mit Knopf und Taste F ins Vollbild", async () => {
+    const vollbild = vi.fn(() => Promise.resolve());
+    Object.defineProperty(HTMLElement.prototype, "requestFullscreen", {
+      configurable: true,
+      value: vollbild,
+    });
+    vi.spyOn(api, "ladeRundenstand").mockResolvedValue(AUFGELOEST);
+    tafel();
+
+    await userEvent.click(await screen.findByRole("button", { name: "Vollbild" }));
+    expect(vollbild).toHaveBeenCalledTimes(1);
+    await userEvent.keyboard("f");
+    expect(vollbild).toHaveBeenCalledTimes(2);
+    delete (HTMLElement.prototype as { requestFullscreen?: unknown }).requestFullscreen;
+  });
+
+  it("bietet kein Vollbild an, wo der Browser keines kann", async () => {
+    vi.spyOn(api, "ladeRundenstand").mockResolvedValue(AUFGELOEST);
+    tafel();
+    await screen.findByRole("list", { name: "Antworten" });
+    expect(screen.queryByRole("button", { name: "Vollbild" })).not.toBeInTheDocument();
+  });
+});
