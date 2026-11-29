@@ -25,6 +25,7 @@ from __future__ import annotations
 import base64
 import binascii
 import codecs
+import csv
 import io
 import json
 import math
@@ -107,7 +108,9 @@ class Paket:
 # ------------------------------------------------------------- Lesen
 
 
-def lies_paket(roh: bytes) -> Paket:
+def lies_paket(roh: bytes, titel: str | None = None) -> Paket:
+    """ZIP (Battle.Net oder eigenes), JSON oder CSV. ``titel`` gilt fuer die
+    CSV - eine Tabelle hat keinen eigenen, also nimmt sie den Dateinamen."""
     if len(roh) > MAX_PAKET_BYTES:
         raise ImportUngueltig(f"Die Datei ist größer als {MAX_PAKET_BYTES // (1024 * 1024)} MB.")
     if roh[:2] == b"PK":
@@ -118,7 +121,13 @@ def lies_paket(roh: bytes) -> Paket:
         if daten.get("format") == FORMAT:
             return _lies_eigenes(daten, {})
         return _lies_battlenet(daten)
-    raise ImportUngueltig("Das ist weder ein ZIP noch eine JSON-Datei.")
+    tabelle = _lies_csv(roh, titel) if roh.strip() else None
+    if tabelle is not None:
+        return tabelle
+    raise ImportUngueltig(
+        "Das ist weder ein ZIP noch eine JSON-Datei noch eine Tabelle (CSV) mit den "
+        "Spalten typ und frage."
+    )
 
 
 def _json(roh: bytes) -> dict[str, Any]:
@@ -453,3 +462,171 @@ def schreibe_paket(titel: str, beschreibung: str, fragen: Sequence[ImportFrage])
             ),
         )
     return puffer.getvalue()
+
+
+# ------------------------------------------------------------- CSV
+
+#: Die Vorlage zum Herunterladen - sie liest sich selbst wieder fehlerfrei
+#: ein (test_die_vorlage_laesst_sich_selbst_wieder_lesen).
+CSV_VORLAGE = (
+    "typ;frage;loesung;optionen;punkte;kategorie;zeit\n"
+    "freitext;Hauptstadt von Frankreich?;Paris|Paris, Frankreich;;2;Erdkunde;30\n"
+    "zahl;Wie viele Beine hat eine Spinne?;8;0|Beine;1;Natur;\n"
+    "auswahl;Welche Farbe hat ein klarer Himmel?;Blau;Rot|Blau|Grün;1;;20\n"
+    "auswahl;Welche sind Primzahlen?;2|3;2|3|4;2;Mathe;\n"
+    "schaetzung;Wie hoch ist der Eiffelturm?;330;100|500|m;3;Bauwerke;\n"
+    "sortieren;Ordne vom kleinsten zum größten Tier;;Maus|Hund|Elefant;2;Natur;\n"
+    "zuordnen;Ordne die Hauptstädte zu;;Frankreich=Paris|Italien=Rom|Spanien=Madrid;2;"
+    "Erdkunde;\n"
+    "buzzer;Wer malte die Mona Lisa?;Leonardo da Vinci;;3;Kunst;\n"
+)
+
+_CSV_SPALTEN = {
+    "typ": "typ",
+    "frage": "frage",
+    "loesung": "loesung",
+    "lösung": "loesung",
+    "antwort": "loesung",
+    "optionen": "optionen",
+    "punkte": "punkte",
+    "kategorie": "kategorie",
+    "zeit": "zeit",
+    "zeitlimit": "zeit",
+}
+
+_CSV_TYPEN = {
+    "freitext": "freitext",
+    "text": "freitext",
+    "frei": "freitext",
+    "zahl": "zahl",
+    "auswahl": "auswahl",
+    "wahl": "auswahl",
+    "schaetzung": "schaetzung",
+    "schätzung": "schaetzung",
+    "schaetzfrage": "schaetzung",
+    "sortieren": "sortieren",
+    "zuordnen": "zuordnen",
+    "buzzer": "buzzer",
+}
+
+#: Brauchen ein Bild - das steht in keiner Tabelle.
+_CSV_MIT_BILD = {"bild", "hotspot", "bildauswahl"}
+
+
+def _csv_text(roh: bytes) -> str:
+    """UTF-8 mit oder ohne BOM; sonst so, wie ein deutsches Excel unter
+    Windows speichert ("CSV (Trennzeichen-getrennt)" ist cp1252)."""
+    for kodierung in ("utf-8-sig", "cp1252", "latin-1"):
+        try:
+            return roh.decode(kodierung)
+        except UnicodeDecodeError:
+            continue
+    return roh.decode("latin-1")  # pragma: no cover - latin-1 liest jedes Byte
+
+
+def _csv_liste(text: str) -> list[str]:
+    return [teil.strip() for teil in text.split("|") if teil.strip()]
+
+
+def _csv_daten(typ: str, loesung: str, optionen: list[str]) -> FrageDaten:
+    if typ == "freitext":
+        return FreitextDaten(loesungen=_csv_liste(loesung))
+    if typ == "buzzer":
+        return BuzzerDaten(loesung=loesung[:200])
+    if typ == "zahl":
+        zahl = _zahl_oder_none(loesung)
+        if zahl is None or not loesung.strip():
+            raise ValueError("die Lösung ist keine Zahl")
+        toleranz = _zahl_oder_none(optionen[0]) if optionen else None
+        return ZahlDaten(
+            loesung=zahl,
+            toleranz=toleranz or 0,
+            einheit=optionen[1][:20] if len(optionen) > 1 else "",
+        )
+    if typ == "schaetzung":
+        unten = _zahl_oder_none(optionen[0]) if len(optionen) > 1 else None
+        oben = _zahl_oder_none(optionen[1]) if len(optionen) > 1 else None
+        if unten is None or oben is None:
+            raise ValueError("der Bereich fehlt - in optionen als min|max")
+        zahl = _zahl_oder_none(loesung)
+        if zahl is None:
+            raise ValueError("die Lösung ist keine Zahl")
+        return SchaetzDaten(
+            minimum=unten,
+            maximum=oben,
+            loesung=zahl,
+            einheit=optionen[2][:20] if len(optionen) > 2 else "",
+        )
+    if typ == "auswahl":
+        richtig = {r.casefold() for r in _csv_liste(loesung)}
+        return AuswahlDaten(
+            optionen=[Option(text=o, richtig=o.casefold() in richtig) for o in optionen]
+        )
+    if typ == "sortieren":
+        return SortierDaten(elemente=optionen)
+    paare = []
+    for eintrag in optionen:
+        links, gleich, rechts = eintrag.partition("=")
+        if not gleich:
+            raise ValueError("Paare stehen in optionen als links=rechts")
+        paare.append(Paar(links=links.strip(), rechts=rechts.strip()))
+    return ZuordnenDaten(paare=paare)
+
+
+def _csv_frage(zeile: dict[str, str]) -> ImportFrage:
+    roh_typ = zeile.get("typ", "").strip().casefold()
+    if roh_typ in _CSV_MIT_BILD:
+        raise ValueError(
+            f"„{roh_typ}“ braucht ein Bild - lege diese Frage im Katalog an und lade es dort hoch"
+        )
+    typ = _CSV_TYPEN.get(roh_typ)
+    if typ is None:
+        raise ValueError(f"Fragetyp „{roh_typ}“ gibt es nicht")
+    zeit = zeile.get("zeit", "").strip()
+    zeitlimit = _zahl_oder_none(zeit) if zeit else None
+    if zeit and (zeitlimit is None or not math.isfinite(zeitlimit)):
+        raise ValueError("die Zeit ist keine Zahl")
+    eingabe = FrageEingabe(
+        text=zeile.get("frage", "")[:500],
+        kategorie=zeile.get("kategorie", "")[:60],
+        punkte=_punkte(zeile.get("punkte") or None),
+        zeitlimit=int(zeitlimit) if zeitlimit is not None else None,
+        daten=_csv_daten(typ, zeile.get("loesung", ""), _csv_liste(zeile.get("optionen", ""))),
+    )
+    return ImportFrage(eingabe=eingabe, medien={})
+
+
+def _lies_csv(roh: bytes, titel: str | None) -> Paket | None:
+    """Fragen aus einer Tabelle - eine Zeile je Frage, die Spalten wie in
+    ``CSV_VORLAGE``. ``None``, wenn es gar keine solche Tabelle ist."""
+    text = _csv_text(roh).lstrip("﻿")
+    zeilen = text.splitlines()
+    kopfzeile = next((z for z in zeilen if z.strip()), "")
+    trenner = max((";", ",", "\t"), key=kopfzeile.count)
+    leser = csv.reader(io.StringIO(text), delimiter=trenner)
+    kopf: list[str] | None = None
+    fragen: list[tuple[int, dict[str, str]]] = []
+    for nummer, felder in enumerate(leser, start=1):
+        if not any(f.strip() for f in felder):
+            continue
+        if kopf is None:
+            kopf = [_CSV_SPALTEN.get(f.strip().casefold(), "") for f in felder]
+            if "typ" not in kopf or "frage" not in kopf:
+                return None
+            continue
+        fragen.append((nummer, {s: f.strip() for s, f in zip(kopf, felder, strict=False) if s}))
+    if kopf is None:
+        return None
+    if len(fragen) > MAX_FRAGEN:
+        raise ImportUngueltig(f"Mehr als {MAX_FRAGEN} Fragen in einem Katalog gehen nicht.")
+    if not fragen:
+        raise ImportUngueltig("In der Tabelle steht keine Frage.")
+    paket = Paket(
+        titel=_titel(titel, "Aus CSV übernommen"), beschreibung="", fragen=[], hinweise=[]
+    )
+    for nummer, zeile in fragen:
+        try:
+            paket.fragen.append(_csv_frage(zeile))
+        except (ValidationError, ValueError) as fehler:
+            paket.hinweise.append(f"Zeile {nummer}: nicht übernommen ({_grund(fehler)}).")
+    return paket

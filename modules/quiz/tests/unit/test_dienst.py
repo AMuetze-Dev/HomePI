@@ -881,3 +881,13 @@ class TestEigeneRunden:
     def test_hoechstens_zwanzig(self) -> None:
         cookies = {f"homepi_quiz_leitung_{uuid.uuid4().hex}": "C" for _ in range(30)}
         assert len(dienst.geleitete_runden(cookies, "homepi_quiz_leitung_")) == 20
+
+
+class TestKopie:
+    def test_kopie_heisst_so(self) -> None:
+        assert dienst.kopietext("Hauptstadt?") == "Hauptstadt? (Kopie)"
+
+    def test_langer_text_bleibt_unter_der_grenze(self) -> None:
+        lang = "x" * 500
+        assert len(dienst.kopietext(lang)) <= 500
+        assert dienst.kopietext(lang).endswith("(Kopie)")

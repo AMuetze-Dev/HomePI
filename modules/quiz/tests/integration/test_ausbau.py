@@ -353,3 +353,83 @@ async def test_auswertung_braucht_ein_konto(client: AsyncClient, besucher: Async
     runde = await _runde(client, katalog_id)
     assert (await besucher.get(f"/quiz/leitung/{runde['id']}/auswertung")).status_code == 401
     assert (await besucher.get(f"/quiz/leitung/{runde['id']}/ergebnis.csv")).status_code == 401
+
+
+async def test_frage_duplizieren_mit_bild_und_ton(client: AsyncClient, leser: AsyncClient) -> None:
+    katalog_id: str = (await client.post("/quiz/kataloge", json={"titel": "Kopien"})).json()["id"]
+    erste = (
+        await client.post(
+            f"/quiz/kataloge/{katalog_id}/fragen",
+            json={
+                "text": "Eins?",
+                "punkte": 3,
+                "kategorie": "Erdkunde",
+                "zeitlimit": 20,
+                "daten": {"typ": "freitext", "loesungen": ["A"]},
+            },
+        )
+    ).json()
+    letzte = (
+        await client.post(
+            f"/quiz/kataloge/{katalog_id}/fragen",
+            json={"text": "Zwei?", "daten": {"typ": "freitext", "loesungen": ["B"]}},
+        )
+    ).json()
+    png = b"\x89PNG\r\n\x1a\n" + b"\x00" * 64
+    await client.put(
+        f"/quiz/fragen/{erste['id']}/bild", content=png, headers={"content-type": "image/png"}
+    )
+    await client.put(
+        f"/quiz/fragen/{erste['id']}/medien/ton",
+        content=b"ID3" + b"\x00" * 32,
+        headers={"content-type": "audio/mpeg"},
+    )
+
+    assert (await leser.post(f"/quiz/fragen/{erste['id']}/kopie")).status_code == 403
+    antwort = await client.post(f"/quiz/fragen/{erste['id']}/kopie")
+    assert antwort.status_code == 201, antwort.text
+    kopie = antwort.json()
+    assert kopie["id"] != erste["id"]
+    assert kopie["text"] == "Eins? (Kopie)"
+    assert (kopie["punkte"], kopie["kategorie"], kopie["zeitlimit"]) == (3, "Erdkunde", 20)
+    assert kopie["daten"] == erste["daten"]
+    assert kopie["hat_bild"] is True
+    assert kopie["medien"] == ["ton"]
+    assert (await client.get(f"/quiz/fragen/{kopie['id']}/bild")).content == png
+
+    # Die Kopie steht direkt hinter dem Original, nicht am Ende.
+    reihe = [f["id"] for f in (await client.get(f"/quiz/kataloge/{katalog_id}")).json()["fragen"]]
+    assert reihe == [erste["id"], kopie["id"], letzte["id"]]
+
+    assert (await client.post(f"/quiz/fragen/{kopie['id']}0/kopie")).status_code == 422
+
+
+async def test_csv_vorlage_und_import_mit_dateinamen(
+    client: AsyncClient, spieler: Callable[[], AbstractAsyncContextManager[AsyncClient]]
+) -> None:
+    vorlage = await client.get("/quiz/kataloge/vorlage.csv")
+    assert vorlage.status_code == 200
+    assert vorlage.headers["content-type"].startswith("text/csv")
+    assert vorlage.content.startswith("\ufefftyp;frage".encode())
+
+    antwort = await client.post(
+        "/quiz/kataloge/import?titel=Meine%20Fragen",
+        content=vorlage.content,
+        headers={"content-type": "text/csv"},
+    )
+    assert antwort.status_code == 201, antwort.text
+    ergebnis = antwort.json()
+    assert ergebnis["katalog"]["titel"] == "Meine Fragen"
+    assert len(ergebnis["katalog"]["fragen"]) == 8
+    assert ergebnis["hinweise"] == []
+
+    # Auch ohne Konto: ein eigenes Quiz als Tabelle starten.
+    async with spieler() as gast:
+        gestartet = await gast.post(
+            "/quiz/starten/eigenes?titel=Gastquiz",
+            content=vorlage.content,
+            headers={"content-type": "text/csv"},
+        )
+        assert gestartet.status_code == 201, gestartet.text
+        assert gestartet.json()["runde"]["katalog_titel"] == "Gastquiz"
+        assert (await gast.get("/quiz/kataloge/vorlage.csv")).status_code == 401

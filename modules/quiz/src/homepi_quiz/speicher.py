@@ -164,6 +164,42 @@ async def frage_anlegen(
     return eintrag
 
 
+async def frage_kopieren(sitzung: AsyncSession, quelle: Frage, text: str) -> Frage:
+    """Kopie direkt hinter dem Original - samt Bild und Medien."""
+    await sitzung.execute(
+        update(Frage)
+        .where(Frage.katalog_id == quelle.katalog_id, Frage.position > quelle.position)
+        .values(position=Frage.position + 1)
+    )
+    kopie = Frage(
+        katalog_id=quelle.katalog_id,
+        position=quelle.position + 1,
+        text=text,
+        kategorie=quelle.kategorie,
+        punkte=quelle.punkte,
+        zeitlimit=quelle.zeitlimit,
+        daten=quelle.daten,
+    )
+    sitzung.add(kopie)
+    await sitzung.flush()
+    bild = await sitzung.get(Bild, quelle.id)
+    if bild is not None:
+        sitzung.add(Bild(frage_id=kopie.id, mime=bild.mime, inhalt=bild.inhalt))
+    medien = await sitzung.execute(select(Medium).where(Medium.frage_id == quelle.id))
+    for medium in medien.scalars():
+        sitzung.add(
+            Medium(
+                frage_id=kopie.id,
+                schluessel=medium.schluessel,
+                mime=medium.mime,
+                inhalt=medium.inhalt,
+            )
+        )
+    await sitzung.flush()
+    await sitzung.refresh(kopie)
+    return kopie
+
+
 async def frage_aendern(sitzung: AsyncSession, eintrag: Frage, eingabe: FrageEingabe) -> None:
     for feld, wert in _felder(eingabe).items():
         setattr(eintrag, feld, wert)

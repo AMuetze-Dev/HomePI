@@ -139,6 +139,18 @@ kommt nur noch zurück, wer einen Wiederkehrcode hat.
 
 ## Import, Export, Auswertung
 
+- **Aus einer Tabelle (CSV):** Unter „Kataloge“ eine CSV übernehmen - eine Zeile
+  je Frage, Spalten `typ;frage;loesung;optionen;punkte;kategorie;zeit`. Die
+  Vorlage („Vorlage für Tabellen“) zeigt jeden Typ einmal; mehrere Werte stehen
+  mit `|` getrennt, Paare als `links=rechts`. Semikolon, Komma oder Tab als
+  Trenner; UTF-8 oder das cp1252 eines deutschen Excel. Der Dateiname wird zum
+  Titel. Bild-, Hotspot- und Bildauswahlfragen gehen nicht per Tabelle - die
+  Zeile wird genannt und übersprungen. Auch „Eigenes Quiz“ ohne Konto nimmt CSV.
+- **Pflegen:** Fragen duplizieren (die Kopie steht direkt dahinter, samt Bild
+  und Ton), durchsuchen (Frage, Lösung, Antworten) und nach Kategorie filtern.
+  Bilder lassen sich mit Strg+V einfügen - in das markierte Bildfeld oder,
+  ohne Auswahl, als Bild der geöffneten Frage.
+
 - **Battle.Net übernehmen:** Unter „Kataloge“ ein gespeichertes Battle.Net-Quiz
   hochladen (das ZIP aus `backend/data/quizzes/` mit `quiz.json`, Bilder und
   Ton als Data-URL). Was nicht passt, steht danach als Hinweis im Katalog.

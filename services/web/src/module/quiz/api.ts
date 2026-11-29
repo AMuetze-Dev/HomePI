@@ -386,6 +386,16 @@ export function aendereFrage(id: string, frage: FrageEingabe): Promise<Frage> {
   return sende<Frage>("PUT", `/fragen/${id}`, frage);
 }
 
+/** Kopie direkt hinter dem Original - samt Bild und Medien. */
+export function dupliziereFrage(id: string): Promise<Frage> {
+  return sende<Frage>("POST", `/fragen/${id}/kopie`);
+}
+
+/** Die Vorlage für den Import aus einer Tabelle. */
+export function csvVorlageAdresse(): string {
+  return adresse("/kataloge/vorlage.csv");
+}
+
 export function loescheFrage(id: string): Promise<void> {
   return sende<void>("DELETE", `/fragen/${id}`);
 }
@@ -411,8 +421,17 @@ export function entferneBild(frageId: string): Promise<void> {
   return sende<void>("DELETE", `/fragen/${frageId}/bild`);
 }
 
+/**
+ * Der Titel aus dem Dateinamen - eine Tabelle hat keinen eigenen. Bei einem
+ * Blob ohne Namen bleibt die Adresse ohne Zusatz.
+ */
+function mitTitel(pfad: string, datei: Blob): string {
+  const name = datei instanceof File ? datei.name.replace(/\.[^.]+$/, "").trim() : "";
+  return name ? `${pfad}?titel=${encodeURIComponent(name)}` : pfad;
+}
+
 export function importiereKatalog(datei: Blob): Promise<ImportErgebnis> {
-  return anfrage<ImportErgebnis>("/kataloge/import", {
+  return anfrage<ImportErgebnis>(mitTitel("/kataloge/import", datei), {
     method: "POST",
     body: datei,
     headers: { "Content-Type": datei.type || "application/zip" },
@@ -564,7 +583,7 @@ export function starteRunde(katalogId: string): Promise<RundeGestartet> {
 }
 
 export function starteEigenes(datei: Blob): Promise<RundeGestartet> {
-  return anfrage<RundeGestartet>("/starten/eigenes", {
+  return anfrage<RundeGestartet>(mitTitel("/starten/eigenes", datei), {
     method: "POST",
     body: datei,
     headers: { "Content-Type": datei.type || "application/zip" },

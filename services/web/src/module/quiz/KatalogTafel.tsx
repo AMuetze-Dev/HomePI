@@ -1,4 +1,10 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useState,
+  type ClipboardEvent as ReactClipboardEvent,
+  type FormEvent,
+} from "react";
 import { useSearchParams } from "react-router-dom";
 
 import { meldung } from "../../api/client";
@@ -34,8 +40,11 @@ import {
   entferneMedium,
   mediumAdresse,
   gibFrei,
+  dupliziereFrage,
+  csvVorlageAdresse,
 } from "./api";
 import { FrageFormular } from "./FrageFormular";
+import { kategorienVon, OHNE_KATEGORIE, passt } from "./katalogsuche";
 import { Symbol } from "./Symbol";
 import { LEERE_FRAGE } from "./vorlage";
 import { loesungstext, TYPWORT } from "./texte";
@@ -210,6 +219,8 @@ function KatalogBearbeiten({
   // Haengt an jeder Bildadresse: Ein ersetztes Bild hat dieselbe Adresse,
   // und ohne neuen Zusatz zeigte der Browser das alte weiter.
   const [version, setVersion] = useState(0);
+  const [suche, setSuche] = useState("");
+  const [kategorie, setKategorie] = useState("");
 
   const laden = useCallback(
     async (signal?: AbortSignal) => {
@@ -228,6 +239,21 @@ function KatalogBearbeiten({
     void laden(controller.signal);
     return () => controller.abort();
   }, [laden]);
+
+  useEffect(() => {
+    if (!offen || offen === "neu") return;
+    const einfuegen = (e: ClipboardEvent) => {
+      if (e.defaultPrevented || istEingabe(e.target)) return;
+      const bild = bildAus(e.clipboardData);
+      if (!bild) return;
+      e.preventDefault();
+      void handeln(() => ladeBildHoch(offen, bild));
+    };
+    document.addEventListener("paste", einfuegen);
+    return () => document.removeEventListener("paste", einfuegen);
+    // handeln ist je Darstellung neu, haengt aber nur an laden.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [offen]);
 
   async function handeln(aktion: () => Promise<unknown>): Promise<boolean> {
     setFehler("");
@@ -267,6 +293,11 @@ function KatalogBearbeiten({
 
   const { katalog } = detail;
   const reihen = katalog.fragen.map((f) => f.id);
+  const gefiltert = suche.trim() !== "" || kategorie !== "";
+  const sichtbar = katalog.fragen
+    .map((frage, index) => ({ frage, index }))
+    .filter(({ frage }) => passt(frage, suche, kategorie));
+  const { kategorien, ohne } = kategorienVon(katalog.fragen);
 
   function verschieben(index: number, richtung: -1 | 1) {
     const neu = [...reihen];
@@ -327,8 +358,57 @@ function KatalogBearbeiten({
         </Leerzustand>
       )}
 
-      <ol className={stil.liste}>
-        {katalog.fragen.map((frage, index) => (
+      {katalog.fragen.length > 0 && (
+        <div className={stil.suchleiste} role="search">
+          <label className={stil.suchfeld}>
+            <span className="nur-vorlesen">Fragen durchsuchen</span>
+            <Symbol name="suche" />
+            <input
+              type="search"
+              value={suche}
+              placeholder="Suchen in Frage, Lösung, Antworten"
+              onChange={(e) => setSuche(e.target.value)}
+            />
+          </label>
+          {(kategorien.length > 1 || (kategorien.length > 0 && ohne)) && (
+            <label className={stil.auswahl}>
+              <span className="nur-vorlesen">Kategorie</span>
+              <select value={kategorie} onChange={(e) => setKategorie(e.target.value)}>
+                <option value="">Alle Kategorien</option>
+                {kategorien.map((k) => (
+                  <option key={k} value={k}>
+                    {k}
+                  </option>
+                ))}
+                {ohne && <option value={OHNE_KATEGORIE}>Ohne Kategorie</option>}
+              </select>
+            </label>
+          )}
+          {gefiltert && (
+            <span className={stil.nebensache} role="status">
+              {sichtbar.length} von {katalog.fragen.length} Fragen
+            </span>
+          )}
+        </div>
+      )}
+
+      {gefiltert && sichtbar.length === 0 && (
+        <Leerzustand titel="Keine Frage passt">
+          <Knopf
+            auspraegung="sekundaer"
+            groesse="sm"
+            onClick={() => {
+              setSuche("");
+              setKategorie("");
+            }}
+          >
+            Filter zurücksetzen
+          </Knopf>
+        </Leerzustand>
+      )}
+
+      <ol className={stil.liste} aria-label="Fragen">
+        {sichtbar.map(({ frage, index }) => (
           <li key={frage.id} className={stil.fragezeile}>
             {offen === frage.id ? (
               <Karte>
@@ -364,7 +444,10 @@ function KatalogBearbeiten({
                     <Knopf
                       auspraegung="leise"
                       groesse="sm"
-                      disabled={index === 0}
+                      disabled={gefiltert || index === 0}
+                      title={
+                        gefiltert ? "Zum Sortieren den Filter zurücksetzen" : undefined
+                      }
                       onClick={() => verschieben(index, -1)}
                       aria-label={`Frage ${index + 1} nach oben`}
                     >
@@ -373,11 +456,20 @@ function KatalogBearbeiten({
                     <Knopf
                       auspraegung="leise"
                       groesse="sm"
-                      disabled={index === reihen.length - 1}
+                      disabled={gefiltert || index === reihen.length - 1}
                       onClick={() => verschieben(index, 1)}
                       aria-label={`Frage ${index + 1} nach unten`}
                     >
                       ↓
+                    </Knopf>
+                    <Knopf
+                      auspraegung="leise"
+                      groesse="sm"
+                      onClick={() => void handeln(() => dupliziereFrage(frage.id))}
+                      aria-label={`Frage ${index + 1} duplizieren`}
+                      title="Duplizieren - die Kopie steht direkt dahinter"
+                    >
+                      <Symbol name="kopieren" />
                     </Knopf>
                     <Knopf
                       auspraegung="leise"
@@ -458,27 +550,38 @@ function BildVerwaltung({
 }) {
   return (
     <div className={stil.bildverwaltung}>
-      {frage.hat_bild && (
-        <img
-          src={bildAdresse(frage.id, stand)}
-          alt="Bild der Frage"
-          className={stil.vorschau}
-        />
-      )}
-      <label className={stil.auswahl}>
-        <span>
-          {frage.hat_bild ? "Bild ersetzen" : "Bild hochladen"} (PNG, JPEG, WebP, GIF,
-          höchstens 3 MB)
+      <div
+        className={stil.einfuegeziel}
+        role="group"
+        aria-label="Bild der Frage - auch mit Strg+V"
+        tabIndex={0}
+        onPaste={(e) => einfuegen(e, (bild) => ladeBildHoch(frage.id, bild), handeln)}
+      >
+        {frage.hat_bild && (
+          <img
+            src={bildAdresse(frage.id, stand)}
+            alt="Bild der Frage"
+            className={stil.vorschau}
+          />
+        )}
+        <label className={stil.auswahl}>
+          <span>
+            {frage.hat_bild ? "Bild ersetzen" : "Bild hochladen"} (PNG, JPEG, WebP, GIF,
+            höchstens 3 MB)
+          </span>
+          <input
+            type="file"
+            accept="image/png,image/jpeg,image/webp,image/gif"
+            onChange={(e) => {
+              const datei = e.target.files?.[0];
+              if (datei) void handeln(() => ladeBildHoch(frage.id, datei));
+            }}
+          />
+        </label>
+        <span className={stil.nebensache}>
+          oder ein kopiertes Bild mit <kbd>Strg</kbd>+<kbd>V</kbd> einfügen
         </span>
-        <input
-          type="file"
-          accept="image/png,image/jpeg,image/webp,image/gif"
-          onChange={(e) => {
-            const datei = e.target.files?.[0];
-            if (datei) void handeln(() => ladeBildHoch(frage.id, datei));
-          }}
-        />
-      </label>
+      </div>
       {frage.hat_bild && (
         <div>
           <Knopf
@@ -531,8 +634,20 @@ function Medium({
 }) {
   const da = frage.medien.includes(schluessel);
   const adresse = mediumAdresse(frage.id, schluessel, stand);
+  const istBild = schluessel !== "ton";
   return (
-    <div className={stil.formular}>
+    <div
+      className={istBild ? stil.einfuegeziel : stil.formular}
+      role={istBild ? "group" : undefined}
+      aria-label={istBild ? `${wort} - auch mit Strg+V` : undefined}
+      tabIndex={istBild ? 0 : undefined}
+      onPaste={
+        istBild
+          ? (e) =>
+              einfuegen(e, (bild) => ladeMediumHoch(frage.id, schluessel, bild), handeln)
+          : undefined
+      }
+    >
       {da &&
         (schluessel === "ton" ? (
           <audio controls src={adresse} className={stil.ton} aria-label={wort} />
@@ -592,12 +707,12 @@ function Uebernahme({ oeffnen }: { oeffnen: (id: string, hinweise: string[]) => 
     <div className={stil.formular}>
       <label className={stil.auswahl}>
         <span>
-          Quiz übernehmen - ein gespeichertes Battle.Net-Quiz (ZIP mit quiz.json) oder ein
-          hier gesichertes ZIP
+          Quiz übernehmen - ein gespeichertes Battle.Net-Quiz (ZIP mit quiz.json), ein
+          hier gesichertes ZIP oder eine Tabelle (CSV)
         </span>
         <input
           type="file"
-          accept=".zip,.json,application/zip,application/json"
+          accept=".zip,.json,.csv,application/zip,application/json,text/csv"
           disabled={stand.phase === "laedt"}
           onChange={(e) => {
             const datei = e.target.files?.[0];
@@ -605,6 +720,9 @@ function Uebernahme({ oeffnen }: { oeffnen: (id: string, hinweise: string[]) => 
           }}
         />
       </label>
+      <a className={stil.verweis} href={csvVorlageAdresse()} download>
+        Vorlage für Tabellen (CSV)
+      </a>
       {stand.phase === "laedt" && (
         <p role="status" className={stil.nebensache}>
           Wird übernommen …
@@ -617,4 +735,31 @@ function Uebernahme({ oeffnen }: { oeffnen: (id: string, hinweise: string[]) => 
       )}
     </div>
   );
+}
+
+/** Ob ein Tastendruck oder Einfügen einem Textfeld gilt - dann bleibt er dort. */
+function istEingabe(ziel: EventTarget | null): boolean {
+  return (
+    ziel instanceof HTMLElement &&
+    (ziel.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(ziel.tagName))
+  );
+}
+
+/** Das erste Bild in der Zwischenablage - Text und andere Dateien zählen nicht. */
+function bildAus(daten: DataTransfer | null): File | null {
+  const dateien = Array.from(daten?.files ?? []);
+  return dateien.find((datei) => datei.type.startsWith("image/")) ?? null;
+}
+
+/** Strg+V auf ein Bildfeld: das Bild dort hochladen, nicht in der Frage. */
+function einfuegen(
+  e: ReactClipboardEvent<HTMLElement>,
+  hochladen: (bild: File) => Promise<unknown>,
+  handeln: (aktion: () => Promise<unknown>) => Promise<boolean>,
+) {
+  if (istEingabe(e.target)) return;
+  const bild = bildAus(e.clipboardData);
+  if (!bild) return;
+  e.preventDefault();
+  void handeln(() => hochladen(bild));
 }

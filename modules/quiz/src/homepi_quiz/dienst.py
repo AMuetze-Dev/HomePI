@@ -1145,3 +1145,15 @@ def geleitete_runden(cookies: Mapping[str, str], praefix: str) -> list[tuple[uui
         if len(gefunden) == MAX_EIGENE_RUNDEN:
             break
     return gefunden
+
+
+# ------------------------------------------------------------- Kopie
+
+_KOPIE = " (Kopie)"
+MAX_FRAGETEXT = 500
+
+
+def kopietext(text: str) -> str:
+    """Eine Kopie soll man in der Liste vom Original unterscheiden koennen -
+    ohne die Grenze fuer den Fragetext zu reissen."""
+    return text[: MAX_FRAGETEXT - len(_KOPIE)] + _KOPIE

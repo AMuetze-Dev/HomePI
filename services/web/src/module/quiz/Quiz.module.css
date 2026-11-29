@@ -2044,6 +2044,67 @@ li[data-richtig="true"] > .optionsbuchstabe {
   max-width: 36rem;
 }
 
+/* ================================================================ Katalogpflege */
+
+.suchleiste {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--raum-3);
+}
+
+.suchfeld {
+  display: flex;
+  align-items: center;
+  gap: var(--raum-2);
+  flex: 1 1 16rem;
+  min-width: 0;
+  padding: 0 var(--raum-3);
+  border: 1px solid var(--farbe-rand);
+  border-radius: var(--rundung-md);
+  background: var(--farbe-flaeche);
+  color: var(--farbe-text-gedaempft);
+}
+
+.suchfeld:focus-within {
+  border-color: var(--farbe-akzent);
+}
+
+.suchfeld input {
+  flex: 1;
+  min-width: 0;
+  min-height: 2.5rem;
+  border: 0;
+  background: none;
+  color: var(--farbe-text);
+  font: inherit;
+  outline: none;
+}
+
+/* Ein Bildfeld, das auch Strg+V annimmt - erkennbar am Fokusrahmen. */
+.einfuegeziel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--raum-2);
+  padding: var(--raum-3);
+  border: 1px dashed var(--farbe-rand);
+  border-radius: var(--rundung-md);
+}
+
+.einfuegeziel:focus-visible,
+.einfuegeziel:focus-within {
+  border-color: var(--farbe-akzent);
+  outline: none;
+}
+
+.einfuegeziel kbd {
+  padding: 0 var(--raum-1);
+  border: 1px solid var(--farbe-rand-stark);
+  border-radius: var(--rundung-sm);
+  font-family: var(--schrift-mono);
+  font-size: var(--text-xs);
+}
+
 /* ================================================================ Bewegung */
 
 @keyframes einblenden {

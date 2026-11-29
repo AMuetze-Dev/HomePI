@@ -833,13 +833,29 @@ async def katalog_importieren(request: Request, sitzung: DbSitzung) -> ImportErg
         raise austausch.ImportUngueltig(
             f"Die Datei ist größer als {austausch.MAX_PAKET_BYTES // (1024 * 1024)} MB."
         )
-    paket = austausch.lies_paket(await request.body())
+    paket = austausch.lies_paket(await request.body(), request.query_params.get("titel"))
     katalog = await speicher.katalog_anlegen(
         sitzung, KatalogEingabe(titel=paket.titel, beschreibung=paket.beschreibung)
     )
     await _fragen_uebernehmen(sitzung, katalog.id, paket)
     return ImportErgebnis(
         katalog=await _katalog_detail(sitzung, katalog.id), hinweise=paket.hinweise
+    )
+
+
+@router.get(
+    "/kataloge/vorlage.csv",
+    summary="Vorlage für den CSV-Import",
+    response_class=Response,
+    responses={200: {"content": {"text/csv": {}}}},
+    dependencies=[LESEN],
+)
+async def csv_vorlage() -> Response:
+    # Mit BOM: so oeffnet ein deutsches Excel die Umlaute richtig.
+    return Response(
+        content="﻿" + austausch.CSV_VORLAGE,
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": 'attachment; filename="quiz-vorlage.csv"'},
     )
 
 
@@ -946,6 +962,18 @@ async def reihenfolge(
     dienst.pruefe_reihenfolge(vorhanden, daten.fragen)
     await speicher.reihenfolge_setzen(sitzung, daten.fragen)
     return await _katalog_detail(sitzung, katalog_id)
+
+
+@router.post(
+    "/fragen/{frage_id}/kopie",
+    status_code=status.HTTP_201_CREATED,
+    summary="Frage duplizieren - direkt dahinter, samt Bild und Medien",
+    dependencies=[LEITEN],
+)
+async def frage_duplizieren(frage_id: uuid.UUID, sitzung: DbSitzung) -> FrageAusgabe:
+    quelle = await speicher.frage(sitzung, frage_id)
+    kopie = await speicher.frage_kopieren(sitzung, quelle, dienst.kopietext(quelle.text))
+    return await _eine_frage(sitzung, kopie)
 
 
 @router.put("/fragen/{frage_id}", summary="Frage ändern", dependencies=[LEITEN])
@@ -1150,7 +1178,7 @@ async def starten_eigenes(
     dienst.pruefe_eigenes_paket(len(roh))
     if not mit_recht:
         dienst.pruefe_neue_runde(await speicher.offene_ohne_konto(sitzung))
-    paket = austausch.lies_paket(roh)
+    paket = austausch.lies_paket(roh, request.query_params.get("titel"))
     dienst.pruefe_katalog_spielbar(len(paket.fragen))
     katalog = await speicher.katalog_anlegen(
         sitzung, KatalogEingabe(titel=paket.titel, beschreibung=paket.beschreibung)

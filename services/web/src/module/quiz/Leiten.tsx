@@ -229,7 +229,7 @@ function Start({
       <span>{gross ? "Eigenes Quiz hochladen" : "Eigenes Quiz"}</span>
       <input
         type="file"
-        accept=".zip,.json,application/zip,application/json"
+        accept=".zip,.json,.csv,application/zip,application/json,text/csv"
         aria-label="Eigenes Quiz hochladen und starten"
         disabled={sendet}
         onChange={(e) => {
@@ -274,7 +274,7 @@ function Start({
               <>
                 <Leerzustand titel="Noch kein Quiz freigegeben">
                   Starte mit deinem eigenen Quiz - einem gespeicherten Battle.Net-Quiz
-                  (ZIP oder JSON) oder einem hier gesicherten ZIP.
+                  (ZIP oder JSON), einem hier gesicherten ZIP oder einer Tabelle (CSV).
                 </Leerzustand>
               </>
             ) : (
