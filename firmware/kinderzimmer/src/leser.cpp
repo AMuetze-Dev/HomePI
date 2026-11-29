@@ -24,7 +24,23 @@ QueueHandle_t nachrichten = nullptr;
 // heraus. Die Bibliothek ueberspringt den Reset dann.
 Adafruit_PN532 nfc(PIN_NFC_IRQ, PIN_NFC_RST, &Wire);
 
+constexpr uint8_t PN532_ADRESSE = 0x24;
+
+// Antwortet jemand auf der I2C-Adresse? endTransmission() meldet ein
+// fehlendes ACK still. Die Bibliothek dagegen schreibt bei fehlendem Leser
+// je Versuch rund zwanzig Fehlerzeilen ins Log. Ein schlafender PN532
+// verschluckt das erste Anklopfen beim Aufwachen, daher dreimal.
+bool antwortet() {
+    for (int i = 0; i < 3; ++i) {
+        Wire.beginTransmission(PN532_ADRESSE);
+        if (Wire.endTransmission() == 0) return true;
+        vTaskDelay(pdMS_TO_TICKS(50));
+    }
+    return false;
+}
+
 bool einrichten() {
+    if (!antwortet()) return false;
     if (!nfc.begin()) return false;
     uint32_t version = nfc.getFirmwareVersion();
     if (version == 0) return false;

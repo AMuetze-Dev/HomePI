@@ -66,7 +66,20 @@ void verarbeite(const kz::Ausgabe& a) {
 }  // namespace
 
 void setup() {
+#if ARDUINO_USB_CDC_ON_BOOT
+    // Log ueber die USB-Buchse. Ohne PC verwirft der Treiber sofort. Haengt
+    // ein PC dran, der nicht mitliest, wartet eine Zeile hoechstens 20 ms
+    // (Vorgabe: 100 ms). 0 waere schoener, zerstueckelt in dieser
+    // Arduino-Version aber die Zeilen. Der grosse Puffer faengt Schuebe ab.
+    Serial.setTxBufferSize(4096);
+    Serial.setTxTimeoutMs(20);
+#endif
     Serial.begin(115200);
+#if ARDUINO_USB_CDC_ON_BOOT
+    // Nur am PC: kurz warten, damit der Monitor nach dem Flashen die
+    // Startzeilen noch mitbekommt. Am Netzteil gibt es keinen Host, keine Pause.
+    if (Serial) delay(1500);
+#endif
     delay(50);
     uint32_t start = naechster_start();
     Serial.printf("\n[kinderzimmer] Firmware %s, Start %u\n", netz::FIRMWARE, static_cast<unsigned>(start));

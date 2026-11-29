@@ -148,16 +148,31 @@ in denselben Commit.
    gegen die mitgelieferten Wurzeln ISRG Root X1 und X2. In der Entwicklung
    ist es `http://<PC-Adresse>:18000`. Das WLAN muss 2,4 GHz sein.
 
-4. Das Board an der Buchse **UART** anschließen und flashen:
+4. Das Board an der Buchse **USB** anschließen, nicht an „UART“. Windows
+   meldet einen neuen COM-Port („Serielles USB-Gerät“, Kennung `303A:1001`).
+   Flashen und Log laufen beide über diesen Port:
 
    ```bash
-   pio run -t upload
-   pio device monitor
+   pio run -t upload --upload-port COM8
+   pio device monitor --port COM8
    ```
+
+   `COM8` durch den eigenen Port ersetzen; `pio device list` zeigt ihn.
 
    Beim ersten Start formatiert die Firmware den LittleFS-Bereich, das dauert
    einige Sekunden. `pio run -t erase` setzt alles zurück, auch den
    Startzähler.
+
+   **Warum nicht „UART“:** An unserem Board blieb der Weg über den CH343 an
+   dieser Buchse stumm. Der ESP startete dort immer wieder neu, einmal mit
+   `BROWNOUT_RST`, ohne dass im Log etwas ankam. An der Buchse „USB“ läuft er
+   stabil. Hängt der Upload trotzdem bei „Connecting…“: BOOT halten, RST
+   drücken, BOOT loslassen.
+
+   Die Startzeilen sieht der Monitor nur, wenn er schon offen ist, während
+   der ESP startet. Ein Reset trennt aber den USB-Port. Die Zeile, in der sich
+   der Monitor verbindet, kommt manchmal verstümmelt an; danach ist alles
+   sauber.
 
 Im seriellen Log steht, was passiert: `[netz] Abgleich auf …`,
 `[kinderzimmer] Spiele ab jetzt mit Stand …`, `[leser] kein PN532 gefunden`.
