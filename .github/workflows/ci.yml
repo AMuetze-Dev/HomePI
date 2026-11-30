@@ -299,8 +299,11 @@ jobs:
       fail-fast: false
       matrix:
         # "weg" ist die Huelle: Anmeldung, Konten, Passwortwechsel.
-        # Die beiden anderen gehoeren dem Artefakt staffelpilot.
-        spec: [weg, einrichtung, staffelpilot, quiz]
+        # "einrichtung" und "staffelpilot" gehoeren dem Artefakt staffelpilot,
+        # "quiz" und "quizabend" dem Quiz. Jede Reise ist ein eigener Name:
+        # make e2e filtert auf "<spec>.spec.ts", "quiz" zieht also nicht
+        # "quizabend" mit in dieselbe Umgebung.
+        spec: [weg, einrichtung, staffelpilot, quiz, quizabend]
     steps:
       - uses: actions/checkout@v4
 

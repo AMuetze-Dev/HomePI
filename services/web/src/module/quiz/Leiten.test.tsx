@@ -84,7 +84,7 @@ describe("Leiten - Start", () => {
     const code = await screen.findByRole("dialog", { name: "Dein Moderatorcode" });
     expect(within(code).getByText("ABCD-EFGH-JKLM-NPQR")).toBeInTheDocument();
     expect(
-      within(code).getByRole("img", {
+      await within(code).findByRole("img", {
         name: "QR-Code für https://quiz.example/modul/quiz/leiten?zugang=ABCD-EFGH-JKLM-NPQR",
       }),
     ).toBeInTheDocument();
@@ -695,7 +695,7 @@ describe("Dashboard - Dialoge", () => {
 
     const qr = await dialog("QR-Code zum Mitspielen", "Mitspielen");
     expect(
-      within(qr).getByRole("img", {
+      await within(qr).findByRole("img", {
         name: "QR-Code für https://quiz.example/modul/quiz/spielen?code=ABC234",
       }),
     ).toBeInTheDocument();
@@ -810,7 +810,7 @@ describe("Dashboard - Dialoge", () => {
     expect(neu).toHaveBeenCalledWith("r1");
     expect(await within(code).findByText("ABCD-EFGH-JKLM-NPQR")).toBeInTheDocument();
     expect(
-      within(code).getByRole("img", {
+      await within(code).findByRole("img", {
         name: "QR-Code für https://quiz.example/modul/quiz/leiten?zugang=ABCD-EFGH-JKLM-NPQR",
       }),
     ).toBeInTheDocument();

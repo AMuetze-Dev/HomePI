@@ -283,7 +283,7 @@ e2e: e2e-bauen
 	      E2E_API_URL=http://127.0.0.1:$(E2E_API_PORT) \
 	      VITE_PROXY_TARGET=http://127.0.0.1:$(E2E_API_PORT) \
 	      E2E_EINRICHTUNGSTOKEN="$$(cd ../.. && $(MAKE) --no-print-directory e2e-token)" \
-	      npx playwright test $$spec ); \
+	      npx playwright test "$$spec\.spec\.ts" ); \
 	  ergebnis=$$?; \
 	  $(MAKE) --no-print-directory e2e-runter; \
 	  [ $$ergebnis -eq 0 ] || exit $$ergebnis; \
