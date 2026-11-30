@@ -301,7 +301,11 @@ void senden() {
         versand->erfolg(stapel);
         std::string neu;
         if (kz::antwort_lesen(antwort.c_str(), neu) && !bekannt(neu)) {
-            logbuch::schreibe("[netz] Der Pi hat einen neuen Stand: %s\n", neu.c_str());
+            // Bis zur naechsten Spielpause kommt diese Antwort oefter: nur
+            // einmal je Stand ins Log.
+            static std::string gemeldet;
+            if (neu != gemeldet) logbuch::schreibe("[netz] Der Pi hat einen neuen Stand: %s\n", neu.c_str());
+            gemeldet = neu;
             abgleich_noetig_ = true;
             abgleich_ab_ = 0;
         }
