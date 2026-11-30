@@ -6,8 +6,13 @@ er fortschreibt, wie er endet — und dass er die eine DFBnet-Sitzung schützt.
 
 from __future__ import annotations
 
+import datetime as dt
+
 import pytest
 from httpx import AsyncClient
+
+from homepi_staffelpilot import speicher
+from homepi_staffelpilot.dienst import DIENSTKONTO_VARIABLE
 
 from .hilfen import UNBEKANNT, staffel_anlegen
 
@@ -269,3 +274,50 @@ class TestListe:
 
     async def test_unbekannter_auftrag_gibt_404(self, client: AsyncClient) -> None:
         assert (await client.get(f"/staffelpilot/auftraege/{UNBEKANNT}")).status_code == 404
+
+
+class TestAbholer:
+    """Ob ihn jemand abholt, steht am wartenden Auftrag.
+
+    Am 30.11.2026 stand eine Anmeldeprobe fuenf Minuten auf "angefordert",
+    weil auf dem Pi gar kein Pruefdienst lief -- und die Oberflaeche zeigte
+    dazu dasselbe wie zu einem, der gleich kommt.
+    """
+
+    @pytest.fixture(autouse=True)
+    def _lange_wach(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        # Das Gateway laeuft schon lange und hat den Dienst nie gesehen.
+        monkeypatch.setattr(
+            speicher,
+            "_PRUEFDIENST",
+            speicher.Pruefdienstblick(seit=dt.datetime.now(dt.UTC) - dt.timedelta(hours=1)),
+        )
+
+    async def test_nie_gesehen_heisst_still(self, client: AsyncClient) -> None:
+        assert (await anfordern(client, art="anmeldeprobe"))["pruefdienst"] == "still"
+
+    async def test_wer_nachfragt_ist_bereit(
+        self, client: AsyncClient, pruefdienst: AsyncClient
+    ) -> None:
+        await pruefdienst.get("/staffelpilot/auftraege/offen")
+
+        assert (await anfordern(client, art="anmeldeprobe"))["pruefdienst"] == "bereit"
+
+    async def test_ein_anderer_verwalter_ist_nicht_der_dienst(
+        self, client: AsyncClient, verwalterin: AsyncClient
+    ) -> None:
+        await verwalterin.get("/staffelpilot/auftraege/offen")
+
+        assert (await anfordern(client, art="anmeldeprobe"))["pruefdienst"] == "still"
+
+    async def test_ohne_benanntes_konto_fehlt_er(
+        self, client: AsyncClient, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.delenv(DIENSTKONTO_VARIABLE)
+
+        auftrag = await anfordern(client, art="anmeldeprobe")
+
+        assert auftrag["pruefdienst"] == "fehlt"
+        # Und beim Nachsehen bleibt es dabei.
+        nachgesehen = await client.get(f"/staffelpilot/auftraege/{auftrag['id']}")
+        assert nachgesehen.json()["pruefdienst"] == "fehlt"

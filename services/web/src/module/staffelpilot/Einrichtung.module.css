@@ -236,41 +236,113 @@
   background: var(--farbe-flaeche-gedaempft);
 }
 
-.laufKopf {
-  display: flex;
-  align-items: center;
-  gap: var(--raum-3);
-}
-
 .laufZeile {
   margin: 0;
   color: var(--farbe-text-gedaempft);
   font-size: var(--text-sm);
 }
 
-/* Ein Herzschlag, kein Kreisel: er sagt "es lebt", nicht "es arbeitet". Der
-   Unterschied ist wichtig, solange der Auftrag nur wartet. */
-.pulsschlag {
-  width: 0.5rem;
-  height: 0.5rem;
+/* Der Ablauf: drei Zeilen, eine davon die, an der es steht. Erledigtes
+   tritt zurueck, Offenes ist leise - der Blick soll an der einen haengen,
+   die gerade laeuft. */
+.ablauf {
+  display: flex;
+  flex-direction: column;
+  gap: var(--raum-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ablauf_erledigt,
+.ablauf_jetzt,
+.ablauf_offen,
+.ablauf_gescheitert {
+  display: grid;
+  grid-template-columns: 1.5rem minmax(0, 1fr) auto;
+  align-items: start;
+  gap: var(--raum-3);
+  font-size: var(--text-sm);
+}
+
+.ablaufZeichen {
+  display: grid;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border: 1px solid var(--farbe-rand-stark);
   border-radius: var(--rundung-voll);
-  background: var(--farbe-text-leise);
+  font-size: var(--text-xs);
+}
+
+.ablaufText {
+  display: flex;
+  flex-direction: column;
+  gap: var(--raum-1);
+  min-width: 0;
+  padding-top: 0.125rem;
+}
+
+.ablaufStand {
+  padding-top: 0.125rem;
+  color: var(--farbe-text-leise);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.ablauf_erledigt {
+  color: var(--farbe-text-gedaempft);
+}
+
+.ablauf_erledigt .ablaufZeichen {
+  border-color: var(--signal-gut);
+  color: var(--signal-gut);
+}
+
+.ablauf_jetzt {
+  color: var(--farbe-text);
+}
+
+.ablauf_jetzt .ablaufTitel {
+  font-weight: var(--gewicht-mittel);
+}
+
+/* Ein Herzschlag, kein Kreisel: er sagt "es lebt", nicht "es arbeitet".
+   Ohne Bewegung (prefers-reduced-motion) bleibt der volle Ring. */
+.ablauf_jetzt .ablaufZeichen {
+  border-color: var(--farbe-aktion);
+  box-shadow: inset 0 0 0 0.3125rem var(--farbe-aktion);
   animation: schlagen 1.6s ease-in-out infinite;
+}
+
+.ablauf_offen {
+  color: var(--farbe-text-leise);
+}
+
+.ablauf_gescheitert .ablaufZeichen {
+  border-color: var(--signal-fehler);
+  color: var(--signal-fehler);
 }
 
 @keyframes schlagen {
   0%,
   100% {
-    opacity: 0.25;
-    transform: scale(0.85);
+    opacity: 0.45;
   }
   50% {
     opacity: 1;
-    transform: scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ablauf_jetzt .ablaufZeichen {
+    animation: none;
   }
 }
 
 .balken {
+  display: block;
   height: 0.375rem;
   border-radius: var(--rundung-voll);
   background: var(--farbe-rand);
@@ -278,29 +350,11 @@
 }
 
 .balkenWert {
+  display: block;
   height: 100%;
   border-radius: inherit;
   background: var(--farbe-aktion);
   transition: width var(--dauer-normal) var(--verlauf);
-}
-
-/* Wartet: ein Streifen, der hin und her geht, und ausdruecklich KEIN
-   Fortschritt. Solange der Dienst nicht laeuft, gibt es keinen. */
-.balkenWartet {
-  height: 100%;
-  width: 30% !important;
-  border-radius: inherit;
-  background: var(--farbe-text-leise);
-  animation: wandern 1.8s var(--verlauf) infinite;
-}
-
-@keyframes wandern {
-  from {
-    transform: translateX(-100%);
-  }
-  to {
-    transform: translateX(333%);
-  }
 }
 
 /* ── Der Haken am Ende ───────────────────────────────────────────────── */
@@ -320,22 +374,6 @@
   from {
     opacity: 0;
     transform: scale(0.8);
-  }
-}
-
-/* Wer Bewegung abbestellt hat, bekommt keine. Die globale Regel in
-   `basis.css` kuerzt jede Dauer auf nichts; der Herzschlag und der wandernde
-   Streifen muessen zusaetzlich aufhoeren -- eine Dauerschleife mit 0.01ms
-   flackert, statt zu verschwinden. */
-@media (prefers-reduced-motion: reduce) {
-  .pulsschlag,
-  .balkenWartet {
-    animation: none;
-  }
-
-  .balkenWartet {
-    width: 100% !important;
-    opacity: 0.4;
   }
 }
 

@@ -888,6 +888,12 @@ AuftragArt = Literal[
 AuftragZustand = Literal["angefordert", "laeuft", "fertig", "abgebrochen", "gescheitert"]
 
 
+#: Ob ein wartender Auftrag abgeholt wird. "fehlt": kein Pruefdienst benannt,
+#: es holt nie jemand ab. "still": benannt, aber seit einer Weile nicht
+#: gesehen. Entschieden in `dienst.pruefdienst_lage`.
+PruefdienstLage = Literal["bereit", "still", "fehlt"]
+
+
 class AuftragAnfordern(BaseModel):
     """Ohne `staffel_id` gilt der Auftrag für alle aktiven Staffeln."""
 
@@ -925,6 +931,9 @@ class AuftragAusgabe(BaseModel):
     konto: uuid.UUID | None = None
     #: Wie viele Aufträge anderer vorher drankommen. Wessen, steht hier nicht.
     vor_dir: int = 0
+    #: Ob ihn jemand abholt. Nur bei einem offenen Auftrag aussagekraeftig;
+    #: ein beendeter braucht niemanden mehr.
+    pruefdienst: PruefdienstLage = "bereit"
 
 
 class AuftragZeile(BaseModel):

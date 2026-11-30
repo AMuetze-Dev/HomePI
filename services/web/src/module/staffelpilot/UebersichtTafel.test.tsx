@@ -141,6 +141,7 @@ describe("Die Übersicht", () => {
       meldung: "",
       protokoll: [],
       vor_dir: 0,
+      pruefdienst: "bereit",
       gestartet_am: "2026-09-19T10:00:00Z",
       beendet_am: null,
       angelegt: "2026-09-19T10:00:00Z",

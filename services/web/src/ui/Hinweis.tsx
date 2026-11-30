@@ -11,13 +11,21 @@ interface Props {
   ton?: Extract<Ton, "gut" | "fehler" | "warnung" | "neutral">;
   /** role="alert" meldet die Nachricht sofort an Screenreader. */
   dringend?: boolean;
+  /** Worum es geht, für Screenreader - wenn auf einer Seite mehrere stehen. */
+  beschriftung?: string;
 }
 
-export function Hinweis({ children, ton = "neutral", dringend = false }: Props) {
+export function Hinweis({
+  children,
+  ton = "neutral",
+  dringend = false,
+  beschriftung,
+}: Props) {
   return (
     <div
       className={[stil.hinweis, stil[ton]].join(" ")}
       role={dringend ? "alert" : "status"}
+      aria-label={beschriftung}
     >
       <span className={stil.punkt}>
         <Statuspunkt ton={ton} />

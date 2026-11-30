@@ -1,6 +1,13 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { ApiError, fetchEndpunkte, fetchHealth, fetchModule } from "./client";
+import {
+  ApiError,
+  fetchEndpunkte,
+  fetchHealth,
+  fetchModule,
+  KEINE_VERBINDUNG,
+  meldung,
+} from "./client";
 
 function antworteMit(body: unknown, status = 200): void {
   vi.stubGlobal(
@@ -159,5 +166,23 @@ describe("fetchEndpunkte", () => {
     antworteMit({ openapi: "3.1.0" });
 
     await expect(fetchEndpunkte("/geraete")).resolves.toEqual([]);
+  });
+});
+
+describe("meldung", () => {
+  it.each([
+    "Failed to fetch",
+    "NetworkError when attempting to fetch resource.",
+    "Load failed",
+  ])("übersetzt den Netzfehler des Browsers (%s)", (text) => {
+    // Was der Browser sagt, wenn die Anfrage nie ankam, hilft niemandem.
+    expect(meldung(new TypeError(text))).toBe(KEINE_VERBINDUNG);
+  });
+
+  it("lässt jeden anderen Fehler stehen, wie er ist", () => {
+    expect(meldung(new Error("Die Staffel gibt es nicht"))).toBe(
+      "Die Staffel gibt es nicht",
+    );
+    expect(meldung(new TypeError("x is not a function"))).toBe("x is not a function");
   });
 });

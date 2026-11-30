@@ -179,6 +179,8 @@ export interface Auftrag extends AuftragZeile {
   protokoll: { zeit: string; text: string }[];
   /** Wie viele Aufträge anderer Konten vorher drankommen. */
   vor_dir: number;
+  /** Ob ihn jemand abholt. „fehlt": es ist kein Prüfdienst benannt. */
+  pruefdienst: "bereit" | "still" | "fehlt";
 }
 
 export type UebertragungAktion = "prueferfreigabe" | "fallanlage";

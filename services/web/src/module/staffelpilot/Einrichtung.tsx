@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { Etikett, Feld, Hinweis, Knopf } from "../../ui";
+import { Feld, Hinweis, Knopf } from "../../ui";
 import {
   type Auftrag,
   type Einrichtungsstand,
@@ -10,9 +10,9 @@ import {
   speichereEinstellungen,
   speichereZugang,
 } from "./api";
-import { wartesatz } from "./ergebnis";
+import { pruefdienstSatz, wartesatz } from "./ergebnis";
 import stil from "./Einrichtung.module.css";
-import { meldung } from "../../api/client";
+import { istNetzfehler, meldung } from "../../api/client";
 
 /** Die Schritte in ihrer Reihenfolge. `willkommen` erklärt nur. */
 const SCHRITTE = ["willkommen", "zugang", "staffeln", "fertig"] as const;
@@ -71,6 +71,9 @@ export function Einrichtung({
   const [auftrag, setAuftrag] = useState<Auftrag | null>(null);
   const [laeuft, setLaeuft] = useState(false);
   const [fehler, setFehler] = useState("");
+  // Ein Abruf, der nicht durchkam. Kein Fehler des Auftrags - nur des Netzes,
+  // und beim naechsten Takt meist vorbei.
+  const [verbindungWeg, setVerbindungWeg] = useState(false);
 
   // Ohne das springt der Weg beim ersten Abruf zurueck: `stand` wird nach
   // jedem Auftrag neu geladen, und ein frisch geholter Stand wuerde den
@@ -109,8 +112,13 @@ export function Einrichtung({
       void (async () => {
         try {
           setAuftrag(await ladeAuftrag(id));
+          setVerbindungWeg(false);
         } catch (f) {
-          setFehler(meldung(f));
+          // Ein Telefon, das kurz das Netz verliert, ist kein gescheiterter
+          // Auftrag: weiterfragen und sagen, was los ist. Nur was der Pi
+          // selbst ablehnt, ist ein Fehler.
+          if (istNetzfehler(f)) setVerbindungWeg(true);
+          else setFehler(meldung(f));
         }
       })();
     }, TAKT_MS);
@@ -215,6 +223,7 @@ export function Einrichtung({
             onPasswort={setPasswort}
             onPruefen={zugangPruefen}
             auftrag={auftrag?.art === "anmeldeprobe" ? auftrag : null}
+            verbindungWeg={verbindungWeg}
             laeuft={laeuft}
             schluesselFehlt={stand !== null && !stand.schluessel_vorhanden}
           />
@@ -223,6 +232,7 @@ export function Einrichtung({
         {schritt === "staffeln" && (
           <Staffeln
             auftrag={auftrag?.art === "staffeln" ? auftrag : null}
+            verbindungWeg={verbindungWeg}
             onHolen={staffelnHolen}
             onWeiter={() => setSchritt("fertig")}
             laeuft={laeuft}
@@ -319,6 +329,7 @@ function Zugang({
   onPasswort,
   onPruefen,
   auftrag,
+  verbindungWeg,
   laeuft,
   schluesselFehlt,
 }: {
@@ -328,6 +339,7 @@ function Zugang({
   onPasswort: (wert: string) => void;
   onPruefen: () => void;
   auftrag: Auftrag | null;
+  verbindungWeg: boolean;
   laeuft: boolean;
   schluesselFehlt: boolean;
 }) {
@@ -379,7 +391,7 @@ function Zugang({
         </div>
       </form>
 
-      {auftrag !== null && <Lauf auftrag={auftrag} />}
+      {auftrag !== null && <Lauf auftrag={auftrag} verbindungWeg={verbindungWeg} />}
 
       {auftrag?.zustand === "gescheitert" && (
         <Hinweis ton="fehler" dringend>
@@ -393,11 +405,13 @@ function Zugang({
 
 function Staffeln({
   auftrag,
+  verbindungWeg,
   onHolen,
   onWeiter,
   laeuft,
 }: {
   auftrag: Auftrag | null;
+  verbindungWeg: boolean;
   onHolen: () => void;
   onWeiter: () => void;
   laeuft: boolean;
@@ -425,7 +439,7 @@ function Staffeln({
         </Knopf>
       </div>
 
-      {auftrag !== null && <Lauf auftrag={auftrag} />}
+      {auftrag !== null && <Lauf auftrag={auftrag} verbindungWeg={verbindungWeg} />}
 
       {auftrag?.zustand === "gescheitert" && (
         <Hinweis ton="fehler" dringend>
@@ -486,46 +500,136 @@ function Fertig({
  * der Dienst nicht läuft, passiert nichts. Ein Balken, der trotzdem kriecht,
  * wäre eine Lüge, die genau dann auffällt, wenn jemand Hilfe braucht.
  */
-function Lauf({ auftrag }: { auftrag: Auftrag }) {
-  const wartet = auftrag.zustand === "angefordert";
-  const laeuft = auftrag.zustand === "laeuft";
+type Stufe = "erledigt" | "jetzt" | "offen" | "gescheitert";
+
+interface Ablaufschritt {
+  titel: string;
+  stufe: Stufe;
+  /** Was gerade passiert - der Schritt des Prüfdienstes, der Wartesatz. */
+  zeile?: string | undefined;
+  /** Seit wann dieser Schritt läuft. Nur beim aktuellen. */
+  seit?: string | null;
+}
+
+/**
+ * Was zwischen „Speichern" und „angemeldet" passiert, Schritt für Schritt.
+ *
+ * Vorher stand hier ein Etikett und ein wandernder Balken - und der sah
+ * gleich aus, ob der Prüfdienst gleich kommt oder nie (am 30.11.2026 lief
+ * auf dem Pi keiner). Jetzt steht da, **an welcher Stelle** es steht, seit
+ * wann, und wenn es nicht weitergehen kann, warum.
+ */
+function Lauf({ auftrag, verbindungWeg }: { auftrag: Auftrag; verbindungWeg: boolean }) {
+  const offen = !beendet(auftrag);
+  const jetzt = useJetzt(offen);
+  const holt = auftrag.zustand === "angefordert";
+  const arbeitet = auftrag.zustand === "laeuft";
+  const fertig = auftrag.zustand === "fertig";
+  const begonnen = auftrag.gestartet_am !== null || arbeitet;
   const letzte = auftrag.protokoll.at(-1)?.text ?? "";
+  const staffeln = auftrag.art === "staffeln";
+
+  const schritte: Ablaufschritt[] = [
+    {
+      titel: staffeln ? "Auftrag angefordert" : "Zugang verschlüsselt gespeichert",
+      stufe: "erledigt",
+    },
+    {
+      titel: "Prüfdienst übernimmt den Auftrag",
+      stufe: holt ? "jetzt" : begonnen || fertig ? "erledigt" : "gescheitert",
+      // Wenn niemand abholt, sagt das der Hinweis darunter - "Wartet" wäre
+      // hier dann ein Versprechen.
+      zeile:
+        holt && auftrag.pruefdienst === "bereit" ? wartesatz(auftrag.vor_dir) : undefined,
+      seit: holt ? auftrag.angelegt : null,
+    },
+    {
+      titel: staffeln ? "Eigene Staffeln aus DFBnet lesen" : "Anmeldung bei DFBnet",
+      stufe: arbeitet
+        ? "jetzt"
+        : fertig
+          ? "erledigt"
+          : !holt && begonnen
+            ? "gescheitert"
+            : "offen",
+      zeile: arbeitet ? auftrag.schritt || letzte || "Läuft" : undefined,
+      seit: arbeitet ? (auftrag.gestartet_am ?? auftrag.angelegt) : null,
+    },
+  ];
 
   return (
     <div className={stil.lauf}>
-      <div className={stil.laufKopf}>
-        <Etikett
-          ton={
-            auftrag.zustand === "fertig"
-              ? "gut"
-              : auftrag.zustand === "gescheitert"
-                ? "fehler"
-                : "neutral"
-          }
-        >
-          {wartet
-            ? wartesatz(auftrag.vor_dir)
-            : laeuft
-              ? auftrag.schritt || "Läuft"
-              : auftrag.meldung || "Fertig"}
-        </Etikett>
-        {(wartet || laeuft) && <span className={stil.pulsschlag} aria-hidden="true" />}
-      </div>
+      <ol className={stil.ablauf} aria-label="Ablauf">
+        {schritte.map((s) => (
+          <li
+            key={s.titel}
+            className={stil[`ablauf_${s.stufe}`]}
+            aria-current={s.stufe === "jetzt" ? "step" : undefined}
+          >
+            <span className={stil.ablaufZeichen} aria-hidden="true">
+              {s.stufe === "erledigt" ? "✓" : s.stufe === "gescheitert" ? "!" : ""}
+            </span>
+            <span className={stil.ablaufText}>
+              <span className={stil.ablaufTitel}>{s.titel}</span>
+              {s.zeile && <span className={stil.laufZeile}>{s.zeile}</span>}
+              {s.stufe === "jetzt" && arbeitet && (
+                <span
+                  className={stil.balken}
+                  role="progressbar"
+                  aria-valuenow={auftrag.fortschritt}
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                >
+                  <span
+                    className={stil.balkenWert}
+                    style={{ width: `${Math.max(auftrag.fortschritt, 8)}%` }}
+                  />
+                </span>
+              )}
+            </span>
+            <span className={stil.ablaufStand}>{standwort(s, jetzt)}</span>
+          </li>
+        ))}
+      </ol>
 
-      <div
-        className={stil.balken}
-        role="progressbar"
-        aria-valuenow={auftrag.fortschritt}
-        aria-valuemin={0}
-        aria-valuemax={100}
-      >
-        <div
-          className={wartet ? stil.balkenWartet : stil.balkenWert}
-          style={{ width: `${Math.max(auftrag.fortschritt, laeuft ? 8 : 0)}%` }}
-        />
-      </div>
+      {verbindungWeg && offen && (
+        <p className={stil.laufZeile}>
+          Keine Verbindung zum Pi - ich frage weiter. Am Auftrag ändert das nichts.
+        </p>
+      )}
 
-      {letzte && <p className={stil.laufZeile}>{letzte}</p>}
+      {holt && auftrag.pruefdienst !== "bereit" && (
+        <Hinweis ton="warnung" beschriftung="Prüfdienst">
+          {pruefdienstSatz(auftrag.pruefdienst)}{" "}
+          {staffeln ? "Der Auftrag bleibt stehen" : "Dein Zugang ist gespeichert"}, und
+          sobald der Prüfdienst läuft, macht er von selbst weiter. Das ist eine Sache für
+          den Betreiber, nicht für dich.
+        </Hinweis>
+      )}
     </div>
   );
+}
+
+function standwort(schritt: Ablaufschritt, jetzt: number): string {
+  if (schritt.stufe === "erledigt") return "erledigt";
+  if (schritt.stufe === "gescheitert") return "gescheitert";
+  if (schritt.stufe === "offen" || !schritt.seit) return "";
+  return `seit ${dauer(jetzt - Date.parse(schritt.seit))}`;
+}
+
+/** „1:05" - Minuten und Sekunden. */
+function dauer(ms: number): string {
+  const sekunden = Math.max(0, Math.floor(ms / 1000));
+  return `${Math.floor(sekunden / 60)}:${String(sekunden % 60).padStart(2, "0")}`;
+}
+
+/** Die Uhr für „seit" - aber nur, solange etwas läuft. */
+function useJetzt(laeuft: boolean): number {
+  const [jetzt, setJetzt] = useState(() => Date.now());
+  useEffect(() => {
+    if (!laeuft) return;
+    const uhr = setInterval(() => setJetzt(Date.now()), 1000);
+    return () => clearInterval(uhr);
+  }, [laeuft]);
+  return jetzt;
 }

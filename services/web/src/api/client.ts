@@ -54,7 +54,26 @@ export class ApiError extends Error {
  * „Fehler beim Speichern" nicht. Nur was kein Error ist - ein abgebrochener
  * Abruf, ein geworfener String - bekommt den Platzhalter.
  */
+/**
+ * Kam die Anfrage gar nicht erst an? `fetch` wirft dann einen TypeError,
+ * und jeder Browser formuliert ihn anders: „Failed to fetch" (Chrome),
+ * „NetworkError when attempting to fetch resource." (Firefox), „Load
+ * failed" (Safari). Keiner dieser Sätze hilft dem, der ihn liest.
+ */
+export function istNetzfehler(fehler: unknown): boolean {
+  return (
+    fehler instanceof TypeError &&
+    /failed to fetch|networkerror|load failed|network request failed/i.test(
+      fehler.message,
+    )
+  );
+}
+
+export const KEINE_VERBINDUNG =
+  "Keine Verbindung zum Pi. Bitte gleich noch einmal versuchen.";
+
 export function meldung(fehler: unknown): string {
+  if (istNetzfehler(fehler)) return KEINE_VERBINDUNG;
   return fehler instanceof Error ? fehler.message : "Unbekannter Fehler";
 }
 

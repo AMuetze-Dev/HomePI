@@ -136,13 +136,14 @@ async def _blick(
     es vergisst, scheitert am Typprüfer und nicht erst im Betrieb.
     """
     verwalter = darf(auth_speicher.rechte_von(benutzer), "staffelpilot", Rolle.VERWALTER)
-    return dienst.blick_fuer(
-        ich=benutzer.id,
-        ist_dienst=dienst.ist_dienstkonto(
-            benutzer.name, verwalter=verwalter, dienstkonto=speicher.dienstkonto()
-        ),
-        konto=konto,
+    ist_dienst = dienst.ist_dienstkonto(
+        benutzer.name, verwalter=verwalter, dienstkonto=speicher.dienstkonto()
     )
+    if ist_dienst:
+        # Jede seiner Anfragen ist ein Lebenszeichen. Daran sieht ein
+        # wartender Staffelleiter, ob sein Auftrag abgeholt wird.
+        speicher.pruefdienst_gesehen()
+    return dienst.blick_fuer(ich=benutzer.id, ist_dienst=ist_dienst, konto=konto)
 
 
 HierBlick = Annotated[Blick, Depends(_blick)]
@@ -1147,6 +1148,7 @@ async def _auftrag(sitzung: DbSitzung, a: Auftrag) -> AuftragAusgabe:
         update={
             "konto": await speicher.auftraggeber(sitzung, a.id),
             "vor_dir": await speicher.auftraege_davor(sitzung, a) if offen else 0,
+            "pruefdienst": speicher.pruefdienst_lage() if offen else "bereit",
         }
     )
 

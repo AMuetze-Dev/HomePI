@@ -5,6 +5,7 @@ from __future__ import annotations
 import datetime as dt
 import os
 import uuid
+from dataclasses import dataclass
 
 from homepi_core.auth.modelle import Benutzer
 from sqlalchemy import ColumnElement, Select, delete, func, select, true, update
@@ -52,6 +53,7 @@ from .schemas import (
     Fortschritt,
     ImportAuftrag,
     MannschaftEingang,
+    PruefdienstLage,
     RegelAendern,
     RegeldateiAendern,
     RegeldateiSetzen,
@@ -1466,6 +1468,37 @@ def schluessel_vorhanden() -> bool:
 def dienstkonto() -> str:
     """Welches Konto der Pruefdienst ist. Leer: keines."""
     return os.environ.get(dienst.DIENSTKONTO_VARIABLE, "")
+
+
+@dataclass(slots=True)
+class Pruefdienstblick:
+    """Wann das Gateway den Pruefdienst zuletzt gesehen hat.
+
+    Im Speicher des Prozesses und nicht in der Datenbank: es ist ein Puls,
+    keine Akte. Nach einem Neustart weiss das Gateway nichts -- darum steht
+    `seit` daneben, und `dienst.pruefdienst_lage` wartet erst ab. Es laeuft
+    genau ein Worker (`WEB_CONCURRENCY: 1`); bei mehreren saehe jeder nur
+    seine eigenen Anfragen.
+    """
+
+    seit: dt.datetime
+    zuletzt: dt.datetime | None = None
+
+
+_PRUEFDIENST = Pruefdienstblick(seit=dt.datetime.now(dt.UTC))
+
+
+def pruefdienst_gesehen() -> None:
+    _PRUEFDIENST.zuletzt = dt.datetime.now(dt.UTC)
+
+
+def pruefdienst_lage() -> PruefdienstLage:
+    return dienst.pruefdienst_lage(
+        dienstkonto=dienstkonto(),
+        zuletzt=_PRUEFDIENST.zuletzt,
+        gateway_seit=_PRUEFDIENST.seit,
+        jetzt=dt.datetime.now(dt.UTC),
+    )
 
 
 async def zugang_stand(sitzung: AsyncSession, konto: uuid.UUID) -> tuple[bool, str]:

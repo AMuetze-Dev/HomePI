@@ -27,7 +27,7 @@ import {
   setzeUebertragungPause,
   wiederholeUebertragung,
 } from "./api";
-import { ergebnisSatz, wartesatz } from "./ergebnis";
+import { ergebnisSatz, pruefdienstSatz, wartesatz } from "./ergebnis";
 import stil from "./StaffelpilotSeite.module.css";
 import { meldung } from "../../api/client";
 
@@ -303,6 +303,13 @@ function Laufend({
         {auftrag.schritt ||
           (auftrag.zustand === "angefordert" ? wartesatz(auftrag.vor_dir) : "Arbeitet")}
       </p>
+
+      {auftrag.zustand === "angefordert" && auftrag.pruefdienst !== "bereit" && (
+        <Hinweis ton="warnung" beschriftung="Prüfdienst">
+          {pruefdienstSatz(auftrag.pruefdienst)} Der Auftrag bleibt stehen, und sobald der
+          Prüfdienst läuft, macht er von selbst weiter.
+        </Hinweis>
+      )}
 
       {auftrag.protokoll.length > 0 && (
         <ul className={stil.protokoll} aria-label="Protokoll">

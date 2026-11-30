@@ -13,7 +13,7 @@ import re
 from collections.abc import Iterable, Mapping, Sequence
 from contextlib import suppress
 from dataclasses import dataclass, field
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from uuid import UUID
 
 from cryptography.fernet import Fernet, InvalidToken
@@ -23,7 +23,7 @@ from homepi_core import ServiceError
 # einmal gelesen und danach im Speicher. Das ist eine Tabelle von Konstanten
 # in einer Textdatei und kein I/O im Sinn der Faustregel oben.
 from . import texte
-from .schemas import Zusammenfassung
+from .schemas import PruefdienstLage, Zusammenfassung
 
 
 class StaffelUnbekannt(ServiceError):
@@ -1402,6 +1402,30 @@ def ist_dienstkonto(name: str, *, verwalter: bool, dienstkonto: str) -> bool:
     """
     gesucht = dienstkonto.strip().casefold()
     return bool(gesucht) and verwalter and name.casefold() == gesucht
+
+
+#: Im Leerlauf fragt der Pruefdienst hoechstens alle 30 Sekunden nach
+#: (`wartezeit` dort). Das Dreifache ist kein Takt mehr, sondern ein Ausfall.
+PRUEFDIENST_STILL_S = 90
+
+
+def pruefdienst_lage(
+    *,
+    dienstkonto: str,
+    zuletzt: datetime | None,
+    gateway_seit: datetime,
+    jetzt: datetime,
+) -> PruefdienstLage:
+    """Holt jemand den Auftrag ab -- oder wartet der Staffelleiter umsonst?
+
+    Nie gesehen heisst erst dann "still", wenn das Gateway lange genug laeuft,
+    um ihn gesehen haben zu muessen: nach einem Neustart weiss es noch nichts.
+    """
+    if not dienstkonto.strip():
+        return "fehlt"
+    grenze = timedelta(seconds=PRUEFDIENST_STILL_S)
+    bezug = zuletzt if zuletzt is not None else gateway_seit
+    return "bereit" if jetzt - bezug <= grenze else "still"
 
 
 @dataclass(frozen=True, slots=True)

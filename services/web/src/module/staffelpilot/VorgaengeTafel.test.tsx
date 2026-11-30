@@ -360,6 +360,7 @@ describe("Ein Vorgang", () => {
         angelegt: "2026-10-26T10:00:00Z",
         protokoll: [],
         vor_dir: 0,
+        pruefdienst: "bereit",
       });
       render(<VorgaengeTafel />);
       await aufklappen();

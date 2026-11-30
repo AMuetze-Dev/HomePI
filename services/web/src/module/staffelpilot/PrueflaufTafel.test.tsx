@@ -38,6 +38,7 @@ function auftrag(rest: Partial<api.Auftrag> = {}): api.Auftrag {
     beendet_am: null,
     angelegt: "2026-09-19T10:00:00Z",
     vor_dir: 0,
+    pruefdienst: "bereit",
     ...rest,
   };
 }
@@ -79,6 +80,28 @@ describe("Wer wartet", () => {
     render(<PrueflaufTafel staffeln={[staffel()]} />);
 
     expect(await screen.findByText(new RegExp(satz))).toBeInTheDocument();
+  });
+
+  it.each([
+    ["fehlt", /kein Prüfdienst eingerichtet/],
+    ["still", /meldet sich nicht/],
+  ] as const)("erfährt, wenn niemand abholt (%s)", async (lage, satz) => {
+    // Sonst steht der Lauf auf "Wartet auf den Prüfdienst", bis jemand
+    // aufgibt - genau so am 30.11.2026 bei der Einrichtung.
+    mitStand(auftrag({ pruefdienst: lage }));
+    render(<PrueflaufTafel staffeln={[staffel()]} />);
+
+    expect(await screen.findByRole("status", { name: "Prüfdienst" })).toHaveTextContent(
+      satz,
+    );
+  });
+
+  it("hört nichts davon, solange er da ist", async () => {
+    mitStand(auftrag({ pruefdienst: "bereit" }));
+    render(<PrueflaufTafel staffeln={[staffel()]} />);
+
+    await screen.findByText(/Wartet auf den Prüfdienst/);
+    expect(screen.queryByRole("status", { name: "Prüfdienst" })).not.toBeInTheDocument();
   });
 });
 

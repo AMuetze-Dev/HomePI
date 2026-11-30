@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -43,6 +43,7 @@ function auftrag(rest: Partial<api.Auftrag> = {}): api.Auftrag {
     angelegt: "2026-10-24T08:00:00Z",
     protokoll: [],
     vor_dir: 0,
+    pruefdienst: "bereit",
     ...rest,
   };
 }
@@ -226,5 +227,114 @@ describe("Der Weg zum Leitfaden", () => {
     await userEvent.click(await screen.findByRole("button", { name: "Leitfaden lesen" }));
 
     expect(lesen).toHaveBeenCalled();
+  });
+});
+
+/**
+ * Was zwischen „Speichern" und „angemeldet" passiert.
+ *
+ * Am 30.11.2026 stand eine Anmeldeprobe fünf Minuten auf „Wartet auf den
+ * Prüfdienst", und dann kam „Failed to fetch". Auf dem Pi lief gar kein
+ * Prüfdienst - und die Seite zeigte dazu dasselbe wie zu einem, der gleich
+ * kommt. Ab jetzt steht da, an welcher Stelle es hängt und warum.
+ */
+describe("Der Ablauf der Anmeldeprobe", () => {
+  async function anmelden(antwort: api.Auftrag) {
+    vi.spyOn(api, "ladeEinrichtung").mockResolvedValue(stand());
+    vi.spyOn(api, "speichereZugang").mockResolvedValue(undefined);
+    vi.spyOn(api, "fordereAuftragAn").mockResolvedValue(antwort);
+
+    render(<Einrichtung onFertig={vi.fn()} />);
+    await userEvent.click(await screen.findByRole("button", { name: /Los geht/ }));
+    await userEvent.type(screen.getByLabelText(/Benutzername/), "wer");
+    await userEvent.type(screen.getByLabelText(/Passwort/), "geheim");
+    await userEvent.click(screen.getByRole("button", { name: /Speichern und anmelden/ }));
+    return screen.findByRole("list", { name: "Ablauf" });
+  }
+
+  it("zeigt die Schritte und markiert den, an dem es gerade steht", async () => {
+    const ablauf = await anmelden(auftrag({ zustand: "angefordert" }));
+
+    const schritte = within(ablauf).getAllByRole("listitem");
+    expect(schritte).toHaveLength(3);
+    expect(schritte[0]).toHaveTextContent(/Zugang verschlüsselt gespeichert/);
+    expect(schritte[0]).toHaveTextContent(/erledigt/);
+    expect(schritte[1]).toHaveTextContent(/Prüfdienst/);
+    expect(schritte[1]).toHaveAttribute("aria-current", "step");
+    expect(schritte[2]).toHaveTextContent(/Anmeldung bei DFBnet/);
+    expect(schritte[2]).not.toHaveAttribute("aria-current");
+  });
+
+  it("rückt weiter, sobald der Prüfdienst arbeitet, und nennt seinen Schritt", async () => {
+    const ablauf = await anmelden(
+      auftrag({ zustand: "laeuft", schritt: "Öffne die Anmeldeseite", fortschritt: 30 }),
+    );
+
+    const schritte = within(ablauf).getAllByRole("listitem");
+    expect(schritte[1]).toHaveTextContent(/erledigt/);
+    expect(schritte[2]).toHaveAttribute("aria-current", "step");
+    expect(schritte[2]).toHaveTextContent(/Öffne die Anmeldeseite/);
+  });
+
+  it("sagt, wenn kein Prüfdienst eingerichtet ist - statt endlos zu warten", async () => {
+    await anmelden(auftrag({ zustand: "angefordert", pruefdienst: "fehlt" }));
+
+    const hinweis = await screen.findByRole("status", { name: /Prüfdienst/ });
+    expect(hinweis).toHaveTextContent(/kein Prüfdienst eingerichtet/);
+    // Was gilt: der Zugang ist abgelegt und geht nicht verloren.
+    expect(hinweis).toHaveTextContent(/Zugang ist gespeichert/);
+  });
+
+  it("sagt, wenn der Prüfdienst sich nicht meldet", async () => {
+    await anmelden(auftrag({ zustand: "angefordert", pruefdienst: "still" }));
+
+    expect(await screen.findByRole("status", { name: /Prüfdienst/ })).toHaveTextContent(
+      /meldet sich nicht/,
+    );
+  });
+
+  it("schweigt darüber, solange der Prüfdienst da ist", async () => {
+    await anmelden(auftrag({ zustand: "angefordert", pruefdienst: "bereit" }));
+
+    expect(screen.queryByRole("status", { name: /Prüfdienst/ })).not.toBeInTheDocument();
+  });
+
+  it("zeigt bei einem Verbindungsfehler kein „Failed to fetch“ und fragt weiter", async () => {
+    // Ein Telefon, das kurz das Netz verliert, ist kein gescheiterter
+    // Auftrag. Der Satz aus dem Browser hilft niemandem.
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const nachsehen = vi
+        .spyOn(api, "ladeAuftrag")
+        .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+        .mockResolvedValue(auftrag({ zustand: "laeuft", schritt: "Melde mich an" }));
+
+      await anmelden(auftrag({ zustand: "angefordert" }));
+
+      await vi.advanceTimersByTimeAsync(2100);
+      expect(await screen.findByText(/Keine Verbindung zum Pi/)).toBeInTheDocument();
+      expect(screen.queryByText(/Failed to fetch/)).not.toBeInTheDocument();
+
+      await vi.advanceTimersByTimeAsync(2100);
+      expect(await screen.findByText(/Melde mich an/)).toBeInTheDocument();
+      expect(screen.queryByText(/Keine Verbindung zum Pi/)).not.toBeInTheDocument();
+      expect(nachsehen).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("sagt, wie lange es schon dauert", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-11-30T04:01:05Z"));
+    try {
+      const ablauf = await anmelden(
+        auftrag({ zustand: "angefordert", angelegt: "2026-11-30T04:00:00Z" }),
+      );
+
+      expect(within(ablauf).getAllByRole("listitem")[1]).toHaveTextContent(/seit 1:05/);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
