@@ -200,6 +200,25 @@ class TestPruefe:
         assert "so nicht" in gefunden[0].message
         assert gefunden[0].details["regel"] == "kaputt"
 
+    def test_eine_gescheiterte_regel_ist_kritisch(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """Wie in der alten Anwendung: ein Spiel, dessen Regeln nicht alle
+        gelaufen sind, darf sich nicht abhaken lassen. Ein fehlender Befund
+        sieht aus wie ein sauberes Spiel."""
+
+        def kaputt(_: MatchReport) -> list[regeln.Violation]:
+            raise ValueError("so nicht")
+
+        monkeypatch.setattr(regeln, "alle_regeln", lambda werte=None: [kaputt])
+        gefunden = regeln.pruefe(bericht())
+
+        assert gefunden[0].severity is regeln.Severity.CRITICAL
+        assert regeln.als_befund(gefunden[0])["schwere"] == "kritisch"
+
+    def test_und_der_katalog_sagt_es_auch(self) -> None:
+        eintrag = next(r for r in regeln.katalog() if r["schluessel"] == "rule_error")
+
+        assert eintrag["schwere"] == "kritisch"
+
     def test_ein_sauberer_bericht_gibt_nichts(self) -> None:
         b = bericht(
             meta=MatchMeta(

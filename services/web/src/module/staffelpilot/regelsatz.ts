@@ -54,6 +54,7 @@ const THEMEN: readonly (readonly [thema: string, regeln: readonly string[]])[] =
     [
       "red_card",
       "yellow_red_card",
+      "verwarnung_vier",
       "verwarnung_fuenf",
       "verwarnung_pokal_zwei",
       "verwarnungszaehler_fehlt",

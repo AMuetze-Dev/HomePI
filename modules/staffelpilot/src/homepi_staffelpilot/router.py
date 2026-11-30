@@ -907,10 +907,19 @@ def _regel(
     )
 
 
-async def _katalog_fuer(sitzung: DbSitzung, benutzer_id: uuid.UUID) -> list[RegelAusgabe]:
-    eigene = await speicher.kontotexte(sitzung, benutzer_id)
+async def _katalog_fuer(sitzung: DbSitzung, benutzer_id: uuid.UUID | None) -> list[RegelAusgabe]:
+    """Der Katalog mit dem Regelsatz eines Kontos.
+
+    Ohne Konto -- nur der Pruefdienst fragt so, gleich nach seinem Start --
+    der Katalog, wie er ohne eigenen Regelsatz gilt. Nicht der eines
+    zufaelligen Staffelleiters.
+    """
     parameter = await speicher.regelparameter(sitzung)
-    wahl = await speicher.regelwahlen(sitzung, benutzer_id)
+    if benutzer_id is None:
+        eigene, wahl = {}, {}
+    else:
+        eigene = await speicher.kontotexte(sitzung, benutzer_id)
+        wahl = await speicher.regelwahlen(sitzung, benutzer_id)
     return [
         _regel(r, eigene.get(r.schluessel), parameter.get(r.schluessel), wahl.get(r.schluessel))
         for r in await speicher.regeln(sitzung)
@@ -1095,7 +1104,10 @@ async def regelkatalog_setzen(
     Katalog.
     """
     await speicher.regelkatalog_setzen(sitzung, daten.regeln)
-    return await _katalog_fuer(sitzung, konto_von(blick))
+    # Der Pruefdienst meldet ihn auch gleich nach dem Start, fuer niemanden
+    # Bestimmten. Bis zum 30.11.2026 scheiterte das hier mit 422, und die
+    # Liste "Regeln" blieb leer, bis der erste Prueflauf kam.
+    return await _katalog_fuer(sitzung, blick.konto)
 
 
 @router.patch(

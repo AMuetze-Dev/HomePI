@@ -7,6 +7,7 @@ describe("Themen", () => {
   it("ordnet die mitgelieferten Regeln zu", () => {
     expect(themaZu("confirmation_late")).toBe("Bestätigung und Freigabe");
     expect(themaZu("red_card")).toBe("Karten und Sperren");
+    expect(themaZu("verwarnung_vier")).toBe("Karten und Sperren");
     expect(themaZu("spielerfoto_zu_alt")).toBe("Spielerfoto");
   });
 

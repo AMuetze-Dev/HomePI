@@ -141,6 +141,33 @@ class TestRegelkatalog:
 
         assert [r["schluessel"] for r in wieder] == ["rote_karte"]
 
+    async def test_der_pruefdienst_spielt_ihn_ohne_konto_ein(
+        self, client: AsyncClient, pruefdienst: AsyncClient
+    ) -> None:
+        """Gleich nach seinem Start, bevor jemand einen Auftrag hat. Der
+        Katalog gehoert niemandem; am 30.11.2026 scheiterte genau das mit 422
+        ("Es fehlt, für welches Konto"), und die Liste blieb leer."""
+        antwort = await pruefdienst.put("/staffelpilot/regeln", json={"regeln": [regel()]})
+
+        assert antwort.status_code == 200, antwort.text
+        assert antwort.json()[0]["aktiv"] is True
+        # Und der Staffelleiter sieht ihn.
+        assert [r["schluessel"] for r in (await client.get("/staffelpilot/regeln")).json()] == [
+            "rote_karte"
+        ]
+
+    async def test_ohne_konto_kommt_der_schalter_der_vorgabe(
+        self, client: AsyncClient, pruefdienst: AsyncClient
+    ) -> None:
+        """Ohne Konto gibt es keinen eigenen Regelsatz -- die Antwort zeigt,
+        was ohne ihn gilt, und nicht den eines zufaelligen Staffelleiters."""
+        katalog = (await client.put("/staffelpilot/regeln", json={"regeln": [regel()]})).json()
+        await client.patch(f"/staffelpilot/regeln/{katalog[0]['id']}", json={"aktiv": False})
+
+        antwort = await pruefdienst.put("/staffelpilot/regeln", json={"regeln": [regel()]})
+
+        assert antwort.json()[0]["aktiv"] is True
+
     async def test_ein_leerer_katalog_raeumt_auf(self, client: AsyncClient) -> None:
         await client.put("/staffelpilot/regeln", json={"regeln": [regel()]})
 

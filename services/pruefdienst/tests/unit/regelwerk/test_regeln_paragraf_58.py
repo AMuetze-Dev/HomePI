@@ -149,6 +149,87 @@ class TestFuenfteVerwarnung:
         assert "verwarnungszaehler_fehlt" in regeln_von(verstoesse)
 
 
+# ── Die 4. Verwarnung: Vorwarnung ────────────────────────────────────────
+class TestVierteVerwarnung:
+    """Die nächste Verwarnung sperrt. Übernommen aus `fourth_yellow_card` der
+    alten Anwendung (`tests/test_rules_engine.py`): dort stand sie im Motor
+    und zählte in der eigenen Datenbank, hier steht sie in der Regeldatei und
+    fragt die `Auskunft`."""
+
+    def _auskunft(self, anzahl, wettbewerb="Meisterschaft"):
+        return FakeAuskunft({("P1", wettbewerb): anzahl})
+
+    def test_engine_detects_fourth_yellow_card(self, regelordner):
+        verstoesse = pruefe(
+            bericht(spieler=[person()], karten=[karte("Gelbe Karte")]),
+            regelordner,
+            self._auskunft(4),
+        )
+        vierte = [v for v in verstoesse if v.rule == "verwarnung_vier"]
+        assert len(vierte) == 1
+        assert vierte[0].severity.value == "warning"
+        assert vierte[0].details["pass_nr"] == "P1"
+        assert "Max Müller" in vierte[0].message
+
+    def test_fifth_is_not_reported_as_fourth(self, regelordner):
+        verstoesse = pruefe(
+            bericht(spieler=[person()], karten=[karte("Gelbe Karte")]),
+            regelordner,
+            self._auskunft(5),
+        )
+        assert "verwarnung_vier" not in regeln_von(verstoesse)
+        assert "verwarnung_fuenf" in regeln_von(verstoesse)
+
+    def test_the_third_is_not(self, regelordner):
+        verstoesse = pruefe(
+            bericht(spieler=[person()], karten=[karte("Gelbe Karte")]),
+            regelordner,
+            self._auskunft(3),
+        )
+        assert "verwarnung_vier" not in regeln_von(verstoesse)
+
+    def test_friendly_cards_do_not_count(self, regelordner):
+        verstoesse = pruefe(
+            bericht(
+                spieler=[person()],
+                karten=[karte("Gelbe Karte")],
+                wettbewerb="Freundschaftsspiel",
+            ),
+            regelordner,
+            # Der Zaehler faellt dort auf "Meisterschaft" zurueck
+            # (`wettbewerbskategorie`) -- die Regel muss es selbst wissen.
+            self._auskunft(4),
+        )
+        assert "verwarnung_vier" not in regeln_von(verstoesse)
+
+    def test_yellow_red_is_no_fourth_caution(self, regelordner):
+        """§ 58 (1) c): die gelbe Karte dieses Spiels ist verbraucht."""
+        verstoesse = pruefe(
+            bericht(
+                spieler=[person()],
+                karten=[karte("Gelbe Karte"), karte("Gelb-Rote Karte", minute="70")],
+            ),
+            regelordner,
+            self._auskunft(4),
+        )
+        assert "verwarnung_vier" not in regeln_von(verstoesse)
+
+    def test_in_the_cup_the_second_already_suspends(self, regelordner):
+        """Im Pokal sperrt die zweite (§ 58 (2) c)) -- eine Vorwarnung bei
+        der vierten hiesse dort nichts."""
+        verstoesse = pruefe(
+            bericht(spieler=[person()], karten=[karte("Gelbe Karte")], wettbewerb="Kreispokal"),
+            regelordner,
+            FakeAuskunft({("P1", "Pokal"): 4}),
+        )
+        assert "verwarnung_vier" not in regeln_von(verstoesse)
+
+    def test_no_card_today_no_warning(self, regelordner):
+        """Der Zähler steht auch nächste Woche noch auf vier."""
+        verstoesse = pruefe(bericht(spieler=[person()]), regelordner, self._auskunft(4))
+        assert "verwarnung_vier" not in regeln_von(verstoesse)
+
+
 # ── § 58 (2) b) Der Rhythmus ─────────────────────────────────────────────
 class TestRhythmus:
     """„nach einer verwirkten Sperre 5 weitere Verwarnungen … Es ergibt sich
@@ -286,6 +367,7 @@ def test_every_rule_of_this_paragraph_cites_it(regelordner):
     from homepi_pruefdienst.regelwerk import laden
 
     betroffen = {
+        "verwarnung_vier",
         "verwarnung_fuenf",
         "verwarnung_pokal_zwei",
         "red_card",

@@ -187,7 +187,7 @@ passieren, weil ein Container gestartet wurde.
 | Anmelden, Staffel wählen, Trefferliste, Bericht lesen, Aufstellung holen | **gegen das echte DFBnet gelaufen** (19.09.2026, 24 Spielberichte einer Staffel, nur lesend) |
 | Aufstellung aus der Schnittstelle | die **Übersetzung** ist geprüft (`aufstellung.py`, 99 %); der Abruf ist gebaut (zwei Aufrufe mit der Sitzung des Browsers), **nicht gegen das echte DFBnet geprüft**. Der DOM-Rückfall der alten Anwendung ist nicht portiert — misslingt der Abruf, bleibt die Aufstellung *unbekannt* und keine Regel macht daraus einen Verstoß |
 | Regeln, die **nur den Bericht** brauchen | **übernommen und geprüft** (`regeln.py`, 100 %): Vorkommnisse, Kommentare an Bestätigungen, Ordnungsdienst, fehlende Bestätigungen, Fristen nach § 59 (17), Dokumente, Spielrecht aus der Aufstellung |
-| Der **Regelkatalog** des Staffelleiters (30 Regeln) | **übernommen, geprüft und im Lauf** (`regelwerk/`, 250 übernommene Tests): Altersklassen, Stammspieler, Karten, Spieldurchführung, Spielabbruch, Spielerfoto, Spielrecht, Wechsel und Spielführer, Spielbericht |
+| Der **Regelkatalog** des Staffelleiters (31 Regeln) | **übernommen, geprüft und im Lauf** (`regelwerk/`, 250 übernommene Tests): Altersklassen, Stammspieler, Karten, Spieldurchführung, Spielabbruch, Spielerfoto, Spielrecht, Wechsel und Spielführer, Spielbericht |
 | Verwarnungszähler nach § 58 | **gebaut und am echten Lauf geprüft**: die Karten liegen im Artefakt, `GatewayAuskunft` rechnet daraus „seit der letzten Sperre". Ohne Passnummer oder ohne Antwort kommt `None` — *weiß ich nicht* —, und die Regel sagt das selbst, statt eine 0 zu behaupten |
 | Einsätze in höheren Mannschaften (Stammspieler, § 68) | **gebaut** — nicht über `Auskunft`, sondern über die Aufstellung: DFBnet liefert je Spieler die Saisoneinsätze (`einsaetze_aus_api`), der Übersetzer macht daraus `Person.einsaetze`, und `einsatzquote_bei` rechnet die 50 %. Beim echten Lauf am 19.09.2026 trugen 22 von 22 Spielern ihre Einsätze. Kommt der Abruf nicht durch, bleibt die Historie **leer** statt 0 — und die Regel sagt, dass sie nichts weiß |
 | Ein Bericht, der nicht kam | wird eine **Warnung am Spiel**, keine leere Liste. Eine leere Liste sieht in der Warteschlange aus wie „geprüft und sauber" |
@@ -284,7 +284,7 @@ ein Wert, und im Brief stuende "erst am " mit einer Luecke dahinter.
 
 ## Die Regeln, die dem Staffelleiter gehören
 
-Dreißig Prüfungen der Spielordnung stehen **nicht im Programm**, sondern in
+Einunddreißig Prüfungen der Spielordnung stehen **nicht im Programm**, sondern in
 Python-Dateien in einem Ordner, der ein neues Abbild überlebt:
 
 ```
@@ -296,6 +296,18 @@ danach **nie wieder überschrieben**. Was jemand angepasst hat, bleibt, auch
 wenn eine neue Fassung der Vorlage mitkommt. Eine Aktualisierung, die eine von
 Hand geschärfte Regel zurücksetzt, ist schlimmer als eine veraltete Vorlage,
 weil sie nichts sagt.
+
+**Im Artefakt stehen sie gleich nach dem Start des Dienstes**, nicht erst
+nach dem ersten Prüflauf: Katalog und Vorlagen gehen beim Start einmal hinüber
+(`Prueflauf._abgleichen`), danach wie bisher je Lauf. Bis zum 30.11.2026 kam
+beides nur mit dem Prüflauf -- auf dem Pi waren Anmeldeprobe und Staffeln
+durch, und unter "Regeln" stand nichts. Steht das Gateway beim Start noch
+nicht, versucht er es in der nächsten Runde wieder.
+
+Die **vierte Verwarnung** (`verwarnung_vier` in `30_karten.py`) ist am
+30.11.2026 aus der alten Anwendung nachgezogen (`fourth_yellow_card`). Dort
+legte sie selbst einen Vorgang mit Vorwarnung an den Verein an; hier ist sie
+ein Hinweis, und das Schreiben entscheidet der Staffelleiter.
 
 Eine Regeldatei beginnt nicht mit sechs `from …`-Zeilen: `regel`, `melde`,
 `ANZAHL` und die Datumshilfen stellt der Lader. Ein Linter versteht das nicht

@@ -38,6 +38,9 @@ class Prueflauf:
         # gelesen -- vor dem Anmelden ist es aus, denn ohne Seite gibt es auch
         # nichts zu fotografieren.
         self._zuschauen = False
+        # Ob Katalog und Vorlagen seit dem Start im Artefakt stehen. Siehe
+        # `_abgleichen`.
+        self._abgeglichen = False
 
     # ── Eine Runde ────────────────────────────────────────────────────────
 
@@ -48,6 +51,8 @@ class Prueflauf:
         wird — er ist kein Erfolg: ein gescheiterter Auftrag war auch Arbeit.
         """
         gearbeitet = False
+        if not self._abgeglichen:
+            self._abgleichen()
 
         auftrag = self._alle.offener_auftrag()
         if auftrag is not None:
@@ -131,7 +136,34 @@ class Prueflauf:
             return [s for s in alle if str(s["id"]) == str(staffel_id)]
         return [s for s in alle if s.get("aktiv")]
 
-    def _vorlagen_anbieten(self, kennung: str) -> None:
+    def _abgleichen(self) -> None:
+        """Katalog und Vorlagen ins Artefakt, gleich nach dem Start.
+
+        Bis zum 30.11.2026 geschah das nur im Prüflauf. Auf dem Pi waren
+        Anmeldeprobe und Staffeln durch, einen Prüflauf gab es noch nicht --
+        und unter "Regeln" stand nichts. Wer seinen Regelsatz einstellen will,
+        bevor das erste Schreiben an einen Verein geht, braucht die Liste
+        vorher.
+
+        **Einmal je Start**, im Prüflauf dann wie bisher je Lauf. Scheitert
+        es, wird es in der nächsten Runde wieder versucht: ein Gateway, das
+        beim Start noch nicht steht, darf den Abgleich nicht bis zum nächsten
+        Neustart verschieben. Arbeit im Sinne der Wartezeit ist es nicht.
+        """
+        try:
+            self._regeln_spiegeln(None)
+        except Exception:
+            logger.exception("Die Regeldateien liessen sich beim Start nicht abgleichen")
+        self._abgeglichen = self._katalog_melden(None) is not None
+        if self._abgeglichen:
+            logger.info("Regelkatalog und Vorlagen beim Start abgeglichen")
+
+    def _zeile(self, kennung: str | None, zeile: str) -> None:
+        """Eine Zeile ins Protokoll des Auftrags -- wenn es einen gibt."""
+        if kennung is not None:
+            self._gateway.fortschritt(kennung, zeile=zeile)
+
+    def _vorlagen_anbieten(self, kennung: str | None) -> None:
         """Die mitgelieferten Regeldateien dem Artefakt anbieten.
 
         Die neun Pruefungen der Spielordnung lagen bisher nur hier im Ordner.
@@ -160,9 +192,9 @@ class Prueflauf:
             stand = self._gateway.vorlagen_uebergeben(vorlagen)
         except GatewayFehler:
             logger.exception("Die mitgelieferten Regeln liessen sich nicht uebergeben")
-            self._gateway.fortschritt(
+            self._zeile(
                 kennung,
-                zeile="Die mitgelieferten Regeln ließen sich nicht übergeben — "
+                "Die mitgelieferten Regeln ließen sich nicht übergeben — "
                 "der Lauf nutzt die Dateien, die hier liegen",
             )
             return
@@ -170,13 +202,13 @@ class Prueflauf:
         uebernommen = [str(n) for n in stand.get("uebernommen") or []]
         if uebernommen:
             logger.info("Mitgelieferte Regeln uebergeben: %s", ", ".join(uebernommen))
-            self._gateway.fortschritt(
+            self._zeile(
                 kennung,
-                zeile=f"{len(uebernommen)} mitgelieferte Regeln ins Artefakt übernommen "
+                f"{len(uebernommen)} mitgelieferte Regeln ins Artefakt übernommen "
                 "— sie lassen sich jetzt dort bearbeiten",
             )
 
-    def _regeln_spiegeln(self, kennung: str) -> None:
+    def _regeln_spiegeln(self, kennung: str | None) -> None:
         """Die Regeldateien aus dem Artefakt in den eigenen Ordner schreiben.
 
         **Der Quelltext im Artefakt ist die Wahrheit, der Ordner die Kopie.**
@@ -253,16 +285,14 @@ class Prueflauf:
 
         if geschrieben:
             logger.info("%d Regeldatei(en) aus dem Artefakt geschrieben", geschrieben)
-            self._gateway.fortschritt(
-                kennung, zeile=f"{geschrieben} Regeldatei(en) aus dem Artefakt übernommen"
-            )
+            self._zeile(kennung, f"{geschrieben} Regeldatei(en) aus dem Artefakt übernommen")
 
-    def _katalog_melden(self, kennung: str) -> set[str]:
+    def _katalog_melden(self, kennung: str | None) -> set[str] | None:
         """Was geprüft wird, dem Artefakt sagen -- und holen, was aus ist.
 
-        Einmal je Lauf und nicht beim Start des Dienstes: wer eine Regeldatei
-        ändert, sieht die neue Regel im nächsten Lauf in der Übersicht, ohne
-        etwas neu zu starten.
+        Einmal beim Start (`_abgleichen`) und dann je Lauf: wer eine
+        Regeldatei ändert, sieht die neue Regel im nächsten Lauf in der
+        Übersicht, ohne etwas neu zu starten.
 
         Geht es schief, läuft der Prüflauf trotzdem. Die Übersicht ist dann
         veraltet; das ist ärgerlich, aber kein Grund, achtzig Spielberichte
@@ -273,10 +303,12 @@ class Prueflauf:
             stand = self._gateway.regelkatalog_setzen(gemeldet)
         except Exception:
             logger.exception("Der Regelkatalog liess sich nicht melden")
-            self._gateway.fortschritt(
-                kennung, zeile="Der Regelkatalog liess sich nicht melden -- geprüft wird trotzdem"
+            self._zeile(
+                kennung, "Der Regelkatalog liess sich nicht melden -- geprüft wird trotzdem"
             )
-            return set()
+            # `None` und nicht die leere Menge: der Abgleich beim Start muss
+            # "gescheitert" von "nichts ist aus" unterscheiden.
+            return None
 
         # Nur fuer den Fall, dass der Regelsatz gleich nicht zu lesen ist --
         # siehe `_regelsatz`.
@@ -548,7 +580,7 @@ class Prueflauf:
         # im Ordner, und eine frisch hochgeladene Regel soll schon in diesem
         # Lauf zaehlen.
         self._regeln_spiegeln(kennung)
-        vorgabe_aus = self._katalog_melden(kennung)
+        vorgabe_aus = self._katalog_melden(kennung) or set()
         abgeschaltet, regelwerte = self._regelsatz(kennung, vorgabe_aus)
 
         gepruefte = befunde = 0

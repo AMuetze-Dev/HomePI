@@ -72,6 +72,42 @@ def fuenfte_verwarnung(spiel, melde):
 
 
 @regel(  # noqa: F821
+    id="verwarnung_vier",
+    name="Vierte Verwarnung — die nächste sperrt",
+    schwere="warnung",
+    weg="hinweis",
+    paragraf="§ 58 (2) a) SpO SFV",
+    beschreibung=(
+        "Die 4. Verwarnung in Meisterschaftsspielen: noch keine Sperre, aber "
+        "die nächste Verwarnung sperrt. Gut für eine Vorwarnung an den Verein."
+    ),
+)
+def vierte_verwarnung(spiel, melde):
+    # Aus der alten Anwendung (`fourth_yellow_card`): dort stand sie im Motor
+    # und legte einen Vorgang mit Vorwarnung an den Verein an. Wie dort nur,
+    # wenn die Verwarnung HEUTE fiel, und nie im Freundschaftsspiel
+    # (§ 58 (1) d)) -- der Zähler fällt dort auf „Meisterschaft" zurück.
+    if spiel.wettbewerbskategorie != "Meisterschaft" or spiel.ist_freundschaftsspiel:
+        return
+    for elf in spiel.mannschaften:
+        for person in elf.alle_personen:
+            if not _verwarnt_heute(person):
+                continue
+            anzahl = person.verwarnungen_seit_sperre()
+            if anzahl != VERWARNUNGEN_MEISTERSCHAFT - 1:
+                continue
+            melde(
+                f"{person.name} hat die {anzahl}. Verwarnung erhalten. Die "
+                "nächste Verwarnung in einem Meisterschafts-, Aufstiegs- oder "
+                "Entscheidungsspiel sperrt.",
+                person=person.name,
+                mannschaft=elf.name,
+                pass_nr=person.pass_nr,
+                verwarnungen=anzahl,
+            )
+
+
+@regel(  # noqa: F821
     id="verwarnung_pokal_zwei",
     name="Zweite Verwarnung im Pokal — Sperre",
     schwere="warnung",

@@ -309,7 +309,7 @@ _SCHWERE_IM_KATALOG = {
     "order_manager_missing": "kritisch",
     "player_eligibility": "kritisch",
     "release_late": "warnung",
-    "rule_error": "warnung",
+    "rule_error": "kritisch",
 }
 
 #: Was eine Regel tut, in der Sprache dessen, der sie ein- oder ausschaltet.
@@ -561,7 +561,11 @@ def pruefe(report: MatchReport, werte: Regelwerte | None = None) -> list[Violati
             gefunden.append(
                 Violation(
                     rule="rule_error",
-                    severity=Severity.WARNING,
+                    # Kritisch wie in der alten Anwendung: ein Spiel, dessen
+                    # Regeln nicht alle gelaufen sind, laesst sich nicht
+                    # abhaken. Ein fehlender Befund saehe aus wie ein
+                    # sauberes Spiel.
+                    severity=Severity.CRITICAL,
                     message=f"Die Regel {_name(regel)} ist gescheitert: {fehler}",
                     details={"regel": _name(regel)},
                 )

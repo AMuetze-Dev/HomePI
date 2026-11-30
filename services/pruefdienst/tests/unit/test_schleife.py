@@ -390,6 +390,101 @@ class TestRegelkatalog:
         assert gateway.importe
 
 
+class TestAbgleichBeimStart:
+    """Die Regeln stehen im Artefakt, bevor jemand einen Prüflauf anfordert.
+
+    Am 30.11.2026 war die Liste "Regeln" auf dem Pi leer: der Dienst lief,
+    Anmeldeprobe und Staffeln waren durch -- aber Katalog und Vorlagen meldete
+    er nur im Prüflauf, und den gab es noch nicht. Wer seinen Regelsatz
+    einstellen will, bevor das erste Schreiben an einen Verein geht, stand
+    vor einer leeren Seite.
+    """
+
+    def _runde(self, gateway: Any, ordner: Any, prueflauf: Prueflauf | None = None) -> Prueflauf:
+        import homepi_pruefdienst.schleife as schleife_modul
+
+        p = prueflauf or lauf(gateway)
+        urspruenglich = schleife_modul.regelordner
+        schleife_modul.regelordner = lambda: ordner  # type: ignore[assignment]
+        try:
+            p.runde()
+        finally:
+            schleife_modul.regelordner = urspruenglich  # type: ignore[assignment]
+        return p
+
+    def test_ohne_auftrag_wird_der_katalog_gemeldet(self, tmp_path: Any) -> None:
+        gateway = FalschesGateway()
+
+        self._runde(gateway, tmp_path / "regeln")
+
+        kennungen = {r["schluessel"] for r in gateway.katalog}
+        assert "confirmation_missing" in kennungen
+        assert "spielfuehrer_fehlt" in kennungen
+
+    def test_und_die_vorlagen_werden_angeboten(self, tmp_path: Any) -> None:
+        gateway = FalschesGateway()
+        gateway.regeldateien_liste = []
+        gateway.vorlagen_schon_geschehen = False
+
+        self._runde(gateway, tmp_path / "regeln")
+
+        assert "10_altersklassen.py" in {d["name"] for d in gateway.regeldateien_liste}
+
+    def test_das_zaehlt_nicht_als_arbeit(self, tmp_path: Any) -> None:
+        """Sonst wartete der Dienst nach dem Start kürzer, als er soll."""
+        import homepi_pruefdienst.schleife as schleife_modul
+
+        gateway = FalschesGateway()
+        urspruenglich = schleife_modul.regelordner
+        schleife_modul.regelordner = lambda: tmp_path / "regeln"  # type: ignore[assignment]
+        try:
+            assert lauf(gateway).runde() is False
+        finally:
+            schleife_modul.regelordner = urspruenglich  # type: ignore[assignment]
+
+    def test_einmal_je_start_und_nicht_jede_runde(self, tmp_path: Any) -> None:
+        gateway = FalschesGateway()
+
+        p = self._runde(gateway, tmp_path / "regeln")
+        self._runde(gateway, tmp_path / "regeln", p)
+
+        assert len(gateway.angebotene_vorlagen) == 1
+
+    def test_scheitert_er_wird_es_in_der_naechsten_runde_wieder_versucht(
+        self, tmp_path: Any
+    ) -> None:
+        """Ein Gateway, das beim Start des Dienstes noch nicht steht, darf den
+        Abgleich nicht bis zum nächsten Neustart verschieben."""
+
+        class ErstWeg(FalschesGateway):
+            weg = True
+
+            def regelkatalog_setzen(self, regeln: list[dict[str, Any]]) -> list[dict[str, Any]]:
+                if self.weg:
+                    raise GatewayFehler("Artefakt weg")
+                return super().regelkatalog_setzen(regeln)
+
+        gateway = ErstWeg()
+        p = self._runde(gateway, tmp_path / "regeln")
+        assert gateway.katalog == []
+
+        gateway.weg = False
+        self._runde(gateway, tmp_path / "regeln", p)
+
+        assert gateway.katalog, "der zweite Versuch fehlt"
+
+    def test_ein_fehler_beim_abgleich_haelt_den_auftrag_nicht_auf(self, tmp_path: Any) -> None:
+        class Streikt(FalschesGateway):
+            def regelkatalog_setzen(self, regeln: list[dict[str, Any]]) -> list[dict[str, Any]]:
+                raise GatewayFehler("Artefakt weg")
+
+        gateway = Streikt({"id": "a1", "art": "anmeldeprobe", "konto": "k1"})
+
+        self._runde(gateway, tmp_path / "regeln")
+
+        assert gateway.abschluesse and gateway.abschluesse[-1][1] == "fertig"
+
+
 class TestRegelsatz:
     """Geprüft wird mit dem Satz dessen, der den Lauf angefordert hat."""
 
@@ -521,8 +616,18 @@ class TestFuerWen:
         lauf(gateway, leser).runde()
 
         vorbei = {name for name, konto in gesehen if konto != "k7"}
-        # Nur nachsehen darf er als er selbst.
-        assert vorbei <= {"fuer", "offener_auftrag", "uebertragung"}
+        # Als er selbst darf er nur nachsehen -- und beim Start Katalog und
+        # Regeldateien abgleichen. Die gehoeren niemandem: das Artefakt fragt
+        # dort nach keinem Konto (`TestAbgleichBeimStart`).
+        assert vorbei <= {
+            "fuer",
+            "offener_auftrag",
+            "uebertragung",
+            "regelkatalog_setzen",
+            "regeldateien",
+            "regeldatei",
+            "vorlagen_uebergeben",
+        }
 
     def test_danach_ist_er_wieder_fuer_alle_da(self) -> None:
         gateway = FalschesGateway({"id": "a1", "art": "anmeldeprobe", "konto": "k7"})
