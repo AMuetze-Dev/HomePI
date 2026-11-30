@@ -50,6 +50,32 @@ class TestAnmelden:
             dienst.anmelden()
 
 
+class TestSitzungscookie:
+    def test_auch_ein_secure_cookie_geht_ueber_das_interne_netz(self) -> None:
+        """In Produktion setzt das Gateway das Sitzungscookie mit `Secure`.
+        Der Dienst spricht es aber direkt ueber http://gateway:8000 an - und
+        ein Client, der sich daran haelt, schickt das Cookie nie mit. Am
+        30.11.2026 auf dem Pi: Anmeldung 200, danach jede Anfrage 401."""
+
+        def handler(anfrage: httpx.Request) -> httpx.Response:
+            if anfrage.url.path == "/auth/anmelden":
+                return httpx.Response(
+                    200,
+                    json={},
+                    headers={
+                        "set-cookie": "homepi_sitzung=abc; HttpOnly; Path=/; SameSite=lax; Secure"
+                    },
+                )
+            if "homepi_sitzung=abc" not in anfrage.headers.get("cookie", ""):
+                return httpx.Response(401, text="Für diese Seite ist eine Anmeldung nötig")
+            return httpx.Response(200, json={"id": "a1"})
+
+        dienst, _ = gateway(handler)
+        dienst.anmelden()
+
+        assert dienst.offener_auftrag() == {"id": "a1"}
+
+
 class TestSitzungLaeuftAb:
     def test_bei_401_wird_einmal_neu_angemeldet(self) -> None:
         """Eine Sitzung laeuft nach vierzehn Tagen ab; ein Dienst, der Wochen

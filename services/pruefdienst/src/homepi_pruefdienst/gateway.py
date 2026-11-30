@@ -83,6 +83,15 @@ class Gateway:
                 f"Anmeldung als {self._benutzer!r} gescheitert: "
                 f"{antwort.status_code} {antwort.text[:200]}"
             )
+        # In Produktion kommt das Sitzungscookie mit `Secure`. Der Dienst
+        # spricht das Gateway aber direkt im Docker-Netz ueber http an, und
+        # httpx schickt ein solches Cookie dort nie mit: Anmeldung 200,
+        # danach jede Anfrage 401 (so am 30.11.2026 auf dem Pi). Also das
+        # Cookie ohne das Attribut ablegen - es verlaesst das interne Netz
+        # nicht, denn der Dienst spricht niemanden sonst mit diesem Client an.
+        self._client.cookies.clear()
+        for name, wert in antwort.cookies.items():
+            self._client.cookies.set(name, wert)
 
     def _ruf(self, methode: str, pfad: str, **kwargs: Any) -> httpx.Response:
         """Ein Aufruf, und bei 401 genau ein zweiter.
