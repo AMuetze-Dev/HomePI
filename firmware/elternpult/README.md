@@ -28,8 +28,8 @@ die beiden Seiten **Spielen** und **Zustand**.
 - **Spielwahl:** Alle, Licht (Licht und Klang), Stimme, Kuckuck, Tiere („Wer
   macht was?“). Wählbar sind nur Spiele, die der Pi freigegeben hat.
 - **Ton:** stumm oder an, dazu − und + in Zehnerschritten. Jede neue
-  Lautstärke spielt am Spielgerät einen kurzen Probeton in genau dieser
-  Lautstärke.
+  Lautstärke spielt am Spielgerät eine Probe in genau dieser Lautstärke: den
+  Klang von Knopf 1, sonst einen kurzen Sinuston.
 - **Licht:** aus oder an, dazu − und + in Zehnerschritten.
 - **Jetzt Ruhe:** Das Spielgerät wird sofort still und dunkel. Der nächste
   Knopfdruck am Spielgerät weckt es.

@@ -627,6 +627,51 @@ void test_probeton_auch_in_ruhe_ohne_zu_wecken() {
     TEST_ASSERT_TRUE(g.ruht());
 }
 
+static std::string mit_datei_fuer_knopf_1() {
+    std::string json = MANIFEST;
+    const char* leer = "\"dateien\": []";
+    json.replace(json.find(leer), std::string(leer).size(),
+                 "\"dateien\": [{\"id\": \"k1\", \"sha256\": \"a\", \"bytes\": 4410, \"dauer_ms\": 100}]");
+    return json;
+}
+
+void test_probeton_nimmt_den_klang_von_knopf_1_wenn_es_ihn_gibt() {
+    // Die neue Lautstaerke hoert man an dem Klang, den das Kind am
+    // haeufigsten hoert.
+    std::string json = mit_datei_fuer_knopf_1();
+    Spielgeraet g(stand(json.c_str()));
+    g.start(0);
+    Pultvorgaben v = vorgaben();
+    v.lautstaerke = 60;
+    Ausgabe a = g.pult(v, 100);
+    TEST_ASSERT_FALSE(a.probeton);
+    TEST_ASSERT_TRUE(a.ton_starten);
+    TEST_ASSERT_EQUAL(1, a.ton.size());
+    TEST_ASSERT_EQUAL_STRING("k1", a.ton[0].c_str());
+    TEST_ASSERT_FALSE(a.ton_schleife);
+}
+
+void test_probeklang_weckt_nicht_aus_der_ruhe() {
+    std::string json = mit_datei_fuer_knopf_1();
+    Spielgeraet g(stand(json.c_str()));
+    g.start(0);
+    g.jetzt_ruhe(50);
+    Pultvorgaben v = vorgaben();
+    v.lautstaerke = 60;
+    TEST_ASSERT_TRUE(g.pult(v, 100).ton_starten);
+    TEST_ASSERT_TRUE(g.ruht());
+}
+
+void test_ohne_datei_fuer_knopf_1_bleibt_es_beim_sinus() {
+    Spielgeraet g(stand());  // Knopf 1 nennt "k1", das Manifest hat keine Datei dazu
+    g.start(0);
+    Pultvorgaben v = vorgaben();
+    v.lautstaerke = 60;
+    Ausgabe a = g.pult(v, 100);
+    TEST_ASSERT_TRUE(a.probeton);
+    TEST_ASSERT_FALSE(a.ton_starten);
+}
+
 void test_jetzt_ruhe_zweimal_meldet_einmal() {
     Spielgeraet g(stand());
     g.start(0);
@@ -758,6 +803,9 @@ int main(int, char**) {
     RUN_TEST(test_stumm_oder_null_kein_probeton);
     RUN_TEST(test_laufender_klang_wird_nicht_unterbrochen);
     RUN_TEST(test_probeton_auch_in_ruhe_ohne_zu_wecken);
+    RUN_TEST(test_probeton_nimmt_den_klang_von_knopf_1_wenn_es_ihn_gibt);
+    RUN_TEST(test_probeklang_weckt_nicht_aus_der_ruhe);
+    RUN_TEST(test_ohne_datei_fuer_knopf_1_bleibt_es_beim_sinus);
     RUN_TEST(test_gespeicherte_spielwahl_gilt_ab_dem_start);
     RUN_TEST(test_prellen_ergibt_einen_druck);
     RUN_TEST(test_kurzer_stoerimpuls_ist_kein_druck);

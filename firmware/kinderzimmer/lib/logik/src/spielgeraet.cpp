@@ -230,7 +230,15 @@ Ausgabe Spielgeraet::pult(Pultvorgaben vorgaben, uint32_t jetzt) {
     // Neue Lautstaerke am Pult: ein kurzer Ton in genau dieser Lautstaerke.
     // Nicht ueber einen laufenden Klang, nicht stumm. In Ruhe ja, ohne zu
     // wecken: Die Eltern haben bewusst eingestellt.
-    a.probeton = neue_lautstaerke && !spielt_ && lautstaerke() > 0;
+    if (neue_lautstaerke && !spielt_ && lautstaerke() > 0) {
+        // Gibt es eine Datei fuer den Klang von Knopf 1, klingt die Probe so:
+        // Das ist der Klang, den das Kind am haeufigsten hoert. Sonst der Sinus.
+        const Knopf* eins = stand_.knopf(1);
+        if (eins != nullptr && !eins->klang.empty() && stand_.datei(eins->klang) != nullptr)
+            ton_starten({eins->klang}, -1, a);
+        else
+            a.probeton = true;
+    }
     return a;
 }
 
