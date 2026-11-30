@@ -24,6 +24,11 @@ constexpr int PIN_NFC_RST = -1;  // nicht verbunden
 // WS2812B, eine LED je Knopf, in Reihe. LED 1 sitzt unter Knopf 1.
 constexpr int PIN_LEDS = 47;
 
+// RGB-LED auf dem DevKitC (WS2812), je nach Board-Revision an GPIO 48 (v1.0)
+// oder 38 (v1.1). Beide werden angesteuert; der freie Pin stoert nicht.
+constexpr int PIN_BORD_LED_A = 48;
+constexpr int PIN_BORD_LED_B = 38;
+
 // Mikroschalter gegen GND, interner Pull-up. Knopf 1 bis 8.
 constexpr uint8_t KNOPF_ANZAHL = 8;
 constexpr int PIN_KNOPF[KNOPF_ANZAHL] = {12, 13, 14, 15, 16, 21, 39, 40};

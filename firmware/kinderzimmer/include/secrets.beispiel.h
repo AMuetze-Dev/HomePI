@@ -9,11 +9,13 @@
 #define WLAN_NAME "MeinWLAN"
 #define WLAN_PASSWORT "geheim"
 
-// Adresse des Gateways, ohne Schraegstrich am Ende. Der Pfad
-// /kinderzimmer/geraet/... wird angehaengt.
-//   Pi im LAN:          "https://api.example.org"
-//   Entwicklung am PC:  "http://192.168.178.20:18000"
-#define PI_ADRESSE "https://api.example.org"
+// Adresse des Artefakts, genau so, wie die Website sie unter
+// Kinderzimmer -> Geraete anzeigt, ohne Schraegstrich am Ende. Angehaengt
+// wird /geraet/...
+//   Pi im LAN:          "https://app.example.org/api/kinderzimmer"
+//   Pi aus dem Internet: "https://<name>.ts.net/api/kinderzimmer"
+//   Entwicklung am PC:  "http://192.168.178.20:18000/kinderzimmer"
+#define PI_ADRESSE "https://app.example.org/api/kinderzimmer"
 
 // Token des Geraets. Entsteht auf der Website unter Kinderzimmer -> Geraete
 // und wird dort genau einmal angezeigt.

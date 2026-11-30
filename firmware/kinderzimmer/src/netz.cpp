@@ -26,9 +26,12 @@ namespace netz {
 
 namespace {
 
-const char* const PFAD_STAND = "/kinderzimmer/geraet/stand";
-const char* const PFAD_DATEIEN = "/kinderzimmer/geraet/dateien/";
-const char* const PFAD_EREIGNISSE = "/kinderzimmer/geraet/ereignisse";
+// PI_ADRESSE ist die Adresse des Artefakts, so wie die Website sie unter
+// Kinderzimmer -> Geraete anzeigt (".../api/kinderzimmer"). Angehaengt wird
+// nur noch der Geraeteteil.
+const char* const PFAD_STAND = "/geraet/stand";
+const char* const PFAD_DATEIEN = "/geraet/dateien/";
+const char* const PFAD_EREIGNISSE = "/geraet/ereignisse";
 
 constexpr uint32_t ERSTER_VERSUCH_OFFLINE_MS = 15000;  // so lange darf das WLAN beim Start brauchen
 constexpr uint32_t ABGLEICH_WARTEN_MS = 60000;           // nach einem gescheiterten Abgleich

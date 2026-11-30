@@ -169,10 +169,13 @@ in denselben Commit.
    cp include/secrets.beispiel.h include/secrets.h
    ```
 
-   `PI_ADRESSE` ist das Gateway ohne Schrägstrich am Ende. Im LAN ist das
-   `https://api.<domain>`; das Zertifikat von Let's Encrypt prüft die Firmware
-   gegen die mitgelieferten Wurzeln ISRG Root X1 und X2. In der Entwicklung
-   ist es `http://<PC-Adresse>:18000`. Das WLAN muss 2,4 GHz sein.
+   `PI_ADRESSE` ist die Adresse, die die Website unter *Kinderzimmer →
+   Geräte* anzeigt, z. B. `https://app.<domain>/api/kinderzimmer`, ohne
+   Schrägstrich am Ende. Die Firmware hängt `/geraet/…` an. Im Heimnetz ist
+   die LAN-Adresse besser als die aus dem Internet (Tailscale Funnel); beide
+   gehen. Das Zertifikat von Let's Encrypt prüft die Firmware gegen die
+   mitgelieferten Wurzeln ISRG Root X1 und X2. In der Entwicklung ist es
+   `http://<PC-Adresse>:18000/kinderzimmer`. Das WLAN muss 2,4 GHz sein.
 
 4. Das Board an der Buchse **USB** anschließen, nicht an „UART“. Windows
    meldet einen neuen COM-Port („Serielles USB-Gerät“, Kennung `303A:1001`).

@@ -15,6 +15,7 @@
 #include <memory>
 
 #include "ablage.h"
+#include "druckanzeige.h"
 #include "entpreller.h"
 #include "leser.h"
 #include "licht.h"
@@ -31,6 +32,7 @@ namespace {
 std::unique_ptr<kz::Spielgeraet> geraet;
 std::unique_ptr<kz::Protokoll> protokoll;
 kz::Entpreller knoepfe[KNOPF_ANZAHL];
+kz::Druckanzeige druckanzeige;
 uint32_t start_nr = 0;
 
 // Startzaehler im NVS, steigt bei jedem Einschalten.
@@ -221,9 +223,15 @@ void setup() {
 void loop() {
     uint32_t jetzt = millis();
 
-    for (uint8_t i = 0; i < KNOPF_ANZAHL; ++i)
+    bool irgendeiner = false;
+    for (uint8_t i = 0; i < KNOPF_ANZAHL; ++i) {
         if (knoepfe[i].schritt(digitalRead(PIN_KNOPF[i]) == LOW, jetzt))
             verarbeite(geraet->knopf(i + 1, jetzt));
+        irgendeiner = irgendeiner || knoepfe[i].gedrueckt();
+    }
+    // Board-LED leuchtet, solange ein Knopf gedrueckt ist: zum Pruefen der Verdrahtung.
+    druckanzeige.schritt(irgendeiner, jetzt);
+    licht::bord(druckanzeige.farbe());
 
     kz::Wechsel w;
     while (leser::wechsel(w)) {

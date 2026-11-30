@@ -52,8 +52,46 @@ bool einrichten() {
     return true;
 }
 
+// Ruhepegel von SDA und SCL vor Wire.begin(), mit internem Pull-down
+// gemessen: HIGH nur, wenn ein externer Pull-up zieht, also das Modul Strom
+// hat und die Leitung ankommt.
+bool sda_hoch = false;
+bool scl_hoch = false;
+
+void ruhepegel_messen() {
+    pinMode(PIN_NFC_SDA, INPUT_PULLDOWN);
+    pinMode(PIN_NFC_SCL, INPUT_PULLDOWN);
+    delay(2);
+    sda_hoch = digitalRead(PIN_NFC_SDA) == HIGH;
+    scl_hoch = digitalRead(PIN_NFC_SCL) == HIGH;
+}
+
+// Einmal, wenn der Leser beim Start fehlt: Wer antwortet ueberhaupt am Bus?
+void diagnose() {
+    logbuch::schreibe("[leser] Ruhepegel ohne ESP-Pull-up: SDA %s, SCL %s%s\n", sda_hoch ? "HIGH" : "LOW",
+                      scl_hoch ? "HIGH" : "LOW",
+                      (sda_hoch && scl_hoch) ? "" : " (LOW: kein Modul-Pull-up, also kein Strom oder Leitung fehlt)");
+    char gefunden[128] = "";
+    size_t n = 0;
+    for (uint8_t adresse = 1; adresse < 127; ++adresse) {
+        Wire.beginTransmission(adresse);
+        if (Wire.endTransmission() == 0 && n + 6 < sizeof(gefunden))
+            n += snprintf(gefunden + n, sizeof(gefunden) - n, " 0x%02X", adresse);
+    }
+    if (n == 0)
+        logbuch::schreibe("[leser] am I2C-Bus antwortet niemand. PN532 im I2C-Modus? "
+                          "(SW1 ON, SW2 OFF, danach Strom einmal aus und an)\n");
+    else
+        logbuch::schreibe("[leser] am I2C-Bus antworten:%s (PN532 waere 0x24)\n", gefunden);
+}
+
 void aufgabe(void*) {
+    bool diagnose_gemacht = false;
     while (!einrichten()) {
+        if (!diagnose_gemacht) {
+            diagnose();
+            diagnose_gemacht = true;
+        }
         logbuch::schreibe("[leser] kein PN532 gefunden, neuer Versuch in 5 s\n");
         vTaskDelay(pdMS_TO_TICKS(5000));
     }
@@ -79,6 +117,7 @@ void aufgabe(void*) {
 }  // namespace
 
 void beginnen() {
+    ruhepegel_messen();
     Wire.begin(PIN_NFC_SDA, PIN_NFC_SCL);
     nachrichten = xQueueCreate(8, sizeof(Nachricht));
     xTaskCreatePinnedToCore(aufgabe, "leser", 4096, nullptr, 3, nullptr, 0);
