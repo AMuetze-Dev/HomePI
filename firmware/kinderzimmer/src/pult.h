@@ -29,4 +29,7 @@ bool naechste(Eingang& e);
 // Zustand an das Pult. `z.sitzung` setzt diese Datei.
 void antworte(const uint8_t mac[6], pf::Zustand z);
 
+// Alle 30 s eine Zeile Funkstatistik ins Log, solange ein Pult funkt.
+void statistik(uint32_t jetzt);
+
 }  // namespace pult

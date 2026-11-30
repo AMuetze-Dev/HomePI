@@ -4,6 +4,7 @@
 #include <HTTPClient.h>
 #include <LittleFS.h>
 #include <WiFi.h>
+#include <esp_wifi.h>
 #include <WiFiClientSecure.h>
 #include <mbedtls/sha256.h>
 #include <time.h>
@@ -330,6 +331,7 @@ void aufgabe(void*) {
     // und solange er sucht, verliert das Elternpult (ESP-NOW) den Faden.
     // Deshalb hoechstens alle WLAN_VERSUCH_MS ein Versuch.
     WiFi.setAutoReconnect(false);
+    WiFi.setSleep(false);  // siehe main.cpp: sonst hoert das Pult kaum etwas
     WiFi.begin(WLAN_NAME, WLAN_PASSWORT);
     uint32_t letzter_versuch = millis();
     bool jemals_verbunden = false;

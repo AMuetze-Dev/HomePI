@@ -222,6 +222,18 @@ void test_ohne_verbindung_wandert_der_kanal_durch_1_bis_13() {
     TEST_ASSERT_EQUAL_UINT8(1, k.kanal(t + Kanalsuche::WECHSEL_MS, false));
 }
 
+void test_nach_einem_aussetzer_bleibt_der_bekannte_kanal_erst_stehen() {
+    // Ein paar verlorene Antworten sind kein Umzug des WLANs. Erst nach
+    // HALTEN_MS ohne Antwort beginnt die Suche.
+    Kanalsuche k;
+    k.kanal(0, false);
+    k.kanal(Kanalsuche::WECHSEL_MS, false);  // Kanal 2
+    k.kanal(10000, true);                     // verbunden auf 2
+    TEST_ASSERT_EQUAL_UINT8(2, k.kanal(10000 + Kanalsuche::HALTEN_MS - 1, false));
+    TEST_ASSERT_EQUAL_UINT8(2, k.kanal(10000 + Kanalsuche::HALTEN_MS, false));
+    TEST_ASSERT_EQUAL_UINT8(3, k.kanal(10000 + Kanalsuche::HALTEN_MS + Kanalsuche::WECHSEL_MS, false));
+}
+
 void test_mit_verbindung_bleibt_der_kanal() {
     Kanalsuche k;
     k.kanal(0, false);
@@ -250,5 +262,6 @@ int main(int, char**) {
     RUN_TEST(test_vor_dem_ersten_kontakt_sind_alle_spiele_waehlbar);
     RUN_TEST(test_ohne_verbindung_wandert_der_kanal_durch_1_bis_13);
     RUN_TEST(test_mit_verbindung_bleibt_der_kanal);
+    RUN_TEST(test_nach_einem_aussetzer_bleibt_der_bekannte_kanal_erst_stehen);
     return UNITY_END();
 }

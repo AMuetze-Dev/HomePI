@@ -226,6 +226,10 @@ void setup() {
     geraet->pult(vorgaben_laden(), 0);
     // ESP-NOW braucht das WLAN im Stationsmodus; netz verbindet danach.
     WiFi.mode(WIFI_STA);
+    // Kein Funk-Stromsparen: Mit WLAN-Verbindung schlaeft der Empfaenger sonst
+    // zwischen den Beacons des Routers und verpasst die meisten Rundrufe des
+    // Pults (gemessen: 1-6 von 30). Das Geraet haengt am Netzteil.
+    WiFi.setSleep(false);
     pult::beginnen();
     netz::beginnen(start, stand);
     leser::beginnen();
@@ -258,6 +262,7 @@ void loop() {
     while (ton::fertig(nr)) geraet->wiedergabe_ende(nr, jetzt);
 
     pult_bedienen(jetzt);
+    pult::statistik(jetzt);
 
     verarbeite(geraet->tick(jetzt));
     licht::zeigen(*geraet);
