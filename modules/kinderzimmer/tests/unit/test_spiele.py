@@ -47,10 +47,16 @@ def test_die_texte_bleiben_lesbar(eintrag) -> None:
             assert len(satz.split()) <= 45, f"{eintrag.id}/{feld}: {satz[:60]}..."
 
 
-def test_nur_phase_eins_ist_bereit() -> None:
-    """Bereit heisst: die Firmware kann es. Das gilt bisher nur fuer Phase 1."""
-    assert {s.id for s in SPIELE if s.bereit} == {"licht-und-klang", "stimmen"}
-    assert all(s.phase == 1 for s in SPIELE if s.bereit)
+def test_bereit_sind_die_spiele_die_die_firmware_kann() -> None:
+    """Bereit heisst: die Firmware kann es. Das sind Phase 1 und aus Phase 2
+    Kuckuck und Wer macht was? (firmware/kinderzimmer, Spielgeraet)."""
+    assert {s.id for s in SPIELE if s.bereit} == {
+        "licht-und-klang",
+        "stimmen",
+        "kuckuck",
+        "tierlaute",
+    }
+    assert all(s.phase <= 2 for s in SPIELE if s.bereit)
 
 
 def test_jede_phase_ist_beschrieben() -> None:

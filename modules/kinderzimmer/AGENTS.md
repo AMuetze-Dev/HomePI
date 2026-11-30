@@ -41,7 +41,7 @@ Texte. **Neue Spielart = Eintrag dort + Firmware.** Ein Spiel ist erst
 | Phase | Alter | Spiele | Stand |
 |---|---|---|---|
 | 1 Ich bewirke etwas | 5–9 Monate | Licht und Klang, Vertraute Stimmen | **bereit** |
-| 2 Dinge verschwinden nicht | 8–18 Monate | Kuckuck, Tierlaute | geplant |
+| 2 Dinge verschwinden nicht | 8–18 Monate | Kuckuck, Wer macht was? (Tierlaute) | **bereit** |
 | 3 Ich ordne die Welt | 1½–3 Jahre | Farben, Formenbox, Rituale, Hörfiguren | geplant |
 | 4 Ich denke mit | 3–6 Jahre | Mengen, Echo, Gefühle, Anlaute | geplant |
 
