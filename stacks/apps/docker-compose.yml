@@ -6,3 +6,4 @@ name: apps
 include:
   - services/gateway.yml
   - services/web.yml
+  - services/pruefdienst.yml

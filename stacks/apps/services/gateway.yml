@@ -24,6 +24,9 @@ services:
       # kein Zugang ablegbar. Geht er verloren, muessen alle Zugaenge neu
       # eingetragen werden - er liegt deshalb in .env und damit im Backup.
       STAFFELPILOT_SCHLUESSEL: ${STAFFELPILOT_SCHLUESSEL:-}
+      # Welches Konto der Pruefdienst ist (stacks/apps/services/pruefdienst.yml).
+      # Leer heisst: niemand holt Auftraege ab, und die Oberflaeche sagt das.
+      STAFFELPILOT_DIENSTKONTO: ${STAFFELPILOT_DIENSTKONTO:-}
       # In Produktion aus: ein Schema aendert man mit einer Migration, nicht
       # beim Start. Siehe docs/04-runbook.md.
       DB_SCHEMA_ANLEGEN: "false"

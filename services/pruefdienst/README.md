@@ -79,6 +79,14 @@ Ein Container in einer Neustartschleife füllt das Protokoll mit Abstürzen und
 verdeckt genau den Satz, auf den es ankommt.
 
 Danach in der Oberfläche unter **DFBnet-Zugang** die Anmeldedaten hinterlegen.
+
+**Auf dem Pi** steht er in `stacks/apps/services/pruefdienst.yml`; die
+Einrichtung dort (Konto, `.env`) steht als Kommentar in derselben Datei. In
+Produktion ist der echte Leser voreingestellt und das Eintragen in DFBnet
+aus (`PRUEFDIENST_DARF_SCHREIBEN=0`). Bis zum 30.11.2026 lief er dort gar
+nicht -- jede Anmeldeprobe blieb auf "angefordert" stehen. Seitdem traegt
+jeder offene Auftrag `pruefdienst: bereit | still | fehlt`, und die
+Oberflaeche sagt es, statt endlos zu warten.
 Ohne sie bricht jeder Lauf mit einer klaren Meldung ab.
 
 ## Was er liest

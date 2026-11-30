@@ -1,0 +1,51 @@
+# Der Pruefdienst: liest DFBnet und spielt in das Artefakt staffelpilot ein.
+# Eigener Container und kein Modul im Gateway - er faehrt minutenlang einen
+# echten Browser (services/pruefdienst/README.md, docs/06-artefakte.md).
+#
+# Ohne ihn bleibt jeder Auftrag im StaffelPilot auf "angefordert" stehen,
+# auch die Anmeldeprobe der Einrichtung. So lief es auf dem Pi bis zum
+# 30.11.2026: der Container stand in keinem Stack.
+#
+# Einrichten (einmal):
+#   1. Konto anlegen, Passwort aus der Umgebung, nie auf der Kommandozeile:
+#        printf '%s' "$PRUEFDIENST_PASSWORT" | docker exec -i gateway \
+#          homepi benutzer anlegen pruefdienst --artefakt staffelpilot \
+#          --rolle verwalter --passwort-stdin
+#   2. In .env: PRUEFDIENST_PASSWORT, STAFFELPILOT_DIENSTKONTO=pruefdienst,
+#      PRUEFDIENST_IMAGE.
+#   3. docker compose ... up -d  (das Gateway liest STAFFELPILOT_DIENSTKONTO
+#      beim Start - es muss also mit neu starten).
+services:
+  pruefdienst:
+    image: ${PRUEFDIENST_IMAGE}
+    container_name: pruefdienst
+    restart: unless-stopped
+    depends_on:
+      gateway:
+        condition: service_healthy
+    environment:
+      TZ: ${TZ}
+      LOG_LEVEL: info
+      # Direkt im Netz und nicht ueber Traefik: die Bremsen dort gelten
+      # Menschen, nicht dem Dienst, der im Zwei-Sekunden-Takt nachfragt.
+      HOMEPI_URL: http://gateway:8000
+      PRUEFDIENST_BENUTZER: ${STAFFELPILOT_DIENSTKONTO:-pruefdienst}
+      PRUEFDIENST_PASSWORT: ${PRUEFDIENST_PASSWORT:-}
+      # In Produktion der echte Browser. Der Demo-Leser erfindet Spiele -
+      # das Artefakt weist sie zwar ab, aber gewollt ist hier DFBnet.
+      PRUEFDIENST_LESER: ${PRUEFDIENST_LESER:-dfbnet}
+      # Zweiter Schalter fuer das EINTRAGEN in DFBnet; der erste steht in der
+      # Oberflaeche. Ab Werk aus: eine Pruferfreigabe sieht ein Verein, sie
+      # soll nicht passieren, weil ein Container gestartet wurde.
+      PRUEFDIENST_DARF_SCHREIBEN: ${PRUEFDIENST_DARF_SCHREIBEN:-0}
+      PRUEFDIENST_REGELN: /data/regeln
+    volumes:
+      # Ein Band und nicht das Abbild: die Regeln ueberleben ein neues Image.
+      - pruefdienst-regeln:/data/regeln
+    # "edge" und nicht "data": er muss das Gateway erreichen UND hinaus zu
+    # DFBnet. Traefik-Labels hat er keine - erreichbar ist er von aussen nicht.
+    networks:
+      - edge
+
+volumes:
+  pruefdienst-regeln:

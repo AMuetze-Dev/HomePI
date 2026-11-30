@@ -19,8 +19,8 @@ on:
       service:
         description: "Welchen Dienst bauen"
         type: choice
-        options: [beide, gateway, web]
-        default: beide
+        options: [alle, gateway, web, pruefdienst]
+        default: alle
 
 concurrency:
   group: images-${{ github.ref }}
@@ -36,25 +36,26 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        service: [gateway, web]
+        service: [gateway, web, pruefdienst]
 
     steps:
       - name: Diesen Dienst ueberspringen?
         id: gate
         run: |
           wunsch='${{ github.event.inputs.service }}'
-          if [ -n "$wunsch" ] && [ "$wunsch" != "beide" ] && [ "$wunsch" != "${{ matrix.service }}" ]; then
+          if [ -n "$wunsch" ] && [ "$wunsch" != "alle" ] && [ "$wunsch" != "${{ matrix.service }}" ]; then
             echo "skip=true" >> "$GITHUB_OUTPUT"
           fi
 
       - uses: actions/checkout@v4
         if: steps.gate.outputs.skip != 'true'
 
-      # Nur das Gateway braucht QEMU: seine Wheels sind architekturspezifisch.
-      # Das Frontend baut dank --platform=$BUILDPLATFORM nativ auf amd64 und
-      # legt nur die fertigen Dateien in eine arm64-nginx-Schicht.
+      # Gateway und Pruefdienst brauchen QEMU: ihre Wheels sind
+      # architekturspezifisch, und der Pruefdienst holt dazu Chromium fuer
+      # arm64. Das Frontend baut dank --platform=$BUILDPLATFORM nativ auf
+      # amd64 und legt nur die fertigen Dateien in eine arm64-nginx-Schicht.
       - uses: docker/setup-qemu-action@v3
-        if: steps.gate.outputs.skip != 'true' && matrix.service == 'gateway'
+        if: steps.gate.outputs.skip != 'true' && matrix.service != 'web'
         with:
           platforms: arm64
 
@@ -83,9 +84,9 @@ jobs:
       - uses: docker/build-push-action@v6
         if: steps.gate.outputs.skip != 'true'
         with:
-          # Das Gateway braucht die Repo-Wurzel als Kontext: packages/ und
-          # modules/ liegen ausserhalb seines Verzeichnisses.
-          context: ${{ matrix.service == 'gateway' && '.' || 'services/web' }}
+          # Gateway und Pruefdienst brauchen die Repo-Wurzel als Kontext:
+          # packages/ und modules/ liegen ausserhalb ihres Verzeichnisses.
+          context: ${{ matrix.service == 'web' && 'services/web' || '.' }}
           file: services/${{ matrix.service }}/Dockerfile
           platforms: linux/arm64
           push: true
