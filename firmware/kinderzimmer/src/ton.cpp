@@ -8,6 +8,7 @@
 
 #include "pegel.h"
 #include "pins.h"
+#include "verstaerker.h"
 #include "wav.h"
 #include "logbuch.h"
 
@@ -86,17 +87,39 @@ Ergebnis datei_spielen(const char* pfad, uint16_t faktor, uint32_t ab_ms) {
     return Ergebnis::fertig;
 }
 
+// Stille vorweg, waehrend der Verstaerker anlaeuft.
+void vorlauf(uint32_t ms) {
+    int16_t null[BLOCK * 2] = {};
+    uint32_t frames = ms * kz::ABTASTRATE / 1000;
+    while (frames > 0) {
+        uint32_t n = frames < BLOCK ? frames : BLOCK;
+        size_t geschrieben = 0;
+        i2s_write(PORT, null, n * 4, &geschrieben, portMAX_DELAY);
+        frames -= n;
+    }
+}
+
+kz::Verstaerker schalter;
+
 void aufgabe(void*) {
     Auftrag a;
     for (;;) {
-        if (xQueueReceive(auftraege, &a, portMAX_DELAY) != pdTRUE) continue;
+        if (xQueueReceive(auftraege, &a, pdMS_TO_TICKS(250)) != pdTRUE) {
+            // Nachlauf vorbei: jetzt erst aus, damit in der Stille nichts rauscht.
+            if (schalter.abschalten(millis())) verstaerker(false);
+            continue;
+        }
         if (a.stopp) {
+            // Nicht sofort aus: Oft folgt gleich der naechste Ton, und ein
+            // neu anlaufender Verstaerker verzerrt dessen Anfang.
             stille();
-            verstaerker(false);
+            schalter.ende(millis());
             continue;
         }
         uint16_t faktor = kz::faktor_q15(a.lautstaerke);
+        uint32_t vor = schalter.beginne(millis());
         verstaerker(true);
+        if (vor > 0) vorlauf(vor);
         if (a.probe) {
             int16_t mono[BLOCK];
             int16_t stereo[BLOCK * 2];
@@ -110,7 +133,7 @@ void aufgabe(void*) {
             }
             vTaskDelay(pdMS_TO_TICKS(60));
             stille();
-            if (uxQueueMessagesWaiting(auftraege) == 0) verstaerker(false);
+            schalter.ende(millis());
             continue;  // kein Ende melden: das Spielgeraet wartet auf keinen Probeton
         }
         bool abgebrochen = false;
@@ -135,7 +158,7 @@ void aufgabe(void*) {
         // Die DMA-Puffer laufen noch leer, dann Ruhe.
         vTaskDelay(pdMS_TO_TICKS(60));
         stille();
-        if (uxQueueMessagesWaiting(auftraege) == 0) verstaerker(false);
+        schalter.ende(millis());
         xQueueSend(enden, &a.nr, 0);
     }
 }
