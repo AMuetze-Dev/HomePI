@@ -64,46 +64,47 @@ describe("Mannschaften einer Staffel", () => {
     expect(within(liste).getByText("prüfen")).toBeInTheDocument();
   });
 
-  it("schickt die Zuordnung, sobald jemand sie ändert", async () => {
-    vi.spyOn(api, "ladeMannschaften").mockResolvedValue([
-      ERSTE,
-      mannschaft({ hoehere: [] }),
-    ]);
-    const speichern = vi
-      .spyOn(api, "speichereMannschaften")
-      .mockResolvedValue([ERSTE, mannschaft({ bestaetigt: true })]);
-    render(<MannschaftenListe staffelId="s1" />);
-
-    const karten = await screen.findAllByRole("button", { expanded: false });
-    await userEvent.click(karten[1]!);
-    await userEvent.click(await screen.findByRole("checkbox", { name: "SV Loschwitz" }));
-
-    await waitFor(() =>
-      expect(speichern).toHaveBeenCalledWith(
-        "s1",
-        expect.arrayContaining([
-          expect.objectContaining({ name: "SV Loschwitz 2", hoehere: ["SV Loschwitz"] }),
-        ]),
-      ),
-    );
-  });
-
-  it("bietet sich selbst nicht als höherklassig an", async () => {
+  it("bietet keine Mannschaft derselben Staffel zum Ankreuzen an", async () => {
+    // Wer in derselben Liga spielt, steht nicht darüber. Angeboten, wurde es
+    // angekreuzt -- und die Stammspielerregel zählte Ligaspiele als Einsätze
+    // oben (gemeldet am 30.11.2026).
     vi.spyOn(api, "ladeMannschaften").mockResolvedValue([ERSTE, mannschaft()]);
     render(<MannschaftenListe staffelId="s1" />);
 
     const karten = await screen.findAllByRole("button", { expanded: false });
     await userEvent.click(karten[1]!);
 
-    const auswahl = await screen.findByRole("list", {
-      name: "Höherklassig als SV Loschwitz 2",
+    await screen.findByLabelText("Höherklassige Mannschaft eintragen");
+    expect(screen.queryByRole("checkbox")).toBeNull();
+  });
+
+  it("lässt die übrigen Mannschaften, wie sie sind", async () => {
+    // Gespeichert wird die ganze Staffel. Eine geratene Mannschaft, an der
+    // niemand etwas geändert hat, bleibt geraten.
+    const zweite = mannschaft({ hoehere: ["FV Hafen Dresden"], bestaetigt: true });
+    const dritte = mannschaft({
+      id: "t3",
+      name: "SV Loschwitz 3",
+      hoehere: ["SV Loschwitz 2", "SV Loschwitz"],
+      bestaetigt: false,
     });
-    expect(
-      within(auswahl).getByRole("checkbox", { name: "SV Loschwitz" }),
-    ).toBeInTheDocument();
-    expect(
-      within(auswahl).queryByRole("checkbox", { name: "SV Loschwitz 2" }),
-    ).not.toBeInTheDocument();
+    vi.spyOn(api, "ladeMannschaften").mockResolvedValue([zweite, dritte]);
+    const speichern = vi
+      .spyOn(api, "speichereMannschaften")
+      .mockResolvedValue([zweite, dritte]);
+    render(<MannschaftenListe staffelId="s1" />);
+    await userEvent.click(await screen.findByRole("button", { name: /^SV Loschwitz 2/ }));
+
+    await userEvent.click(
+      await screen.findByRole("button", { name: "FV Hafen Dresden entfernen" }),
+    );
+
+    await waitFor(() =>
+      expect(speichern).toHaveBeenCalledWith("s1", [
+        expect.objectContaining({ name: "SV Loschwitz 2", hoehere: [], bestaetigt: true }),
+        expect.objectContaining({ name: "SV Loschwitz 3", bestaetigt: false }),
+      ]),
+    );
   });
 
   it("zeigt die Meldung des Backends, statt sie zu verschlucken", async () => {
@@ -198,6 +199,30 @@ describe("Höherklassige Mannschaften eintragen", () => {
     );
   });
 
+  it("bleibt nach dem Entfernen offen, auch mit neuen Kennungen", async () => {
+    // Das Backend legt die Mannschaften beim Speichern neu an. Am Schlüssel
+    // `id` klappte die Karte danach zu, und die zweite ließ sich nicht mehr
+    // abwählen, ohne sie erst wieder zu öffnen (gesehen am 30.11.2026).
+    const vorher = mannschaft({
+      name: "SG Weixdorf 3",
+      hoehere: ["SG Weixdorf 2", "SG Weixdorf"],
+    });
+    vi.spyOn(api, "ladeMannschaften").mockResolvedValue([vorher]);
+    vi.spyOn(api, "speichereMannschaften").mockResolvedValue([
+      { ...vorher, id: "neu", hoehere: ["SG Weixdorf"], bestaetigt: true },
+    ]);
+    render(<MannschaftenListe staffelId="s1" />);
+    await aufklappen("SG Weixdorf 3");
+
+    await userEvent.click(
+      await screen.findByRole("button", { name: "SG Weixdorf 2 entfernen" }),
+    );
+
+    expect(
+      await screen.findByRole("button", { name: "SG Weixdorf entfernen" }),
+    ).toBeInTheDocument();
+  });
+
   it("lässt einen eingetragenen Namen wieder entfernen", async () => {
     // Ohne diese Liste stand eine von Hand eingetippte Mannschaft nur im Satz
     // darüber - und war nie wieder loszuwerden.
@@ -214,9 +239,11 @@ describe("Höherklassige Mannschaften eintragen", () => {
       await screen.findByRole("button", { name: "FV Hafen Dresden entfernen" }),
     );
 
+    // Mit "bestätigt": sonst hält das Backend die leere Liste für "noch
+    // nicht gesagt" und behält die alte (gemeldet am 30.11.2026).
     await waitFor(() =>
       expect(speichern).toHaveBeenCalledWith("s1", [
-        expect.objectContaining({ hoehere: [] }),
+        expect.objectContaining({ hoehere: [], bestaetigt: true }),
       ]),
     );
   });

@@ -47,6 +47,7 @@ const THEMEN: readonly (readonly [thema: string, regeln: readonly string[]])[] =
       "spieltage_unbekannt",
       "stammspieler_wartefrist",
       "stammspieler_limit",
+      "stammspieler_kennzeichnung",
     ],
   ],
   [

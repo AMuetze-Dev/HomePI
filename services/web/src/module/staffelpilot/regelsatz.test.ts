@@ -8,6 +8,7 @@ describe("Themen", () => {
     expect(themaZu("confirmation_late")).toBe("Bestätigung und Freigabe");
     expect(themaZu("red_card")).toBe("Karten und Sperren");
     expect(themaZu("verwarnung_vier")).toBe("Karten und Sperren");
+    expect(themaZu("stammspieler_kennzeichnung")).toBe("Alter und Stammspieler");
     expect(themaZu("spielerfoto_zu_alt")).toBe("Spielerfoto");
   });
 

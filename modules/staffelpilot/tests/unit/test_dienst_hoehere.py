@@ -77,3 +77,20 @@ def test_die_vorschlaege_sind_keine_zuordnung() -> None:
     zweimal = [dienst.hoehere_vorschlaege(name) for _ in range(2)]
 
     assert zweimal[0] == zweimal[1]
+
+
+class TestHoehereBereinigt:
+    """Was ueber einer Mannschaft stehen darf: nichts aus derselben Staffel."""
+
+    def test_mannschaften_derselben_staffel_fallen_heraus(self) -> None:
+        bereinigt = dienst.hoehere_bereinigt(
+            "SG Gittersee", ["USV TU Dresden", "SV Coschütz"], {"SG Gittersee", "USV TU Dresden"}
+        )
+
+        assert bereinigt == ["SV Coschütz"]
+
+    def test_sich_selbst_auch(self) -> None:
+        assert dienst.hoehere_bereinigt("SV Loschwitz 2", ["SV Loschwitz 2"], set()) == []
+
+    def test_doppelte_und_leere_fallen_heraus(self) -> None:
+        assert dienst.hoehere_bereinigt("X 3", ["X 2", " X 2 ", "", "X"], set()) == ["X 2", "X"]

@@ -44,14 +44,28 @@ def spieler(name, geburtsdatum="", badges=(), einsaetze=()):
     )
 
 
-def einsatz(datum, mannschaft, minuten=90, spieltag=None):
+def einsatz(
+    datum,
+    mannschaft,
+    minuten=90,
+    spieltag=None,
+    *,
+    wettbewerb="Meisterschaft",
+    gegner="Irgendwer",
+    fuer=None,
+    kennung="",
+):
+    """Ein Einsatz der Saison. `fuer` ist die Mannschaft, fuer die er spielte;
+    ohne Angabe die Heimmannschaft `mannschaft`."""
     return SeasonAppearance(
+        match_id=kennung or f"{mannschaft}-{datum}",
         kickoff=f"{datum} 15:00",
         home_team=mannschaft,
-        away_team="Irgendwer",
+        away_team=gegner,
         minutes=minuten,
-        competition="Meisterschaft",
+        competition=wettbewerb,
         match_day=spieltag,
+        team=mannschaft if fuer is None else fuer,
     )
 
 
@@ -68,7 +82,14 @@ def stammspieler(name, geburtsdatum="01.01.1990", oben="SV Loschwitz"):
 
 
 def bericht(
-    heim_spieler=(), gast_spieler=(), *, spieltag="1", datum="15.09.2026", karten=(), betreuer=()
+    heim_spieler=(),
+    gast_spieler=(),
+    *,
+    spieltag="1",
+    datum="15.09.2026",
+    karten=(),
+    betreuer=(),
+    heim_rest=(),
 ):
     return MatchReport(
         meta=MatchMeta(
@@ -85,6 +106,7 @@ def bericht(
             team="Heim",
             team_name="SV Loschwitz 2",
             starting_eleven=list(heim_spieler),
+            not_in_squad=list(heim_rest),
             officials=list(betreuer),
         ),
         away_squad=TeamSquad(
@@ -644,6 +666,167 @@ class TestStammspielerNenner:
         ]
         # Drei Einsätze, höchster Spieltag 9 → Quote 0,33.
         assert "stammspieler_limit" not in regeln_von(pruefe(bericht(elf), staffel(), regelordner))
+
+
+class TestStammspielerWieGezaehlt:
+    """Gemeldet am 30.11.2026 zu SV Dresden-Neustadt – SG Weixdorf 3: vier
+    Spieler als Stammspieler gemeldet, von denen der Staffelleiter keinen
+    zaehlen konnte; dafuer fehlten die mit U23.
+
+    Die Regel, wie er sie zaehlt: je hinterlegter hoeherer Mannschaft alle
+    ihre Spiele ohne Freundschaftsspiele; wer in mindestens der Haelfte
+    davon mindestens eine Minute gespielt hat, ist Stammspieler. U23 wird
+    gekennzeichnet, aber mit dem Vermerk.
+    """
+
+    def _oben(self, spieltage, mannschaft="SV Loschwitz", **rest):
+        return [einsatz(f"2026-08-{j:02d}", mannschaft, spieltag=j, **rest) for j in spieltage]
+
+    def test_friendlies_above_do_not_make_a_regular(self, regelordner):
+        """Die Vorbereitung steckt voller Freundschaftsspiele der Ersten --
+        in der alten Anwendung 88 gegen 26 Spieltage."""
+        elf = [
+            spieler(
+                f"S{i}",
+                "01.01.1990",
+                einsaetze=self._oben(range(1, 7), wettbewerb="Freundschaftsspiel"),
+            )
+            for i in range(3)
+        ]
+        verstoesse = pruefe(bericht(elf), staffel(), regelordner)
+        assert "stammspieler_limit" not in regeln_von(verstoesse)
+
+    def test_a_cup_match_above_counts(self, regelordner):
+        """Gezaehlt wird alles ausser Freundschaftsspielen."""
+        elf = [
+            spieler(
+                f"S{i}",
+                "01.01.1990",
+                einsaetze=self._oben(range(1, 4))
+                + [
+                    einsatz("2026-08-20", "SV Loschwitz", wettbewerb="Kreispokal"),
+                    einsatz("2026-08-21", "SV Loschwitz", wettbewerb="Kreispokal"),
+                ],
+            )
+            for i in range(3)
+        ]
+        verstoesse = pruefe(bericht(elf), staffel(), regelordner)
+        assert "stammspieler_limit" in regeln_von(verstoesse)
+
+    def test_the_higher_teams_of_other_teams_are_not_ours(self, regelordner):
+        """Die hoeheren Mannschaften stehen je Mannschaft, nicht je Staffel.
+        Vereinigt traf die Liste eines anderen Vereins den eigenen Gegner --
+        und jedes Ligaspiel gegen ihn zaehlte als Einsatz oben."""
+        elf = [
+            spieler(
+                f"S{i}",
+                "01.01.1990",
+                # Ohne Angabe, fuer wen -- wie bei aelteren Daten. Dann
+                # entscheidet allein die Liste der hoeheren Mannschaften.
+                einsaetze=self._oben(
+                    range(1, 7), mannschaft="SV Loschwitz 2", gegner="SV Pillnitz", fuer=""
+                ),
+            )
+            for i in range(3)
+        ]
+        konfiguration = staffel(
+            # So kam es bisher an: die Vereinigung ueber alle Mannschaften.
+            hoehere_mannschaften=("SV Loschwitz", "SV Pillnitz"),
+            hoehere_je_mannschaft={
+                "SV Loschwitz 2": ("SV Loschwitz",),
+                "SV Gittersee": ("SV Pillnitz",),
+            },
+        )
+        verstoesse = pruefe(bericht(elf), konfiguration, regelordner)
+        assert "stammspieler_limit" not in regeln_von(verstoesse)
+
+    def test_playing_against_a_higher_team_is_no_appearance_for_it(self, regelordner):
+        """Das Pokalderby gegen die Erste ist kein Einsatz fuer die Erste."""
+        elf = [
+            spieler(
+                f"S{i}",
+                "01.01.1990",
+                einsaetze=[
+                    einsatz(
+                        f"2026-08-{j:02d}",
+                        "SV Loschwitz",
+                        spieltag=j,
+                        gegner="SV Loschwitz 2",
+                        fuer="SV Loschwitz 2",
+                    )
+                    for j in range(1, 7)
+                ],
+            )
+            for i in range(3)
+        ]
+        verstoesse = pruefe(bericht(elf), staffel(), regelordner)
+        assert "stammspieler_limit" not in regeln_von(verstoesse)
+
+    def test_the_games_above_are_counted_across_the_squad(self, regelordner):
+        """Wer nur die ersten fuenf Spiele oben mitmachte, hat nicht 5 von 5,
+        wenn die Mannschaft inzwischen zwoelf hatte. Wie viele es waren, sagt
+        der Kader: ein anderer stand bei Spiel 6 bis 12 auf dem Bogen."""
+        elf = [spieler(f"S{i}", "01.01.1990", einsaetze=self._oben(range(1, 6))) for i in range(3)]
+        rest = [
+            spieler(
+                "Pendler",
+                "01.01.1990",
+                einsaetze=self._oben(range(6, 13), minuten=0),
+            )
+        ]
+        verstoesse = pruefe(bericht(elf, heim_rest=rest), staffel(), regelordner)
+        assert "stammspieler_limit" not in regeln_von(verstoesse)
+
+    def test_each_higher_team_is_counted_on_its_own(self, regelordner):
+        """Zwei von sechs bei der Ersten und zwei von sechs bei der Zweiten
+        sind nicht vier von sechs."""
+        einsaetze = self._oben([1, 2]) + self._oben([3, 4], mannschaft="SV Loschwitz 2")
+        elf = [spieler(f"S{i}", "01.01.1990", einsaetze=einsaetze) for i in range(3)]
+        rest = [
+            spieler(
+                "Kenner",
+                "01.01.1990",
+                einsaetze=self._oben(range(1, 7), minuten=0)
+                + self._oben(range(1, 7), mannschaft="SV Loschwitz 2", minuten=0),
+            )
+        ]
+        b = bericht(elf, heim_rest=rest)
+        b.meta.home_team = b.home_squad.team_name = "SV Loschwitz 3"
+        konfiguration = staffel(
+            hoehere_je_mannschaft={"SV Loschwitz 3": ("SV Loschwitz", "SV Loschwitz 2")}
+        )
+        verstoesse = pruefe(b, konfiguration, regelordner)
+        assert "stammspieler_limit" not in regeln_von(verstoesse)
+
+    def test_the_finding_says_how_it_counted(self, regelordner):
+        """Damit der Staffelleiter nachzaehlen kann."""
+        elf = [stammspieler(f"S{i}") for i in range(3)]
+        verstoesse = pruefe(bericht(elf), staffel(), regelordner)
+        treffer = [v for v in verstoesse if v.rule == "stammspieler_limit"][0]
+        assert "S0 (5 von 5 Spielen bei SV Loschwitz)" in treffer.message
+
+    def test_regulars_are_marked_u23_with_the_note(self, regelordner):
+        elf = [stammspieler("Alt", "01.01.1990"), stammspieler("Jung", "01.01.2005")]
+        verstoesse = pruefe(bericht(elf, spieltag="5"), staffel(spieltage=26), regelordner)
+        treffer = [v for v in verstoesse if v.rule == "stammspieler_kennzeichnung"]
+        assert len(treffer) == 1
+        assert treffer[0].severity is Severity.INFO
+        assert "Alt (5 von 5 Spielen bei SV Loschwitz)" in treffer[0].message
+        assert "Jung (U23, 5 von 5 Spielen bei SV Loschwitz)" in treffer[0].message
+
+    def test_without_regulars_there_is_no_mark(self, regelordner):
+        elf = [spieler(f"S{i}", "01.01.1990") for i in range(3)]
+        verstoesse = pruefe(bericht(elf), staffel(), regelordner)
+        assert "stammspieler_kennzeichnung" not in regeln_von(verstoesse)
+
+    def test_without_higher_teams_on_record_nothing_is_counted(self, regelordner):
+        """Hinterlegt heisst: die Mannschaft steht in der Staffelverwaltung,
+        und ueber ihr steht nichts. Dann gibt es nichts zu zaehlen."""
+        elf = [stammspieler(f"S{i}") for i in range(3)]
+        konfiguration = staffel(hoehere_je_mannschaft={"SV Loschwitz 2": ()})
+        verstoesse = pruefe(bericht(elf), konfiguration, regelordner)
+        assert "stammspieler_limit" not in regeln_von(verstoesse)
+        assert "stammspieler_kennzeichnung" not in regeln_von(verstoesse)
 
 
 def test_the_shipped_rules_travel_with_the_package():

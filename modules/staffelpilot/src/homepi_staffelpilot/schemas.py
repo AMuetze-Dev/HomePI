@@ -451,7 +451,10 @@ class MannschaftEingang(BaseModel):
     #: Einspielen wird dann geraten. Wer ausdruecklich keine will, setzt
     #: zusaetzlich `bestaetigt`.
     hoehere: list[KurzFeld] = Field(default_factory=list)
-    bestaetigt: bool = False
+    #: `None`: wer `hoehere` mitschickt, bestaetigt sie. `False` ausdruecklich:
+    #: so mitgeschickt, wie sie geraten war -- die Oberflaeche speichert die
+    #: ganze Staffel, und eine unberuehrte Mannschaft bleibt geraten.
+    bestaetigt: bool | None = None
 
     @field_validator("name", "verein", mode="before")
     @classmethod

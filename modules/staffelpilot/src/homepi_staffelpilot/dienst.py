@@ -511,6 +511,23 @@ def hoehere_raten(namen: Iterable[str]) -> dict[str, list[str]]:
     }
 
 
+def hoehere_bereinigt(name: str, hoehere: Iterable[str], in_der_staffel: set[str]) -> list[str]:
+    """Was ueber einer Mannschaft stehen darf.
+
+    **Nichts aus derselben Staffel**: wer in derselben Liga spielt, steht
+    nicht darueber. Auf dem Pi stand "USV TU Dresden" ueber "SG Gittersee",
+    beide in der Stadtliga C -- angeboten hatte es die Oberflaeche. Die
+    Stammspielerregel zaehlte daraufhin Ligaspiele als Einsaetze oben.
+    Dazu nicht sie selbst, nichts Leeres, nichts doppelt.
+    """
+    gesehen: list[str] = []
+    for roh in hoehere:
+        text = (roh or "").strip()
+        if text and text != name and text not in in_der_staffel and text not in gesehen:
+            gesehen.append(text)
+    return gesehen
+
+
 def mannschaft_unsicher(ist_sg: bool, bestaetigt: bool) -> bool:
     """Ob die Zuordnung einen zweiten Blick wert ist.
 

@@ -42,7 +42,16 @@ export function MannschaftenListe({ staffelId }: { staffelId: string }) {
       setMannschaften(
         await speichereMannschaften(
           staffelId,
-          geaendert.map((m) => ({ name: m.name, ist_sg: m.ist_sg, hoehere: m.hoehere })),
+          // `bestaetigt` mit: eine leere Liste ohne ihn heisst fuer das
+          // Backend "noch nicht gesagt", und es behielt die alte -- die
+          // letzte hoehere Mannschaft liess sich nicht abwaehlen (gemeldet am
+          // 30.11.2026). Die uebrigen behalten ihren Stand.
+          geaendert.map((m) => ({
+            name: m.name,
+            ist_sg: m.ist_sg,
+            hoehere: m.hoehere,
+            bestaetigt: m.bestaetigt,
+          })),
         ),
       );
     } catch (f) {
@@ -82,14 +91,19 @@ export function MannschaftenListe({ staffelId }: { staffelId: string }) {
         </p>
       ) : (
         <ul className={stil.liste} aria-label="Mannschaften">
+          {/* Am Namen, nicht an der Kennung: das Backend legt die
+              Mannschaften beim Speichern neu an, und an `id` klappte die
+              Karte nach jedem Entfernen zu. */}
           {mannschaften.map((m) => (
-            <li key={m.id}>
+            <li key={m.name}>
               <MannschaftKarte
                 mannschaft={m}
                 alle={mannschaften}
                 onSetzen={(hoehere) =>
                   void setzen(
-                    mannschaften.map((x) => (x.id === m.id ? { ...x, hoehere } : x)),
+                    mannschaften.map((x) =>
+                      x.id === m.id ? { ...x, hoehere, bestaetigt: true } : x,
+                    ),
                   )
                 }
               />
@@ -197,25 +211,10 @@ function MannschaftKarte({
             </ul>
           )}
 
-          {andere.length > 0 && (
-            <ul
-              className={stil.auswahlListe}
-              aria-label={`Höherklassig als ${mannschaft.name}`}
-            >
-              {andere.map((x) => (
-                <li key={x.id}>
-                  <label className={stil.ankreuz}>
-                    <input
-                      type="checkbox"
-                      checked={mannschaft.hoehere.includes(x.name)}
-                      onChange={() => umschalten(x.name)}
-                    />
-                    <span>{x.name}</span>
-                  </label>
-                </li>
-              ))}
-            </ul>
-          )}
+          {/* Keine Mannschaften dieser Staffel zum Ankreuzen: wer in
+              derselben Liga spielt, steht nicht darueber. Angeboten, wurden
+              sie angekreuzt, und die Stammspielerregel zaehlte Ligaspiele als
+              Einsaetze oben (gemeldet am 30.11.2026). */}
 
           {/* Vorschlaege aus dem Namen: "Dresdner SC 1898 3" -> die 2 und die
               Erste. Sie spielen hoeherklassig und stehen deshalb nicht in

@@ -113,6 +113,35 @@ class TestMannschaften:
         assert (await client.get(f"/staffelpilot/staffeln/{staffel_id}/mannschaften")).json() == []
 
     async def test_die_hoeheren_werden_geraten(self, client: AsyncClient) -> None:
+        """Geraten heisst: die Vorschlaege aus dem Namen stehen drin -- auch
+        die, die gar nicht in dieser Staffel spielen. Vorher blieb "SG
+        Weixdorf 3" leer, weil "SG Weixdorf 2" anderswo spielt."""
+        staffel_id = await staffel_anlegen(client)
+        antwort = await client.put(
+            f"/staffelpilot/staffeln/{staffel_id}/mannschaften",
+            json={
+                "mannschaften": [
+                    {"name": "SG Weixdorf 3"},
+                    {"name": "SV Loschwitz 2"},
+                    {"name": "USV TU Dresden"},
+                ]
+            },
+        )
+        assert antwort.status_code == 200, antwort.text
+        nach_namen = {m["name"]: m for m in antwort.json()}
+
+        assert nach_namen["SG Weixdorf 3"]["hoehere"] == ["SG Weixdorf 2", "SG Weixdorf"]
+        assert nach_namen["SG Weixdorf 3"]["bestaetigt"] is False
+        assert nach_namen["SV Loschwitz 2"]["hoehere"] == ["SV Loschwitz"]
+        assert nach_namen["SV Loschwitz 2"]["nummer"] == 2
+        assert nach_namen["USV TU Dresden"]["hoehere"] == []
+
+    async def test_eine_mannschaft_derselben_staffel_steht_nicht_darueber(
+        self, client: AsyncClient
+    ) -> None:
+        """Wer in derselben Liga spielt, ist nicht hoeherklassig -- weder
+        geraten noch von Hand. Auf dem Pi stand "USV TU Dresden" ueber "SG
+        Gittersee", beide in der Stadtliga C."""
         staffel_id = await staffel_anlegen(client)
         antwort = await client.put(
             f"/staffelpilot/staffeln/{staffel_id}/mannschaften",
@@ -120,16 +149,58 @@ class TestMannschaften:
                 "mannschaften": [
                     {"name": "SV Loschwitz 2"},
                     {"name": "SV Loschwitz"},
-                    {"name": "SG Weixdorf"},
+                    {"name": "SG Gittersee", "hoehere": ["USV TU Dresden", "SV Coschütz"]},
+                    {"name": "USV TU Dresden"},
                 ]
             },
         )
-        assert antwort.status_code == 200, antwort.text
         nach_namen = {m["name"]: m for m in antwort.json()}
 
-        assert nach_namen["SV Loschwitz 2"]["hoehere"] == ["SV Loschwitz"]
-        assert nach_namen["SV Loschwitz 2"]["nummer"] == 2
-        assert nach_namen["SG Weixdorf"]["hoehere"] == []
+        assert nach_namen["SV Loschwitz 2"]["hoehere"] == []
+        assert nach_namen["SG Gittersee"]["hoehere"] == ["SV Coschütz"]
+
+    async def test_eine_geratene_bleibt_geraten_wenn_sie_so_mitkommt(
+        self, client: AsyncClient
+    ) -> None:
+        """Die Oberflaeche schickt beim Speichern einer Mannschaft die ganze
+        Staffel. Eine geratene, an der niemand etwas geaendert hat, darf dabei
+        nicht "bestaetigt" werden (gesehen am 30.11.2026 in der Vorschau)."""
+        staffel_id = await staffel_anlegen(client)
+        pfad = f"/staffelpilot/staffeln/{staffel_id}/mannschaften"
+        await client.put(pfad, json={"mannschaften": [{"name": "SG Weixdorf 3"}]})
+
+        antwort = await client.put(
+            pfad,
+            json={
+                "mannschaften": [
+                    {
+                        "name": "SG Weixdorf 3",
+                        "hoehere": ["SG Weixdorf 2", "SG Weixdorf"],
+                        "bestaetigt": False,
+                    }
+                ]
+            },
+        )
+
+        assert antwort.json()[0]["bestaetigt"] is False
+        assert antwort.json()[0]["hoehere"] == ["SG Weixdorf 2", "SG Weixdorf"]
+
+    async def test_die_letzte_hoehere_laesst_sich_abwaehlen(self, client: AsyncClient) -> None:
+        """Gemeldet am 30.11.2026: abgewaehlt, gespeichert -- und sie war
+        wieder da. Leer und bestaetigt heisst: darueber steht keine."""
+        staffel_id = await staffel_anlegen(client)
+        pfad = f"/staffelpilot/staffeln/{staffel_id}/mannschaften"
+        await client.put(
+            pfad, json={"mannschaften": [{"name": "SG Gittersee", "hoehere": ["SV Coschütz"]}]}
+        )
+
+        antwort = await client.put(
+            pfad,
+            json={"mannschaften": [{"name": "SG Gittersee", "hoehere": [], "bestaetigt": True}]},
+        )
+
+        assert antwort.json()[0]["hoehere"] == []
+        assert antwort.json()[0]["bestaetigt"] is True
 
     async def test_eine_spielgemeinschaft_faellt_als_unsicher_auf(
         self, client: AsyncClient
@@ -154,14 +225,14 @@ class TestMannschaften:
             json={
                 "mannschaften": [
                     {"name": "SG Gittersee", "ist_sg": True, "hoehere": ["SV Coschütz"]},
-                    {"name": "SV Coschütz"},
+                    {"name": "SV Pillnitz"},
                 ]
             },
         )
 
         # Wie es aus DFBnet wiederkaeme: ohne die Zuordnung.
         antwort = await client.put(
-            pfad, json={"mannschaften": [{"name": "SG Gittersee"}, {"name": "SV Coschütz"}]}
+            pfad, json={"mannschaften": [{"name": "SG Gittersee"}, {"name": "SV Pillnitz"}]}
         )
         nach_namen = {m["name"]: m for m in antwort.json()}
 

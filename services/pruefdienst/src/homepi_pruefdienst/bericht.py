@@ -114,6 +114,9 @@ class SeasonAppearance:
     competition: str = ""  # e.g. Meisterschaft, Pokal, Freundschaftsspiel
     minutes: int = 0
     match_day: int | None = None
+    # Fuer wen er spielte. Nicht in der alten Anwendung: dort zaehlte ein
+    # Spiel gegen eine hoehere Mannschaft wie eines fuer sie. "" = unbekannt.
+    team: str = ""
 
 
 @dataclass
@@ -408,6 +411,7 @@ class MatchReportExtractor:
                         competition=m.get("competition", ""),
                         minutes=int(m.get("minutes", 0) or 0),
                         match_day=m.get("match_day"),
+                        team=m.get("team", "") or "",
                     )
                     for m in raw_appearances.get("matches", [])
                 ]

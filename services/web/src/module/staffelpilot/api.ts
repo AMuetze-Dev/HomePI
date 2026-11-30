@@ -418,7 +418,12 @@ export function ladeMannschaften(
  */
 export function speichereMannschaften(
   staffelId: string,
-  mannschaften: { name: string; ist_sg?: boolean; hoehere?: string[] }[],
+  mannschaften: {
+    name: string;
+    ist_sg?: boolean;
+    hoehere?: string[];
+    bestaetigt?: boolean;
+  }[],
 ): Promise<Mannschaft[]> {
   return anfrage<Mannschaft[]>(
     `/staffeln/${staffelId}/mannschaften`,

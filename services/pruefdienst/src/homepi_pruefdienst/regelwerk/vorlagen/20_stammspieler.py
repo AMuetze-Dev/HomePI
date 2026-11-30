@@ -57,6 +57,16 @@ def _u23_ausnahme_gilt(spiel, spieler):
     return True
 
 
+def _gezaehlt(spieler, hoehere, u23=False):
+    """„Name (7 von 9 Spielen bei SV Loschwitz)" — damit es sich nachzählen lässt."""
+    angabe = spieler.stammspieler_angabe(hoehere)
+    if angabe is None:
+        return spieler.name
+    mannschaft, eigene, spiele = angabe
+    vermerk = "U23, " if u23 else ""
+    return f"{spieler.name} ({vermerk}{eigene} von {spiele} Spielen bei {mannschaft})"
+
+
 @regel(  # noqa: F821
     id="spieltage_unbekannt",
     name="Anzahl der Spieltage fehlt",
@@ -150,12 +160,47 @@ def stammspieler_obergrenze(spiel, melde):
         ]
         if ANZAHL(betroffen) <= grenze:  # noqa: F821
             continue
-        namen = SORTIERT(s.name for s in betroffen)  # noqa: F821
+        namen = SORTIERT(_gezaehlt(s, elf.hoehere) for s in betroffen)  # noqa: F821
         melde(
             f"{ANZAHL(betroffen)} Stammspieler höherklassiger Mannschaften "  # noqa: F821
             f"eingesetzt, erlaubt sind {grenze} — {', '.join(namen)}.",
             mannschaft=elf.name,
             anzahl=ANZAHL(betroffen),  # noqa: F821
             limit=grenze,
+            spieler=namen,
+        )
+
+
+@regel(  # noqa: F821
+    id="stammspieler_kennzeichnung",
+    name="Stammspieler höherer Mannschaften im Einsatz",
+    schwere="hinweis",
+    weg="hinweis",
+    paragraf="§ 68 (2) b) SpO SFV",
+    beschreibung=(
+        "Wer bei einer hinterlegten höheren Mannschaft in mindestens der Hälfte "
+        "ihrer Spiele (ohne Freundschaftsspiele) mitgespielt hat — U23 mit Vermerk."
+    ),
+)
+def stammspieler_kennzeichnen(spiel, melde):
+    # Kein Verstoß, eine Kennzeichnung: wer hier steht, ist Stammspieler. Die
+    # U23 stehen mit dabei, aber mit Vermerk — sie zählen nicht zur Obergrenze.
+    # Gewünscht am 30.11.2026: der Staffelleiter will nachzählen können, statt
+    # nur eine Zahl zu sehen.
+    for elf in spiel.mannschaften:
+        if not elf.hoehere:
+            continue
+        gekennzeichnet = [
+            _gezaehlt(s, elf.hoehere, u23=_u23_ausnahme_gilt(spiel, s))
+            for s in elf.spieler
+            if s.wurde_eingesetzt and s.ist_stammspieler_bei(elf.hoehere)
+        ]
+        if not gekennzeichnet:
+            continue
+        namen = SORTIERT(gekennzeichnet)  # noqa: F821
+        melde(
+            f"Stammspieler höherer Mannschaften: {', '.join(namen)}.",
+            mannschaft=elf.name,
+            anzahl=ANZAHL(namen),  # noqa: F821
             spieler=namen,
         )

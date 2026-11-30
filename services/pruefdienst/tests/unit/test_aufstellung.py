@@ -380,6 +380,24 @@ class TestEinsaetze:
     def test_eine_leere_antwort_faellt_nicht_um(self) -> None:
         assert aufstellung.einsaetze_aus_api({}) == {"count": 0, "minutes": 0, "matches": []}
 
+    def test_jeder_einsatz_sagt_fuer_wen(self) -> None:
+        """DFBnet nennt die Kennung der Mannschaft, fuer die er spielte. Ohne
+        sie war ein Spiel gegen die Erste ein Einsatz fuer die Erste."""
+        roh = self.antwort()
+        einsaetze = roh["appearances"]
+        assert isinstance(einsaetze, list)
+        einsaetze[0] |= {"teamId": "T2", "homeTeamId": "T1", "awayTeamId": "T2"}
+        einsaetze[1] |= {"teamId": "T3", "homeTeamId": "T3", "awayTeamId": "T4"}
+
+        gelesen = aufstellung.einsaetze_aus_api(roh)["matches"]
+
+        assert [e["team"] for e in gelesen] == ["SG Gittersee", "SV Loschwitz 2"]
+
+    def test_ohne_kennung_bleibt_es_offen(self) -> None:
+        gelesen = aufstellung.einsaetze_aus_api(self.antwort())["matches"]
+
+        assert gelesen[0]["team"] == ""
+
     def test_ohne_einsaetze_steht_nichts_am_spieler(self) -> None:
         """Nicht `count: 0`: das hieße „hat diese Saison nicht gespielt", und
         die Stammspielerregel schwiege, als hätte sie geprüft."""

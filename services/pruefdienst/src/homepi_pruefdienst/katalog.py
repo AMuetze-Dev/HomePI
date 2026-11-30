@@ -57,6 +57,9 @@ class Staffelangabe:
     #: selbst — stillschweigend zu rechnen wäre die schlechtere Hälfte.
     spieltage: int = 0
     hoehere_mannschaften: tuple[str, ...] = field(default_factory=tuple)
+    #: Je Mannschaft der Staffel ihre höheren -- `hoehere_mannschaften` ist
+    #: die Vereinigung und taugt nur noch zur Anzeige. Siehe `hoehere_je`.
+    hoehere_je_mannschaft: dict[str, tuple[str, ...]] = field(default_factory=dict)
 
 
 def _fingerabdruck(ordner: Path) -> tuple[Any, ...]:
@@ -285,6 +288,38 @@ def hoehere_aus(mannschaften: Collection[dict[str, object]]) -> tuple[str, ...]:
     return tuple(gefunden)
 
 
+def hoehere_je(mannschaften: Collection[dict[str, object]]) -> dict[str, tuple[str, ...]]:
+    """Je Mannschaft der Staffel, was über ihr steht.
+
+    **Je Mannschaft und nicht vereinigt.** Vereinigt stand für SG Weixdorf 3
+    auch, was andere Vereine über sich hinterlegt hatten — darunter eigene
+    Ligagegner, und jedes Spiel gegen sie zählte als Einsatz oben (gemeldet
+    am 30.11.2026).
+
+    Mannschaften derselben Staffel fallen heraus: wer in derselben Liga
+    spielt, steht nicht darüber. Solche Einträge gab es, weil die Oberfläche
+    sie zum Ankreuzen anbot.
+
+    Eine geratene Mannschaft ohne Eintrag fehlt ganz -- dann schließt der
+    Übersetzer aus den Namen. Hinterlegt (bestätigt oder mit Eintrag) gilt,
+    was dasteht, auch nichts.
+    """
+    in_der_staffel = {str(m.get("name") or "").strip() for m in mannschaften}
+    zuordnung: dict[str, tuple[str, ...]] = {}
+    for m in mannschaften:
+        name = str(m.get("name") or "").strip()
+        roh = m.get("hoehere")
+        hoehere = roh if isinstance(roh, list | tuple) else []
+        namen = tuple(
+            text
+            for text in (str(h).strip() for h in hoehere)
+            if text and text not in in_der_staffel
+        )
+        if name and (namen or m.get("bestaetigt")):
+            zuordnung[name] = namen
+    return zuordnung
+
+
 def staffelangabe(
     staffel: dict[str, object], mannschaften: Collection[dict[str, object]] = ()
 ) -> Staffelangabe:
@@ -295,4 +330,5 @@ def staffelangabe(
         saison=str(staffel.get("saison") or ""),
         spieltage=_ganzzahl(staffel.get("spieltage")),
         hoehere_mannschaften=hoehere_aus(mannschaften),
+        hoehere_je_mannschaft=hoehere_je(mannschaften),
     )

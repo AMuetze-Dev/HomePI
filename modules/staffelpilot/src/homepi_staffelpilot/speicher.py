@@ -751,7 +751,7 @@ async def mannschaften_setzen(
     schuetzen soll. Der Name traegt sie hinueber.
     """
     alt = {m.name: m for m in await mannschaften(sitzung, konto, staffel_id)}
-    geraten = dienst.hoehere_raten([m.name for m in eingang])
+    in_der_staffel = {m.name for m in eingang}
 
     await sitzung.execute(delete(Mannschaft).where(Mannschaft.staffel_id == staffel_id))
     for m in eingang:
@@ -759,12 +759,19 @@ async def mannschaften_setzen(
         vorher = alt.get(m.name)
         # Reihenfolge der Quellen: was jetzt gesagt wurde, sonst was bestaetigt
         # war, sonst der Vorschlag.
-        if m.hoehere or m.bestaetigt:
+        if m.bestaetigt or (m.bestaetigt is None and m.hoehere):
             hoehere, bestaetigt = list(m.hoehere), True
+        elif m.hoehere:
+            # Ausdruecklich unbestaetigt mitgeschickt: so, wie es geraten war.
+            hoehere, bestaetigt = list(m.hoehere), False
         elif vorher is not None and vorher.bestaetigt:
             hoehere, bestaetigt = list(vorher.hoehere), True
         else:
-            hoehere, bestaetigt = geraten.get(m.name, []), False
+            # Geraten heisst: was der Name nahelegt, steht drin -- auch, was
+            # nicht in dieser Staffel spielt. Vorher blieb "TSV
+            # Reichenberg-Boxdorf 2" leer, weil die Erste woanders spielt.
+            hoehere, bestaetigt = dienst.hoehere_vorschlaege(m.name, m.ist_sg), False
+        hoehere = dienst.hoehere_bereinigt(m.name, hoehere, in_der_staffel)
         sitzung.add(
             Mannschaft(
                 staffel_id=staffel_id,

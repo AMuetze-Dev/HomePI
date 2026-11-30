@@ -77,6 +77,7 @@ def _einsaetze(spieler) -> tuple[Einsatz, ...]:
             wettbewerb=eintrag.competition or "",
             minuten=int(eintrag.minutes or 0),
             spieltag=eintrag.match_day,
+            mannschaft=getattr(eintrag, "team", "") or "",
         )
         for eintrag in (historie.matches or [])
     )
@@ -170,6 +171,26 @@ def _abgeleitete_hoehere(squad) -> list[str]:
     return sorted(gefunden)
 
 
+def _hoehere_fuer(squad, hoehere) -> tuple[str, ...]:
+    """Die höheren Mannschaften genau dieser Mannschaft.
+
+    `hoehere` ist entweder die Zuordnung je Mannschaft (ein `dict`) oder, wie
+    bisher, eine Liste für die ganze Staffel. Die Liste war der Fehler vom
+    30.11.2026: vereinigt über alle Mannschaften stand dort auch, was ein
+    *anderer* Verein über sich hinterlegt hatte — und für SG Weixdorf 3
+    zählten Ligaspiele gegen diese Mannschaften als Einsätze oben.
+
+    Steht die Mannschaft in der Zuordnung, gilt genau ihr Eintrag, auch ein
+    leerer: hinterlegt ist hinterlegt. Sonst wird aus den Namen geschlossen.
+    """
+    if isinstance(hoehere, dict):
+        name = squad.team_name or ""
+        if name in hoehere:
+            return tuple(hoehere[name])
+        return tuple(_abgeleitete_hoehere(squad))
+    return tuple(hoehere) or tuple(_abgeleitete_hoehere(squad))
+
+
 def _hoehere_ohne_sich_selbst(squad, namen) -> tuple[str, ...]:
     """Die eigene Mannschaft ist nie höherklassig als sie selbst.
 
@@ -252,9 +273,7 @@ def _mannschaft(squad, ist_heim: bool, spieltag, karten, hoehere, umfeld, wechse
             _person(s, "nicht_im_kader", spieltag, karten, umfeld) for s in squad.not_in_squad
         ),
         betreuer=tuple(_betreuer(o, spieltag, karten, umfeld) for o in (squad.officials or [])),
-        hoehere=_hoehere_ohne_sich_selbst(
-            squad, tuple(hoehere) or tuple(_abgeleitete_hoehere(squad))
-        ),
+        hoehere=_hoehere_ohne_sich_selbst(squad, _hoehere_fuer(squad, hoehere)),
         wechsel=tuple(wechsel),
     )
 
@@ -300,7 +319,12 @@ def uebersetzen(report, staffel_konfiguration=None, auskunft=None) -> Spiel:
     meta = report.meta
     datum = datum_lesen(meta.match_date)
     karten = _karten_je_person(report)
-    hoehere = tuple(getattr(staffel_konfiguration, "hoehere_mannschaften", ()) or ())
+    je_mannschaft = getattr(staffel_konfiguration, "hoehere_je_mannschaft", None)
+    hoehere: dict[str, tuple[str, ...]] | tuple[str, ...] = (
+        {str(k): tuple(v) for k, v in je_mannschaft.items()}
+        if isinstance(je_mannschaft, dict)
+        else tuple(getattr(staffel_konfiguration, "hoehere_mannschaften", ()) or ())
+    )
     wettbewerb = meta.competition or meta.match_type or ""
     # Die Altersklasse der Staffel reist mit: § 68 (2) begrenzt Wartefrist
     # und Stammspielergrenze auf „diese Altersklasse", und ohne sie zählt ein

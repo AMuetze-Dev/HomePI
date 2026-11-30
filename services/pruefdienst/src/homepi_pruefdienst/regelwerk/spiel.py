@@ -161,6 +161,23 @@ class Einsatz:
     wettbewerb: str = ""
     minuten: int = 0
     spieltag: int | None = None
+    #: Fuer wen er spielte. "" bei aelteren Daten -- dann gilt das Spiel als
+    #: eines beider Mannschaften, wie in der alten Anwendung.
+    mannschaft: str = ""
+
+    @property
+    def ist_freundschaftsspiel(self) -> bool:
+        """§ 68 (2) b) zaehlt Pflichtspiele. Die Vorbereitung ist voll von
+        Freundschaftsspielen der Ersten -- in der alten Anwendung standen 88
+        gegen 26 Spieltage."""
+        return "freundschaft" in (self.wettbewerb or "").lower()
+
+    @property
+    def schluessel(self) -> tuple[object, ...]:
+        """Woran dasselbe Spiel in den Einsaetzen zweier Spieler zu erkennen ist."""
+        if self.spielkennung:
+            return (self.spielkennung,)
+        return (self.datum, self.heim, self.gast)
 
     @property
     def altersklasse(self) -> str:
@@ -174,6 +191,14 @@ class Einsatz:
         return altersklasse_der_spielklasse(self.spielklasse)
 
     def war_bei(self, mannschaft: str) -> bool:
+        """Ob er **fuer** diese Mannschaft spielte -- nicht gegen sie.
+
+        Gemeldet am 30.11.2026 zu SG Weixdorf 3: ein Ligaspiel *gegen* eine
+        Mannschaft, die ein anderer Verein als seine hoehere hinterlegt hatte,
+        zaehlte als Einsatz oben.
+        """
+        if self.mannschaft:
+            return self.mannschaft == mannschaft
         return mannschaft in (self.heim, self.gast)
 
     @property
@@ -237,6 +262,10 @@ class Person:
     #: Altersklasse der Staffel, in der geprüft wird. § 68 (2) begrenzt seine
     #: Wartefrist und seine Stammspielergrenze auf „diese Altersklasse".
     _altersklasse: str = field(default="", repr=False)
+    #: Die Spieler seiner Mannschaft in diesem Spiel, er selbst eingeschlossen.
+    #: Setzt `Mannschaft`. Daraus ergibt sich, wie viele Spiele die höhere
+    #: Mannschaft bisher hatte -- in seinen eigenen Einsätzen steht das nicht.
+    _kader: tuple[Person, ...] = field(default=(), repr=False, compare=False)
     # ------------------------------------------------------------ Spielrecht
     # Was DFBnet in der Aufstellung über das Spielrecht führt. Überall gilt:
     # `None` heißt nicht bekannt, nicht „fehlt". Ältere gespeicherte Berichte
@@ -469,34 +498,90 @@ class Person:
         daten = [e.datum for e in self.einsaetze_bei(mannschaften) if e.datum]
         return max(daten) if daten else None
 
-    def spiele_der_hoeheren(self, mannschaften) -> int:
+    def _vor_dem_spiel_bei(self, mannschaft: str) -> list[Einsatz]:
+        """Pflichtspiele für jene Mannschaft vor diesem Spiel, auch ohne Minuten."""
+        return [
+            e
+            for e in self.einsaetze
+            if e.war_bei(mannschaft)
+            and not e.ist_freundschaftsspiel
+            and e.altersklasse == self._altersklasse
+            and (self._spieltag is None or (e.datum and e.datum < self._spieltag))
+        ]
+
+    def pflichteinsaetze_bei(self, mannschaft: str) -> list[Einsatz]:
+        """Gespielte Pflichtspiele für **eine** höhere Mannschaft.
+
+        Mindestens eine Minute, und kein Freundschaftsspiel: § 68 (2) b)
+        zählt Einsätze in Pflichtspielen.
+        """
+        return [e for e in self._vor_dem_spiel_bei(mannschaft) if e.gespielt]
+
+    def _spiele_von(self, mannschaft: str) -> int:
         """Wie viele Pflichtspiele jene Mannschaft **bisher** hatte.
 
-        Steht nicht im Spielbericht, also geschätzt aus dem, was da ist: dem
-        höchsten gesehenen Spieltag und der Zahl der eigenen Einsätze. Beides
-        ist eine Untergrenze, und beide zusammen sind die beste verfügbare.
+        Steht in keinem Bericht. Der Kader weiß es am besten: jeder, der bei
+        ihr auf dem Bogen stand, kennt einige ihrer Spiele, und zusammen
+        kennen sie fast alle. Dazu der höchste gesehene Spieltag — eine
+        Untergrenze für die Ligaspiele.
 
-        Ausdrücklich **nicht** die Saisonlänge der Staffel. Das ist die Zahl
-        aller Spieltage, nicht der bisherigen — sie einzusetzen macht aus fünf
-        von fünf Spielen „5 von 26" und damit aus jedem Stammspieler einen
-        Nicht-Stammspieler. Da `spieltage` erst seit „Initialisieren" gefüllt
-        wird, hätte genau dieser Knopf die Obergrenze stillgelegt.
+        Vorher zählten nur die eigenen Einsätze. Wer die ersten fünf Spiele
+        oben mitmachte, hatte dann „5 von 5", auch wenn die Mannschaft
+        inzwischen zwölf hatte.
+
+        Ausdrücklich **nicht** die Saisonlänge der Staffel: sie zählt alle
+        Spieltage, nicht die bisherigen, und machte aus jedem Stammspieler
+        einen Nicht-Stammspieler.
         """
-        einsaetze = self.einsaetze_bei(mannschaften)
-        if not einsaetze:
-            return 0
-        spieltage = [e.spieltag for e in einsaetze if e.spieltag]
-        return max(len(einsaetze), max(spieltage) if spieltage else 0)
+        gesehen: dict[tuple[object, ...], Einsatz] = {}
+        for person in self._kader or (self,):
+            for e in person._vor_dem_spiel_bei(mannschaft):
+                gesehen.setdefault(e.schluessel, e)
+        liga = [e for e in gesehen.values() if e.spieltag]
+        sonst = len(gesehen) - len(liga)
+        hoechster = max((e.spieltag or 0 for e in liga), default=0)
+        return max(len(liga), hoechster) + sonst
+
+    @staticmethod
+    def _einzeln(mannschaften) -> list[str]:
+        return [mannschaften] if isinstance(mannschaften, str) else list(mannschaften)
+
+    def stammspieler_angabe(self, mannschaften) -> tuple[str, int, int] | None:
+        """Bei welcher höheren Mannschaft er Stammspieler ist, und wie gezählt.
+
+        `(mannschaft, eigene Einsätze, ihre Spiele)` — für den Satz im Befund,
+        damit der Staffelleiter nachzählen kann. `None`, wenn bei keiner.
+
+        **Je Mannschaft für sich.** Zwei von sechs bei der Ersten und zwei von
+        sechs bei der Zweiten sind nicht vier von sechs.
+        """
+        beste: tuple[str, int, int] | None = None
+        for mannschaft in self._einzeln(mannschaften):
+            spiele = self._spiele_von(mannschaft)
+            eigene = len(self.pflichteinsaetze_bei(mannschaft))
+            if spiele < STAMMSPIELER_AB_SPIEL or eigene / spiele < STAMMSPIELER_QUOTE:
+                continue
+            if beste is None or eigene / spiele > beste[1] / beste[2]:
+                beste = (mannschaft, eigene, spiele)
+        return beste
+
+    def spiele_der_hoeheren(self, mannschaften) -> int:
+        """Die meisten bisherigen Spiele unter den höheren Mannschaften."""
+        return max((self._spiele_von(m) for m in self._einzeln(mannschaften)), default=0)
 
     def einsatzquote_bei(self, mannschaften) -> float:
-        """Anteil der bisherigen Spiele jener Mannschaft mit eigenem Einsatz.
+        """Die höchste Einsatzquote bei einer der höheren Mannschaften.
 
         § 68 (2) b): Stammspieler ist, wer „in mindestens 50 % der bisherigen
         Pflichtspiele des laufenden Spieljahres" der höherklassigen Mannschaft
         eingesetzt war.
         """
-        gesamt = self.spiele_der_hoeheren(mannschaften)
-        return len(self.einsaetze_bei(mannschaften)) / gesamt if gesamt else 0.0
+        quoten = []
+        for mannschaft in self._einzeln(mannschaften):
+            spiele = self._spiele_von(mannschaft)
+            if spiele:
+                quoten.append(len(self.pflichteinsaetze_bei(mannschaft)) / spiele)
+        return max(quoten, default=0.0)
 
     def ist_stammspieler_bei(self, mannschaften) -> bool:
         """§ 68 (2) b) gerechnet, statt am DFBnet-Kennzeichen abgelesen.
@@ -506,10 +591,7 @@ class Person:
         diesem Sinne, und an Spieltag 2 eine Quote von 100 % zu melden hieße,
         eine Zahl auszuweisen, die noch nichts bedeuten kann.
         """
-        return (
-            self.spiele_der_hoeheren(mannschaften) >= STAMMSPIELER_AB_SPIEL
-            and self.einsatzquote_bei(mannschaften) >= STAMMSPIELER_QUOTE
-        )
+        return self.stammspieler_angabe(mannschaften) is not None
 
     def tage_seit_einsatz_bei(self, mannschaften) -> int | None:
         """Tage zwischen jenem Einsatz und diesem Spiel.
@@ -539,6 +621,13 @@ class Mannschaft:
     hoehere: tuple[str, ...] = ()
     #: Ein- und Auswechslungen dieser Mannschaft, § 59 (7).
     wechsel: tuple[Wechsel, ...] = ()
+
+    def __post_init__(self) -> None:
+        # Jeder Spieler kennt den Kader: wie viele Spiele die höhere Mannschaft
+        # hatte, wissen alle zusammen besser als einer allein.
+        kader = self.startelf + self.bank + self.nicht_im_kader
+        for person in kader:
+            person._kader = kader
 
     @property
     def wechselspieler(self) -> tuple[str, ...]:

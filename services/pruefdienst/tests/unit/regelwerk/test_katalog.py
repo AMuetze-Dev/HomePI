@@ -259,3 +259,34 @@ class TestHoehereMannschaften:
         )
 
         assert angabe.hoehere_mannschaften == ("SV Loschwitz",)
+
+
+class TestHoehereJeMannschaft:
+    """Je Mannschaft, nicht vereinigt -- gemeldet am 30.11.2026 zu SG Weixdorf 3."""
+
+    MANNSCHAFTEN: tuple[dict[str, object], ...] = (
+        {"name": "SG Weixdorf 3", "hoehere": ["SG Weixdorf", "SG Weixdorf 2"], "bestaetigt": True},
+        {"name": "SG Gittersee", "hoehere": ["USV TU Dresden"], "bestaetigt": True},
+        {"name": "USV TU Dresden", "hoehere": [], "bestaetigt": False},
+        {"name": "SV Pillnitz", "hoehere": [], "bestaetigt": True},
+    )
+
+    def test_jede_mannschaft_bekommt_ihre_eigenen(self) -> None:
+        zuordnung = katalog.hoehere_je(self.MANNSCHAFTEN)
+
+        assert zuordnung["SG Weixdorf 3"] == ("SG Weixdorf", "SG Weixdorf 2")
+
+    def test_eine_mannschaft_derselben_liga_steht_nicht_darueber(self) -> None:
+        assert katalog.hoehere_je(self.MANNSCHAFTEN)["SG Gittersee"] == ()
+
+    def test_bestaetigt_leer_ist_leer(self) -> None:
+        assert katalog.hoehere_je(self.MANNSCHAFTEN)["SV Pillnitz"] == ()
+
+    def test_geraten_ohne_eintrag_fehlt(self) -> None:
+        """Dann schliesst der Uebersetzer aus den Namen."""
+        assert "USV TU Dresden" not in katalog.hoehere_je(self.MANNSCHAFTEN)
+
+    def test_die_staffelangabe_traegt_sie(self) -> None:
+        angabe = katalog.staffelangabe({"name": "Stadtliga C"}, self.MANNSCHAFTEN)
+
+        assert angabe.hoehere_je_mannschaft["SG Weixdorf 3"] == ("SG Weixdorf", "SG Weixdorf 2")

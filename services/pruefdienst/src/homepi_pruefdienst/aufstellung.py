@@ -250,10 +250,29 @@ def einsaetze_aus_api(antwort: dict[str, Any]) -> dict[str, Any]:
                 "competition": e.get("competitionTypeName", ""),
                 "minutes": e.get("playedMinutesNormalized", 0),
                 "match_day": e.get("matchDay"),
+                "team": _mannschaft_des_spielers(e),
             }
             for e in einsaetze
         ],
     }
+
+
+def _mannschaft_des_spielers(einsatz: dict[str, Any]) -> str:
+    """Fuer welche der beiden Mannschaften er spielte.
+
+    DFBnet nennt die Kennung (`teamId`), nicht den Namen. Ohne diese Angabe
+    war ein Spiel *gegen* eine hoehere Mannschaft ein Einsatz *fuer* sie --
+    und das Pokalderby gegen die Erste machte aus der Zweiten Stammspieler.
+    Leer, wenn die Kennung zu keiner Seite passt: dann weiss es niemand.
+    """
+    kennung = einsatz.get("teamId") or ""
+    if not kennung:
+        return ""
+    if kennung == einsatz.get("homeTeamId"):
+        return str(einsatz.get("homeTeamName", "") or "")
+    if kennung == einsatz.get("awayTeamId"):
+        return str(einsatz.get("awayTeamName", "") or "")
+    return ""
 
 
 #: Was an einem Spieler steht, von dem wir die Einsaetze nicht kennen.
