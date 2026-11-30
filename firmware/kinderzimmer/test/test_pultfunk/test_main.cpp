@@ -119,6 +119,13 @@ void test_zustand_kommt_vollstaendig_an() {
     z.vorgaben.spiel = SPIEL_LICHT_UND_KLANG;
     std::strcpy(z.stand, "9f2c4a1b0e7d3c55");
     std::strcpy(z.firmware, "0.2.0");
+    z.uhrzeit = 1795158902;
+    z.spielt = true;
+    std::strcpy(z.figur, "04A1B2C3D4E5F6");
+    z.letztes.nr = 42;
+    z.letztes.art = EREIGNIS_FIGUR_AUF;
+    z.letztes.knopf = 0;
+    std::strcpy(z.letztes.text, "04A1B2C3D4E5F6");
 
     uint8_t puffer[MAX_LAENGE];
     size_t n = kodiere_zustand(schluessel(), z, puffer, sizeof(puffer));
@@ -148,6 +155,12 @@ void test_zustand_kommt_vollstaendig_an() {
     TEST_ASSERT_EQUAL_UINT8(SPIEL_LICHT_UND_KLANG, a.vorgaben.spiel);
     TEST_ASSERT_EQUAL_STRING("9f2c4a1b0e7d3c55", a.stand);
     TEST_ASSERT_EQUAL_STRING("0.2.0", a.firmware);
+    TEST_ASSERT_EQUAL_UINT32(1795158902, a.uhrzeit);
+    TEST_ASSERT_TRUE(a.spielt);
+    TEST_ASSERT_EQUAL_STRING("04A1B2C3D4E5F6", a.figur);
+    TEST_ASSERT_EQUAL_UINT32(42, a.letztes.nr);
+    TEST_ASSERT_EQUAL_UINT8(EREIGNIS_FIGUR_AUF, a.letztes.art);
+    TEST_ASSERT_EQUAL_STRING("04A1B2C3D4E5F6", a.letztes.text);
 }
 
 void test_befehl_kommt_an() {
@@ -252,10 +265,32 @@ void test_befehl_aus_alter_sitzung_gilt_nicht() {
 void test_spielnummern_und_namen() {
     TEST_ASSERT_EQUAL_STRING("licht-und-klang", spiel_name(SPIEL_LICHT_UND_KLANG));
     TEST_ASSERT_EQUAL_STRING("stimmen", spiel_name(SPIEL_STIMMEN));
+    TEST_ASSERT_EQUAL_STRING("kuckuck", spiel_name(SPIEL_KUCKUCK));
+    TEST_ASSERT_EQUAL_STRING("tierlaute", spiel_name(SPIEL_TIERLAUTE));
+    TEST_ASSERT_EQUAL_UINT8(SPIEL_KUCKUCK, spiel_nummer("kuckuck"));
+    TEST_ASSERT_EQUAL_UINT8(SPIEL_TIERLAUTE, spiel_nummer("tierlaute"));
     TEST_ASSERT_EQUAL_STRING("", spiel_name(SPIEL_ALLE));
     TEST_ASSERT_EQUAL_UINT8(SPIEL_STIMMEN, spiel_nummer("stimmen"));
     TEST_ASSERT_EQUAL_UINT8(SPIEL_LICHT_UND_KLANG, spiel_nummer("licht-und-klang"));
-    TEST_ASSERT_EQUAL_UINT8(SPIEL_ALLE, spiel_nummer("kuckuck"));
+    TEST_ASSERT_EQUAL_UINT8(SPIEL_ALLE, spiel_nummer("farben"));
+}
+
+void test_lange_texte_werden_gekuerzt_und_bleiben_abgeschlossen() {
+    Zustand z;
+    std::strcpy(z.letztes.text, "licht-und-klang");
+    uint8_t puffer[MAX_LAENGE];
+    size_t n = kodiere_zustand(schluessel(), z, puffer, sizeof(puffer));
+    Nachricht m;
+    TEST_ASSERT_TRUE(dekodiere(schluessel(), puffer, n, m));
+    TEST_ASSERT_EQUAL_STRING("licht-und-klang", m.zustand.letztes.text);
+}
+
+void test_ereignisarten_haben_namen() {
+    TEST_ASSERT_EQUAL_STRING("Knopf", ereignis_name(EREIGNIS_KNOPF));
+    TEST_ASSERT_EQUAL_STRING("Figur auf", ereignis_name(EREIGNIS_FIGUR_AUF));
+    TEST_ASSERT_EQUAL_STRING("Figur ab", ereignis_name(EREIGNIS_FIGUR_AB));
+    TEST_ASSERT_EQUAL_STRING("Ruhe", ereignis_name(EREIGNIS_RUHE));
+    TEST_ASSERT_EQUAL_STRING("", ereignis_name(EREIGNIS_KEINES));
 }
 
 int main(int, char**) {
@@ -279,5 +314,7 @@ int main(int, char**) {
     RUN_TEST(test_wiederholter_befehl_gilt_nicht);
     RUN_TEST(test_befehl_aus_alter_sitzung_gilt_nicht);
     RUN_TEST(test_spielnummern_und_namen);
+    RUN_TEST(test_lange_texte_werden_gekuerzt_und_bleiben_abgeschlossen);
+    RUN_TEST(test_ereignisarten_haben_namen);
     return UNITY_END();
 }

@@ -92,6 +92,14 @@ bool Bedienung::tippe(Taste t, uint32_t jetzt, pf::Befehl& aus) {
             if (!spiel_waehlbar(pf::SPIEL_STIMMEN)) return false;
             v.spiel = pf::SPIEL_STIMMEN;
             break;
+        case Taste::spiel_kuckuck:
+            if (!spiel_waehlbar(pf::SPIEL_KUCKUCK)) return false;
+            v.spiel = pf::SPIEL_KUCKUCK;
+            break;
+        case Taste::spiel_tierlaute:
+            if (!spiel_waehlbar(pf::SPIEL_TIERLAUTE)) return false;
+            v.spiel = pf::SPIEL_TIERLAUTE;
+            break;
         case Taste::ruhe:
             break;
     }

@@ -13,7 +13,7 @@
 
 namespace netz {
 
-constexpr const char* FIRMWARE = "0.2.0";
+constexpr const char* FIRMWARE = "0.3.0";
 
 // `stand`: der Stand, mit dem das Geraet gerade spielt. Dateien, die er nicht
 // braucht, raeumt der Start auf.

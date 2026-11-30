@@ -34,6 +34,7 @@ std::unique_ptr<kz::Protokoll> protokoll;
 kz::Entpreller knoepfe[KNOPF_ANZAHL];
 kz::Druckanzeige druckanzeige;
 uint32_t start_nr = 0;
+pf::Letztes letztes;  // fuer das Elternpult
 
 // Startzaehler im NVS, steigt bei jedem Einschalten.
 uint32_t naechster_start() {
@@ -52,6 +53,12 @@ void melde(kz::Art art, uint8_t knopf = 0, const std::string& uid = "", const st
     e.spiel = spiel;
     // Im Monitor sichtbar, auch ohne Pi: jeder Knopf, jede Figur samt UID.
     logbuch::schreibe("[ereignis] %s\n", kz::logzeile(e).c_str());
+    // Fuers Pult: kz::Art zaehlt ab 0 (start), pf::EREIGNIS_* ab 1.
+    letztes.nr = e.nr;
+    letztes.art = static_cast<uint8_t>(static_cast<uint8_t>(art) + 1);
+    letztes.knopf = knopf;
+    std::strncpy(letztes.text, (uid.empty() ? spiel : uid).c_str(), sizeof(letztes.text) - 1);
+    letztes.text[sizeof(letztes.text) - 1] = '\0';
     netz::melde(e);
 }
 
@@ -118,11 +125,18 @@ pf::Zustand zustand_fuers_pult() {
     z.spiel_jetzt = pf::spiel_nummer(geraet->aktuelles_spiel().c_str());
     if (s.spiel_aktiv("licht-und-klang")) z.spiele_aktiv |= 1 << (pf::SPIEL_LICHT_UND_KLANG - 1);
     if (s.spiel_aktiv("stimmen")) z.spiele_aktiv |= 1 << (pf::SPIEL_STIMMEN - 1);
+    if (s.spiel_aktiv("kuckuck")) z.spiele_aktiv |= 1 << (pf::SPIEL_KUCKUCK - 1);
+    if (s.spiel_aktiv("tierlaute")) z.spiele_aktiv |= 1 << (pf::SPIEL_TIERLAUTE - 1);
     z.lautstaerke_max = s.lautstaerke_max;
     z.helligkeit_max = s.helligkeit_max;
     z.vorgaben = fuer_funk(geraet->pult());
     std::strncpy(z.stand, s.stand.c_str(), sizeof(z.stand) - 1);
     std::strncpy(z.firmware, netz::FIRMWARE, sizeof(z.firmware) - 1);
+    time_t uhr = time(nullptr);
+    z.uhrzeit = uhr > 1704067200 ? static_cast<uint32_t>(uhr) : 0;  // vor NTP: unbekannt
+    z.spielt = geraet->spielt();
+    std::strncpy(z.figur, geraet->figur().c_str(), sizeof(z.figur) - 1);
+    z.letztes = letztes;
     return z;
 }
 

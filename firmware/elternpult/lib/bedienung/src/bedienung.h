@@ -22,6 +22,8 @@ enum class Taste : uint8_t {
     spiel_alle,
     spiel_licht,
     spiel_stimmen,
+    spiel_kuckuck,
+    spiel_tierlaute,
 };
 
 class Bedienung {

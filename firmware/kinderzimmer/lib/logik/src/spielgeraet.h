@@ -87,6 +87,7 @@ class Spielgeraet {
     bool darf_abgleichen(uint32_t jetzt) const;
     bool ruht() const { return ruht_; }
     bool spielt() const { return spielt_; }
+    const std::string& figur() const { return figur_; }  // UID auf dem Leser
 
     Farbe led(uint8_t index) const;
     // Grenze vom Pi mal Anteil vom Pult; stumm = 0.

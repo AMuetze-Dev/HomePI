@@ -18,7 +18,9 @@
 
 namespace pf {
 
-constexpr uint8_t VERSION = 1;
+// 2: Zustand mit Uhrzeit, Figur auf dem Leser, laufendem Ton, letztem
+//    Ereignis; Spiele Kuckuck und Wer macht was?. Beide Geraete gemeinsam flashen.
+constexpr uint8_t VERSION = 2;
 constexpr size_t MAX_LAENGE = 250;  // Obergrenze einer ESP-NOW-Nachricht
 constexpr size_t SIGNATUR = 16;
 
@@ -26,6 +28,8 @@ constexpr size_t SIGNATUR = 16;
 constexpr uint8_t SPIEL_ALLE = 0;
 constexpr uint8_t SPIEL_LICHT_UND_KLANG = 1;
 constexpr uint8_t SPIEL_STIMMEN = 2;
+constexpr uint8_t SPIEL_KUCKUCK = 3;
+constexpr uint8_t SPIEL_TIERLAUTE = 4;
 const char* spiel_name(uint8_t nummer);  // "" fuer SPIEL_ALLE und Unbekanntes
 uint8_t spiel_nummer(const char* name);  // SPIEL_ALLE fuer Unbekanntes
 
@@ -47,6 +51,24 @@ struct Vorgaben {
     uint8_t spiel = SPIEL_ALLE;
 };
 
+// Ereignisse wie im Protokoll an den Pi, als Zahl.
+constexpr uint8_t EREIGNIS_KEINES = 0;
+constexpr uint8_t EREIGNIS_START = 1;
+constexpr uint8_t EREIGNIS_KNOPF = 2;
+constexpr uint8_t EREIGNIS_FIGUR_AUF = 3;
+constexpr uint8_t EREIGNIS_FIGUR_AB = 4;
+constexpr uint8_t EREIGNIS_SPIEL = 5;
+constexpr uint8_t EREIGNIS_RUHE = 6;
+constexpr uint8_t EREIGNIS_ABGLEICH = 7;
+const char* ereignis_name(uint8_t art);  // fuer die Anzeige, "" bei keinem
+
+struct Letztes {
+    uint32_t nr = 0;  // laufend je Start des Spielgeraets
+    uint8_t art = EREIGNIS_KEINES;
+    uint8_t knopf = 0;
+    char text[21] = {};  // UID oder Spiel
+};
+
 struct Zustand {
     uint32_t sitzung = 0;  // Zufall je Start des Spielgeraets
     uint32_t start = 0;
@@ -64,6 +86,10 @@ struct Zustand {
     Vorgaben vorgaben;
     char stand[17] = {};
     char firmware[12] = {};
+    uint32_t uhrzeit = 0;   // Sekunden seit 1970 (UTC), 0 = unbekannt
+    bool spielt = false;    // gerade laeuft Ton
+    char figur[21] = {};    // UID auf dem Leser, leer = keine
+    Letztes letztes;
 };
 
 enum class Befehlsart : uint8_t { vorgaben = 1, ruhe = 2 };

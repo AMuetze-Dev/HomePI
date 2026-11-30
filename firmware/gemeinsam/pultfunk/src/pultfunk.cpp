@@ -120,6 +120,31 @@ const char* spiel_name(uint8_t nummer) {
             return "licht-und-klang";
         case SPIEL_STIMMEN:
             return "stimmen";
+        case SPIEL_KUCKUCK:
+            return "kuckuck";
+        case SPIEL_TIERLAUTE:
+            return "tierlaute";
+        default:
+            return "";
+    }
+}
+
+const char* ereignis_name(uint8_t art) {
+    switch (art) {
+        case EREIGNIS_START:
+            return "Start";
+        case EREIGNIS_KNOPF:
+            return "Knopf";
+        case EREIGNIS_FIGUR_AUF:
+            return "Figur auf";
+        case EREIGNIS_FIGUR_AB:
+            return "Figur ab";
+        case EREIGNIS_SPIEL:
+            return "Spiel";
+        case EREIGNIS_RUHE:
+            return "Ruhe";
+        case EREIGNIS_ABGLEICH:
+            return "Abgleich";
         default:
             return "";
     }
@@ -129,6 +154,8 @@ uint8_t spiel_nummer(const char* name) {
     if (name == nullptr) return SPIEL_ALLE;
     if (std::strcmp(name, "licht-und-klang") == 0) return SPIEL_LICHT_UND_KLANG;
     if (std::strcmp(name, "stimmen") == 0) return SPIEL_STIMMEN;
+    if (std::strcmp(name, "kuckuck") == 0) return SPIEL_KUCKUCK;
+    if (std::strcmp(name, "tierlaute") == 0) return SPIEL_TIERLAUTE;
     return SPIEL_ALLE;
 }
 
@@ -157,7 +184,8 @@ size_t kodiere_zustand(const Schluessel& k, const Zustand& z, uint8_t* aus, size
     s.u32(z.sitzung);
     s.u32(z.start);
     s.u32(z.laufzeit_s);
-    s.u8(static_cast<uint8_t>((z.wlan ? 1 : 0) | (z.pi ? 2 : 0) | (z.ruht ? 4 : 0)));
+    s.u8(static_cast<uint8_t>((z.wlan ? 1 : 0) | (z.pi ? 2 : 0) | (z.ruht ? 4 : 0) |
+                              (z.spielt ? 8 : 0)));
     s.u8(static_cast<uint8_t>(z.rssi));
     s.u32(z.sek_seit_pi);
     s.u16(z.puffer);
@@ -168,6 +196,12 @@ size_t kodiere_zustand(const Schluessel& k, const Zustand& z, uint8_t* aus, size
     schreibe_vorgaben(s, z.vorgaben);
     s.text(z.stand, sizeof(z.stand));
     s.text(z.firmware, sizeof(z.firmware));
+    s.u32(z.uhrzeit);
+    s.text(z.figur, sizeof(z.figur));
+    s.u32(z.letztes.nr);
+    s.u8(z.letztes.art);
+    s.u8(z.letztes.knopf);
+    s.text(z.letztes.text, sizeof(z.letztes.text));
     return unterschreiben(k, s);
 }
 
@@ -203,6 +237,7 @@ bool dekodiere(const Schluessel& k, const uint8_t* daten, size_t n, Nachricht& a
             z.wlan = (schalter & 1) != 0;
             z.pi = (schalter & 2) != 0;
             z.ruht = (schalter & 4) != 0;
+            z.spielt = (schalter & 8) != 0;
             z.rssi = static_cast<int8_t>(l.u8());
             z.sek_seit_pi = l.u32();
             z.puffer = l.u16();
@@ -213,6 +248,12 @@ bool dekodiere(const Schluessel& k, const uint8_t* daten, size_t n, Nachricht& a
             z.vorgaben = lies_vorgaben(l);
             l.text(z.stand, sizeof(z.stand));
             l.text(z.firmware, sizeof(z.firmware));
+            z.uhrzeit = l.u32();
+            l.text(z.figur, sizeof(z.figur));
+            z.letztes.nr = l.u32();
+            z.letztes.art = l.u8();
+            z.letztes.knopf = l.u8();
+            l.text(z.letztes.text, sizeof(z.letztes.text));
             break;
         }
         case Typ::befehl: {
