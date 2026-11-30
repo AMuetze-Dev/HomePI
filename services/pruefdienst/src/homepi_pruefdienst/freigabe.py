@@ -75,6 +75,32 @@ class FreigabeFehler(RuntimeError):
     """The release did not happen. The message says what was seen instead."""
 
 
+class KnopfFehlt(FreigabeFehler):
+    """Der Knopf war nicht da. Einen anderen Weg zum Bericht wert -- siehe
+    `dfbnet.freigeben`."""
+
+
+#: Die Knoepfe, die die Seite zeigt. Fuer die Meldung, wenn der eine fehlt:
+#: am 30.11.2026 scheiterten drei Freigaben mit "nicht gefunden", und niemand
+#: konnte sagen, was DFBnet stattdessen zeigte.
+KNOEPFE_JS = """
+() => Array.from(document.querySelectorAll("a.btn, button.btn, a[role='button'], button"))
+  .filter(k => k.offsetParent !== null)
+  .map(k => (k.textContent || "").trim())
+  .filter(t => t.length > 0 && t.length < 60)
+  .slice(0, 15)
+"""
+
+
+def _was_da_war(seite) -> str:
+    try:
+        knoepfe = [str(k) for k in (seite.evaluate(KNOEPFE_JS) or [])]
+    except Exception:
+        knoepfe = []
+    adresse = str(getattr(seite, "url", "") or "")
+    return f" Knöpfe auf der Seite: {', '.join(knoepfe) or 'keine'}. Adresse: {adresse or 'unbekannt'}."
+
+
 def _aktion(seite, label: str):
     """Locator for one button of the report's action bar.
 
@@ -189,8 +215,9 @@ def pruferfreigabe(seite: Any, report_id: str) -> Ergebnis:
             and ZIEL_STATUS in _status_text(seite).lower()
         ):
             return Ergebnis(True, "War bereits freigegeben.", schon_erledigt=True)
-        raise FreigabeFehler(
+        raise KnopfFehlt(
             f"Knopf „Prüferfreigabe“ nicht gefunden. Status laut DFBnet: {vorher or 'unbekannt'}."
+            + _was_da_war(seite)
         )
     if _gesperrt(knopf):
         return Ergebnis(

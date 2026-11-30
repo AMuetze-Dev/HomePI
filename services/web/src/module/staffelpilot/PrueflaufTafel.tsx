@@ -443,9 +443,21 @@ function Uebertragungsstreifen({
           Die Übertragung ist angehalten. Es wird nichts in DFBnet eingetragen — auch
           nicht das, was hier schon vorgemerkt ist.
         </Hinweis>
-      ) : (
+      ) : stand.darf_schreiben === false ? (
+        // Der zweite Schalter. Am 30.11.2026 stand hier "geht hinaus",
+        // waehrend er aus war -- drei Freigaben warteten umsonst.
+        <Hinweis ton="warnung">
+          Der Prüfdienst darf in DFBnet nichts eintragen: In seiner Umgebung steht
+          PRUEFDIENST_DARF_SCHREIBEN nicht auf 1. Was vorgemerkt ist, bleibt vorgemerkt.
+        </Hinweis>
+      ) : stand.darf_schreiben === true ? (
         <p className={stil.vorgangHinweis}>
           Der Prüfdienst darf eintragen. Was vorgemerkt ist, geht hinaus.
+        </p>
+      ) : (
+        <p className={stil.vorgangHinweis}>
+          Freigegeben. Was vorgemerkt ist, geht hinaus, sobald der Prüfdienst eintragen darf
+          und sich gemeldet hat.
         </p>
       )}
 

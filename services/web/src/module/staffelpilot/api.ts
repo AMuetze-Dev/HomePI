@@ -205,6 +205,11 @@ export interface UebertragungStand {
   fertig: number;
   fehler: number;
   fehlerhafte: Uebertragung[];
+  /**
+   * Ob der Prüfdienst in DFBnet eintragen darf (`PRUEFDIENST_DARF_SCHREIBEN`).
+   * `null`: er hat es noch nicht gesagt.
+   */
+  darf_schreiben?: boolean | null;
 }
 
 /**

@@ -272,6 +272,27 @@ describe("Die Übertragung", () => {
     await waitFor(() => expect(setzen).toHaveBeenCalledWith(false));
   });
 
+  it("sagt es, wenn der Prüfdienst nicht eintragen darf", async () => {
+    // Am 30.11.2026 stand hier "geht hinaus", während der Dienst mit
+    // PRUEFDIENST_DARF_SCHREIBEN=0 lief -- drei Freigaben warteten umsonst.
+    mitStand(null, [], stand({ pausiert: false, offen: 3, darf_schreiben: false }));
+    render(<PrueflaufTafel staffeln={[staffel()]} />);
+
+    expect(
+      await screen.findByText(/Der Prüfdienst darf in DFBnet nichts eintragen/),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/geht hinaus/)).toBeNull();
+  });
+
+  it("sagt nichts Falsches, solange es unbekannt ist", async () => {
+    mitStand(null, [], stand({ pausiert: false, darf_schreiben: null }));
+    render(<PrueflaufTafel staffeln={[staffel()]} />);
+
+    expect(
+      await screen.findByText(/sobald der Prüfdienst eintragen darf/),
+    ).toBeInTheDocument();
+  });
+
   it("zählt, was vorgemerkt und was gescheitert ist", async () => {
     mitStand(null, [], stand({ offen: 2, fertig: 5, fehler: 1 }));
     render(<PrueflaufTafel staffeln={[staffel()]} />);

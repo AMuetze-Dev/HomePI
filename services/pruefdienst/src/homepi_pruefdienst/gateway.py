@@ -33,6 +33,10 @@ def _meldung(antwort: httpx.Response) -> str:
     return f"{antwort.status_code} {antwort.text[:300]}"
 
 
+#: Der Kopf, mit dem jede Anfrage sagt, ob der Dienst in DFBnet eintragen darf.
+DARF_SCHREIBEN_KOPF = "X-Pruefdienst-Darf-Schreiben"
+
+
 class Gateway:
     """Der Prüfdienst meldet sich wie jeder andere Benutzer an.
 
@@ -44,10 +48,23 @@ class Gateway:
     abhandenkommt, lässt sich sperren wie jedes andere.
     """
 
-    def __init__(self, basis: str, benutzer: str, passwort: str, zeit_s: float = 30.0) -> None:
+    def __init__(
+        self,
+        basis: str,
+        benutzer: str,
+        passwort: str,
+        zeit_s: float = 30.0,
+        darf_schreiben: bool | None = None,
+    ) -> None:
         self._benutzer = benutzer
         self._passwort = passwort
-        self._client = httpx.Client(base_url=basis.rstrip("/"), timeout=zeit_s)
+        # Jede Anfrage sagt, ob er in DFBnet eintragen darf. Sonst behauptete
+        # die Oberflaeche "geht hinaus", waehrend PRUEFDIENST_DARF_SCHREIBEN
+        # aus war (30.11.2026).
+        kopf = (
+            {} if darf_schreiben is None else {DARF_SCHREIBEN_KOPF: "1" if darf_schreiben else "0"}
+        )
+        self._client = httpx.Client(base_url=basis.rstrip("/"), timeout=zeit_s, headers=kopf)
         self._konto = ""
 
     def fuer(self, konto: str) -> Gateway:

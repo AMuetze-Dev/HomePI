@@ -248,3 +248,22 @@ class TestFuerEinKonto:
         fuer.zugang()
 
         assert [g.url.params["konto"] for g in gesehen] == ["k7", "k7"]
+
+
+class TestDarfSchreiben:
+    """Das Artefakt soll wissen, ob hinausgeht, was vorgemerkt ist.
+
+    Am 30.11.2026 stand in der Oberflaeche "Was vorgemerkt ist, geht
+    hinaus", waehrend der Dienst mit PRUEFDIENST_DARF_SCHREIBEN=0 lief und
+    alle 30 Sekunden ins Protokoll schrieb, dass nichts hinausgeht.
+    """
+
+    def test_jede_anfrage_sagt_es(self) -> None:
+        with Gateway("http://x", "b", "p", darf_schreiben=False) as aus:
+            assert aus._client.headers["X-Pruefdienst-Darf-Schreiben"] == "0"
+        with Gateway("http://x", "b", "p", darf_schreiben=True) as an:
+            assert an._client.headers["X-Pruefdienst-Darf-Schreiben"] == "1"
+
+    def test_ohne_angabe_sagt_sie_nichts(self) -> None:
+        with Gateway("http://x", "b", "p") as offen:
+            assert "X-Pruefdienst-Darf-Schreiben" not in offen._client.headers

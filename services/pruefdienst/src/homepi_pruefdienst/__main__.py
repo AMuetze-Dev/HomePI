@@ -120,7 +120,7 @@ def main() -> int:
     stopp = Stopp()
     leerlauf = 0
 
-    with Gateway(basis, benutzer, passwort) as gateway:
+    with Gateway(basis, benutzer, passwort, darf_schreiben=darf_schreiben) as gateway:
         if not _anmelden_bis_es_klappt(gateway, stopp, benutzer, basis):
             return 0
         lauf = Prueflauf(gateway, _leser(), darf_schreiben=darf_schreiben)

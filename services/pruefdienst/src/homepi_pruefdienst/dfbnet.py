@@ -30,6 +30,14 @@ logger = logging.getLogger(__name__)
 
 ANMELDESEITE = "https://www.dfbnet.org/spielplus/login.do"
 
+#: Der Bericht in der Spielbericht-App, wie ihn die alte Anwendung zur
+#: Freigabe oeffnete -- dort am 30.08.2026 live geprueft. Das Fenster aus der
+#: Trefferliste zeigt eine andere Ansicht, und am 30.11.2026 fehlte dort der
+#: Knopf bei allen drei Berichten.
+FREIGABE_ADRESSE = (
+    "https://www.dfbnet.org/sbo-mobile/v2/#/match-report/report/{kennung}?dmg_company=DFBNET"
+)
+
 #: DFBnet ist an manchen Abenden zaeh. Zwei Minuten sind laenger, als es
 #: bequem ist, und kuerzer als ein haengender Lauf.
 ZEIT_MS = 120_000
@@ -498,6 +506,12 @@ class DfbnetLeser:
         try:
             ergebnis = freigabe.pruferfreigabe(popup, kennung)
             return ergebnis.erfolg, ergebnis.meldung
+        except freigabe.KnopfFehlt as fehler:
+            # Der Weg der alten Anwendung. Auch dort wird der Status aus einer
+            # neu geladenen Seite zurueckgelesen -- ein zweiter Versuch kann
+            # nichts als erledigt melden, was es nicht ist.
+            logger.warning("Freigabe %s im Fenster der Trefferliste: %s", kennung, fehler)
+            return self._freigeben_in_der_app(kennung, str(fehler))
         except freigabe.FreigabeFehler as fehler:
             logger.warning("Freigabe %s: %s", kennung, fehler)
             return False, str(fehler)
@@ -509,6 +523,33 @@ class DfbnetLeser:
                 popup.close()
             except Exception:
                 logger.exception("Das Berichtsfenster liess sich nicht schliessen")
+
+    def _freigeben_in_der_app(self, kennung: str, erster_versuch: str) -> tuple[bool, str]:
+        """Den Bericht in der Spielbericht-App oeffnen und dort freigeben."""
+        seite = self._seite
+        if seite is None:
+            return False, erster_versuch
+        app = seite.context.new_page()
+        try:
+            app.goto(FREIGABE_ADRESSE.format(kennung=kennung), wait_until="domcontentloaded")
+            ergebnis = freigabe.pruferfreigabe(app, kennung)
+            logger.info("Freigabe %s ueber die Spielbericht-App: %s", kennung, ergebnis.meldung)
+            return ergebnis.erfolg, ergebnis.meldung
+        except freigabe.FreigabeFehler as fehler:
+            logger.warning("Freigabe %s auch in der Spielbericht-App: %s", kennung, fehler)
+            # Das Artefakt nimmt hoechstens 1000 Zeichen; zwei Knopflisten
+            # kommen dem nahe.
+            return False, f"Im Fenster der Trefferliste: {erster_versuch} In der App: {fehler}"[
+                :990
+            ]
+        except Exception as fehler:
+            logger.exception("Freigabe %s in der Spielbericht-App ist gescheitert", kennung)
+            return False, f"{erster_versuch} In der App: {type(fehler).__name__}: {fehler}"
+        finally:
+            try:
+                app.close()
+            except Exception:
+                logger.exception("Die Spielbericht-App liess sich nicht schliessen")
 
     def fall_anlegen(
         self, anlage: fallanlage.Anlage, *, trockenlauf: bool = False

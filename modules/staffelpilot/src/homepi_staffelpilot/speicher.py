@@ -1490,13 +1490,22 @@ class Pruefdienstblick:
 
     seit: dt.datetime
     zuletzt: dt.datetime | None = None
+    #: Was er zuletzt ueber `PRUEFDIENST_DARF_SCHREIBEN` gesagt hat. `None`:
+    #: er hat es (noch) nicht gesagt.
+    darf_schreiben: bool | None = None
 
 
 _PRUEFDIENST = Pruefdienstblick(seit=dt.datetime.now(dt.UTC))
 
 
-def pruefdienst_gesehen() -> None:
+def pruefdienst_gesehen(darf_schreiben: bool | None = None) -> None:
     _PRUEFDIENST.zuletzt = dt.datetime.now(dt.UTC)
+    if darf_schreiben is not None:
+        _PRUEFDIENST.darf_schreiben = darf_schreiben
+
+
+def pruefdienst_darf_schreiben() -> bool | None:
+    return _PRUEFDIENST.darf_schreiben
 
 
 def pruefdienst_lage() -> PruefdienstLage:

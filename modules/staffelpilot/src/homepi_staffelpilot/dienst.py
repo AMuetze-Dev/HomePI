@@ -1426,6 +1426,15 @@ def ist_dienstkonto(name: str, *, verwalter: bool, dienstkonto: str) -> bool:
 PRUEFDIENST_STILL_S = 90
 
 
+def schalter_aus_kopf(wert: str | None) -> bool | None:
+    """ "1" an, "0" aus, alles andere: nichts gesagt."""
+    if wert == "1":
+        return True
+    if wert == "0":
+        return False
+    return None
+
+
 def pruefdienst_lage(
     *,
     dienstkonto: str,

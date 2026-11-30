@@ -123,6 +123,7 @@ NUR_VERWALTER = [erfordert("staffelpilot", Rolle.VERWALTER)]
 
 
 async def _blick(
+    request: Request,
     benutzer: AktuellerBenutzer,
     konto: Annotated[
         uuid.UUID | None,
@@ -142,7 +143,9 @@ async def _blick(
     if ist_dienst:
         # Jede seiner Anfragen ist ein Lebenszeichen. Daran sieht ein
         # wartender Staffelleiter, ob sein Auftrag abgeholt wird.
-        speicher.pruefdienst_gesehen()
+        speicher.pruefdienst_gesehen(
+            dienst.schalter_aus_kopf(request.headers.get("X-Pruefdienst-Darf-Schreiben"))
+        )
     return dienst.blick_fuer(ich=benutzer.id, ist_dienst=ist_dienst, konto=konto)
 
 
@@ -1322,6 +1325,7 @@ async def uebertragungen(sitzung: DbSitzung, blick: HierBlick) -> UebertragungSt
     alle = await speicher.uebertragungen(sitzung, blick.konto)
     return UebertragungStand(
         pausiert=pausiert,
+        darf_schreiben=speicher.pruefdienst_darf_schreiben(),
         **zahlen,
         # Nur die gescheiterten ausgeschrieben: sie sind das Einzige, wozu
         # jemand etwas tun muss.

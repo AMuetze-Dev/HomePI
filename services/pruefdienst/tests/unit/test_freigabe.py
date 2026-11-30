@@ -32,7 +32,10 @@ class FalscheSeite:
         knoepfe: tuple[str, ...] = ("Prüferfreigabe",),
         gesperrt: bool = False,
         dialog: bool = True,
+        sichtbar: tuple[str, ...] = (),
     ) -> None:
+        self._sichtbar = sichtbar
+        self.url = "https://www.dfbnet.org/spielplus/report-details/X"
         self._status = status
         self._knoepfe = knoepfe
         self._gesperrt = gesperrt
@@ -49,7 +52,9 @@ class FalscheSeite:
         if len(self._status) > 1:
             self._status.pop(0)
 
-    def evaluate(self, _js: str) -> str:
+    def evaluate(self, js: str) -> Any:
+        if js == freigabe.KNOEPFE_JS:
+            return list(self._sichtbar)
         return self._status[0]
 
     @property
@@ -197,6 +202,21 @@ class TestWennEsNichtKlappt:
 
         with pytest.raises(freigabe.FreigabeFehler):
             freigabe.pruferfreigabe(seite, "M-1")
+
+    def test_ohne_knopf_sagt_sie_was_stattdessen_da_war(self) -> None:
+        """Am 30.11.2026 scheiterten drei Freigaben mit „nicht gefunden" --
+        und niemand konnte sagen, was DFBnet stattdessen zeigte."""
+        seite = FalscheSeite(
+            ["Schiedsrichterfreigabe"], knoepfe=(), sichtbar=("Korrigieren", "Drucken")
+        )
+
+        with pytest.raises(freigabe.FreigabeFehler) as fehler:
+            freigabe.pruferfreigabe(seite, "M-1")
+
+        meldung = str(fehler.value)
+        assert "Korrigieren, Drucken" in meldung
+        assert "report-details" in meldung
+        assert isinstance(fehler.value, freigabe.KnopfFehlt)
 
     def test_ein_status_der_sich_nicht_aendert_ist_ein_fehlschlag(self) -> None:
         """Das ist der Ausgang, den es nie geben darf: „erledigt", während

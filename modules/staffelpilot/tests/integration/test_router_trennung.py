@@ -636,3 +636,28 @@ class TestRegelsatz:
         antwort = await zweite.put("/staffelpilot/regeln", json={"regeln": []})
 
         assert antwort.status_code == 403
+
+
+class TestDarfDerPruefdienstSchreiben:
+    """Ob hinausgeht, was vorgemerkt ist -- der zweite Schalter steht in der
+    Umgebung des Pruefdienstes, und die Oberflaeche behauptete am 30.11.2026
+    "geht hinaus", waehrend er aus war."""
+
+    KOPF = "X-Pruefdienst-Darf-Schreiben"
+
+    async def test_der_stand_sagt_was_der_pruefdienst_meldet(
+        self, client: AsyncClient, pruefdienst: AsyncClient
+    ) -> None:
+        await pruefdienst.get("/staffelpilot/uebertragungen", headers={self.KOPF: "0"})
+        assert (await client.get("/staffelpilot/uebertragungen")).json()["darf_schreiben"] is False
+
+        await pruefdienst.get("/staffelpilot/uebertragungen", headers={self.KOPF: "1"})
+        assert (await client.get("/staffelpilot/uebertragungen")).json()["darf_schreiben"] is True
+
+    async def test_ein_mensch_kann_es_nicht_vortaeuschen(
+        self, client: AsyncClient, pruefdienst: AsyncClient
+    ) -> None:
+        await pruefdienst.get("/staffelpilot/uebertragungen", headers={self.KOPF: "0"})
+        await client.get("/staffelpilot/uebertragungen", headers={self.KOPF: "1"})
+
+        assert (await client.get("/staffelpilot/uebertragungen")).json()["darf_schreiben"] is False

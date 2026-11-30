@@ -1047,6 +1047,9 @@ class UebertragungStand(BaseModel):
     laeuft: int
     fertig: int
     fehler: int
+    #: Ob der Pruefdienst in DFBnet eintragen darf -- der zweite Schalter,
+    #: `PRUEFDIENST_DARF_SCHREIBEN` in seiner Umgebung. `None`: unbekannt.
+    darf_schreiben: bool | None = None
     #: Nur die gescheiterten, ausgeschrieben. Sie sind das Einzige, wozu
     #: jemand etwas tun muss.
     fehlerhafte: list[UebertragungAusgabe]
