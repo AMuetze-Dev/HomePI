@@ -128,7 +128,7 @@ in denselben Commit.
 
 | Teil | Anschluss | ESP32-S3 |
 |---|---|---|
-| **MAX98357A** | VIN | 5V |
+| **MAX98357A** | VIN | **3V3**, solange der ESP über eine USB-Buchse versorgt wird (siehe unten); 5V nur an einer echten 5-V-Versorgung |
 | | GND | GND |
 | | BCLK | GPIO 4 |
 | | LRC | GPIO 5 |
@@ -155,6 +155,18 @@ in denselben Commit.
   verdrahteter Knopfpin bleibt still.
 - Die erste WS2812B nimmt 3,3 V als Datenpegel meist an. Flackert sie, hilft
   ein 74AHCT125 als Pegelwandler.
+- **Der 5V-Pin hat über die Buchse „USB“ keine brauchbare Spannung.** Das gilt
+  für unseren DevKitC-Nachbau mit CH343. Am Aufbau verzerrte der Ton ab
+  wenigen Prozent und lief sogar mit abgezogenem VIN weiter: Der Verstärker
+  holte sich Strom über seine Signal-Pins. Mit VIN (und GAIN) an **3V3** ist
+  der Klang sauber. Der MAX98357A läuft mit 2,7–5,5 V, an 3,3 V ist er nur
+  etwas leiser.
+  - Der Regler für 3V3 auf dem Board versorgt dann ESP, Leser und Verstärker
+    zusammen. Bei voller Lautstärke kann das knapp werden. Bleib mit der
+    Grenze vom Pi deshalb unter 100 %, solange es so verdrahtet ist.
+  - Das gilt auch für die **WS2812B**: Sie brauchen echte 5 V. Erst mit dem
+    Netzteil J1 an der 5-V-Schiene, also an 5V-Pin, VIN und LEDs zugleich,
+    kommen 5 V überall an. Dann darf VIN wieder an 5 V.
 - **Strom:** Bei 40 % Helligkeit brauchen 8 LEDs rund 200 mA, der Verstärker
   bei Spitzen bis 600 mA. Für ein fertiges Gerät besser ein Netzteil mit 5 V
   und 2 A an den 5V-Pin; für den Aufbau reicht USB.

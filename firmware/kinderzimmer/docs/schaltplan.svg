@@ -200,6 +200,7 @@
   <circle cx="1080" cy="438" r="4" class="punkt-v"/>
   <use href="#v5u" x="1080" y="452"/>
   <text x="1162" y="456" class="art">GAIN an VIN = 6 dB</text>
+  <text x="1040" y="500" class="art" style="fill:#c62828">Ohne Netzteil J1, nur über USB: VIN und GAIN an 3V3!</text>
   <line x1="1220" y1="410" x2="1220" y2="420" class="g"/>
   <use href="#gnd" x="1220" y="420"/>
 
@@ -298,7 +299,7 @@
   <g class="notiz">
     <text x="40" y="970">• Alle GND sind verbunden (gemeinsame Masse), die Symbole zeigen nur, wo.</text>
     <text x="40" y="992">• +5V kommt von J1 und speist ESP32 (Pin 5V), Verstärker und LEDs. Das Elternpult hat eigenen Strom.</text>
-    <text x="40" y="1014">• Zum Flashen über die Buchse „USB“ das Netzteil abziehen: beide speisen dieselbe 5-V-Schiene.</text>
+    <text x="40" y="1014">• Nur über USB versorgt, hat der 5V-Pin dieses Boards keine Spannung: Verstärker dann an 3V3, LEDs brauchen J1.</text>
     <text x="40" y="1036">• PN532 an 3V3, nicht an 5 V: So bleiben SDA und SCL auf 3,3 V. Pull-ups sitzen auf dem Modul. RSTO bleibt frei.</text>
     <text x="40" y="1058">• Daten für die LEDs kommen mit 3,3 V. Flackert D1, gehört ein 74AHCT125 zwischen R1 und D1.</text>
     <text x="40" y="1080">• Strom: 8 LEDs bei 40 % ≈ 200 mA, Verstärker in Spitzen ≈ 600 mA, ESP32 mit WLAN ≈ 250 mA.</text>
