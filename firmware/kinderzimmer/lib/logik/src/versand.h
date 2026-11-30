@@ -62,6 +62,9 @@ class Versand {
     // damit ein Ausschalten nichts kostet.
     void offline();
 
+    // Ereignisse, die noch nicht beim Pi sind (Arbeitsspeicher und Flash).
+    size_t wartend() { return ram_.size() + puffer_.anzahl(); }
+
     // Wie lange vor dem naechsten Versuch gewartet wird; 0 = sofort.
     uint32_t wartezeit_ms() const { return wartezeit_ms_; }
 

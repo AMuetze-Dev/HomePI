@@ -2,8 +2,10 @@
 
 #include <Arduino.h>
 #include <LittleFS.h>
+#include <sys/stat.h>
 
 #include "abgleich.h"
+#include "logbuch.h"
 
 namespace ablage {
 
@@ -15,6 +17,15 @@ const char* const DATEIEN = "/dateien";
 const char* const NEU = "/neu";
 const char* const PUFFER = "/puffer.jsonl";
 const char* const PUFFER_NEU = "/puffer.neu";
+
+// LittleFS.exists() oeffnet die Datei und schreibt bei jeder fehlenden einen
+// Fehler ins Log. stat() fragt still.
+const char* const EINHAENGEPUNKT = "/littlefs";
+
+bool gibt_es(const std::string& pfad) {
+    struct stat st;
+    return stat((std::string(EINHAENGEPUNKT) + pfad).c_str(), &st) == 0;
+}
 
 bool lies_zeile(File& f, std::string& zeile) {
     zeile.clear();
@@ -31,18 +42,19 @@ bool lies_zeile(File& f, std::string& zeile) {
 
 bool beginnen() {
     // Beim allerersten Start ist der Bereich leer: dann formatieren.
-    if (!LittleFS.begin(true)) {
-        Serial.println("[ablage] LittleFS laesst sich nicht einhaengen");
+    if (!LittleFS.begin(true, EINHAENGEPUNKT)) {
+        logbuch::schreibe("[ablage] LittleFS laesst sich nicht einhaengen\n");
         return false;
     }
-    if (!LittleFS.exists(DATEIEN)) LittleFS.mkdir(DATEIEN);
-    if (!LittleFS.exists(NEU)) LittleFS.mkdir(NEU);
-    Serial.printf("[ablage] %u von %u KB frei\n", static_cast<unsigned>(frei() / 1024),
+    if (!gibt_es(DATEIEN)) LittleFS.mkdir(DATEIEN);
+    if (!gibt_es(NEU)) LittleFS.mkdir(NEU);
+    logbuch::schreibe("[ablage] %u von %u KB frei\n", static_cast<unsigned>(frei() / 1024),
                   static_cast<unsigned>(LittleFS.totalBytes() / 1024));
     return true;
 }
 
 bool stand_laden(kz::Stand& aus) {
+    if (!gibt_es(STAND)) return false;
     File f = LittleFS.open(STAND, "r");
     if (!f) return false;
     std::string json;
@@ -77,7 +89,7 @@ std::string zwischenpfad(const std::string& sha) {
 }
 
 bool vorhanden(const std::string& sha) {
-    return LittleFS.exists(pfad(sha).c_str());
+    return gibt_es(pfad(sha));
 }
 
 std::vector<std::string> vorhandene() {
@@ -132,6 +144,7 @@ void FlashPuffer::anhaengen(const std::vector<std::string>& zeilen) {
 
 std::vector<std::string> FlashPuffer::erste(size_t n) {
     std::vector<std::string> aus;
+    if (!gibt_es(PUFFER)) return aus;
     File f = LittleFS.open(PUFFER, "r");
     if (!f) return aus;
     std::string zeile;
@@ -141,6 +154,7 @@ std::vector<std::string> FlashPuffer::erste(size_t n) {
 }
 
 void FlashPuffer::entferne_erste(size_t n) {
+    if (!gibt_es(PUFFER)) return;
     File alt = LittleFS.open(PUFFER, "r");
     if (!alt) return;
     File neu = LittleFS.open(PUFFER_NEU, "w");
@@ -171,6 +185,8 @@ void FlashPuffer::entferne_erste(size_t n) {
 size_t FlashPuffer::anzahl() {
     if (gezaehlt_) return anzahl_;
     anzahl_ = 0;
+    gezaehlt_ = true;
+    if (!gibt_es(PUFFER)) return 0;
     File f = LittleFS.open(PUFFER, "r");
     std::string zeile;
     if (f)

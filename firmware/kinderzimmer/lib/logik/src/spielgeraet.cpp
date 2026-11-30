@@ -1,5 +1,6 @@
 #include "spielgeraet.h"
 
+#include <map>
 #include <utility>
 
 namespace kz {
@@ -7,6 +8,9 @@ namespace kz {
 namespace {
 const char* const LICHT_UND_KLANG = "licht-und-klang";
 const char* const STIMMEN = "stimmen";
+const char* const KUCKUCK = "kuckuck";
+const char* const TIERLAUTE = "tierlaute";
+constexpr size_t KUCKUCK_STELLEN_MAX = 32;
 }  // namespace
 
 Spielgeraet::Spielgeraet(Stand stand) : stand_(std::move(stand)) {}
@@ -15,7 +19,9 @@ Ausgabe Spielgeraet::start(uint32_t jetzt) {
     Ausgabe a;
     letzter_takt_ = jetzt;
     a.meldungen.push_back({Art::start, 0, "", ""});
-    aktuelles_spiel_ = stand_.startspiel;
+    // Eine Spielwahl vom Pult schlaegt das Startspiel vom Pi.
+    bool gewaehlt = !pult_.spiel.empty() && stand_.spiel_aktiv(pult_.spiel);
+    aktuelles_spiel_ = gewaehlt ? pult_.spiel : stand_.startspiel;
     a.meldungen.push_back({Art::spiel, 0, "", aktuelles_spiel_});
     return a;
 }
@@ -55,8 +61,9 @@ void Spielgeraet::ton_starten(std::vector<std::string> ids, int led, Ausgabe& a)
 Ausgabe Spielgeraet::knopf(uint8_t nummer, uint32_t jetzt) {
     Ausgabe a;
     handlung(jetzt);
+    kuckuck_merken(jetzt);
     const Knopf* k = stand_.knopf(nummer);
-    bool aktiv = stand_.spiel_aktiv(LICHT_UND_KLANG) && k != nullptr;
+    bool aktiv = spiel_erlaubt(LICHT_UND_KLANG) && k != nullptr;
     if (aktiv) spielwechsel(LICHT_UND_KLANG, a);
     a.meldungen.push_back({Art::knopf, nummer, "", ""});
     if (!aktiv) return a;
@@ -67,7 +74,7 @@ Ausgabe Spielgeraet::knopf(uint8_t nummer, uint32_t jetzt) {
         blende_[i].ziel(0, AUS_MS);
         haelt_[i] = false;
     }
-    if (idx >= 0) {
+    if (idx >= 0 && !pult_.licht_aus) {
         farbe_[idx] = k->farbe;
         blende_[idx].ziel(255, AN_MS);
         haelt_[idx] = true;
@@ -75,24 +82,75 @@ Ausgabe Spielgeraet::knopf(uint8_t nummer, uint32_t jetzt) {
     }
 
     std::vector<std::string> ids;
-    if (!k->klang.empty()) ids.push_back(k->klang);
+    if (!k->klang.empty() && !pult_.stumm) ids.push_back(k->klang);
     ton_starten(std::move(ids), idx, a);
     return a;
+}
+
+const char* Spielgeraet::figurenspiel(const Figur& f) const {
+    // Am Pult gewaehlt: genau dieses Spiel, falls es eines mit Figuren ist.
+    if (!pult_.spiel.empty()) {
+        for (const char* s : {STIMMEN, TIERLAUTE, KUCKUCK})
+            if (pult_.spiel == s && stand_.spiel_aktiv(s)) return s;
+        return nullptr;
+    }
+    // Sonst nach der Art der Figur. Kuckuck nur, wenn es das einzige ist:
+    // ein Lied in Schleife ist eine bewusste Wahl, keine Voreinstellung.
+    if (f.art == "tier" && stand_.spiel_aktiv(TIERLAUTE)) return TIERLAUTE;
+    if (stand_.spiel_aktiv(STIMMEN)) return STIMMEN;
+    if (stand_.spiel_aktiv(TIERLAUTE)) return TIERLAUTE;
+    if (stand_.spiel_aktiv(KUCKUCK)) return KUCKUCK;
+    return nullptr;
+}
+
+void Spielgeraet::kuckuck_merken(uint32_t jetzt) {
+    if (!kuckuck_laeuft_) return;
+    kuckuck_laeuft_ = false;
+    uint32_t stelle = kuckuck_ab_ + (jetzt - kuckuck_seit_);
+    stelle = kuckuck_dauer_ > 0 ? stelle % kuckuck_dauer_ : 0;
+    if (kuckuck_stellen_.size() >= KUCKUCK_STELLEN_MAX) kuckuck_stellen_.clear();
+    kuckuck_stellen_[kuckuck_uid_] = stelle;
 }
 
 Ausgabe Spielgeraet::figur_auf(const std::string& uid, uint32_t jetzt) {
     Ausgabe a;
     handlung(jetzt);
+    kuckuck_merken(jetzt);
     figur_ = uid;
     const Figur* f = stand_.figur(uid);
-    bool aktiv = stand_.spiel_aktiv(STIMMEN) && f != nullptr;
-    if (aktiv) spielwechsel(STIMMEN, a);
+    const char* spiel = f != nullptr ? figurenspiel(*f) : nullptr;
+    if (spiel != nullptr) spielwechsel(spiel, a);
     a.meldungen.push_back({Art::figur_auf, 0, uid, ""});
-    if (!aktiv) return a;
+    if (spiel == nullptr) return a;
 
     std::vector<std::string> ids;
-    if (!f->stimme.empty()) ids.push_back(f->stimme);
-    if (!f->klang.empty()) ids.push_back(f->klang);
+    if (spiel == KUCKUCK) {
+        // Ein Lied, solange die Figur liegt; zurueckgelegt geht es weiter.
+        if (f->klang.empty() || pult_.stumm) {
+            ton_starten({}, -1, a);
+            return a;
+        }
+        auto gemerkt = kuckuck_stellen_.find(f->uid);
+        uint32_t ab = gemerkt == kuckuck_stellen_.end() ? 0 : gemerkt->second;
+        ton_starten({f->klang}, -1, a);
+        a.ton_schleife = true;
+        a.ton_ab_ms = ab;
+        const Datei* d = stand_.datei(f->klang);
+        kuckuck_laeuft_ = true;
+        kuckuck_uid_ = f->uid;
+        kuckuck_ab_ = ab;
+        kuckuck_seit_ = jetzt;
+        kuckuck_dauer_ = d != nullptr ? d->dauer_ms : 0;
+        return a;
+    }
+    if (!pult_.stumm) {
+        // Stimmen: erst die vertraute Stimme, dann der Klang.
+        // Wer macht was?: erst das Geraeusch, dann eure Stimme dazu.
+        const std::string& erst = spiel == TIERLAUTE ? f->klang : f->stimme;
+        const std::string& dann = spiel == TIERLAUTE ? f->stimme : f->klang;
+        if (!erst.empty()) ids.push_back(erst);
+        if (!dann.empty()) ids.push_back(dann);
+    }
     ton_starten(std::move(ids), -1, a);
     return a;
 }
@@ -101,6 +159,12 @@ Ausgabe Spielgeraet::figur_ab(uint32_t jetzt) {
     Ausgabe a;
     handlung(jetzt);
     if (figur_.empty()) return a;
+    // Kuckuck: Figur weg, Lied haelt an. Die anderen Spiele lassen den Satz
+    // zu Ende sprechen.
+    if (kuckuck_laeuft_ && kuckuck_uid_ == figur_) {
+        kuckuck_merken(jetzt);
+        ton_stoppen(a);
+    }
     a.meldungen.push_back({Art::figur_ab, 0, figur_, ""});
     figur_.clear();
     return a;
@@ -122,12 +186,10 @@ Ausgabe Spielgeraet::tick(uint32_t jetzt) {
     if (hatte_handlung_ && !ruht_ && jetzt - letzte_handlung_ >= ruhe_ms) {
         ruht_ = true;
         a.meldungen.push_back({Art::ruhe, 0, "", ""});
+        kuckuck_merken(jetzt);
         ton_stoppen(a);
         a.ton_stoppen = true;
-        for (int i = 0; i < LEDS; ++i) {
-            blende_[i].ziel(0, RUHE_AUS_MS);
-            haelt_[i] = false;
-        }
+        alles_abblenden(RUHE_AUS_MS);
     }
 
     for (int i = 0; i < LEDS; ++i) {
@@ -142,6 +204,47 @@ Ausgabe Spielgeraet::tick(uint32_t jetzt) {
     return a;
 }
 
+bool Spielgeraet::spiel_erlaubt(const char* spiel) const {
+    return stand_.spiel_aktiv(spiel) && (pult_.spiel.empty() || pult_.spiel == spiel);
+}
+
+void Spielgeraet::alles_abblenden(uint32_t dauer_ms) {
+    for (int i = 0; i < LEDS; ++i) {
+        blende_[i].ziel(0, dauer_ms);
+        haelt_[i] = false;
+    }
+}
+
+Ausgabe Spielgeraet::pult(Pultvorgaben vorgaben, uint32_t jetzt) {
+    Ausgabe a;
+    if (vorgaben.stumm && !pult_.stumm) kuckuck_merken(jetzt);
+    if (vorgaben.lautstaerke > 100) vorgaben.lautstaerke = 100;
+    if (vorgaben.helligkeit > 100) vorgaben.helligkeit = 100;
+    if (vorgaben.stumm && !pult_.stumm) ton_stoppen(a);
+    if (vorgaben.licht_aus && !pult_.licht_aus) alles_abblenden(AUS_MS);
+    bool neues_spiel = !vorgaben.spiel.empty() && vorgaben.spiel != pult_.spiel;
+    pult_ = std::move(vorgaben);
+    if (neues_spiel && stand_.spiel_aktiv(pult_.spiel)) spielwechsel(pult_.spiel.c_str(), a);
+    return a;
+}
+
+Ausgabe Spielgeraet::jetzt_ruhe(uint32_t jetzt) {
+    Ausgabe a;
+    if (ruht_) return a;
+    ruht_ = true;
+    kuckuck_merken(jetzt);
+    a.meldungen.push_back({Art::ruhe, 0, "", ""});
+    ton_stoppen(a);
+    a.ton_stoppen = true;
+    alles_abblenden(RUHE_AUS_MS);
+    return a;
+}
+
+uint8_t Spielgeraet::lautstaerke() const {
+    if (pult_.stumm) return 0;
+    return static_cast<uint8_t>(stand_.lautstaerke_max * pult_.lautstaerke / 100);
+}
+
 void Spielgeraet::neuer_stand(Stand stand) {
     stand_ = std::move(stand);
 }
@@ -154,7 +257,8 @@ bool Spielgeraet::darf_abgleichen(uint32_t jetzt) const {
 
 Farbe Spielgeraet::led(uint8_t index) const {
     if (index >= LEDS) return {};
-    return gedimmt(farbe_[index], stand_.helligkeit_max, blende_[index].stufe());
+    uint16_t helligkeit = static_cast<uint16_t>(stand_.helligkeit_max * pult_.helligkeit / 100);
+    return gedimmt(farbe_[index], helligkeit, blende_[index].stufe());
 }
 
 }  // namespace kz

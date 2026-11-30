@@ -41,7 +41,7 @@ Texte. **Neue Spielart = Eintrag dort + Firmware.** Ein Spiel ist erst
 | Phase | Alter | Spiele | Stand |
 |---|---|---|---|
 | 1 Ich bewirke etwas | 5–9 Monate | Licht und Klang, Vertraute Stimmen | **bereit** |
-| 2 Dinge verschwinden nicht | 8–18 Monate | Kuckuck, Tierlaute | geplant |
+| 2 Dinge verschwinden nicht | 8–18 Monate | Kuckuck, Wer macht was? (Tierlaute) | **bereit** |
 | 3 Ich ordne die Welt | 1½–3 Jahre | Farben, Formenbox, Rituale, Hörfiguren | geplant |
 | 4 Ich denke mit | 3–6 Jahre | Mengen, Echo, Gefühle, Anlaute | geplant |
 
@@ -166,13 +166,19 @@ Antwort: `{"neu": 2, "doppelt": 1, "stand": "…"}`
 
 ---
 
-## Hardware (Stand 20.11.2026)
+## Hardware (Stand 29.11.2026)
 
 ESP32-S3 DevKitC-1 N16R8 (16 MB Flash, 8 MB PSRAM), PN532, MAX98357A mit
-Lautsprecher, Mikroschalter unter gedruckten Knöpfen. Dazu ein Elegoo-Display
-mit 2,8-Zoll-Touch. **Es bringt einen eigenen ESP32 mit.** Ob es als
-Elternpult per UART mit dem S3 spricht oder nur als Anzeige dient, entscheidet
-die Firmware-Runde.
+Lautsprecher, Mikroschalter unter gedruckten Knöpfen, eine WS2812B je Knopf.
+
+**Elternpult:** ein eigenes Gerät, das Elegoo-Display mit 2,8 Zoll und eigenem
+ESP32 (LCDwiki E32R28T, Controller ILI9341). Es hängt an keinem Kabel des
+Spielgeräts, sondern funkt per ESP-NOW, signiert mit einem gemeinsamen
+Schlüssel. So bleibt es außer Reichweite des Kindes (Leitlinie 3). Es zeigt den
+Zustand und stellt Spielwahl, Ton, Licht und Ruhe ein, immer nur unterhalb der
+Grenzen vom Pi. Der Pi bekommt davon nur, was ins Protokoll passt: `spiel` und
+`ruhe`. Firmware: `firmware/kinderzimmer` (Spielgerät) und
+`firmware/elternpult`.
 
 ---
 

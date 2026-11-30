@@ -16,10 +16,21 @@ unten folgen aus ihnen.
 |---|---|---|
 | `licht-und-klang` | Knopf drücken | Die LED unter dem Knopf blendet in 150 ms auf die Knopffarbe, dazu spielt der Klang des Knopfes |
 | `stimmen` | Figur auflegen | Die Stimme der Figur, danach ihr Klang |
+| `tierlaute` („Wer macht was?“) | Tierfigur auflegen | Erst der Klang (das Geräusch des Tieres), dann die Stimme („Die Kuh macht muuh.“) |
+| `kuckuck` | Figur auflegen, wegnehmen, zurücklegen | Der Klang der Figur als Lied in Schleife, solange sie liegt. Weg: Das Lied hält an. Zurück: Es geht dort weiter, wo es war |
 
-- Beide Spiele antworten, solange sie in `spiele_aktiv` stehen. Sie hängen an
-  verschiedenen Eingaben und stören sich deshalb nicht. Welches zuletzt benutzt
-  wurde, steht als Ereignis `spiel` im Tagebuch.
+- Jedes Spiel antwortet nur, solange es in `spiele_aktiv` steht. Knöpfe
+  bedient immer `licht-und-klang`. Welches zuletzt benutzt wurde, steht als
+  Ereignis `spiel` im Tagebuch.
+- **Welches Spiel eine Figur bedient:** die Wahl am Elternpult. Steht dort
+  „Alle“, entscheidet die Art der Figur: Tierfiguren spielen „Wer macht was?“,
+  alle anderen „Stimmen“. Kuckuck nur, wenn er am Pult gewählt oder das
+  einzige eingeschaltete Figurenspiel ist. Ein Lied in Schleife ist eine
+  bewusste Wahl.
+- Kuckuck merkt sich die Stelle je Figur, aus der Startzeit und der Dauer aus
+  dem Manifest. Auch hier gilt die Ruhe nach `ruhe_nach_min`.
+- Jeder Ton setzt mit 10 ms weich ein. So knackt es auch nicht, wenn Kuckuck
+  mitten im Lied weitermacht.
 - Ein neuer Druck bricht den laufenden Klang ab. Derselbe Knopf noch einmal
   lässt das Licht an, es flackert nicht.
 - Das Licht bleibt an, solange der Klang läuft, leuchtet 2 s nach und blendet
@@ -72,11 +83,44 @@ Sonderfälle:
   mit dem ersten Abgleich.
 - `zeit` steht erst in den Ereignissen, wenn NTP lief, und zwar in UTC. Davor
   ist es `null`, und der Pi rechnet aus `jetzt_ms - ms` zurück.
+- Ohne WLAN versucht das Gerät nur alle 30 s, sich zu verbinden. Jeder Versuch
+  sucht alle Kanäle ab, und so lange verliert das Elternpult den Faden.
+
+### Elternpult
+
+Ein eigenes Gerät mit Display, per Funk (ESP-NOW), siehe
+[`../elternpult/README.md`](../elternpult/README.md). Das Spielgerät nimmt
+vom Pult Spielwahl, Stumm, Licht aus, Lautstärke, Helligkeit und „Jetzt Ruhe“
+an:
+
+- Lautstärke und Helligkeit sind ein Anteil an den Grenzen vom Pi. Mehr als
+  100 % gibt es nicht, und ein Spiel, das der Pi abgeschaltet hat, schaltet
+  auch das Pult nicht ein.
+- Stumm bricht einen laufenden Ton ab. Licht aus blendet ab.
+- Die Vorgaben bleiben über einen Neustart erhalten, „Ruhe“ nicht.
+- Der Pi erfährt davon nur, was ins Protokoll passt: `spiel` und `ruhe`.
+- Befehle gelten nur mit gültiger Signatur (`PULT_SCHLUESSEL` in
+  `secrets.h`), aus der laufenden Sitzung und mit neuer Nummer.
+- Fehlt der Schlüssel oder ist es noch der Beispielwert, bleibt der Funk aus.
+
+### Wenn etwas hängt
+
+- **Log:** Logzeilen gehen in eine Warteschlange. Eine eigene Aufgabe mit
+  niedrigster Priorität schreibt sie hinaus. Ohne PC am USB hing sonst das
+  ganze Gerät an einer Logzeile. Ist die Warteschlange voll, fällt eine Zeile
+  weg, und das Log meldet `[log] n Zeilen verloren`.
+- **Wachhund:** Steht die Hauptschleife länger als 5 s, startet das Gerät neu.
 
 ## Verdrahtung
 
 ESP32-S3 DevKitC-1 **N16R8** (16 MB Flash, 8 MB PSRAM). Die Pins stehen
 gesammelt in [`include/pins.h`](include/pins.h).
+
+![Schaltplan](docs/schaltplan.svg)
+
+Der ganze Aufbau als Schaltplan: [`docs/schaltplan.svg`](docs/schaltplan.svg).
+Ändert sich eine Pinbelegung, gehören `pins.h`, diese Tabelle und der Plan
+in denselben Commit.
 
 | Teil | Anschluss | ESP32-S3 |
 |---|---|---|
@@ -89,17 +133,17 @@ gesammelt in [`include/pins.h`](include/pins.h).
 | | GAIN | an VIN (6 dB) empfohlen; offen wären es 9 dB |
 | | + / − | Lautsprecher 4–8 Ω |
 | **PN532** | Schalter | I2C: SW1 = ON, SW2 = OFF |
+| 4er-Leiste | SCL | GPIO 9 |
+| | SDA | GPIO 8 |
 | | VCC | 3V3 |
 | | GND | GND |
-| | SDA | GPIO 8 |
-| | SCL | GPIO 9 |
-| | IRQ | GPIO 10 |
-| | RSTO / RST | GPIO 11 |
+| 8er-Leiste | IRQ | GPIO 10 |
+| | RSTO | frei lassen: Das ist der Reset-*Ausgang* des PN532 |
+| | SCK, MISO, MOSI, SS, VCC, GND | frei (SPI; Strom kommt über die 4er-Leiste) |
 | **WS2812B** | 5V | 5V, dazu 470–1000 µF zwischen 5V und GND |
 | | GND | GND |
 | | DIN | GPIO 47 über 330 Ω |
 | **Knöpfe 1–8** | Mikroschalter | GPIO 12, 13, 14, 15, 16, 21, 39, 40, jeweils gegen GND |
-| frei (Elternpult) | TX / RX | GPIO 17 / 18 |
 
 - **Die LEDs laufen in Reihe.** LED 1 sitzt unter Knopf 1, LED 2 unter Knopf 2
   und so weiter. Die Firmware steuert 8 an; fehlen welche, schadet das nicht.
@@ -136,24 +180,45 @@ gesammelt in [`include/pins.h`](include/pins.h).
    cp include/secrets.beispiel.h include/secrets.h
    ```
 
-   `PI_ADRESSE` ist das Gateway ohne Schrägstrich am Ende. Im LAN ist das
-   `https://api.<domain>`; das Zertifikat von Let's Encrypt prüft die Firmware
-   gegen die mitgelieferten Wurzeln ISRG Root X1 und X2. In der Entwicklung
-   ist es `http://<PC-Adresse>:18000`. Das WLAN muss 2,4 GHz sein.
+   `PI_ADRESSE` ist die Adresse, die die Website unter *Kinderzimmer →
+   Geräte* anzeigt, z. B. `https://app.<domain>/api/kinderzimmer`, ohne
+   Schrägstrich am Ende. Die Firmware hängt `/geraet/…` an. Im Heimnetz ist
+   die LAN-Adresse besser als die aus dem Internet (Tailscale Funnel); beide
+   gehen. Das Zertifikat von Let's Encrypt prüft die Firmware gegen die
+   mitgelieferten Wurzeln ISRG Root X1 und X2. In der Entwicklung ist es
+   `http://<PC-Adresse>:18000/kinderzimmer`. Das WLAN muss 2,4 GHz sein.
 
-4. Das Board an der Buchse **UART** anschließen und flashen:
+4. Das Board an der Buchse **USB** anschließen, nicht an „UART“. Windows
+   meldet einen neuen COM-Port („Serielles USB-Gerät“, Kennung `303A:1001`).
+   Flashen und Log laufen beide über diesen Port:
 
    ```bash
-   pio run -t upload
-   pio device monitor
+   pio run -t upload --upload-port COM8
+   pio device monitor --port COM8
    ```
+
+   `COM8` durch den eigenen Port ersetzen; `pio device list` zeigt ihn.
 
    Beim ersten Start formatiert die Firmware den LittleFS-Bereich, das dauert
    einige Sekunden. `pio run -t erase` setzt alles zurück, auch den
    Startzähler.
 
+   **Warum nicht „UART“:** An unserem Board blieb der Weg über den CH343 an
+   dieser Buchse stumm. Der ESP startete dort immer wieder neu, einmal mit
+   `BROWNOUT_RST`, ohne dass im Log etwas ankam. An der Buchse „USB“ läuft er
+   stabil. Hängt der Upload trotzdem bei „Connecting…“: BOOT halten, RST
+   drücken, BOOT loslassen.
+
+   Die Startzeilen sieht der Monitor nur, wenn er schon offen ist, während
+   der ESP startet. Ein Reset trennt aber den USB-Port. Die Zeile, in der sich
+   der Monitor verbindet, kommt manchmal verstümmelt an; danach ist alles
+   sauber.
+
 Im seriellen Log steht, was passiert: `[netz] Abgleich auf …`,
 `[kinderzimmer] Spiele ab jetzt mit Stand …`, `[leser] kein PN532 gefunden`.
+Jedes Ereignis erscheint dort auch ohne Pi, z. B. `[ereignis] #5 knopf 3` oder
+`[ereignis] #6 figur_auf 04A1B2C3D4E5F6`. So lässt sich beim Aufbau jeder
+Knopf prüfen, und die UID einer neuen Figur steht gleich da.
 
 ## Prüfen
 
@@ -184,8 +249,11 @@ src/             dünne Schicht zur Hardware
   licht          WS2812B
   leser          PN532-Aufgabe
   netz           WLAN, NTP, HTTP, Abgleich, Versand (eigene Aufgabe)
+  pult           ESP-NOW zum Elternpult: Zustand senden, Befehle prüfen
+  logbuch        Log über eine Warteschlange, blockiert nie
   ablage         LittleFS
 test/            Unity, läuft mit `pio test -e native`
+../gemeinsam/pultfunk   Nachrichten und Signatur, mit dem Elternpult geteilt
 ```
 
 Flash-Aufteilung ([`partitions.csv`](partitions.csv)): 3 MB für die App,
@@ -194,6 +262,5 @@ fünf Minuten Aufnahmen im Format 1 (44 KB je Sekunde).
 
 ## Noch nicht drin
 
-- Das Elternpult auf dem Elegoo-Display. GPIO 17/18 sind dafür frei.
 - Updates über WLAN. Es gibt nur einen App-Bereich.
 - Spiele der Phase 2 und folgende.

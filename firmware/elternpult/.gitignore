@@ -1,0 +1,4 @@
+.pio/
+.vscode/
+# Schluessel fuer den Funk zum Spielgeraet. Vorlage: include/secrets.beispiel.h
+include/secrets.h

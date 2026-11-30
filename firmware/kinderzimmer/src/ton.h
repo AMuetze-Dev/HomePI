@@ -13,7 +13,10 @@ void beginnen();
 
 // Bricht Laufendes ab und spielt `pfade` nacheinander. Fehlt eine Datei,
 // geht es mit der naechsten weiter. `lautstaerke` in Prozent, Obergrenze.
-void spielen(uint32_t nr, const std::vector<std::string>& pfade, uint8_t lautstaerke);
+// `ab_ms`: die erste Datei ab dieser Stelle. `schleife`: die erste Datei
+// immer wieder, bis ein neuer Auftrag kommt (Kuckuck).
+void spielen(uint32_t nr, const std::vector<std::string>& pfade, uint8_t lautstaerke,
+             uint32_t ab_ms = 0, bool schleife = false);
 void stoppen();
 
 // Ende einer Wiedergabe, die nicht abgebrochen wurde. true, solange es welche gibt.

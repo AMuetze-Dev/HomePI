@@ -121,6 +121,7 @@ SPIELE: tuple[Spiel, ...] = (
             "Das ist ein großer Schritt im Denken. Deshalb lieben Kinder in diesem Alter "
             "Kuckuck-Spiele so sehr: Sie üben genau diese neue Entdeckung."
         ),
+        bereit=True,
     ),
     Spiel(
         id="tierlaute",
@@ -142,6 +143,7 @@ SPIELE: tuple[Spiel, ...] = (
             "liefert also den Anlass, gelernt wird im Gespräch mit euch. Tierlaute wie „muh“ "
             "gehören oft zu den ersten Wörtern, weil sie leicht nachzumachen sind."
         ),
+        bereit=True,
     ),
     Spiel(
         id="farben",

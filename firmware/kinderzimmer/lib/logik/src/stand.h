@@ -22,6 +22,7 @@ struct Knopf {
 struct Figur {
     std::string uid;  // gross, ohne Trenner
     std::string name;
+    std::string art;     // familie, tier, ... (wie beim Pi)
     std::string stimme;  // Aufnahme-ID oder leer
     std::string klang;   // Aufnahme-ID oder leer
 };
