@@ -21,14 +21,32 @@ Bild weiß. Für dieses Board baut man dann mit `-DPULT_PANEL_ST7789`, siehe
 
 ## Was es kann
 
-- **Oben:** ob das Spielgerät verbunden ist, ob es WLAN und den Pi erreicht,
-  welcher Stand gilt und wie viele Ereignisse noch nicht beim Pi sind.
-- **Spielwahl:** Alle, nur Licht+Klang oder nur Stimmen. Wählbar sind nur
-  Spiele, die der Pi freigegeben hat.
+Oben steht immer, ob das Spielgerät in Reichweite ist. Rechts daneben liegen
+die beiden Seiten **Spielen** und **Zustand**.
+
+**Spielen**
+- **Spielwahl:** Alle, Licht (Licht und Klang), Stimme, Kuckuck, Tiere („Wer
+  macht was?“). Wählbar sind nur Spiele, die der Pi freigegeben hat.
 - **Ton:** stumm oder an, dazu − und + in Zehnerschritten.
 - **Licht:** aus oder an, dazu − und + in Zehnerschritten.
 - **Jetzt Ruhe:** Das Spielgerät wird sofort still und dunkel. Der nächste
   Knopfdruck am Spielgerät weckt es.
+- Daneben steht, ob das Gerät wach oder in Ruhe ist, ob gerade Ton läuft
+  und ob eine Figur liegt.
+- Ganz unten stehen die Grenzen vom Pi. Ohne Verbindung steht dort, dass die
+  Einstellung beim nächsten Kontakt übertragen wird.
+
+**Zustand**
+- **Uhrzeit:** deutsche Zeit mit Sommerzeit. Sie kommt vom Spielgerät, das
+  sie per NTP holt.
+- **WLAN** mit Signalstärke und **Pi** (wann zuletzt erreicht).
+- **Stand** und wie viele Ereignisse noch nicht beim Pi sind.
+- Startnummer, Laufzeit und Firmware des Spielgeräts.
+- Das aktuelle Spiel und die **Figur auf dem Leser** mit ihrer UID. Damit
+  legst du eine neue Figur auf der Website an.
+- Die **letzten Ereignisse** mit Uhrzeit. Das Spielgerät meldet einmal je
+  Sekunde sein letztes Ereignis; mehrere in derselben Sekunde erscheinen
+  deshalb nur mit dem letzten. Das Tagebuch auf dem Pi hat alle.
 
 Die Prozentwerte sind ein **Anteil an den Grenzen vom Pi**. 100 % bedeutet:
 genau die Grenze, mehr gibt es nicht. Das Spielgerät prüft das selbst, das
@@ -45,6 +63,8 @@ nur das Display und schaltet noch nichts.
 
 ## Funk
 
+- Funk-Version 2. Spielgerät und Pult müssen dieselbe Version haben, also
+  zusammen flashen.
 - Das Pult ruft „hallo“. Zuerst geht es dabei die WLAN-Kanäle 1–13 durch,
   denn das Spielgerät funkt auf dem Kanal seines WLANs. Hat es das Spielgerät
   gefunden, ruft es einmal je Sekunde auf diesem Kanal.
@@ -92,8 +112,9 @@ pio run              # für das Display-Board bauen
 ## Aufbau
 
 ```
-lib/bedienung/   Was ein Tippen sendet, Wunsch und Abgleich, Kanalsuche. Getestet.
+lib/bedienung/   Was ein Tippen sendet, Wunsch und Abgleich, Kanalsuche,
+                 Verlauf der letzten Ereignisse. Getestet.
 src/anzeige      Display und Touch (LovyanGFX), Pins laut LCDwiki
 src/funk         ESP-NOW: hallo, Zustand empfangen, Befehle senden
-src/main         Zeichnen, Touch, Dimmen, Kalibrierung, Wunsch speichern
+src/main         Seiten Spielen und Zustand, Touch, Dimmen, Kalibrierung
 ```

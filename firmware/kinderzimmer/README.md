@@ -16,10 +16,21 @@ unten folgen aus ihnen.
 |---|---|---|
 | `licht-und-klang` | Knopf drücken | Die LED unter dem Knopf blendet in 150 ms auf die Knopffarbe, dazu spielt der Klang des Knopfes |
 | `stimmen` | Figur auflegen | Die Stimme der Figur, danach ihr Klang |
+| `tierlaute` („Wer macht was?“) | Tierfigur auflegen | Erst der Klang (das Geräusch des Tieres), dann die Stimme („Die Kuh macht muuh.“) |
+| `kuckuck` | Figur auflegen, wegnehmen, zurücklegen | Der Klang der Figur als Lied in Schleife, solange sie liegt. Weg: Das Lied hält an. Zurück: Es geht dort weiter, wo es war |
 
-- Beide Spiele antworten, solange sie in `spiele_aktiv` stehen. Sie hängen an
-  verschiedenen Eingaben und stören sich deshalb nicht. Welches zuletzt benutzt
-  wurde, steht als Ereignis `spiel` im Tagebuch.
+- Jedes Spiel antwortet nur, solange es in `spiele_aktiv` steht. Knöpfe
+  bedient immer `licht-und-klang`. Welches zuletzt benutzt wurde, steht als
+  Ereignis `spiel` im Tagebuch.
+- **Welches Spiel eine Figur bedient:** die Wahl am Elternpult. Steht dort
+  „Alle“, entscheidet die Art der Figur: Tierfiguren spielen „Wer macht was?“,
+  alle anderen „Stimmen“. Kuckuck nur, wenn er am Pult gewählt oder das
+  einzige eingeschaltete Figurenspiel ist. Ein Lied in Schleife ist eine
+  bewusste Wahl.
+- Kuckuck merkt sich die Stelle je Figur, aus der Startzeit und der Dauer aus
+  dem Manifest. Auch hier gilt die Ruhe nach `ruhe_nach_min`.
+- Jeder Ton setzt mit 10 ms weich ein. So knackt es auch nicht, wenn Kuckuck
+  mitten im Lied weitermacht.
 - Ein neuer Druck bricht den laufenden Klang ab. Derselbe Knopf noch einmal
   lässt das Licht an, es flackert nicht.
 - Das Licht bleibt an, solange der Klang läuft, leuchtet 2 s nach und blendet
