@@ -182,6 +182,56 @@ def _dialog_bestaetigen(seite) -> bool:
     return True
 
 
+#: Knoepfe, die es nur auf dem Reiter "Spielverlauf" gibt (Aufnahme
+#: 08_match_report_history.html). Der Reiter Info zeigt stattdessen
+#: "Schiedsrichter hinzufuegen" und "Speichern".
+NUR_IM_VERLAUF = ("korrigieren", "drucken")
+
+#: Wie oft nach einem Klick nachgesehen wird, ob der Reiter gewechselt hat.
+VERSUCHE_REITER = 8
+
+
+def _im_verlauf(seite) -> bool:
+    if _vorhanden(_aktion(seite, FREIGABE_LABEL)) or _vorhanden(
+        _aktion(seite, ZURUECKNEHMEN_LABEL)
+    ):
+        return True
+    try:
+        sichtbar = {str(k).strip().lower() for k in (seite.evaluate(KNOEPFE_JS) or [])}
+    except Exception:
+        return False
+    return any(wort in sichtbar for wort in NUR_IM_VERLAUF)
+
+
+def _verlauf_oeffnen(seite) -> bool:
+    """Den Reiter "Spielverlauf" oeffnen -- und nachsehen, ob er offen ist.
+
+    Am 30.11.2026 blieb DFBnet nach dem Klick auf `#navTab2` beim Reiter
+    Info, und die Freigabe scheiterte als "Knopf nicht gefunden". Darum drei
+    Wege nacheinander, und nach jedem wird geprueft: der Klick ueber die
+    Kennung, ueber die Reiterleiste (so oeffnet ihn der Leser), und ueber das
+    Element selbst im Browser.
+    """
+    klicks = (
+        lambda: seite.locator(SPIELVERLAUF_TAB).click(timeout=KLICK_MS),
+        lambda: seite.locator(".nav-tab").nth(2).click(timeout=KLICK_MS),
+        lambda: seite.evaluate("() => document.getElementById('navTab2')?.click()"),
+    )
+    for klick in klicks:
+        try:
+            klick()
+        except Exception as fehler:
+            logger.warning("Reiter Spielverlauf: Klick ohne Erfolg (%s)", fehler)
+        for _ in range(VERSUCHE_REITER):
+            seite.wait_for_timeout(1000)
+            # Die Knoepfe stehen unter dem ganzen Spielverlauf; ohne Scrollen
+            # sind sie im DOM, haben aber keine Flaeche.
+            seite.mouse.wheel(0, 4000)
+            if _im_verlauf(seite):
+                return True
+    return False
+
+
 def pruferfreigabe(seite: Any, report_id: str) -> Ergebnis:
     """Die Prueferfreigabe fuer einen Bericht erteilen.
 
@@ -200,16 +250,16 @@ def pruferfreigabe(seite: Any, report_id: str) -> Ergebnis:
         logger.info("Report %s is already at %r", report_id, vorher)
         return Ergebnis(True, f"War bereits {vorher}.", schon_erledigt=True)
 
-    seite.locator(SPIELVERLAUF_TAB).click(timeout=KLICK_MS)
-    seite.wait_for_timeout(LADEN_MS)
-    # The action bar sits under the whole Spielverlauf; without this the
-    # button exists in the DOM but has no box, and the click is a no-op.
-    for _ in range(6):
-        seite.mouse.wheel(0, 4000)
-        seite.wait_for_timeout(400)
+    im_verlauf = _verlauf_oeffnen(seite)
 
     knopf = _aktion(seite, FREIGABE_LABEL)
     if not _vorhanden(knopf):
+        if not im_verlauf:
+            raise KnopfFehlt(
+                "Der Reiter „Spielverlauf“ ging nicht auf — DFBnet zeigte weiter "
+                f"den Reiter Info. Status laut DFBnet: {vorher or 'unbekannt'}."
+                + _was_da_war(seite)
+            )
         if (
             _vorhanden(_aktion(seite, ZURUECKNEHMEN_LABEL))
             and ZIEL_STATUS in _status_text(seite).lower()

@@ -218,6 +218,32 @@ class TestWennEsNichtKlappt:
         assert "report-details" in meldung
         assert isinstance(fehler.value, freigabe.KnopfFehlt)
 
+    def test_bleibt_der_reiter_auf_info_sagt_sie_das(self) -> None:
+        """Am 30.11.2026 zeigte DFBnet nach dem Klick auf "Spielverlauf"
+        weiter die Knoepfe des Reiters Info -- "Schiedsrichter hinzufuegen,
+        Speichern". Dann fehlt nicht der Knopf, sondern der Reiter."""
+        seite = FalscheSeite(
+            ["Schiedsrichterfreigabe"],
+            knoepfe=(),
+            sichtbar=("Schiedsrichter hinzufügen", "Speichern", "Historie anzeigen"),
+        )
+
+        with pytest.raises(freigabe.KnopfFehlt) as fehler:
+            freigabe.pruferfreigabe(seite, "M-1")
+
+        assert "Spielverlauf" in str(fehler.value)
+
+    def test_auf_dem_spielverlauf_ist_es_der_knopf(self) -> None:
+        seite = FalscheSeite(
+            ["Schiedsrichterfreigabe"], knoepfe=(), sichtbar=("Drucken", "Korrigieren")
+        )
+
+        with pytest.raises(freigabe.KnopfFehlt) as fehler:
+            freigabe.pruferfreigabe(seite, "M-1")
+
+        assert "Spielverlauf" not in str(fehler.value)
+        assert "Knopf „Prüferfreigabe“ nicht gefunden" in str(fehler.value)
+
     def test_ein_status_der_sich_nicht_aendert_ist_ein_fehlschlag(self) -> None:
         """Das ist der Ausgang, den es nie geben darf: „erledigt", während
         DFBnet noch auf Schiedsrichterfreigabe steht."""
