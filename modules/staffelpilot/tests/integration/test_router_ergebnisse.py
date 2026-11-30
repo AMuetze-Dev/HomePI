@@ -100,3 +100,66 @@ class TestErgebnisse:
     async def test_die_route_steht_vor_der_spielkennung(self, client: AsyncClient) -> None:
         """Waere es umgekehrt, versuchte FastAPI 'ergebnisse' als UUID zu lesen."""
         assert (await client.get("/staffelpilot/ergebnisse")).status_code == 200
+
+
+class TestKartenstatistik:
+    async def test_ohne_karten_leer(self, client: AsyncClient) -> None:
+        assert (await client.get("/staffelpilot/statistik/karten")).json() == []
+
+    async def test_die_karten_der_eigenen_staffeln(self, client: AsyncClient) -> None:
+        staffel_id = await staffel_anlegen(client)
+        await einspielen(
+            client,
+            staffel_id,
+            spiel(
+                "M-1",
+                karten=[
+                    {
+                        "person": "Max",
+                        "pass_nr": "P-1",
+                        "art": "Gelbe Karte",
+                        "mannschaft": "SG Gittersee",
+                    },
+                    {
+                        "person": "Moritz",
+                        "pass_nr": "P-2",
+                        "art": "Rote Karte",
+                        "mannschaft": "SG Gittersee",
+                    },
+                ],
+            ),
+        )
+
+        zeilen = (await client.get("/staffelpilot/statistik/karten")).json()
+
+        assert zeilen[0]["mannschaft"] == "SG Gittersee"
+        assert (zeilen[0]["gelb"], zeilen[0]["rot"]) == (1, 1)
+        assert {s["person"] for s in zeilen[0]["spieler"]} == {"Max", "Moritz"}
+
+    async def test_nach_staffel_eingeschraenkt(self, client: AsyncClient) -> None:
+        eine = await staffel_anlegen(client)
+        andere = await staffel_anlegen(client, name="Stadtliga B")
+        await einspielen(
+            client,
+            eine,
+            spiel(
+                "M-1",
+                karten=[
+                    {"person": "Max", "pass_nr": "P-1", "art": "Gelbe Karte", "mannschaft": "A"}
+                ],
+            ),
+        )
+        await einspielen(
+            client,
+            andere,
+            spiel(
+                "M-2",
+                karten=[
+                    {"person": "Ole", "pass_nr": "P-9", "art": "Gelbe Karte", "mannschaft": "B"}
+                ],
+            ),
+        )
+
+        zeilen = (await client.get(f"/staffelpilot/statistik/karten?staffel_id={eine}")).json()
+
+        assert [z["mannschaft"] for z in zeilen] == ["A"]

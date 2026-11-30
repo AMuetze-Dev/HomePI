@@ -1,4 +1,4 @@
-import { type FormEvent, useEffect, useState } from "react";
+import { type FormEvent, type ReactNode, useEffect, useState } from "react";
 
 import {
   Abschnitt,
@@ -90,7 +90,7 @@ const FILTERWAHL = (Object.keys(FILTER) as Filter[]).map((wert) => ({
  * steht in der Ausklappung. Vierzig Regeln mit offenen Feldern wären ein
  * Formular, durch das sich niemand arbeitet.
  */
-export function RegelnTafel() {
+export function RegelnTafel({ zusatz }: { zusatz?: ReactNode } = {}) {
   const [regeln, setRegeln] = useState<Regel[] | null>(null);
   const [fehler, setFehler] = useState("");
   const [filter, setFilter] = useState<Filter>("alle");
@@ -143,10 +143,13 @@ export function RegelnTafel() {
   if (regeln.length === 0) {
     return (
       <Tafel titel="Regeln">
+        {/* Seit dem 30.11.2026 meldet der Prüfdienst sie gleich nach seinem
+            Start -- leer heißt also: er lief hier noch nie. */}
         <Leerzustand titel="Noch keine Regeln">
-          Was geprüft wird, meldet der Prüfdienst beim ersten Prüflauf. Starte einen unter
-          „Prüflauf“, danach stehen hier alle Regeln zum Ein- und Ausschalten.
+          Was geprüft wird, meldet der Prüfdienst, sobald er läuft. Steht hier nichts, hat
+          er sich noch nie gemeldet; unter „Prüflauf“ steht, ob er bereit ist.
         </Leerzustand>
+        {zusatz}
       </Tafel>
     );
   }
@@ -223,6 +226,7 @@ export function RegelnTafel() {
           </ul>
         </Abschnitt>
       ))}
+      {zusatz}
     </Tafel>
   );
 }

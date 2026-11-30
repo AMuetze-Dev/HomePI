@@ -1,0 +1,111 @@
+import { useEffect, useState } from "react";
+
+import {
+  Etikett,
+  Hinweis,
+  Karte,
+  Leerzustand,
+  Platzhalter,
+  Reihe,
+  Tabelle,
+  Zelle,
+} from "../../ui";
+import { type MannschaftKarten, ladeKartenstatistik } from "./api";
+import stil from "./StaffelpilotSeite.module.css";
+import { meldung } from "../../api/client";
+
+/**
+ * Die erfassten Karten, je Mannschaft und aufklappbar bis zum Spieler.
+ *
+ * Gewünscht am 30.11.2026. In DFBnet stehen sie auch, aber hier werden sie
+ * ohnehin nachgehalten: der Verwarnungszähler nach § 58 rechnet damit. Die
+ * Frage dazu stellt ein Verein am Telefon — „wie viele Gelbe hat er schon?“
+ */
+export function KartenStatistik({ staffelId }: { staffelId: string }) {
+  const [zeilen, setZeilen] = useState<MannschaftKarten[] | null>(null);
+  const [fehler, setFehler] = useState("");
+  const [offen, setOffen] = useState<string | null>(null);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    setZeilen(null);
+    setFehler("");
+    ladeKartenstatistik(staffelId || undefined, controller.signal)
+      .then(setZeilen)
+      .catch((f: unknown) => {
+        if (!controller.signal.aborted) setFehler(meldung(f));
+      });
+    return () => controller.abort();
+  }, [staffelId]);
+
+  return (
+    <Karte className={stil.stapel}>
+      <h2 className={stil.formularTitel}>Karten</h2>
+
+      {fehler ? (
+        <Hinweis ton="fehler" dringend>
+          {fehler}
+        </Hinweis>
+      ) : zeilen === null ? (
+        <div role="status" aria-label="Karten werden geladen">
+          <Platzhalter breite="100%" hoehe="6rem" />
+        </div>
+      ) : zeilen.length === 0 ? (
+        <Leerzustand titel="Noch keine Karten erfasst">
+          Jeder Prüflauf trägt die Karten der gelesenen Spielberichte ein. Danach steht
+          hier, wer wie viele hat.
+        </Leerzustand>
+      ) : (
+        <Tabelle
+          beschriftung="Karten je Mannschaft"
+          raster="2fr 0.6fr 0.6fr 0.6fr"
+          spalten={["Mannschaft", "Gelb", "Gelb-Rot", "Rot"]}
+          rechtsBuendig
+        >
+          {zeilen.map((z) => (
+            <Reihe
+              key={z.mannschaft}
+              onKlick={() => setOffen(offen === z.mannschaft ? null : z.mannschaft)}
+              offen={offen === z.mannschaft}
+              ausklappung={<Spielerliste zeile={z} />}
+            >
+              <Zelle>{z.mannschaft}</Zelle>
+              <Zelle rechts>{z.gelb}</Zelle>
+              <Zelle rechts>{z.gelbrot}</Zelle>
+              <Zelle rechts>{z.rot}</Zelle>
+            </Reihe>
+          ))}
+        </Tabelle>
+      )}
+    </Karte>
+  );
+}
+
+function Spielerliste({ zeile }: { zeile: MannschaftKarten }) {
+  return (
+    <div className={stil.befunde}>
+      <Tabelle
+        beschriftung={`Karten in ${zeile.mannschaft}`}
+        raster="2fr 0.6fr 0.6fr 0.6fr"
+        rechtsBuendig
+      >
+        {zeile.spieler.map((s) => (
+          <Reihe key={s.pass_nr || s.person}>
+            <Zelle>
+              {s.person}
+              {s.vorwarnung && (
+                <>
+                  {" "}
+                  <Etikett ton="warnung">nächste Gelbe sperrt</Etikett>
+                </>
+              )}
+            </Zelle>
+            <Zelle rechts>{s.gelb}</Zelle>
+            <Zelle rechts>{s.gelbrot}</Zelle>
+            <Zelle rechts>{s.rot}</Zelle>
+          </Reihe>
+        ))}
+      </Tabelle>
+    </div>
+  );
+}

@@ -78,6 +78,7 @@ from .schemas import (
     MailEntwurf,
     MannschaftAusgabe,
     MannschaftenSetzen,
+    MannschaftKartenAusgabe,
     ParameterAusgabe,
     Pause,
     Posten,
@@ -261,6 +262,26 @@ async def uebersicht(sitzung: DbSitzung, blick: HierBlick) -> Zusammenfassung:
         staffeln_aktiv=await speicher.anzahl_aktiver_staffeln(sitzung, blick.konto),
         vorgaenge_entwurf=await speicher.anzahl_entwuerfe(sitzung, blick.konto),
     )
+
+
+@router.get("/statistik/karten", summary="Erfasste Karten je Mannschaft und Spieler")
+async def kartenstatistik(
+    sitzung: DbSitzung,
+    blick: HierBlick,
+    staffel_id: Annotated[uuid.UUID | None, Query(description="Nur diese Staffel")] = None,
+) -> list[MannschaftKartenAusgabe]:
+    """Gezaehlt in `dienst.kartenstatistik`, aus dem, was die Prueflaeufe
+    eingespielt haben."""
+    karten = await speicher.alle_karten(sitzung, blick.konto, staffel_id)
+    return [
+        MannschaftKartenAusgabe.model_validate(z)
+        for z in dienst.kartenstatistik(
+            dienst.KarteSicht(
+                art=k.art, mannschaft=k.mannschaft, person=k.person, pass_nr=k.pass_nr
+            )
+            for k in karten
+        )
+    ]
 
 
 @router.get("/ergebnisse", summary="Auswertung der Saison")

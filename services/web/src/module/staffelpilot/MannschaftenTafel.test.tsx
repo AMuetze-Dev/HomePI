@@ -101,7 +101,11 @@ describe("Mannschaften einer Staffel", () => {
 
     await waitFor(() =>
       expect(speichern).toHaveBeenCalledWith("s1", [
-        expect.objectContaining({ name: "SV Loschwitz 2", hoehere: [], bestaetigt: true }),
+        expect.objectContaining({
+          name: "SV Loschwitz 2",
+          hoehere: [],
+          bestaetigt: true,
+        }),
         expect.objectContaining({ name: "SV Loschwitz 3", bestaetigt: false }),
       ]),
     );

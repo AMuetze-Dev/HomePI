@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 import { Feld, Hinweis, Karte, Knopf, Platzhalter, Tafel } from "../../ui";
@@ -20,7 +20,7 @@ import { meldung } from "../../api/client";
  * einmal im Jahr angefasst. Alles, was sie aufwendiger macht, zahlt sich nie
  * zurück.
  */
-export function EinstellungenTafel() {
+export function EinstellungenTafel({ zusatz }: { zusatz?: ReactNode } = {}) {
   const [werte, setWerte] = useState<Einstellungen | null>(null);
   const [fehler, setFehler] = useState("");
   const [gespeichert, setGespeichert] = useState(false);
@@ -179,6 +179,7 @@ export function EinstellungenTafel() {
       </Karte>
 
       <Einrichtungsweg />
+      {zusatz}
     </Tafel>
   );
 }

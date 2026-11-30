@@ -16,20 +16,30 @@ describe("Das Register der Oberflächen", () => {
   it("nennt für Staffelpilot die Bereiche in dieser Reihenfolge", () => {
     // Die Reihenfolge ist keine Formalie: Der erste Bereich ist die Fläche,
     // auf der man morgens landet, und die Leiste liest die Liste von oben.
-    expect(unterseitenFuer("staffelpilot").map((u) => u.wort)).toEqual([
+    // Aufgeraeumt am 30.11.2026: Regeldateien stehen unter "Regeln", der
+    // DFBnet-Zugang unter "Einstellungen", aus "Ergebnisse" wurde "Statistik".
+    expect(sichtbareUnterseiten("staffelpilot").map((u) => u.wort)).toEqual([
       "Übersicht",
       "Spielprüfung",
       "Prüflauf",
-      "Ergebnisse",
+      "Statistik",
       "Staffeln",
       "Vorgänge",
       "Regeln",
-      "Regeldateien",
       "Einstellungen",
-      "DFBnet-Zugang",
       "Leitfaden",
-      "Einrichtung",
     ]);
+  });
+
+  it("behält die alten Adressen, ohne sie in die Leiste zu stellen", () => {
+    // Verweise aus dem Leitfaden, der Einrichtung und Lesezeichen zeigen
+    // noch dorthin. Sie landen an der Stelle, wo es jetzt steht.
+    const alle = unterseitenFuer("staffelpilot").map((u) => u.id);
+    const sichtbar = sichtbareUnterseiten("staffelpilot").map((u) => u.id);
+    for (const alt of ["regeldateien", "zugang", "ergebnisse"]) {
+      expect(alle).toContain(alt);
+      expect(sichtbar).not.toContain(alt);
+    }
   });
 
   it("nennt die Bereiche des Haushaltsbuchs so wie das Modul selbst", () => {

@@ -11,13 +11,13 @@ import stil from "./LeitfadenTafel.module.css";
 export const SCHRITTE = [
   {
     titel: "Einrichten",
-    text: "StaffelPilot braucht deinen DFBnet-Zugang und deine Staffeln. Das Passwort wird verschlüsselt abgelegt, die Staffeln holt er selbst aus DFBnet. Das machst du einmal je Saison.",
+    text: "StaffelPilot braucht deinen DFBnet-Zugang und deine Staffeln. Das Passwort wird verschlüsselt abgelegt, die Staffeln holt er selbst aus DFBnet. Das machst du einmal je Saison; später findest du den Zugang unter „Einstellungen“ und die Mannschaften samt ihren höheren unter „Staffeln“.",
     ziel: "einrichten",
     wort: "Zur Einrichtung",
   },
   {
     titel: "Regeln einstellen",
-    text: "Alle Regeln der Spielordnung sind vorbelegt, du musst nichts tun. Was du nicht brauchst, schaltest du aus. Bei Fristen kannst du die Werte ändern. Beides gilt nur für dich und deine Staffeln.",
+    text: "Alle Regeln der Spielordnung sind vorbelegt, du musst nichts tun. Was du nicht brauchst, schaltest du aus. Bei Fristen kannst du die Werte ändern. Beides gilt nur für dich und deine Staffeln. Ganz unten stehen die Regeldateien: der Quelltext der Prüfungen, für den, der eine Regel selbst schärfen will.",
     ziel: "regeln",
     wort: "Zu den Regeln",
   },
@@ -40,10 +40,16 @@ export const SCHRITTE = [
     wort: "Zu den Vorgängen",
   },
   {
-    titel: "Abhaken",
-    text: "Sind alle Befunde eines Spiels entschieden, hakst du es ab. Damit wird die Prüferfreigabe in DFBnet vorgemerkt. Eingetragen wird sie mit deinem DFBnet-Zugang, und erst, wenn du unter „Prüflauf“ die Übertragung freigibst; am Anfang ist sie angehalten.",
-    ziel: "spiele",
-    wort: "Zur Spielprüfung",
+    titel: "Abhaken und freigeben",
+    text: "Sind alle Befunde eines Spiels entschieden, hakst du es ab. Damit wird die Prüferfreigabe in DFBnet vorgemerkt. Eingetragen wird sie mit deinem DFBnet-Zugang, und erst, wenn du unter „Prüflauf“ die Übertragung freigibst; am Anfang ist sie angehalten. Dort siehst du auch, was eingetragen wurde und was nicht.",
+    ziel: "prueflauf",
+    wort: "Zum Prüflauf",
+  },
+  {
+    titel: "Nachschlagen",
+    text: "Unter „Statistik“ steht, was in der Saison zusammengekommen ist: die Karten je Mannschaft bis zum einzelnen Spieler, mit einem Hinweis bei der vierten Gelben, und die Befunde nach Regel, Mannschaft und Monat.",
+    ziel: "statistik",
+    wort: "Zur Statistik",
   },
 ] as const;
 
@@ -79,6 +85,11 @@ const FRAGEN = [
       "Er arbeitet die Aufträge aller Konten nacheinander ab. Unter „Prüflauf“ steht, wie viele vor dir sind. Steht dort keine Zahl und nichts bewegt sich, frag den Betreiber.",
   },
   {
+    frage: "Ich habe abgehakt, aber die Freigabe geht nicht hinaus.",
+    antwort:
+      "Zwei Schalter müssen an sein: „Übertragung freigeben“ unter „Prüflauf“ und beim Betreiber die Erlaubnis, in DFBnet einzutragen. Was fehlt, steht unter „Prüflauf“ über den Zahlen. Scheitert eine Freigabe, steht sie dort mit dem Grund und lässt sich wiederholen.",
+  },
+  {
     frage: "Was passiert mit den Befunden, wenn ich noch einmal prüfe?",
     antwort:
       "Sie werden neu geschrieben. Deine Entscheidungen bleiben dabei stehen, solange Regel und Person dieselben sind.",
@@ -102,7 +113,7 @@ export function LeitfadenTafel({ onWechsel }: { onWechsel: (ziel: string) => voi
       </p>
 
       <Abschnitt titel="So geht es" regel>
-        <ol className={stil.schritte} aria-label="Die sechs Schritte">
+        <ol className={stil.schritte} aria-label="Die sieben Schritte">
           {SCHRITTE.map((schritt, i) => (
             <li key={schritt.titel} className={stil.schritt}>
               <span className={stil.zahl} aria-hidden="true">

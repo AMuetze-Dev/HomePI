@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 
-import { Feld, Hinweis, Karte, Knopf, Platzhalter, Tafel } from "../../ui";
+import { Abschnitt, Feld, Hinweis, Karte, Knopf, Platzhalter, Tafel } from "../../ui";
 import { type ZugangStand, ladeZugang, loescheZugang, speichereZugang } from "./api";
 import stil from "./StaffelpilotSeite.module.css";
 import { meldung } from "../../api/client";
@@ -15,7 +15,13 @@ import { meldung } from "../../api/client";
  * Fehlt der Schlüssel in der Umgebung, sagt die Karte das, bevor jemand
  * tippt. Gespeichert würde dann nämlich nichts.
  */
-export function ZugangKarte() {
+export function ZugangKarte({
+  eingebettet = false,
+  anspringen = false,
+}: {
+  eingebettet?: boolean;
+  anspringen?: boolean;
+} = {}) {
   const [stand, setStand] = useState<ZugangStand | null>(null);
   const [benutzer, setBenutzer] = useState("");
   const [passwort, setPasswort] = useState("");
@@ -79,16 +85,16 @@ export function ZugangKarte() {
     // war, tippte seinen Namen ins Nichts und fand danach einen Knopf, der
     // sich nicht drücken ließ.
     return (
-      <Tafel titel="DFBnet-Zugang">
+      <Huelle eingebettet={eingebettet} anspringen={anspringen}>
         <div role="status" aria-label="DFBnet-Zugang wird geladen">
           <Platzhalter breite="100%" hoehe="12rem" />
         </div>
-      </Tafel>
+      </Huelle>
     );
   }
 
   return (
-    <Tafel titel="DFBnet-Zugang">
+    <Huelle eingebettet={eingebettet} anspringen={anspringen}>
       <Karte>
         <form className={stil.formular} onSubmit={(e) => void absenden(e)}>
           <p className={stil.vorgangHinweis}>
@@ -155,6 +161,38 @@ export function ZugangKarte() {
           </div>
         </form>
       </Karte>
-    </Tafel>
+    </Huelle>
+  );
+}
+
+/**
+ * Eigene Seite oder Abschnitt einer anderen. Seit dem 30.11.2026 steht
+ * DFBnet-Zugang unter „Einstellungen“ -- die alte Adresse springt dorthin (`anspringen`).
+ */
+function Huelle({
+  eingebettet,
+  anspringen,
+  children,
+}: {
+  eingebettet: boolean;
+  anspringen: boolean;
+  children: ReactNode;
+}) {
+  const ort = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!anspringen) return;
+    // Nachfassen: was darueber steht, laedt eigenstaendig und schiebt den
+    // Abschnitt nach unten, nachdem er schon angesprungen war.
+    const springen = () => ort.current?.scrollIntoView?.({ block: "start" });
+    const zeiten = [0, 400, 1200, 2500].map((ms) => window.setTimeout(springen, ms));
+    return () => zeiten.forEach((z) => window.clearTimeout(z));
+  }, [anspringen]);
+  if (!eingebettet) return <Tafel titel="DFBnet-Zugang">{children}</Tafel>;
+  return (
+    <div ref={ort} id="dfbnet-zugang">
+      <Abschnitt titel="DFBnet-Zugang" regel>
+        {children}
+      </Abschnitt>
+    </div>
   );
 }

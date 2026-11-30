@@ -120,24 +120,48 @@ export const OBERFLAECHEN: readonly ModulOberflaeche[] = [
       // dieses Modul überhaupt "voll" bekommt.
       { id: "spiele", wort: "Spielprüfung", eigenerTitel: true },
       { id: "prueflauf", wort: "Prüflauf", breite: "normal", eigenerTitel: true },
-      { id: "ergebnisse", wort: "Ergebnisse", breite: "weit", eigenerTitel: true },
+      // Bis 30.11.2026 "Ergebnisse" -- gezaehlt wird, nicht aufgelistet.
+      { id: "statistik", wort: "Statistik", breite: "weit", eigenerTitel: true },
       // Formulare. Ein Eingabefeld über die ganze Monitorbreite ist nicht
       // großzügig, sondern unlesbar: Der Blick findet den Anfang der
       // nächsten Zeile nicht mehr.
       { id: "staffeln", wort: "Staffeln", breite: "normal", eigenerTitel: true },
       { id: "vorgaenge", wort: "Vorgänge", breite: "weit", eigenerTitel: true },
+      // Mit den Regeldateien darunter: der Schalter und der Quelltext sind
+      // dieselbe Sache in zwei Tiefen. Breiter als ein Formular, denn dort
+      // steht Python mit Einrueckung.
       { id: "regeln", wort: "Regeln", breite: "normal", eigenerTitel: true },
-      // Quelltext. Breiter als ein Formular, denn hier steht Python mit
-      // Einrückung -- in einer Textspalte bricht jede zweite Zeile um.
-      { id: "regeldateien", wort: "Regeldateien", breite: "normal", eigenerTitel: true },
+      // Mit dem DFBnet-Zugang darunter -- einmal eingerichtet, selten wieder.
       { id: "einstellungen", wort: "Einstellungen", breite: "text", eigenerTitel: true },
-      { id: "zugang", wort: "DFBnet-Zugang", breite: "text", eigenerTitel: true },
       // Zuletzt, weil man ihn selten braucht -- aber sichtbar, weil man ihn
       // sucht, wenn man ihn braucht. Der Erstzustand verweist ohnehin darauf.
       { id: "leitfaden", wort: "Leitfaden", breite: "text", eigenerTitel: true },
       // Ein Weg, keine Flaeche: einmal durchlaufen, danach nur noch bei
       // Bedarf aus den Einstellungen heraus. Deshalb versteckt -- in der
       // Leiste waere es ein Eintrag, der ab dem zweiten Tag nur stoert.
+      // Die alten Adressen. Verweise und Lesezeichen zeigen noch dorthin; sie
+      // landen an der Stelle, wo es seit dem 30.11.2026 steht.
+      {
+        id: "ergebnisse",
+        wort: "Ergebnisse",
+        breite: "weit",
+        versteckt: true,
+        eigenerTitel: true,
+      },
+      {
+        id: "regeldateien",
+        wort: "Regeldateien",
+        breite: "normal",
+        versteckt: true,
+        eigenerTitel: true,
+      },
+      {
+        id: "zugang",
+        wort: "DFBnet-Zugang",
+        breite: "text",
+        versteckt: true,
+        eigenerTitel: true,
+      },
       {
         id: "einrichten",
         wort: "Einrichtung",

@@ -21,7 +21,9 @@ describe("Regelkatalog", () => {
     render(<RegelnTafel />);
 
     expect(await screen.findByText("Noch keine Regeln")).toBeInTheDocument();
-    expect(screen.getByText(/ersten Prüflauf/)).toBeInTheDocument();
+    // Seit dem 30.11.2026 meldet der Prüfdienst sie beim Start, nicht erst
+    // beim ersten Prüflauf.
+    expect(screen.getByText(/hat er sich noch nie gemeldet/)).toBeInTheDocument();
   });
 
   it("zeigt Namen und Schwere, gruppiert nach Thema", async () => {

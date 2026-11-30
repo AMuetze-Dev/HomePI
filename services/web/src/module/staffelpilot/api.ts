@@ -658,6 +658,34 @@ export function loescheZugang(): Promise<void> {
 
 // ── Ergebnisse: die Auswertung ───────────────────────────────────────────
 
+/** Die Karten eines Spielers, nach Passnummer gezählt. */
+export interface SpielerKarten {
+  person: string;
+  pass_nr: string;
+  gelb: number;
+  gelbrot: number;
+  rot: number;
+  /** Die nächste Gelbe sperrt (4, 9, 14 …). Pokal und Meisterschaft zusammen. */
+  vorwarnung: boolean;
+}
+
+/** Die erfassten Karten einer Mannschaft, die meisten zuerst. */
+export interface MannschaftKarten {
+  mannschaft: string;
+  gelb: number;
+  gelbrot: number;
+  rot: number;
+  spieler: SpielerKarten[];
+}
+
+export function ladeKartenstatistik(
+  staffelId?: string,
+  signal?: AbortSignal,
+): Promise<MannschaftKarten[]> {
+  const frage = staffelId ? `?staffel_id=${encodeURIComponent(staffelId)}` : "";
+  return anfrage<MannschaftKarten[]>(`/statistik/karten${frage}`, {}, signal);
+}
+
 export function ladeErgebnisse(
   staffelId?: string,
   signal?: AbortSignal,

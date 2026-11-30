@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -19,22 +19,6 @@ function uebersicht(rest: Partial<api.Zusammenfassung> = {}): api.Zusammenfassun
   };
 }
 
-function zeile(rest: Partial<api.SpielZeile> = {}): api.SpielZeile {
-  return {
-    id: "m1",
-    dfbnet_id: "M-1",
-    datum: "2026-09-13",
-    heim: "SG Gittersee",
-    gast: "SV Fortschritt",
-    ergebnis: "2 : 1",
-    abgehakt: false,
-    offene_befunde: 1,
-    kritische_befunde: 1,
-    faellig: true,
-    ...rest,
-  };
-}
-
 function stand(rest: Partial<api.UebertragungStand> = {}): api.UebertragungStand {
   return {
     pausiert: true,
@@ -49,7 +33,6 @@ function stand(rest: Partial<api.UebertragungStand> = {}): api.UebertragungStand
 
 beforeEach(() => {
   vi.spyOn(api, "ladeZusammenfassung").mockResolvedValue(uebersicht());
-  vi.spyOn(api, "ladeWarteschlange").mockResolvedValue([zeile()]);
   vi.spyOn(api, "ladeOffenenAuftrag").mockResolvedValue(null);
   vi.spyOn(api, "ladeUebertragung").mockResolvedValue(stand());
 });
@@ -58,76 +41,68 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe("Die Übersicht", () => {
-  it("zeigt die Zahlen, um die es geht", async () => {
+/**
+ * Seit dem 30.11.2026 eine Startseite und keine zweite Spielprüfung:
+ * gearbeitet wird in der Spielprüfung, gezählt in der Statistik. Hier steht,
+ * wohin es geht -- und in einer Zeile, ob etwas wartet.
+ */
+describe("Die Übersicht als Startseite", () => {
+  it("trägt den Namen des Artefakts als Überschrift", async () => {
     render(<UebersichtTafel onWechsel={() => {}} />);
 
-    const zahlen = await screen.findByRole("list", { name: "Überblick" });
-    expect(within(zahlen).getByText("zu prüfen")).toBeInTheDocument();
-    expect(within(zahlen).getByText("kritische Befunde")).toBeInTheDocument();
-    expect(within(zahlen).getByText("Entwürfe")).toBeInTheDocument();
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "StaffelPilot" }),
+    ).toBeInTheDocument();
   });
 
-  it("führt von jeder Zahl dorthin, wo man etwas damit tut", async () => {
-    // Eine Zahl, die nur dasteht, lässt den Leser die Navigation suchen.
-    const wechsel = vi.fn();
-    render(<UebersichtTafel onWechsel={wechsel} />);
-
-    const zahlen = await screen.findByRole("list", { name: "Überblick" });
-    await userEvent.click(within(zahlen).getByRole("button", { name: /zu prüfen/ }));
-
-    expect(wechsel).toHaveBeenCalledWith("spiele");
-  });
-
-  it("fragt nur die fälligen Spiele ab", async () => {
-    render(<UebersichtTafel onWechsel={() => {}} />);
-
-    await waitFor(() =>
-      expect(api.ladeWarteschlange).toHaveBeenCalledWith(
-        undefined,
-        expect.anything(),
-        true,
-      ),
-    );
-  });
-
-  it("zeigt die nächsten Spiele", async () => {
-    render(<UebersichtTafel onWechsel={() => {}} />);
-
-    const liste = await screen.findByRole("list", { name: "Als Nächstes" });
-    expect(within(liste).getByText("SG Gittersee – SV Fortschritt")).toBeInTheDocument();
-  });
-
-  it("lässt abgehakte Spiele weg", async () => {
-    // Was erledigt ist, steht nicht unter "als Nächstes".
-    vi.spyOn(api, "ladeWarteschlange").mockResolvedValue([zeile({ abgehakt: true })]);
-    render(<UebersichtTafel onWechsel={() => {}} />);
-
-    expect(await screen.findByText("Nichts fällig")).toBeInTheDocument();
-  });
-
-  it("sagt ohne Staffel, was zuerst zu tun ist", async () => {
-    vi.spyOn(api, "ladeZusammenfassung").mockResolvedValue(
-      uebersicht({ staffeln_aktiv: 0 }),
-    );
-    render(<UebersichtTafel onWechsel={() => {}} />);
-
-    expect(await screen.findByText("Keine aktive Staffel")).toBeInTheDocument();
-  });
-
-  it("bietet im Erstzustand den Leitfaden an", async () => {
-    vi.spyOn(api, "ladeZusammenfassung").mockResolvedValue(
-      uebersicht({ staffeln_aktiv: 0 }),
-    );
+  it.each([
+    ["Spielprüfung", "spiele"],
+    ["Prüflauf", "prueflauf"],
+    ["Statistik", "statistik"],
+    ["Vorgänge", "vorgaenge"],
+    ["Regeln", "regeln"],
+    ["Leitfaden", "leitfaden"],
+  ])("führt zu %s", async (wort, ziel) => {
     const gehe = vi.fn();
     render(<UebersichtTafel onWechsel={gehe} />);
 
-    await userEvent.click(await screen.findByRole("button", { name: "Leitfaden lesen" }));
+    const wege = await screen.findByRole("list", { name: "Wohin" });
+    await userEvent.click(
+      Array.from(wege.querySelectorAll("button")).find((b) =>
+        b.textContent?.startsWith(wort),
+      )!,
+    );
 
-    expect(gehe).toHaveBeenCalledWith("leitfaden");
+    expect(gehe).toHaveBeenCalledWith(ziel);
   });
 
-  it("zeigt einen laufenden Auftrag mit seinem Schritt", async () => {
+  it("sagt in einer Zeile, was wartet", async () => {
+    const gehe = vi.fn();
+    render(<UebersichtTafel onWechsel={gehe} />);
+
+    await userEvent.click(
+      await screen.findByRole("button", { name: /2 Spielberichte warten auf dich/ }),
+    );
+
+    expect(gehe).toHaveBeenCalledWith("spiele");
+  });
+
+  it("sagt es auch, wenn nichts wartet", async () => {
+    vi.spyOn(api, "ladeZusammenfassung").mockResolvedValue(uebersicht({ offen: 0 }));
+    render(<UebersichtTafel onWechsel={() => {}} />);
+
+    expect(await screen.findByText(/Nichts zu prüfen/)).toBeInTheDocument();
+  });
+
+  it("zeigt nicht mehr die Zahlenreihe der Spielprüfung", async () => {
+    render(<UebersichtTafel onWechsel={() => {}} />);
+    await screen.findByRole("list", { name: "Wohin" });
+
+    expect(screen.queryByRole("list", { name: "Überblick" })).toBeNull();
+    expect(screen.queryByRole("list", { name: "Als Nächstes" })).toBeNull();
+  });
+
+  it("nennt einen laufenden Auftrag", async () => {
     vi.spyOn(api, "ladeOffenenAuftrag").mockResolvedValue({
       id: "a1",
       art: "pruflauf",
@@ -148,8 +123,7 @@ describe("Die Übersicht", () => {
     });
     render(<UebersichtTafel onWechsel={() => {}} />);
 
-    expect(await screen.findByText(/40 % · Prüfe M-1/)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Zum Prüflauf" })).toBeInTheDocument();
+    expect(await screen.findByText(/Prüflauf läuft · 40 %/)).toBeInTheDocument();
   });
 
   it("sagt es, wenn eine Übertragung festhängt", async () => {
@@ -159,45 +133,24 @@ describe("Die Übersicht", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(/2 Übertragungen sind/);
   });
 
-  it("schweigt, solange nichts festhängt", async () => {
-    render(<UebersichtTafel onWechsel={() => {}} />);
-    await screen.findByRole("list", { name: "Überblick" });
+  it("sagt ohne Staffel, was zuerst zu tun ist, und bietet den Leitfaden an", async () => {
+    vi.spyOn(api, "ladeZusammenfassung").mockResolvedValue(
+      uebersicht({ staffeln_aktiv: 0 }),
+    );
+    const gehe = vi.fn();
+    render(<UebersichtTafel onWechsel={gehe} />);
 
-    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(await screen.findByText("Keine aktive Staffel")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Leitfaden lesen" }));
+    expect(gehe).toHaveBeenCalledWith("leitfaden");
   });
 
-  it("zeigt einen Ladefehler statt leerer Zahlen", async () => {
+  it("zeigt einen Ladefehler", async () => {
     vi.spyOn(api, "ladeZusammenfassung").mockRejectedValue(
       new ApiError("kein Zugriff", 403),
     );
     render(<UebersichtTafel onWechsel={() => {}} />);
 
     expect(await screen.findByRole("alert")).toHaveTextContent("kein Zugriff");
-  });
-});
-
-describe("Wohin die Kennzahlen führen", () => {
-  it("schickt die Befundzahlen dorthin, wo die Befunde stehen", async () => {
-    // "befunde" gibt es als Bereich nicht. Beide Zahlen landeten damit auf
-    // der Übersicht zurück - also auf der Fläche, von der man kam.
-    const wechsel = vi.fn();
-    render(<UebersichtTafel onWechsel={wechsel} />);
-
-    await userEvent.click(
-      await screen.findByRole("button", { name: /kritische Befunde/ }),
-    );
-
-    expect(wechsel).toHaveBeenCalledWith("ergebnisse");
-  });
-
-  it("trägt den Bereichstitel selbst", async () => {
-    // Die Modulseite setzt für diesen Bereich keine Überschrift mehr: Hier
-    // steht neben dem Wort noch eine Zahl, die nur diese Fläche kennt.
-    render(<UebersichtTafel onWechsel={() => {}} />);
-
-    expect(
-      await screen.findByRole("heading", { level: 1, name: "Übersicht" }),
-    ).toBeInTheDocument();
-    expect(screen.getByText("2 von 3 Berichten offen")).toBeInTheDocument();
   });
 });

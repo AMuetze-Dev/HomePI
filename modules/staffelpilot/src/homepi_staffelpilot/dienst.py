@@ -1500,3 +1500,84 @@ def freigegebene(roh: Mapping[UUID, Mapping[str, str]]) -> set[UUID]:
     return {
         konto for konto, werte in roh.items() if not einstellungen_aus(werte).uebertragung_pausiert
     }
+
+
+# ── Kartenstatistik ───────────────────────────────────────────────────────
+#
+# Gewuenscht am 30.11.2026: unter "Statistik" die erfassten Karten, je
+# Mannschaft und aufklappbar bis zum Spieler. Sie stehen auch in DFBnet, aber
+# hier werden sie ohnehin nachgehalten (§ 58, Verwarnungszaehler).
+
+#: § 58 (2) a): die fuenfte Verwarnung sperrt, danach je fuenf weitere.
+VERWARNUNGEN_JE_SPERRE = 5
+
+
+@dataclass(frozen=True)
+class KarteSicht:
+    art: str
+    mannschaft: str
+    person: str
+    pass_nr: str
+
+
+@dataclass
+class SpielerKarten:
+    person: str
+    pass_nr: str
+    gelb: int = 0
+    gelbrot: int = 0
+    rot: int = 0
+
+    @property
+    def vorwarnung(self) -> bool:
+        """Die naechste Gelbe sperrt -- 4, 9, 14 ... (§ 58 (2) b): nach jeder
+        Sperre wieder fuenf). Pokal und Meisterschaft stehen hier zusammen;
+        genau getrennt zaehlt die Regel im Pruefdienst."""
+        return self.gelb % VERWARNUNGEN_JE_SPERRE == VERWARNUNGEN_JE_SPERRE - 1
+
+
+@dataclass
+class MannschaftKarten:
+    mannschaft: str
+    gelb: int = 0
+    gelbrot: int = 0
+    rot: int = 0
+    spieler: list[SpielerKarten] = field(default_factory=list)
+
+
+def _farbe(art: str) -> str:
+    text = (art or "").lower()
+    if "gelb" in text and "rot" in text:
+        return "gelbrot"
+    if "rot" in text:
+        return "rot"
+    return "gelb"
+
+
+def kartenstatistik(karten: Iterable[KarteSicht]) -> list[MannschaftKarten]:
+    """Je Mannschaft gezaehlt, darunter je Spieler nach Passnummer.
+
+    Nach Passnummer und nicht nach Namen: dieselbe Person heisst im Bericht mal
+    "Mueller, Max" und mal "Müller, Max". Der erste Name gilt fuer die Anzeige.
+    Die meisten Karten zuerst -- danach fragt ein Verein.
+    """
+    je_mannschaft: dict[str, MannschaftKarten] = {}
+    je_spieler: dict[tuple[str, str], SpielerKarten] = {}
+    for karte in karten:
+        zeile = je_mannschaft.setdefault(karte.mannschaft, MannschaftKarten(karte.mannschaft))
+        schluessel = (karte.mannschaft, karte.pass_nr or karte.person)
+        spieler = je_spieler.get(schluessel)
+        if spieler is None:
+            spieler = SpielerKarten(person=karte.person, pass_nr=karte.pass_nr)
+            je_spieler[schluessel] = spieler
+            zeile.spieler.append(spieler)
+        farbe = _farbe(karte.art)
+        setattr(zeile, farbe, getattr(zeile, farbe) + 1)
+        setattr(spieler, farbe, getattr(spieler, farbe) + 1)
+
+    def summe(x: MannschaftKarten | SpielerKarten) -> int:
+        return x.gelb + x.gelbrot + x.rot
+
+    for zeile in je_mannschaft.values():
+        zeile.spieler.sort(key=lambda s: (-summe(s), s.person))
+    return sorted(je_mannschaft.values(), key=lambda z: (-summe(z), z.mannschaft))

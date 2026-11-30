@@ -278,13 +278,15 @@ describe("StaffelPilot — die vier Zustände", () => {
     expect(screen.getByText("1 kritisch")).toBeInTheDocument();
   });
 
-  it("zeigt die Zähler auf der Übersicht", async () => {
+  it("zeigt auf der Startseite, was wartet, und die Wege", async () => {
+    // Seit dem 30.11.2026 eine Startseite: eine Zeile zum Stand, darunter
+    // die Wege. Die Zahlenreihe steht in der Spielprüfung und der Statistik.
     mitDaten();
 
     zeige();
 
-    const ueberblick = await screen.findByRole("list", { name: "Überblick" });
-    expect(within(ueberblick).getByText("zu prüfen")).toBeInTheDocument();
+    expect(await screen.findByRole("list", { name: "Wohin" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: /warte/ })).toBeInTheDocument();
   });
 });
 
@@ -535,7 +537,7 @@ describe("Die Bereiche", () => {
       </MemoryRouter>,
     );
 
-    expect(await screen.findByRole("list", { name: "Überblick" })).toBeInTheDocument();
+    expect(await screen.findByRole("list", { name: "Wohin" })).toBeInTheDocument();
   });
 
   it("führen zu den Vorgängen", async () => {
@@ -747,19 +749,41 @@ describe("Eine Entscheidung zurücknehmen", () => {
 });
 
 describe("Die später ergänzten Bereiche", () => {
-  it("führen zu den Ergebnissen", async () => {
+  it("führen zur Statistik", async () => {
+    mitDaten();
+    zeige("statistik");
+
+    expect(await screen.findByRole("list", { name: "Bilanz" })).toBeInTheDocument();
+  });
+
+  it("führen von der alten Adresse der Ergebnisse zur Statistik", async () => {
     mitDaten();
     zeige("ergebnisse");
 
     expect(await screen.findByRole("list", { name: "Bilanz" })).toBeInTheDocument();
   });
 
-  it("führen zum DFBnet-Zugang", async () => {
+  it("führen zum DFBnet-Zugang in den Einstellungen", async () => {
     mitDaten();
     zeige("zugang");
 
     expect(
       await screen.findByRole("heading", { name: "DFBnet-Zugang" }),
+    ).toBeInTheDocument();
+    expect(await screen.findByLabelText(/Staffelleiter/)).toBeInTheDocument();
+  });
+
+  it("führen zu den Regeldateien unter den Regeln", async () => {
+    mitDaten();
+    vi.spyOn(api, "ladeRegeln").mockResolvedValue([]);
+    vi.spyOn(api, "ladeRegeldateien").mockResolvedValue([]);
+    zeige("regeldateien");
+
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Regeln" }),
+    ).toBeInTheDocument();
+    expect(
+      await screen.findByRole("heading", { name: "Regeldateien" }),
     ).toBeInTheDocument();
   });
 
@@ -772,14 +796,14 @@ describe("Die später ergänzten Bereiche", () => {
     ).toBeInTheDocument();
   });
 
-  it("halten die Einstellungen frei vom Zugang", async () => {
+  it("zeigen den Zugang in den Einstellungen", async () => {
     mitDaten();
     zeige("einstellungen");
 
     await screen.findByLabelText(/Staffelleiter/);
     expect(
-      screen.queryByRole("heading", { name: "DFBnet-Zugang" }),
-    ).not.toBeInTheDocument();
+      await screen.findByRole("heading", { name: "DFBnet-Zugang" }),
+    ).toBeInTheDocument();
   });
 });
 

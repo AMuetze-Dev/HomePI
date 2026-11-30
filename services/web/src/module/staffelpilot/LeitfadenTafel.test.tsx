@@ -6,10 +6,10 @@ import { OBERFLAECHEN } from "../register";
 import { LeitfadenTafel, SCHRITTE } from "./LeitfadenTafel";
 
 describe("Leitfaden", () => {
-  it("erklärt den Weg in sechs Schritten", () => {
+  it("erklärt den Weg in sieben Schritten", () => {
     render(<LeitfadenTafel onWechsel={vi.fn()} />);
 
-    const liste = screen.getByRole("list", { name: "Die sechs Schritte" });
+    const liste = screen.getByRole("list", { name: "Die sieben Schritte" });
     expect(
       within(liste)
         .getAllByRole("heading")
@@ -20,7 +20,8 @@ describe("Leitfaden", () => {
       "Prüflauf starten",
       "Befunde entscheiden",
       "Schreiben vorbereiten",
-      "Abhaken",
+      "Abhaken und freigeben",
+      "Nachschlagen",
     ]);
   });
 
@@ -40,6 +41,27 @@ describe("Leitfaden", () => {
     const ids = bereiche.map((b) => b.id);
 
     for (const schritt of SCHRITTE) expect(ids).toContain(schritt.ziel);
+  });
+
+  it("verweist nicht auf die alten Adressen", () => {
+    // Regeldateien und DFBnet-Zugang stehen seit dem 30.11.2026 unter Regeln
+    // und Einstellungen; der Leitfaden nennt den Ort, den man in der Leiste
+    // findet.
+    const sichtbar = (
+      OBERFLAECHEN.find((o) => o.id === "staffelpilot")?.unterseiten ?? []
+    )
+      .filter((b) => !b.versteckt)
+      .map((b) => b.id);
+
+    for (const schritt of SCHRITTE.filter((s) => s.ziel !== "einrichten")) {
+      expect(sichtbar).toContain(schritt.ziel);
+    }
+  });
+
+  it("sagt, warum eine Freigabe nicht hinausgeht", () => {
+    render(<LeitfadenTafel onWechsel={vi.fn()} />);
+
+    expect(screen.getByText(/Freigabe geht nicht hinaus/)).toBeInTheDocument();
   });
 
   it("steht selbst in der Navigation", () => {

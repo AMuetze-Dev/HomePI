@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Hinweis, Karte, Leerzustand, Platzhalter, Tafel } from "../../ui";
 import { type Auswertung, type Posten, type Staffel, ladeErgebnisse } from "./api";
 import { BefundeListe } from "./BefundeTafel";
+import { KartenStatistik } from "./KartenStatistik";
 import stil from "./StaffelpilotSeite.module.css";
 import { meldung } from "../../api/client";
 
@@ -63,7 +64,7 @@ export function ErgebnisseTafel({ staffeln }: { staffeln: Staffel[] }) {
 
   if (fehler && werte === null) {
     return (
-      <Tafel titel="Ergebnisse">
+      <Tafel titel="Statistik">
         <Hinweis ton="fehler" dringend>
           {fehler}
         </Hinweis>
@@ -73,8 +74,8 @@ export function ErgebnisseTafel({ staffeln }: { staffeln: Staffel[] }) {
 
   if (werte === null) {
     return (
-      <Tafel titel="Ergebnisse">
-        <div role="status" aria-label="Ergebnisse werden geladen">
+      <Tafel titel="Statistik">
+        <div role="status" aria-label="Statistik wird geladen">
           <Platzhalter breite="100%" hoehe="14rem" />
         </div>
       </Tafel>
@@ -82,7 +83,7 @@ export function ErgebnisseTafel({ staffeln }: { staffeln: Staffel[] }) {
   }
 
   return (
-    <Tafel titel="Ergebnisse">
+    <Tafel titel="Statistik">
       {staffeln.length > 1 && (
         <Karte className={stil.stapel}>
           <label className={stil.wahl}>
@@ -123,6 +124,10 @@ export function ErgebnisseTafel({ staffeln }: { staffeln: Staffel[] }) {
           <span className={stil.zahlName}>noch offen</span>
         </li>
       </ul>
+
+      {/* Vor den Befunden: Karten gibt es auch in einer Saison ohne einen
+          einzigen Befund, und nach ihnen fragt ein Verein zuerst. */}
+      <KartenStatistik staffelId={staffelId} />
 
       {werte.befunde === 0 ? (
         <Leerzustand titel="Noch nichts ausgewertet">

@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 
 import {
+  Abschnitt,
   Etikett,
   Hinweis,
   Karte,
@@ -38,7 +39,13 @@ const NAME_MUSTER = /^[0-9A-Za-z_]+\.py$/;
  * geprüft wird und ob es gemeldet werden soll — hier steht, *wie* geprüft
  * wird. Das eine ist eine Entscheidung, das andere ein Programm.
  */
-export function RegeldateienTafel() {
+export function RegeldateienTafel({
+  eingebettet = false,
+  anspringen = false,
+}: {
+  eingebettet?: boolean;
+  anspringen?: boolean;
+} = {}) {
   const [dateien, setDateien] = useState<Regeldatei[] | null>(null);
   const [fehler, setFehler] = useState("");
   const [offen, setOffen] = useState<string | null>(null);
@@ -70,26 +77,26 @@ export function RegeldateienTafel() {
 
   if (fehler && dateien === null) {
     return (
-      <Tafel titel="Regeldateien">
+      <Huelle eingebettet={eingebettet} anspringen={anspringen}>
         <Hinweis ton="fehler" dringend>
           {fehler}
         </Hinweis>
-      </Tafel>
+      </Huelle>
     );
   }
 
   if (dateien === null) {
     return (
-      <Tafel titel="Regeldateien">
+      <Huelle eingebettet={eingebettet} anspringen={anspringen}>
         <div role="status" aria-label="Regeldateien werden geladen">
           <Platzhalter breite="100%" hoehe="10rem" />
         </div>
-      </Tafel>
+      </Huelle>
     );
   }
 
   return (
-    <Tafel titel="Regeldateien">
+    <Huelle eingebettet={eingebettet} anspringen={anspringen}>
       <Karte className={stil.stapel}>
         <p className={stil.vorgangHinweis}>
           Der Quelltext der Prüfungen. Er wird im Prüfdienst ausgeführt — vor jedem Lauf
@@ -138,7 +145,7 @@ export function RegeldateienTafel() {
           ))}
         </ul>
       )}
-    </Tafel>
+    </Huelle>
   );
 }
 
@@ -305,5 +312,37 @@ function DateiKarte({
         </div>
       )}
     </Karte>
+  );
+}
+
+/**
+ * Eigene Seite oder Abschnitt einer anderen. Seit dem 30.11.2026 steht
+ * Regeldateien unter „Regeln“ -- die alte Adresse springt dorthin (`anspringen`).
+ */
+function Huelle({
+  eingebettet,
+  anspringen,
+  children,
+}: {
+  eingebettet: boolean;
+  anspringen: boolean;
+  children: ReactNode;
+}) {
+  const ort = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!anspringen) return;
+    // Nachfassen: was darueber steht, laedt eigenstaendig und schiebt den
+    // Abschnitt nach unten, nachdem er schon angesprungen war.
+    const springen = () => ort.current?.scrollIntoView?.({ block: "start" });
+    const zeiten = [0, 400, 1200, 2500].map((ms) => window.setTimeout(springen, ms));
+    return () => zeiten.forEach((z) => window.clearTimeout(z));
+  }, [anspringen]);
+  if (!eingebettet) return <Tafel titel="Regeldateien">{children}</Tafel>;
+  return (
+    <div ref={ort} id="regeldateien">
+      <Abschnitt titel="Regeldateien" regel>
+        {children}
+      </Abschnitt>
+    </div>
   );
 }

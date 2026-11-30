@@ -1123,6 +1123,29 @@ class Posten(BaseModel):
     offen: int
 
 
+class SpielerKartenAusgabe(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    person: str
+    pass_nr: str
+    gelb: int
+    gelbrot: int
+    rot: int
+    #: Die naechste Gelbe sperrt (4, 9, 14 ...). Pokal und Meisterschaft
+    #: zusammen gezaehlt -- getrennt rechnet die Regel im Pruefdienst.
+    vorwarnung: bool
+
+
+class MannschaftKartenAusgabe(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    mannschaft: str
+    gelb: int
+    gelbrot: int
+    rot: int
+    spieler: list[SpielerKartenAusgabe]
+
+
 class Auswertung(BaseModel):
     """Was in dieser Saison aufgelaufen ist, gruppiert.
 

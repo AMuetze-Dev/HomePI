@@ -1,0 +1,141 @@
+/* Nur Tokens (docs/08-design.md). Die Startseite: viel Luft, eine
+   Ueberschrift, die Wege als grosse Flaechen. */
+
+.seite {
+  display: flex;
+  flex-direction: column;
+  gap: var(--raum-10);
+  padding-block: var(--raum-8) var(--raum-12);
+}
+
+.kopf {
+  display: flex;
+  flex-direction: column;
+  gap: var(--raum-3);
+  max-width: var(--breite-text);
+}
+
+.oberzeile {
+  margin: 0;
+  font-size: var(--text-xs);
+  font-weight: var(--gewicht-mittel);
+  letter-spacing: var(--laufweite-weit);
+  text-transform: uppercase;
+  color: var(--farbe-akzent);
+}
+
+.titel {
+  margin: 0;
+  font-size: var(--text-4xl);
+  font-weight: var(--gewicht-halbfett);
+  letter-spacing: var(--laufweite-enger);
+  line-height: var(--zeile-eng);
+}
+
+.unterzeile {
+  margin: 0;
+  font-size: var(--text-lg);
+  line-height: var(--zeile-weit);
+  color: var(--farbe-text-gedaempft);
+}
+
+.lage {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--raum-4);
+  margin-top: var(--raum-4);
+  min-height: 2.75rem;
+}
+
+.ruhe {
+  font-size: var(--text-md);
+  color: var(--farbe-text-gedaempft);
+}
+
+.auftrag {
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+  color: var(--farbe-text-gedaempft);
+}
+
+.knoepfe {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--raum-2);
+}
+
+.wege {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
+  gap: var(--raum-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.weg {
+  display: flex;
+  flex-direction: column;
+  gap: var(--raum-2);
+  width: 100%;
+  height: 100%;
+  min-height: 7rem;
+  padding: var(--raum-5);
+  border: 1px solid var(--farbe-rand);
+  border-radius: var(--rundung-lg);
+  background: var(--farbe-flaeche-erhoben);
+  color: var(--farbe-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color var(--dauer-schnell),
+    box-shadow var(--dauer-schnell),
+    transform var(--dauer-schnell);
+}
+
+.weg:hover {
+  border-color: var(--farbe-akzent);
+  box-shadow: var(--schatten-md);
+}
+
+.weg:focus-visible {
+  outline: 2px solid var(--farbe-fokus);
+  outline-offset: 2px;
+}
+
+.wegWort {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  font-size: var(--text-xl);
+  font-weight: var(--gewicht-halbfett);
+  letter-spacing: var(--laufweite-eng);
+}
+
+.pfeil {
+  color: var(--farbe-akzent);
+  transition: transform var(--dauer-schnell);
+}
+
+.weg:hover .pfeil {
+  transform: translateX(var(--raum-1));
+}
+
+.wegSatz {
+  font-size: var(--text-sm);
+  line-height: var(--zeile-normal);
+  color: var(--farbe-text-gedaempft);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .weg,
+  .pfeil {
+    transition: none;
+  }
+
+  .weg:hover .pfeil {
+    transform: none;
+  }
+}

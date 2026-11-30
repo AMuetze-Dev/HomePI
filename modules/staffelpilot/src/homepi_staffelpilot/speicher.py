@@ -628,6 +628,16 @@ async def karten(
     return list((await sitzung.execute(anfrage)).scalars().all())
 
 
+async def alle_karten(
+    sitzung: AsyncSession, konto: Konto, staffel_id: uuid.UUID | None = None
+) -> list[Karte]:
+    """Alle Karten der eigenen Staffeln -- fuer die Statistik."""
+    anfrage = select(Karte).where(_in_meinen(Karte.staffel_id, konto))
+    if staffel_id is not None:
+        anfrage = anfrage.where(Karte.staffel_id == staffel_id)
+    return list((await sitzung.execute(anfrage.order_by(Karte.datum))).scalars().all())
+
+
 async def entscheidung_setzen(
     sitzung: AsyncSession, konto: Konto, befund_id: uuid.UUID, art: str, grund: str
 ) -> Befund:

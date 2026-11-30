@@ -456,8 +456,8 @@ function Uebertragungsstreifen({
         </p>
       ) : (
         <p className={stil.vorgangHinweis}>
-          Freigegeben. Was vorgemerkt ist, geht hinaus, sobald der Prüfdienst eintragen darf
-          und sich gemeldet hat.
+          Freigegeben. Was vorgemerkt ist, geht hinaus, sobald der Prüfdienst eintragen
+          darf und sich gemeldet hat.
         </p>
       )}
 

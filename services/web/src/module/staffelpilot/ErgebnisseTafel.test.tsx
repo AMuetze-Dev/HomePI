@@ -52,13 +52,41 @@ const GEFUELLT = werte({
 
 beforeEach(() => {
   vi.spyOn(api, "ladeAlleBefunde").mockResolvedValue([]);
+  vi.spyOn(api, "ladeKartenstatistik").mockResolvedValue([]);
 });
+
+const KARTEN: api.MannschaftKarten[] = [
+  {
+    mannschaft: "SG Weixdorf 3",
+    gelb: 5,
+    gelbrot: 1,
+    rot: 0,
+    spieler: [
+      {
+        person: "Lesch, Bastian",
+        pass_nr: "P-1",
+        gelb: 4,
+        gelbrot: 0,
+        rot: 0,
+        vorwarnung: true,
+      },
+      {
+        person: "Schipp, Tino",
+        pass_nr: "P-2",
+        gelb: 1,
+        gelbrot: 1,
+        rot: 0,
+        vorwarnung: false,
+      },
+    ],
+  },
+];
 
 afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe("Die Ergebnisse", () => {
+describe("Die Statistik", () => {
   it("zeigt die Bilanz der Saison", async () => {
     vi.spyOn(api, "ladeErgebnisse").mockResolvedValue(GEFUELLT);
     render(<ErgebnisseTafel staffeln={[staffel()]} />);
@@ -120,6 +148,45 @@ describe("Die Ergebnisse", () => {
     await userEvent.selectOptions(screen.getByLabelText("Staffel"), "s2");
 
     await waitFor(() => expect(laden).toHaveBeenLastCalledWith("s2", expect.anything()));
+  });
+
+  it("heißt Statistik", async () => {
+    vi.spyOn(api, "ladeErgebnisse").mockResolvedValue(GEFUELLT);
+    render(<ErgebnisseTafel staffeln={[staffel()]} />);
+
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Statistik" }),
+    ).toBeInTheDocument();
+  });
+
+  it("zählt die Karten je Mannschaft", async () => {
+    vi.spyOn(api, "ladeErgebnisse").mockResolvedValue(GEFUELLT);
+    vi.spyOn(api, "ladeKartenstatistik").mockResolvedValue(KARTEN);
+    render(<ErgebnisseTafel staffeln={[staffel()]} />);
+
+    const liste = await screen.findByRole("list", { name: "Karten je Mannschaft" });
+    const zeile = within(liste).getByRole("button", { name: /SG Weixdorf 3/ });
+    expect(within(zeile).getByText("5")).toBeInTheDocument();
+  });
+
+  it("klappt bis zum Spieler auf und warnt vor der fünften Gelben", async () => {
+    vi.spyOn(api, "ladeErgebnisse").mockResolvedValue(GEFUELLT);
+    vi.spyOn(api, "ladeKartenstatistik").mockResolvedValue(KARTEN);
+    render(<ErgebnisseTafel staffeln={[staffel()]} />);
+
+    await userEvent.click(await screen.findByRole("button", { name: /SG Weixdorf 3/ }));
+
+    const spieler = await screen.findByRole("list", { name: "Karten in SG Weixdorf 3" });
+    const lesch = within(spieler).getByText("Lesch, Bastian").closest("li");
+    expect(lesch).not.toBeNull();
+    expect(within(lesch!).getByText("nächste Gelbe sperrt")).toBeInTheDocument();
+  });
+
+  it("sagt ohne Karten, woher sie kämen", async () => {
+    vi.spyOn(api, "ladeErgebnisse").mockResolvedValue(GEFUELLT);
+    render(<ErgebnisseTafel staffeln={[staffel()]} />);
+
+    expect(await screen.findByText(/Noch keine Karten erfasst/)).toBeInTheDocument();
   });
 
   it("zeigt einen Ladefehler statt leerer Zahlen", async () => {

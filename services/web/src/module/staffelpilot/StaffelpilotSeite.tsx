@@ -230,12 +230,14 @@ export function StaffelpilotSeite({ unterseite = "uebersicht" }: ModulProps) {
     return <UebersichtTafel onWechsel={gehe} />;
   }
 
-  if (unterseite === "einstellungen") {
-    return <EinstellungenTafel />;
-  }
-
-  if (unterseite === "zugang") {
-    return <ZugangKarte />;
+  // Der DFBnet-Zugang steht seit dem 30.11.2026 in den Einstellungen; die
+  // alte Adresse springt dorthin.
+  if (unterseite === "einstellungen" || unterseite === "zugang") {
+    return (
+      <EinstellungenTafel
+        zusatz={<ZugangKarte eingebettet anspringen={unterseite === "zugang"} />}
+      />
+    );
   }
 
   if (unterseite === "staffeln") {
@@ -256,7 +258,7 @@ export function StaffelpilotSeite({ unterseite = "uebersicht" }: ModulProps) {
     );
   }
 
-  if (unterseite === "ergebnisse") {
+  if (unterseite === "statistik" || unterseite === "ergebnisse") {
     return <ErgebnisseTafel staffeln={staffeln} />;
   }
 
@@ -269,12 +271,16 @@ export function StaffelpilotSeite({ unterseite = "uebersicht" }: ModulProps) {
     );
   }
 
-  if (unterseite === "regeldateien") {
-    return <RegeldateienTafel />;
-  }
-
-  if (unterseite === "regeln") {
-    return <RegelnTafel />;
+  // Die Regeldateien stehen seit dem 30.11.2026 unter den Regeln; die alte
+  // Adresse springt dorthin.
+  if (unterseite === "regeln" || unterseite === "regeldateien") {
+    return (
+      <RegelnTafel
+        zusatz={
+          <RegeldateienTafel eingebettet anspringen={unterseite === "regeldateien"} />
+        }
+      />
+    );
   }
 
   if (unterseite === "leitfaden") {
