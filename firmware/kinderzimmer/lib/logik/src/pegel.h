@@ -15,4 +15,13 @@ uint16_t faktor_q15(uint16_t prozent);
 int16_t skaliere(int16_t sample, uint16_t faktor);
 void skaliere_puffer(int16_t* samples, size_t anzahl, uint16_t faktor);
 
+// Weicher Einsatz: Die ersten `rampe` Samples einer Wiedergabe steigen von 0
+// auf voll. `schon` = wie viele Samples vor diesem Block schon liefen. Setzt
+// der Ton mitten in einer Datei ein (Kuckuck), knackt es sonst.
+void einblenden(int16_t* samples, size_t anzahl, uint32_t schon, uint32_t rampe);
+
+// Byte-Versatz im data-Block fuer eine Stelle in ms (Format 1: 22 050 Hz,
+// mono, 16 Bit), auf ganze Samples gerundet. Hinter dem Ende: 0.
+uint32_t bytes_ab_ms(uint32_t ms, uint32_t daten_bytes);
+
 }  // namespace kz

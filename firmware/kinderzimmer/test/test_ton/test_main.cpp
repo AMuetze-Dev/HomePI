@@ -138,6 +138,43 @@ void test_abgeschnittener_kopf_ist_kaputt() {
     TEST_ASSERT_EQUAL(WavFehler::kaputt, wav_lesen(kopf.data(), 30, info));
 }
 
+// --- Einblenden und Stelle in der Datei ----------------------------------------
+
+void test_einblenden_beginnt_bei_null_und_steigt() {
+    int16_t puffer[8];
+    for (auto& s : puffer) s = 10000;
+    einblenden(puffer, 8, 0, 8);
+    TEST_ASSERT_EQUAL_INT16(0, puffer[0]);
+    for (int i = 1; i < 8; ++i) TEST_ASSERT_GREATER_OR_EQUAL_INT16(puffer[i - 1], puffer[i]);
+    TEST_ASSERT_LESS_THAN_INT16(10000, puffer[7]);
+}
+
+void test_einblenden_laesst_den_rest_unberuehrt() {
+    int16_t puffer[4] = {10000, 10000, 10000, 10000};
+    einblenden(puffer, 4, 100, 50);  // schon 100 Samples gespielt, Rampe vorbei
+    for (auto s : puffer) TEST_ASSERT_EQUAL_INT16(10000, s);
+}
+
+void test_einblenden_ueber_mehrere_bloecke_ist_stetig() {
+    int16_t a[4], b[4];
+    for (int i = 0; i < 4; ++i) a[i] = b[i] = 20000;
+    einblenden(a, 4, 0, 8);
+    einblenden(b, 4, 4, 8);
+    TEST_ASSERT_GREATER_OR_EQUAL_INT16(a[3], b[0]);
+    TEST_ASSERT_LESS_THAN_INT16(20000, b[3]);
+}
+
+void test_stelle_in_bytes_ist_auf_ganze_samples_gerundet() {
+    // 22 050 Hz mono 16 Bit: 1 s = 44 100 Byte.
+    TEST_ASSERT_EQUAL_UINT32(44100, bytes_ab_ms(1000, 1000000));
+    TEST_ASSERT_EQUAL_UINT32(0, bytes_ab_ms(0, 1000000));
+    TEST_ASSERT_EQUAL_UINT32(0, bytes_ab_ms(1, 1000000) % 2);
+}
+
+void test_stelle_hinter_dem_ende_beginnt_von_vorn() {
+    TEST_ASSERT_EQUAL_UINT32(0, bytes_ab_ms(5000, 44100));
+}
+
 int main(int, char**) {
     UNITY_BEGIN();
     RUN_TEST(test_hundert_prozent_laesst_das_sample_fast_unveraendert);
@@ -146,6 +183,11 @@ int main(int, char**) {
     RUN_TEST(test_null_ist_stumm);
     RUN_TEST(test_kein_sample_ueberschreitet_die_obergrenze);
     RUN_TEST(test_puffer_wird_ganz_skaliert);
+    RUN_TEST(test_einblenden_beginnt_bei_null_und_steigt);
+    RUN_TEST(test_einblenden_laesst_den_rest_unberuehrt);
+    RUN_TEST(test_einblenden_ueber_mehrere_bloecke_ist_stetig);
+    RUN_TEST(test_stelle_in_bytes_ist_auf_ganze_samples_gerundet);
+    RUN_TEST(test_stelle_hinter_dem_ende_beginnt_von_vorn);
     RUN_TEST(test_passendes_wav_wird_erkannt);
     RUN_TEST(test_fremde_bloecke_werden_uebersprungen);
     RUN_TEST(test_stereo_wird_abgelehnt);

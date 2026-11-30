@@ -13,6 +13,7 @@
 // gedeckelt (8). Siehe modules/kinderzimmer/AGENTS.md.
 
 #include <cstdint>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -46,6 +47,8 @@ struct Ausgabe {
     bool ton_starten = false;
     std::vector<std::string> ton;  // Aufnahme-IDs, nacheinander
     uint32_t ton_nr = 0;           // Kennung fuer wiedergabe_ende()
+    uint32_t ton_ab_ms = 0;        // erste Datei ab dieser Stelle (Kuckuck)
+    bool ton_schleife = false;     // erste Datei immer wieder (Kuckuck)
 };
 
 class Spielgeraet {
@@ -92,6 +95,9 @@ class Spielgeraet {
    private:
     void handlung(uint32_t jetzt);
     bool spiel_erlaubt(const char* spiel) const;
+    // Welches Spiel bedient eine aufgelegte Figur? nullptr = keines.
+    const char* figurenspiel(const Figur& f) const;
+    void kuckuck_merken(uint32_t jetzt);
     void alles_abblenden(uint32_t dauer_ms);
     void spielwechsel(const char* spiel, Ausgabe& a);
     void ton_stoppen(Ausgabe& a);
@@ -109,6 +115,14 @@ class Spielgeraet {
     int led_zum_ton_ = -1;
 
     std::string figur_;
+
+    // Kuckuck: wo das Lied jeder Figur stand, als sie weggenommen wurde.
+    bool kuckuck_laeuft_ = false;
+    std::string kuckuck_uid_;
+    uint32_t kuckuck_ab_ = 0;
+    uint32_t kuckuck_seit_ = 0;
+    uint32_t kuckuck_dauer_ = 0;
+    std::map<std::string, uint32_t> kuckuck_stellen_;
     std::string aktuelles_spiel_;
     bool hatte_handlung_ = false;
     uint32_t letzte_handlung_ = 0;

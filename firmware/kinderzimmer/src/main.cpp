@@ -161,7 +161,7 @@ void verarbeite(const kz::Ausgabe& a) {
         }
         // Auch ohne Datei geht der Auftrag an den Ton: Er meldet dann gleich
         // das Ende, und das Licht blendet wie gewohnt aus.
-        ton::spielen(a.ton_nr, pfade, geraet->lautstaerke());
+        ton::spielen(a.ton_nr, pfade, geraet->lautstaerke(), a.ton_ab_ms, a.ton_schleife);
     }
     for (const auto& m : a.meldungen) melde(m.art, m.knopf, m.uid, m.spiel);
 }

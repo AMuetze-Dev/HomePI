@@ -19,14 +19,19 @@ constexpr i2s_port_t PORT = I2S_NUM_0;
 constexpr size_t PFADE_MAX = 2;
 constexpr size_t PFAD_LAENGE = 96;
 constexpr size_t BLOCK = 256;  // Samples je Lesevorgang
+constexpr uint32_t RAMPE = 220;  // 10 ms weicher Einsatz, damit es nicht knackt
 
 struct Auftrag {
     bool stopp = false;
     uint32_t nr = 0;
     uint8_t lautstaerke = 0;
     uint8_t anzahl = 0;
+    uint32_t ab_ms = 0;     // erste Datei ab dieser Stelle
+    bool schleife = false;  // erste Datei immer wieder, bis ein neuer Auftrag kommt
     char pfad[PFADE_MAX][PFAD_LAENGE] = {};
 };
+
+enum class Ergebnis { fertig, abgebrochen, fehlt };
 
 QueueHandle_t auftraege = nullptr;
 QueueHandle_t enden = nullptr;
@@ -39,12 +44,12 @@ void stille() {
     i2s_zero_dma_buffer(PORT);
 }
 
-// Spielt eine Datei. false = abgebrochen, weil ein neuer Auftrag wartet.
-bool datei_spielen(const char* pfad, uint16_t faktor) {
+// Spielt eine Datei ab `ab_ms`. abgebrochen = ein neuer Auftrag wartet.
+Ergebnis datei_spielen(const char* pfad, uint16_t faktor, uint32_t ab_ms) {
     File f = LittleFS.open(pfad, "r");
     if (!f) {
         logbuch::schreibe("[ton] fehlt: %s\n", pfad);
-        return true;
+        return Ergebnis::fehlt;
     }
     uint8_t kopf[512];
     size_t n = f.read(kopf, sizeof(kopf));
@@ -52,20 +57,24 @@ bool datei_spielen(const char* pfad, uint16_t faktor) {
     kz::WavFehler fehler = kz::wav_lesen(kopf, n, info);
     if (fehler != kz::WavFehler::keiner) {
         logbuch::schreibe("[ton] kein WAV im Format 1: %s\n", pfad);
-        return true;
+        return Ergebnis::fehlt;
     }
-    f.seek(info.daten_ab);
-    uint32_t rest = info.daten_bytes;
+    uint32_t versatz = kz::bytes_ab_ms(ab_ms, info.daten_bytes);
+    f.seek(info.daten_ab + versatz);
+    uint32_t rest = info.daten_bytes - versatz;
+    uint32_t gespielt = 0;
     int16_t mono[BLOCK];
     int16_t stereo[BLOCK * 2];
     while (rest > 0) {
         Auftrag wartend;
-        if (xQueuePeek(auftraege, &wartend, 0) == pdTRUE) return false;
+        if (xQueuePeek(auftraege, &wartend, 0) == pdTRUE) return Ergebnis::abgebrochen;
         size_t wunsch = rest < sizeof(mono) ? rest : sizeof(mono);
         size_t gelesen = f.read(reinterpret_cast<uint8_t*>(mono), wunsch);
         if (gelesen < 2) break;
         size_t samples = gelesen / 2;
         kz::skaliere_puffer(mono, samples, faktor);
+        kz::einblenden(mono, samples, gespielt, RAMPE);
+        gespielt += static_cast<uint32_t>(samples);
         // Beide Kanaele gleich: Der MAX98357A spielt so immer dasselbe,
         // egal wie sein SD-Pin die Kanalwahl trifft.
         for (size_t i = 0; i < samples; ++i) stereo[2 * i] = stereo[2 * i + 1] = mono[i];
@@ -73,7 +82,7 @@ bool datei_spielen(const char* pfad, uint16_t faktor) {
         i2s_write(PORT, stereo, samples * 4, &geschrieben, portMAX_DELAY);
         rest -= gelesen;
     }
-    return true;
+    return Ergebnis::fertig;
 }
 
 void aufgabe(void*) {
@@ -87,9 +96,25 @@ void aufgabe(void*) {
         }
         uint16_t faktor = kz::faktor_q15(a.lautstaerke);
         verstaerker(true);
-        bool durch = true;
-        for (uint8_t i = 0; i < a.anzahl && durch; ++i) durch = datei_spielen(a.pfad[i], faktor);
-        if (!durch) continue;  // der neue Auftrag wird gleich abgeholt
+        bool abgebrochen = false;
+        if (a.schleife && a.anzahl > 0) {
+            // Kuckuck: dasselbe Lied, bis die Figur weg ist (neuer Auftrag).
+            uint32_t ab = a.ab_ms;
+            for (;;) {
+                Ergebnis e = datei_spielen(a.pfad[0], faktor, ab);
+                if (e == Ergebnis::abgebrochen) abgebrochen = true;
+                if (e != Ergebnis::fertig) break;
+                ab = 0;
+            }
+        } else {
+            for (uint8_t i = 0; i < a.anzahl; ++i) {
+                if (datei_spielen(a.pfad[i], faktor, i == 0 ? a.ab_ms : 0) == Ergebnis::abgebrochen) {
+                    abgebrochen = true;
+                    break;
+                }
+            }
+        }
+        if (abgebrochen) continue;  // der neue Auftrag wird gleich abgeholt
         // Die DMA-Puffer laufen noch leer, dann Ruhe.
         vTaskDelay(pdMS_TO_TICKS(60));
         stille();
@@ -133,10 +158,13 @@ void beginnen() {
     xTaskCreatePinnedToCore(aufgabe, "ton", 8192, nullptr, 5, nullptr, 1);
 }
 
-void spielen(uint32_t nr, const std::vector<std::string>& pfade, uint8_t lautstaerke) {
+void spielen(uint32_t nr, const std::vector<std::string>& pfade, uint8_t lautstaerke,
+             uint32_t ab_ms, bool schleife) {
     Auftrag a;
     a.nr = nr;
     a.lautstaerke = lautstaerke;
+    a.ab_ms = ab_ms;
+    a.schleife = schleife;
     for (const auto& p : pfade) {
         if (a.anzahl >= PFADE_MAX) break;
         std::strncpy(a.pfad[a.anzahl], p.c_str(), PFAD_LAENGE - 1);

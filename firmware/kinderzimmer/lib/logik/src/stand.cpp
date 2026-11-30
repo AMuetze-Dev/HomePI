@@ -94,6 +94,7 @@ LeseErgebnis stand_lesen(const std::string& json, Stand& aus) {
         figur.uid = gross(text(f["uid"]));
         if (figur.uid.empty()) continue;
         figur.name = text(f["name"]);
+        figur.art = text(f["art"]);
         figur.stimme = text(f["stimme"]);
         figur.klang = text(f["klang"]);
         s.figuren.push_back(figur);
