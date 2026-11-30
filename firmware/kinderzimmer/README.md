@@ -97,6 +97,9 @@ an:
   100 % gibt es nicht, und ein Spiel, das der Pi abgeschaltet hat, schaltet
   auch das Pult nicht ein.
 - Stumm bricht einen laufenden Ton ab. Licht aus blendet ab.
+- Eine neue Lautstärke am Pult spielt einen kurzen Probeton (300 ms, 660 Hz,
+  weich ein- und ausgeblendet) in genau dieser Lautstärke. Nicht über einen
+  laufenden Klang und nicht stumm. In Ruhe ja, ohne das Gerät zu wecken.
 - Die Vorgaben bleiben über einen Neustart erhalten, „Ruhe“ nicht.
 - Der Pi erfährt davon nur, was ins Protokoll passt: `spiel` und `ruhe`.
 - Befehle gelten nur mit gültiger Signatur (`PULT_SCHLUESSEL` in

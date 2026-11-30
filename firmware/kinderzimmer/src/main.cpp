@@ -167,6 +167,7 @@ void pult_bedienen(uint32_t jetzt) {
 
 void verarbeite(const kz::Ausgabe& a) {
     if (a.ton_stoppen) ton::stoppen();
+    if (a.probeton) ton::probeton(geraet->lautstaerke());
     if (a.ton_starten) {
         std::vector<std::string> pfade;
         for (const auto& id : a.ton) {

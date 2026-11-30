@@ -561,6 +561,72 @@ void test_gespeicherte_spielwahl_gilt_ab_dem_start() {
     TEST_ASSERT_EQUAL_STRING("stimmen", a.meldungen[1].spiel.c_str());
 }
 
+// --- Probeton: neue Lautstaerke am Pult hoerbar machen ------------------------
+
+void test_neue_lautstaerke_spielt_einen_probeton() {
+    Spielgeraet g(stand());
+    g.start(0);
+    Pultvorgaben v = vorgaben();
+    v.lautstaerke = 70;
+    Ausgabe a = g.pult(v, 100);
+    TEST_ASSERT_TRUE(a.probeton);
+    TEST_ASSERT_FALSE(a.ton_starten);
+    TEST_ASSERT_EQUAL_UINT8(35, g.lautstaerke());  // 70 % von 50
+}
+
+void test_gleiche_lautstaerke_kein_probeton() {
+    // Das Pult schickt beim Abgleich dieselben Vorgaben noch einmal.
+    Spielgeraet g(stand());
+    g.start(0);
+    Pultvorgaben v = vorgaben();
+    v.lautstaerke = 70;
+    g.pult(v, 100);
+    TEST_ASSERT_FALSE(g.pult(v, 200).probeton);
+}
+
+void test_andere_einstellung_kein_probeton() {
+    Spielgeraet g(stand());
+    g.start(0);
+    Pultvorgaben v = vorgaben();
+    v.helligkeit = 50;
+    TEST_ASSERT_FALSE(g.pult(v, 100).probeton);
+}
+
+void test_stumm_oder_null_kein_probeton() {
+    Spielgeraet g(stand());
+    g.start(0);
+    Pultvorgaben v = vorgaben();
+    v.stumm = true;
+    v.lautstaerke = 60;
+    TEST_ASSERT_FALSE(g.pult(v, 100).probeton);
+    Pultvorgaben null = vorgaben();
+    null.lautstaerke = 0;
+    TEST_ASSERT_FALSE(g.pult(null, 200).probeton);
+}
+
+void test_laufender_klang_wird_nicht_unterbrochen() {
+    Spielgeraet g(stand());
+    g.start(0);
+    g.knopf(1, 1000);  // Klang laeuft
+    Pultvorgaben v = vorgaben();
+    v.lautstaerke = 60;
+    Ausgabe a = g.pult(v, 1100);
+    TEST_ASSERT_FALSE(a.probeton);
+    TEST_ASSERT_TRUE(g.spielt());
+}
+
+void test_probeton_auch_in_ruhe_ohne_zu_wecken() {
+    // Die Eltern stellen am Pult bewusst ein; der Ton bestaetigt das. Das
+    // Geraet bleibt dabei in Ruhe und spielt von sich aus weiter nichts.
+    Spielgeraet g(stand());
+    g.start(0);
+    g.jetzt_ruhe(100);
+    Pultvorgaben v = vorgaben();
+    v.lautstaerke = 40;
+    TEST_ASSERT_TRUE(g.pult(v, 200).probeton);
+    TEST_ASSERT_TRUE(g.ruht());
+}
+
 void test_jetzt_ruhe_zweimal_meldet_einmal() {
     Spielgeraet g(stand());
     g.start(0);
@@ -686,6 +752,12 @@ int main(int, char**) {
     RUN_TEST(test_gleiche_vorgaben_melden_kein_spiel_erneut);
     RUN_TEST(test_jetzt_ruhe_macht_still_und_dunkel);
     RUN_TEST(test_jetzt_ruhe_zweimal_meldet_einmal);
+    RUN_TEST(test_neue_lautstaerke_spielt_einen_probeton);
+    RUN_TEST(test_gleiche_lautstaerke_kein_probeton);
+    RUN_TEST(test_andere_einstellung_kein_probeton);
+    RUN_TEST(test_stumm_oder_null_kein_probeton);
+    RUN_TEST(test_laufender_klang_wird_nicht_unterbrochen);
+    RUN_TEST(test_probeton_auch_in_ruhe_ohne_zu_wecken);
     RUN_TEST(test_gespeicherte_spielwahl_gilt_ab_dem_start);
     RUN_TEST(test_prellen_ergibt_einen_druck);
     RUN_TEST(test_kurzer_stoerimpuls_ist_kein_druck);
