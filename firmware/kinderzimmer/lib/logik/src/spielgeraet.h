@@ -13,6 +13,7 @@
 // gedeckelt (8). Siehe modules/kinderzimmer/AGENTS.md.
 
 #include <cstdint>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -30,12 +31,24 @@ struct Meldung {
     std::string spiel;
 };
 
+// Vorgaben vom Elternpult. Sie wirken nur unterhalb der Grenzen vom Pi:
+// 100 % ist die Grenze, mehr wird auf 100 gekappt.
+struct Pultvorgaben {
+    bool stumm = false;
+    bool licht_aus = false;
+    uint8_t lautstaerke = 100;  // Prozent von lautstaerke_max
+    uint8_t helligkeit = 100;   // Prozent von helligkeit_max
+    std::string spiel;          // leer = alle, die der Pi erlaubt
+};
+
 struct Ausgabe {
     std::vector<Meldung> meldungen;
     bool ton_stoppen = false;  // laufenden Ton abbrechen (vor einem neuen)
     bool ton_starten = false;
     std::vector<std::string> ton;  // Aufnahme-IDs, nacheinander
     uint32_t ton_nr = 0;           // Kennung fuer wiedergabe_ende()
+    uint32_t ton_ab_ms = 0;        // erste Datei ab dieser Stelle (Kuckuck)
+    bool ton_schleife = false;     // erste Datei immer wieder (Kuckuck)
 };
 
 class Spielgeraet {
@@ -57,6 +70,14 @@ class Spielgeraet {
     void wiedergabe_ende(uint32_t ton_nr, uint32_t jetzt);
     Ausgabe tick(uint32_t jetzt);
 
+    // Vom Elternpult. Stumm bricht einen laufenden Ton ab, Licht aus blendet
+    // ab, eine andere Spielwahl erscheint als Ereignis "spiel".
+    Ausgabe pult(Pultvorgaben vorgaben, uint32_t jetzt);
+    const Pultvorgaben& pult() const { return pult_; }
+    // Wie nach ruhe_nach_min, nur sofort. Der naechste Druck weckt.
+    Ausgabe jetzt_ruhe(uint32_t jetzt);
+    const std::string& aktuelles_spiel() const { return aktuelles_spiel_; }
+
     // Gilt ab der naechsten Handlung. Nur aufrufen, wenn darf_abgleichen().
     void neuer_stand(Stand stand);
     const Stand& stand() const { return stand_; }
@@ -66,17 +87,25 @@ class Spielgeraet {
     bool darf_abgleichen(uint32_t jetzt) const;
     bool ruht() const { return ruht_; }
     bool spielt() const { return spielt_; }
+    const std::string& figur() const { return figur_; }  // UID auf dem Leser
 
     Farbe led(uint8_t index) const;
-    uint8_t lautstaerke() const { return stand_.lautstaerke_max; }
+    // Grenze vom Pi mal Anteil vom Pult; stumm = 0.
+    uint8_t lautstaerke() const;
 
    private:
     void handlung(uint32_t jetzt);
+    bool spiel_erlaubt(const char* spiel) const;
+    // Welches Spiel bedient eine aufgelegte Figur? nullptr = keines.
+    const char* figurenspiel(const Figur& f) const;
+    void kuckuck_merken(uint32_t jetzt);
+    void alles_abblenden(uint32_t dauer_ms);
     void spielwechsel(const char* spiel, Ausgabe& a);
     void ton_stoppen(Ausgabe& a);
     void ton_starten(std::vector<std::string> ids, int led, Ausgabe& a);
 
     Stand stand_;
+    Pultvorgaben pult_;
     Blende blende_[LEDS];
     Farbe farbe_[LEDS];
     bool haelt_[LEDS] = {};
@@ -87,6 +116,14 @@ class Spielgeraet {
     int led_zum_ton_ = -1;
 
     std::string figur_;
+
+    // Kuckuck: wo das Lied jeder Figur stand, als sie weggenommen wurde.
+    bool kuckuck_laeuft_ = false;
+    std::string kuckuck_uid_;
+    uint32_t kuckuck_ab_ = 0;
+    uint32_t kuckuck_seit_ = 0;
+    uint32_t kuckuck_dauer_ = 0;
+    std::map<std::string, uint32_t> kuckuck_stellen_;
     std::string aktuelles_spiel_;
     bool hatte_handlung_ = false;
     uint32_t letzte_handlung_ = 0;

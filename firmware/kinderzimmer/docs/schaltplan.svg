@@ -1,0 +1,307 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1760 1150" width="1760" height="1150" font-family="Helvetica, Arial, sans-serif">
+  <title>Kinderzimmer-Spielgerät, Schaltplan Phase 1</title>
+  <style>
+    .box { fill: #ffffff; stroke: #222; stroke-width: 2; }
+    .modul { fill: #f6f7f9; stroke: #222; stroke-width: 2; }
+    .w { stroke: #1f3a5f; stroke-width: 2; fill: none; }
+    .v { stroke: #c62828; stroke-width: 2; fill: none; }
+    .v3 { stroke: #e07000; stroke-width: 2; fill: none; }
+    .g { stroke: #222; stroke-width: 2; fill: none; }
+    .dash { stroke-dasharray: 9 6; }
+    .punkt { fill: #1f3a5f; }
+    .punkt-v { fill: #c62828; }
+    .punkt-g { fill: #222; }
+    text { fill: #222; }
+    .titel { font-size: 26px; font-weight: 700; }
+    .unter { font-size: 14px; fill: #555; }
+    .name { font-size: 15px; font-weight: 700; }
+    .art { font-size: 13px; fill: #444; }
+    .pin { font-size: 12px; }
+    .netz { font-size: 11px; fill: #1f3a5f; font-style: italic; }
+    .netz-v { font-size: 12px; fill: #c62828; font-weight: 700; }
+    .notiz { font-size: 13px; fill: #333; }
+    .notiz-k { font-size: 14px; font-weight: 700; }
+  </style>
+
+  <defs>
+    <!-- Masse: zeigt nur, wo GND anliegt. Alle GND sind verbunden. -->
+    <g id="gnd">
+      <line x1="0" y1="0" x2="0" y2="12" class="g"/>
+      <line x1="-12" y1="12" x2="12" y2="12" class="g"/>
+      <line x1="-8" y1="17" x2="8" y2="17" class="g"/>
+      <line x1="-4" y1="22" x2="4" y2="22" class="g"/>
+    </g>
+    <!-- +5V nach oben -->
+    <g id="v5">
+      <line x1="0" y1="0" x2="0" y2="-14" class="v"/>
+      <line x1="-10" y1="-14" x2="10" y2="-14" class="v"/>
+      <text x="0" y="-20" text-anchor="middle" class="netz-v">+5V</text>
+    </g>
+    <!-- +5V nach unten -->
+    <g id="v5u">
+      <line x1="0" y1="0" x2="0" y2="14" class="v"/>
+      <line x1="-10" y1="14" x2="10" y2="14" class="v"/>
+      <text x="0" y="31" text-anchor="middle" class="netz-v">+5V</text>
+    </g>
+  </defs>
+
+  <rect x="0" y="0" width="1760" height="1150" fill="#ffffff"/>
+
+  <text x="40" y="50" class="titel">Kinderzimmer-Spielgerät · Schaltplan Phase 1</text>
+  <text x="40" y="76" class="unter">Pins wie firmware/kinderzimmer/include/pins.h · Stand 29.11.2026 · alle GND sind verbunden, +5V ist ein Netz</text>
+
+  <!-- ===================== J1 Netzteil ===================== -->
+  <rect x="60" y="110" width="200" height="90" class="modul"/>
+  <text x="74" y="136" class="name">J1  Netzteil</text>
+  <text x="74" y="156" class="art">5 V, mindestens 2 A</text>
+  <text x="250" y="139" text-anchor="end" class="pin">+5V</text>
+  <text x="250" y="179" text-anchor="end" class="pin">GND</text>
+  <line x1="260" y1="135" x2="300" y2="135" class="v"/>
+  <use href="#v5" x="300" y="135"/>
+  <line x1="260" y1="175" x2="300" y2="175" class="g"/>
+  <use href="#gnd" x="300" y="175"/>
+
+  <!-- ===================== U1 ESP32-S3 ===================== -->
+  <text x="640" y="208" class="name">U1  ESP32-S3 DevKitC-1 N16R8</text>
+  <rect x="640" y="220" width="260" height="760" class="box"/>
+  <text x="770" y="520" text-anchor="middle" class="art">USB-Buchse „USB“:</text>
+  <text x="770" y="538" text-anchor="middle" class="art">flashen und Log</text>
+
+  <!-- linke Pins -->
+  <g class="pin">
+    <text x="650" y="264">5V</text>
+    <text x="650" y="304">GND</text>
+    <text x="650" y="354">GPIO 9</text>
+    <text x="650" y="384">GPIO 8</text>
+    <text x="650" y="414">3V3</text>
+    <text x="650" y="634">GPIO 10</text>
+  </g>
+  <line x1="600" y1="260" x2="640" y2="260" class="v"/>
+  <use href="#v5" x="600" y="260"/>
+  <line x1="600" y1="300" x2="640" y2="300" class="g"/>
+  <use href="#gnd" x="600" y="300"/>
+
+  <!-- rechte Pins -->
+  <g class="pin" text-anchor="end">
+    <text x="890" y="264">GPIO 4</text>
+    <text x="890" y="304">GPIO 5</text>
+    <text x="890" y="344">GPIO 6</text>
+    <text x="890" y="384">GPIO 7</text>
+    <text x="890" y="604">GPIO 47</text>
+    <text x="890" y="744">GPIO 12</text>
+    <text x="890" y="774">GPIO 13</text>
+    <text x="890" y="804">GPIO 14</text>
+    <text x="890" y="834">GPIO 15</text>
+    <text x="890" y="864">GPIO 16</text>
+    <text x="890" y="894">GPIO 21</text>
+    <text x="890" y="924">GPIO 39</text>
+    <text x="890" y="954">GPIO 40</text>
+  </g>
+
+  <!-- ===================== U2 PN532 ===================== -->
+  <!-- Das Modul hat zwei Leisten. I2C laeuft ueber die 4er-Leiste; von der
+       8er-Leiste wird nur IRQ gebraucht. RSTO ist ein Ausgang des PN532. -->
+  <rect x="200" y="300" width="220" height="370" class="modul"/>
+  <text x="212" y="326" class="name">U2  PN532 V3</text>
+  <text x="212" y="346" class="art">NFC-Leser, I2C</text>
+
+  <text x="212" y="400" class="art">4er-Leiste</text>
+  <g class="pin" text-anchor="end">
+    <text x="410" y="354">SCL</text>
+    <text x="410" y="384">SDA</text>
+    <text x="410" y="414">VCC</text>
+    <text x="410" y="444">GND</text>
+  </g>
+
+  <line x1="212" y1="462" x2="420" y2="462" class="g" style="stroke-width:1"/>
+  <text x="212" y="570" class="art">8er-Leiste</text>
+  <g class="pin" text-anchor="end">
+    <text x="410" y="484">SCK</text>
+    <text x="410" y="509">MISO</text>
+    <text x="410" y="534">MOSI</text>
+    <text x="410" y="559">SS</text>
+    <text x="410" y="584">VCC</text>
+    <text x="410" y="609">GND</text>
+    <text x="410" y="634">IRQ</text>
+    <text x="410" y="659">RSTO</text>
+  </g>
+  <!-- nicht verbunden: kurzer Stummel mit Kreuz -->
+  <g class="g" style="stroke-width:1.5">
+    <line x1="420" y1="480" x2="434" y2="480"/><line x1="429" y1="475" x2="439" y2="485"/><line x1="429" y1="485" x2="439" y2="475"/>
+    <line x1="420" y1="505" x2="434" y2="505"/><line x1="429" y1="500" x2="439" y2="510"/><line x1="429" y1="510" x2="439" y2="500"/>
+    <line x1="420" y1="530" x2="434" y2="530"/><line x1="429" y1="525" x2="439" y2="535"/><line x1="429" y1="535" x2="439" y2="525"/>
+    <line x1="420" y1="555" x2="434" y2="555"/><line x1="429" y1="550" x2="439" y2="560"/><line x1="429" y1="560" x2="439" y2="550"/>
+    <line x1="420" y1="580" x2="434" y2="580"/><line x1="429" y1="575" x2="439" y2="585"/><line x1="429" y1="585" x2="439" y2="575"/>
+    <line x1="420" y1="605" x2="434" y2="605"/><line x1="429" y1="600" x2="439" y2="610"/><line x1="429" y1="610" x2="439" y2="600"/>
+    <line x1="420" y1="655" x2="434" y2="655"/><line x1="429" y1="650" x2="439" y2="660"/><line x1="429" y1="660" x2="439" y2="650"/>
+  </g>
+  <text x="450" y="534" class="art">SPI-Pins frei</text>
+  <text x="450" y="584" class="art">VCC, GND schon über</text>
+  <text x="450" y="600" class="art">die 4er-Leiste</text>
+  <text x="450" y="659" class="art">RSTO frei (Ausgang)</text>
+  <text x="212" y="692" class="art">Schalter: SW1 = ON, SW2 = OFF (I2C)</text>
+  <text x="212" y="710" class="art">Lesefeld unter der Figurenmulde</text>
+
+  <line x1="420" y1="350" x2="640" y2="350" class="w"/>
+  <text x="520" y="343" text-anchor="middle" class="netz">SCL</text>
+  <line x1="420" y1="380" x2="640" y2="380" class="w"/>
+  <text x="520" y="373" text-anchor="middle" class="netz">SDA</text>
+  <line x1="420" y1="410" x2="640" y2="410" class="v3"/>
+  <text x="520" y="403" text-anchor="middle" class="netz" style="fill:#e07000">3V3</text>
+  <line x1="420" y1="440" x2="460" y2="440" class="g"/>
+  <use href="#gnd" x="460" y="440"/>
+  <line x1="420" y1="630" x2="640" y2="630" class="w"/>
+  <text x="590" y="623" text-anchor="middle" class="netz">IRQ</text>
+
+  <!-- ===================== Elternpult: eigenes Geraet, per Funk ===================== -->
+  <rect x="200" y="730" width="220" height="130" class="modul dash"/>
+  <text x="212" y="754" class="name">Elternpult</text>
+  <text x="212" y="774" class="art">Elegoo 2,8″ Touch, eigener ESP32</text>
+  <text x="212" y="794" class="art">Strom: eigene USB-C-Buchse</text>
+  <text x="212" y="814" class="art">keine Leitung zum Spielgerät</text>
+  <text x="212" y="840" class="art">firmware/elternpult</text>
+  <path d="M432,790 q10,-12 0,-24 M446,798 q18,-20 0,-40 M460,806 q26,-28 0,-56" class="w" style="stroke-width:1.5"/>
+  <path d="M628,790 q-10,-12 0,-24 M614,798 q-18,-20 0,-40 M600,806 q-26,-28 0,-56" class="w" style="stroke-width:1.5"/>
+  <text x="530" y="830" text-anchor="middle" class="netz">ESP-NOW, signiert</text>
+
+  <!-- ===================== U3 MAX98357A ===================== -->
+  <text x="1040" y="220" class="name">U3  MAX98357A</text>
+  <text x="1170" y="220" class="art">I2S-Verstärker</text>
+  <rect x="1040" y="232" width="220" height="178" class="modul"/>
+  <g class="pin">
+    <text x="1050" y="264">BCLK</text>
+    <text x="1050" y="304">LRC</text>
+    <text x="1050" y="344">DIN</text>
+    <text x="1050" y="384">SD</text>
+  </g>
+  <g class="pin" text-anchor="end">
+    <text x="1250" y="294">OUT+</text>
+    <text x="1250" y="334">OUT−</text>
+  </g>
+  <g class="pin" text-anchor="middle">
+    <text x="1080" y="402">VIN</text>
+    <text x="1150" y="402">GAIN</text>
+    <text x="1220" y="402">GND</text>
+  </g>
+
+  <line x1="900" y1="260" x2="1040" y2="260" class="w"/>
+  <text x="970" y="253" text-anchor="middle" class="netz">BCLK</text>
+  <line x1="900" y1="300" x2="1040" y2="300" class="w"/>
+  <text x="970" y="293" text-anchor="middle" class="netz">LRC</text>
+  <line x1="900" y1="340" x2="1040" y2="340" class="w"/>
+  <text x="970" y="333" text-anchor="middle" class="netz">DIN</text>
+  <line x1="900" y1="380" x2="1040" y2="380" class="w"/>
+  <text x="970" y="373" text-anchor="middle" class="netz">SD (HIGH = an)</text>
+
+  <!-- VIN, GAIN an VIN, GND -->
+  <line x1="1080" y1="410" x2="1080" y2="452" class="v"/>
+  <line x1="1150" y1="410" x2="1150" y2="438" class="v"/>
+  <line x1="1150" y1="438" x2="1080" y2="438" class="v"/>
+  <circle cx="1080" cy="438" r="4" class="punkt-v"/>
+  <use href="#v5u" x="1080" y="452"/>
+  <text x="1162" y="456" class="art">GAIN an VIN = 6 dB</text>
+  <line x1="1220" y1="410" x2="1220" y2="420" class="g"/>
+  <use href="#gnd" x="1220" y="420"/>
+
+  <!-- LS1 Lautsprecher -->
+  <line x1="1260" y1="290" x2="1340" y2="290" class="w"/>
+  <line x1="1260" y1="330" x2="1340" y2="330" class="w"/>
+  <rect x="1340" y="280" width="20" height="60" class="box"/>
+  <polygon points="1360,280 1395,252 1395,368 1360,340" class="box"/>
+  <text x="1410" y="300" class="name">LS1</text>
+  <text x="1410" y="320" class="art">Lautsprecher</text>
+  <text x="1410" y="338" class="art">4–8 Ω, 3 W</text>
+
+  <!-- ===================== LEDs ===================== -->
+  <line x1="900" y1="600" x2="980" y2="600" class="w"/>
+  <rect x="980" y="592" width="60" height="16" class="box"/>
+  <text x="1010" y="584" text-anchor="middle" class="pin">R1  330 Ω</text>
+  <line x1="1040" y1="600" x2="1080" y2="600" class="w"/>
+
+  <!-- Schienen -->
+  <line x1="1100" y1="550" x2="1590" y2="550" class="v"/>
+  <use href="#v5" x="1100" y="550"/>
+  <line x1="1100" y1="660" x2="1590" y2="660" class="g"/>
+
+  <!-- D1 -->
+  <rect x="1080" y="570" width="90" height="60" class="modul"/>
+  <text x="1125" y="597" text-anchor="middle" class="name">D1</text>
+  <text x="1125" y="615" text-anchor="middle" class="pin">WS2812B</text>
+  <line x1="1125" y1="550" x2="1125" y2="570" class="v"/>
+  <line x1="1125" y1="630" x2="1125" y2="660" class="g"/>
+  <circle cx="1125" cy="550" r="4" class="punkt-v"/>
+  <circle cx="1125" cy="660" r="4" class="punkt-g"/>
+  <!-- D2 -->
+  <line x1="1170" y1="600" x2="1210" y2="600" class="w"/>
+  <rect x="1210" y="570" width="90" height="60" class="modul"/>
+  <text x="1255" y="597" text-anchor="middle" class="name">D2</text>
+  <text x="1255" y="615" text-anchor="middle" class="pin">WS2812B</text>
+  <line x1="1255" y1="550" x2="1255" y2="570" class="v"/>
+  <line x1="1255" y1="630" x2="1255" y2="660" class="g"/>
+  <circle cx="1255" cy="550" r="4" class="punkt-v"/>
+  <circle cx="1255" cy="660" r="4" class="punkt-g"/>
+  <!-- ... -->
+  <line x1="1300" y1="600" x2="1318" y2="600" class="w"/>
+  <text x="1340" y="605" text-anchor="middle" class="name">…</text>
+  <line x1="1362" y1="600" x2="1380" y2="600" class="w"/>
+  <!-- D8 -->
+  <rect x="1380" y="570" width="90" height="60" class="modul"/>
+  <text x="1425" y="597" text-anchor="middle" class="name">D8</text>
+  <text x="1425" y="615" text-anchor="middle" class="pin">WS2812B</text>
+  <line x1="1425" y1="550" x2="1425" y2="570" class="v"/>
+  <line x1="1425" y1="630" x2="1425" y2="660" class="g"/>
+  <circle cx="1425" cy="550" r="4" class="punkt-v"/>
+  <circle cx="1425" cy="660" r="4" class="punkt-g"/>
+  <text x="1480" y="595" class="pin">DO</text>
+  <text x="1480" y="610" class="pin">offen</text>
+  <text x="1090" y="565" class="pin">DI</text>
+
+  <!-- C1 -->
+  <line x1="1590" y1="550" x2="1590" y2="597" class="v"/>
+  <line x1="1572" y1="597" x2="1608" y2="597" class="g" style="stroke-width:3"/>
+  <path d="M1572,611 Q1590,603 1608,611" class="g" style="stroke-width:3"/>
+  <line x1="1590" y1="607" x2="1590" y2="660" class="g"/>
+  <text x="1566" y="594" text-anchor="end" class="pin">+</text>
+  <text x="1618" y="600" class="name">C1</text>
+  <text x="1618" y="618" class="art">1000 µF / 10 V</text>
+  <use href="#gnd" x="1590" y="660"/>
+  <text x="1080" y="700" class="art">LEDs in Reihe: DO → DI. LED n sitzt unter Knopf n.</text>
+
+  <!-- ===================== Knöpfe ===================== -->
+  <line x1="1240" y1="740" x2="1240" y2="950" class="g"/>
+  <use href="#gnd" x="1240" y="950"/>
+  <!-- S1 bis S8, je 30 px: Leitung, Taster, an die Masseschiene -->
+  <g>
+    <line x1="900" y1="740" x2="1096" y2="740" class="w"/><circle cx="1100" cy="740" r="4" class="box"/><circle cx="1150" cy="740" r="4" class="box"/><line x1="1102" y1="738" x2="1146" y2="726" class="g"/><line x1="1154" y1="740" x2="1240" y2="740" class="g"/>
+    <text x="1020" y="734" text-anchor="middle" class="netz">S1 · Knopf 1</text>
+    <line x1="900" y1="770" x2="1096" y2="770" class="w"/><circle cx="1100" cy="770" r="4" class="box"/><circle cx="1150" cy="770" r="4" class="box"/><line x1="1102" y1="768" x2="1146" y2="756" class="g"/><line x1="1154" y1="770" x2="1240" y2="770" class="g"/><circle cx="1240" cy="770" r="4" class="punkt-g"/>
+    <text x="1020" y="764" text-anchor="middle" class="netz">S2 · Knopf 2</text>
+    <line x1="900" y1="800" x2="1096" y2="800" class="w"/><circle cx="1100" cy="800" r="4" class="box"/><circle cx="1150" cy="800" r="4" class="box"/><line x1="1102" y1="798" x2="1146" y2="786" class="g"/><line x1="1154" y1="800" x2="1240" y2="800" class="g"/><circle cx="1240" cy="800" r="4" class="punkt-g"/>
+    <text x="1020" y="794" text-anchor="middle" class="netz">S3 · Knopf 3</text>
+    <line x1="900" y1="830" x2="1096" y2="830" class="w"/><circle cx="1100" cy="830" r="4" class="box"/><circle cx="1150" cy="830" r="4" class="box"/><line x1="1102" y1="828" x2="1146" y2="816" class="g"/><line x1="1154" y1="830" x2="1240" y2="830" class="g"/><circle cx="1240" cy="830" r="4" class="punkt-g"/>
+    <text x="1020" y="824" text-anchor="middle" class="netz">S4 · Knopf 4</text>
+    <line x1="900" y1="860" x2="1096" y2="860" class="w"/><circle cx="1100" cy="860" r="4" class="box"/><circle cx="1150" cy="860" r="4" class="box"/><line x1="1102" y1="858" x2="1146" y2="846" class="g"/><line x1="1154" y1="860" x2="1240" y2="860" class="g"/><circle cx="1240" cy="860" r="4" class="punkt-g"/>
+    <text x="1020" y="854" text-anchor="middle" class="netz">S5 · Knopf 5</text>
+    <line x1="900" y1="890" x2="1096" y2="890" class="w"/><circle cx="1100" cy="890" r="4" class="box"/><circle cx="1150" cy="890" r="4" class="box"/><line x1="1102" y1="888" x2="1146" y2="876" class="g"/><line x1="1154" y1="890" x2="1240" y2="890" class="g"/><circle cx="1240" cy="890" r="4" class="punkt-g"/>
+    <text x="1020" y="884" text-anchor="middle" class="netz">S6 · Knopf 6</text>
+    <line x1="900" y1="920" x2="1096" y2="920" class="w"/><circle cx="1100" cy="920" r="4" class="box"/><circle cx="1150" cy="920" r="4" class="box"/><line x1="1102" y1="918" x2="1146" y2="906" class="g"/><line x1="1154" y1="920" x2="1240" y2="920" class="g"/><circle cx="1240" cy="920" r="4" class="punkt-g"/>
+    <text x="1020" y="914" text-anchor="middle" class="netz">S7 · Knopf 7</text>
+    <line x1="900" y1="950" x2="1096" y2="950" class="w"/><circle cx="1100" cy="950" r="4" class="box"/><circle cx="1150" cy="950" r="4" class="box"/><line x1="1102" y1="948" x2="1146" y2="936" class="g"/><line x1="1154" y1="950" x2="1240" y2="950" class="g"/>
+    <text x="1020" y="944" text-anchor="middle" class="netz">S8 · Knopf 8</text>
+  </g>
+  <text x="1280" y="790" class="art">Mikroschalter, schließen gegen GND.</text>
+  <text x="1280" y="810" class="art">Interner Pull-up, kein Widerstand nötig.</text>
+  <text x="1280" y="830" class="art">Nicht verdrahtete Knöpfe bleiben still.</text>
+
+  <!-- ===================== Hinweise ===================== -->
+  <text x="40" y="946" class="notiz-k">Hinweise</text>
+  <g class="notiz">
+    <text x="40" y="970">• Alle GND sind verbunden (gemeinsame Masse), die Symbole zeigen nur, wo.</text>
+    <text x="40" y="992">• +5V kommt von J1 und speist ESP32 (Pin 5V), Verstärker und LEDs. Das Elternpult hat eigenen Strom.</text>
+    <text x="40" y="1014">• Zum Flashen über die Buchse „USB“ das Netzteil abziehen: beide speisen dieselbe 5-V-Schiene.</text>
+    <text x="40" y="1036">• PN532 an 3V3, nicht an 5 V: So bleiben SDA und SCL auf 3,3 V. Pull-ups sitzen auf dem Modul. RSTO bleibt frei.</text>
+    <text x="40" y="1058">• Daten für die LEDs kommen mit 3,3 V. Flackert D1, gehört ein 74AHCT125 zwischen R1 und D1.</text>
+    <text x="40" y="1080">• Strom: 8 LEDs bei 40 % ≈ 200 mA, Verstärker in Spitzen ≈ 600 mA, ESP32 mit WLAN ≈ 250 mA.</text>
+    <text x="40" y="1102">• Frei lassen: GPIO 0, 3, 45, 46 (Strapping) · 19, 20 (USB) · 26–37 (Flash/PSRAM) · 43, 44 · 38/48.</text>
+  </g>
+</svg>

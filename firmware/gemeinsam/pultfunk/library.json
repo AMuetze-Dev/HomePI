@@ -1,0 +1,7 @@
+{
+  "name": "pultfunk",
+  "version": "0.1.0",
+  "description": "Nachrichten zwischen Spielgeraet und Elternpult (ESP-NOW), signiert mit HMAC-SHA256. Kein Arduino, damit auf dem PC testbar.",
+  "frameworks": "*",
+  "platforms": "*"
+}

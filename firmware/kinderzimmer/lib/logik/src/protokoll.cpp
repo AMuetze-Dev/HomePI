@@ -134,6 +134,26 @@ bool aus_zeile(const std::string& zeile, Ereignis& e) {
     return true;
 }
 
+std::string logzeile(const Ereignis& e) {
+    std::string z = "#" + std::to_string(e.nr) + " " + art_name(e.art);
+    switch (e.art) {
+        case Art::knopf:
+            z += " " + std::to_string(e.knopf);
+            break;
+        case Art::figur_auf:
+        case Art::figur_ab:
+            z += " " + e.uid;
+            break;
+        case Art::spiel:
+            z += " " + e.spiel;
+            break;
+        default:
+            break;
+    }
+    if (!e.zeit.empty()) z += " (" + e.zeit + ")";
+    return z;
+}
+
 std::string iso_utc(int64_t sekunden) {
     if (sekunden < UHR_GESTELLT_AB) return {};
     int64_t tage = sekunden / 86400;

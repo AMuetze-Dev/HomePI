@@ -8,5 +8,7 @@ namespace licht {
 
 void beginnen();
 void zeigen(const kz::Spielgeraet& geraet);
+// RGB-LED auf dem ESP-Board (Druckanzeige).
+void bord(kz::Farbe farbe);
 
 }  // namespace licht

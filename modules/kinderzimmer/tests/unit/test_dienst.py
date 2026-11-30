@@ -159,9 +159,9 @@ def test_spielauswahl_mit_bereiten_spielen_geht_durch() -> None:
 def test_geplantes_spiel_laesst_sich_nicht_einschalten() -> None:
     """Die Firmware kann es noch nicht - eingeschaltet waere es ein Knopf
     auf dem Elternpult, der nichts tut."""
-    with pytest.raises(SpielNichtVerfuegbar, match="Kuckuck"):
+    with pytest.raises(SpielNichtVerfuegbar, match="Finde etwas Rotes"):
         dienst.pruefe_spielauswahl(
-            Einstellungen(spiele_aktiv=["stimmen", "kuckuck"], startspiel="stimmen")
+            Einstellungen(spiele_aktiv=["stimmen", "farben"], startspiel="stimmen")
         )
 
 

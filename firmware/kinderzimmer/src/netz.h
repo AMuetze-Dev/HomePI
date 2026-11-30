@@ -13,7 +13,7 @@
 
 namespace netz {
 
-constexpr const char* FIRMWARE = "0.1.0";
+constexpr const char* FIRMWARE = "0.3.0";
 
 // `stand`: der Stand, mit dem das Geraet gerade spielt. Dateien, die er nicht
 // braucht, raeumt der Start auf.
@@ -30,6 +30,16 @@ void darf_abgleichen(bool ja);
 // Flash; die alten auch noch, bis stand_uebernommen() kommt.
 bool neuer_stand(kz::Stand& aus);
 void stand_uebernommen(const kz::Stand& stand);
+
+// Fuer das Elternpult.
+struct Zustand {
+    bool wlan = false;
+    int8_t rssi = 0;
+    bool pi = false;                    // letzte Anfrage an den Pi ging gut
+    uint32_t sek_seit_pi = 0xFFFFFFFF;  // 0xFFFFFFFF = noch nie
+    uint32_t wartend = 0;               // Ereignisse, die noch nicht beim Pi sind
+};
+Zustand zustand();
 
 // Uhrzeit fuer Ereignisse, leer bis NTP lief.
 std::string uhrzeit();

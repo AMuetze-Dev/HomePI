@@ -54,17 +54,21 @@
 
 /* An: der Griff wandert und nimmt den Akzent an, die Bahn fasst sich im
    Akzent. Bewegung UND Farbe - die Bewegung allein wäre bei reduzierter
-   Animation weg, die Farbe allein bei eingeschränktem Farbsehen. */
-.feld:checked + .bahn {
+   Animation weg, die Farbe allein bei eingeschränktem Farbsehen.
+
+   "~" und nicht "+": Zwischen Feld und Bahn steht die Beschriftung für den
+   Screenreader. Mit "+" griff keine der Regeln hier, und kein Schalter
+   zeigte je "an" oder einen Fokusring. */
+.feld:checked ~ .bahn {
   box-shadow: inset 0 0 0 1px var(--farbe-akzent);
 }
 
-.feld:checked + .bahn .griff {
+.feld:checked ~ .bahn .griff {
   background: var(--farbe-akzent);
   transform: translateX(1rem);
 }
 
-.feld:focus-visible + .bahn {
+.feld:focus-visible ~ .bahn {
   outline: 2px solid var(--farbe-fokus);
   outline-offset: 2px;
 }
