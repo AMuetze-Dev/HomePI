@@ -4,13 +4,14 @@ import {
   Etikett,
   Hinweis,
   Karte,
+  Knopf,
   Leerzustand,
   Platzhalter,
   Reihe,
   Tabelle,
   Zelle,
 } from "../../ui";
-import { type MannschaftKarten, ladeKartenstatistik } from "./api";
+import { type MannschaftKarten, fordereAuftragAn, ladeKartenstatistik } from "./api";
 import stil from "./StaffelpilotSeite.module.css";
 import { meldung } from "../../api/client";
 
@@ -25,6 +26,20 @@ export function KartenStatistik({ staffelId }: { staffelId: string }) {
   const [zeilen, setZeilen] = useState<MannschaftKarten[] | null>(null);
   const [fehler, setFehler] = useState("");
   const [offen, setOffen] = useState<string | null>(null);
+  const [nachholen, setNachholen] = useState<"" | "laeuft" | "angefordert">("");
+  const [nachholFehler, setNachholFehler] = useState("");
+
+  async function kartenNachholen() {
+    setNachholen("laeuft");
+    setNachholFehler("");
+    try {
+      await fordereAuftragAn("karten", staffelId || undefined);
+      setNachholen("angefordert");
+    } catch (f) {
+      setNachholen("");
+      setNachholFehler(meldung(f));
+    }
+  }
 
   useEffect(() => {
     const controller = new AbortController();
@@ -41,6 +56,32 @@ export function KartenStatistik({ staffelId }: { staffelId: string }) {
   return (
     <Karte className={stil.stapel}>
       <h2 className={stil.formularTitel}>Karten</h2>
+      <p className={stil.vorgangHinweis}>
+        Aus den Spielberichten, die ein Prüflauf gelesen hat. Fehlen Spiele — weil du
+        mitten in der Saison eingestiegen bist oder der Prüfdienst einen Tag nicht lief —,
+        holt der Knopf die Karten der ganzen Saison nach, auch aus freigegebenen
+        Berichten. Befunde und Haken bleiben, wie sie sind.
+      </p>
+      <div className={stil.knoepfe}>
+        <Knopf
+          groesse="sm"
+          auspraegung="sekundaer"
+          onClick={() => void kartenNachholen()}
+          disabled={nachholen !== ""}
+        >
+          Karten der Saison nachholen
+        </Knopf>
+      </div>
+      {nachholen === "angefordert" && (
+        <Hinweis ton="neutral">
+          Angefordert. Steht unter „Prüflauf“; danach stehen die Karten hier.
+        </Hinweis>
+      )}
+      {nachholFehler && (
+        <Hinweis ton="fehler" dringend>
+          {nachholFehler}
+        </Hinweis>
+      )}
 
       {fehler ? (
         <Hinweis ton="fehler" dringend>

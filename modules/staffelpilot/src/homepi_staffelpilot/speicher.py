@@ -483,6 +483,12 @@ async def einspielen(
                 mannschaftsart=eingang.mannschaftsart,
                 wettbewerb=eingang.wettbewerb,
             )
+            if auftrag.nur_karten and eingang.freigegeben:
+                # In DFBnet schon freigegeben: das Spiel ist bearbeitet. Ohne
+                # Haken stuende jedes nachgeholte Spiel der Saison als Arbeit
+                # in der Spielpruefung.
+                bericht.abgehakt = True
+                bericht.abgehakt_am = dt.datetime.now(dt.UTC)
             sitzung.add(bericht)
             await sitzung.flush()
             angelegt += 1
@@ -507,8 +513,9 @@ async def einspielen(
                     setattr(bericht, feld, wert)
             aktualisiert += 1
 
-        await _befunde_abgleichen(sitzung, bericht.id, eingang.befunde)
-        befunde_gesamt += len(eingang.befunde)
+        if not auftrag.nur_karten:
+            await _befunde_abgleichen(sitzung, bericht.id, eingang.befunde)
+            befunde_gesamt += len(eingang.befunde)
 
         # Die Karten desselben Spiels ebenso: ein Prueflauf ist die
         # vollstaendige Aussage ueber einen Bericht. Wuerden sie sich
@@ -529,6 +536,9 @@ async def einspielen(
                 )
             )
         await sitzung.flush()
+        if auftrag.nur_karten:
+            # Befunde und Haken gehoeren dem Prueflauf und dem Staffelleiter.
+            continue
         # Die Beziehung haelt sonst den Stand von vor dem Loeschen.
         await sitzung.refresh(bericht, ["befunde"])
         sichten = [dienst.BefundSicht(b.schwere, b.entscheidung) for b in bericht.befunde]
@@ -626,6 +636,15 @@ async def karten(
         anfrage = anfrage.where(Karte.datum >= seit)
     anfrage = anfrage.order_by(Karte.datum, Karte.minute)
     return list((await sitzung.execute(anfrage)).scalars().all())
+
+
+async def spielkennungen(sitzung: AsyncSession, konto: Konto, staffel_id: uuid.UUID) -> list[str]:
+    """Die DFBnet-Kennungen der Spiele, die diese Staffel schon kennt."""
+    await staffel(sitzung, konto, staffel_id)
+    ergebnis = await sitzung.execute(
+        select(Spielbericht.dfbnet_id).where(Spielbericht.staffel_id == staffel_id)
+    )
+    return sorted(str(k) for k in ergebnis.scalars())
 
 
 async def alle_karten(

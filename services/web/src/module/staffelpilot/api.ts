@@ -154,7 +154,10 @@ export type AuftragArt =
   | "anmeldeprobe"
   /** Die Fallanlage bis vor das Speichern -- und dann nicht. Ein
       Aktenzeichen ist dauerhaft. */
-  | "fallprobe";
+  | "fallprobe"
+  /** Nur die Karten der Saison, auch aus freigegebenen Berichten. Keine
+      Befunde, kein Haken. */
+  | "karten";
 export type AuftragZustand =
   "angefordert" | "laeuft" | "fertig" | "abgebrochen" | "gescheitert";
 

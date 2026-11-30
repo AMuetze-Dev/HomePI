@@ -35,6 +35,10 @@ class Leser(Protocol):
     #: Die Spieltage der zuletzt geholten Meldung. 0 heisst *nicht bekannt*.
     spieltage: int
 
+    #: Ob ein Bericht die Saisoneinsaetze je Spieler mitholt. Aus beim
+    #: Nachholen der Karten: sie sind der langsamste Teil eines Berichts.
+    mit_einsaetzen: bool
+
     #: Ob beim naechsten Anmelden zuzusehen sein soll. Der Schalter dafuer
     #: steht in den Einstellungen des Artefakts.
     sichtbar: bool
@@ -86,6 +90,7 @@ class DemoLeser:
         self.geschlossen = False
         self.spieltage = 0
         self.sichtbar = False
+        self.mit_einsaetzen = True
         self.freigegeben: list[str] = []
         self.faelle: list[fallanlage.Anlage] = []
         #: Ob der jeweilige Fall ein Trockenlauf war. Dieselbe Laenge wie

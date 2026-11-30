@@ -132,6 +132,10 @@ class DfbnetLeser:
         self._einsaetze: dict[tuple[str, str], dict[str, Any]] = {}
         #: Ob ein gewuenschtes Fenster nicht aufging. Siehe `_starten`.
         self.sichtbar_misslungen = False
+        #: Ob ein Bericht die Saisoneinsaetze je Spieler mitholt. Beim
+        #: Nachholen der Karten aus: dreissig Abfragen je Spiel, und Karten
+        #: brauchen sie nicht.
+        self.mit_einsaetzen = True
 
     # ── Anmelden ──────────────────────────────────────────────────────────
 
@@ -639,7 +643,8 @@ class DfbnetLeser:
                 continue
             eintrag = aufstellung.mannschaft_aus_api(mannschaft, aufstellung.json_lesen(roh))
             if eintrag is not None:
-                self._einsaetze_nachtragen(seite, str(nummer), eintrag)
+                if self.mit_einsaetzen:
+                    self._einsaetze_nachtragen(seite, str(nummer), eintrag)
                 gefunden.append(eintrag)
         return gefunden
 

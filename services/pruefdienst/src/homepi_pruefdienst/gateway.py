@@ -275,11 +275,21 @@ class Gateway:
         daten = self._json("POST", "/staffelpilot/zugang/abholen")
         return str(daten["benutzer"]), str(daten["passwort"])
 
-    def einspielen(self, staffel_id: str, spiele: list[dict[str, Any]]) -> dict[str, Any]:
+    def einspielen(
+        self, staffel_id: str, spiele: list[dict[str, Any]], nur_karten: bool = False
+    ) -> dict[str, Any]:
+        """Spiele einspielen. `nur_karten`: Befunde und Haken bleiben, wie sie
+        sind -- fuer "Karten nachholen"."""
         return self._json(  # type: ignore[no-any-return]
             "POST",
             "/staffelpilot/import",
-            json={"staffel_id": staffel_id, "spiele": spiele},
+            json={"staffel_id": staffel_id, "spiele": spiele, "nur_karten": nur_karten},
+        )
+
+    def spielkennungen(self, staffel_id: str) -> list[str]:
+        """Die DFBnet-Kennungen der Spiele, die das Artefakt schon kennt."""
+        return self._json(  # type: ignore[no-any-return]
+            "GET", f"/staffelpilot/staffeln/{staffel_id}/spielkennungen"
         )
 
     def mannschaften(self, staffel_id: str) -> list[dict[str, Any]]:

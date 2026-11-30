@@ -189,6 +189,53 @@ describe("Die Statistik", () => {
     expect(await screen.findByText(/Noch keine Karten erfasst/)).toBeInTheDocument();
   });
 
+  it("holt die Karten der Saison nach", async () => {
+    // Wer mitten in der Saison umsteigt oder einen Tag Ausfall hatte, verlor
+    // die Karten davor (30.11.2026).
+    vi.spyOn(api, "ladeErgebnisse").mockResolvedValue(GEFUELLT);
+    const anfordern = vi
+      .spyOn(api, "fordereAuftragAn")
+      .mockResolvedValue({ id: "a1" } as api.Auftrag);
+    render(<ErgebnisseTafel staffeln={[staffel()]} />);
+
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Karten der Saison nachholen" }),
+    );
+
+    await waitFor(() => expect(anfordern).toHaveBeenCalledWith("karten", undefined));
+    expect(await screen.findByText(/Steht unter „Prüflauf“/)).toBeInTheDocument();
+  });
+
+  it("holt nur die gewählte Staffel nach", async () => {
+    vi.spyOn(api, "ladeErgebnisse").mockResolvedValue(werte());
+    const anfordern = vi
+      .spyOn(api, "fordereAuftragAn")
+      .mockResolvedValue({ id: "a1" } as api.Auftrag);
+    render(<ErgebnisseTafel staffeln={[staffel(), staffel({ id: "s2", name: "D" })]} />);
+    await screen.findByText("Noch nichts ausgewertet");
+    await userEvent.selectOptions(screen.getByLabelText("Staffel"), "s2");
+
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Karten der Saison nachholen" }),
+    );
+
+    await waitFor(() => expect(anfordern).toHaveBeenCalledWith("karten", "s2"));
+  });
+
+  it("zeigt die Meldung, wenn das Anfordern scheitert", async () => {
+    vi.spyOn(api, "ladeErgebnisse").mockResolvedValue(GEFUELLT);
+    vi.spyOn(api, "fordereAuftragAn").mockRejectedValue(
+      new ApiError("Es läuft schon ein Auftrag", 409),
+    );
+    render(<ErgebnisseTafel staffeln={[staffel()]} />);
+
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Karten der Saison nachholen" }),
+    );
+
+    expect(await screen.findByText("Es läuft schon ein Auftrag")).toBeInTheDocument();
+  });
+
   it("zeigt einen Ladefehler statt leerer Zahlen", async () => {
     vi.spyOn(api, "ladeErgebnisse").mockRejectedValue(new ApiError("kein Zugriff", 403));
     render(<ErgebnisseTafel staffeln={[staffel()]} />);

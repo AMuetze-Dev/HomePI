@@ -264,6 +264,17 @@ async def uebersicht(sitzung: DbSitzung, blick: HierBlick) -> Zusammenfassung:
     )
 
 
+@router.get(
+    "/staffeln/{staffel_id}/spielkennungen",
+    summary="Die DFBnet-Kennungen der Spiele, die diese Staffel kennt",
+)
+async def spielkennungen(staffel_id: uuid.UUID, sitzung: DbSitzung, blick: HierBlick) -> list[str]:
+    """Fuer den Pruefdienst: ein in DFBnet freigegebenes Spiel, das hier nicht
+    steht, wurde nie gelesen -- seine Karten holt er nach, statt es zu
+    ueberspringen. Sonst fehlten sie nach jedem Tag, an dem er nicht lief."""
+    return await speicher.spielkennungen(sitzung, blick.konto, staffel_id)
+
+
 @router.get("/statistik/karten", summary="Erfasste Karten je Mannschaft und Spieler")
 async def kartenstatistik(
     sitzung: DbSitzung,

@@ -257,6 +257,10 @@ class SpielEingang(BaseModel):
     #: Die Karten dieses Spiels. Sie sind keine Befunde, sondern das
     #: Gedaechtnis fuer § 58: die fuenfte Verwarnung sperrt.
     karten: list[KarteEingang] = Field(default_factory=list)
+    #: Ob DFBnet den Bericht schon als "Prüferfreigabe" fuehrt. Nur beim
+    #: Nachholen der Karten von Belang: ein dabei neu angelegtes Spiel kommt
+    #: dann abgehakt herein und steht nicht als Arbeit in der Spielpruefung.
+    freigegeben: bool = False
     #: Der Wettbewerb dieses Spiels, wie DFBnet ihn nennt. Pokal und
     #: Meisterschaft werden nach § 58 (2) getrennt gezaehlt.
     wettbewerb: KurzFeld = ""
@@ -296,6 +300,10 @@ class ImportAuftrag(BaseModel):
 
     staffel_id: uuid.UUID
     spiele: list[SpielEingang]
+    #: Nur die Karten: Befunde, Entscheidungen und Haken bleiben, wie sie
+    #: sind. Fuer "Karten nachholen" -- wer mitten in der Saison umsteigt oder
+    #: einen Tag Ausfall hatte, verlor sonst die Karten davor (30.11.2026).
+    nur_karten: bool = False
 
 
 class ImportErgebnis(BaseModel):
@@ -884,6 +892,9 @@ AuftragArt = Literal[
     # Aktenzeichen ist dauerhaft -- wer die Anlage ausprobieren will, legt
     # sonst ein Verfahren gegen eine benannte Person an.
     "fallprobe",
+    # Nur die Karten der Saison nachlesen, auch aus freigegebenen Berichten.
+    # Keine Befunde, kein Haken -- siehe `ImportAuftrag.nur_karten`.
+    "karten",
 ]
 
 #: Wo er steht. Nur vorwärts — ein beendeter Lauf wird neu angefordert, nicht

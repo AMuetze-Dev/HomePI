@@ -11,7 +11,7 @@ from __future__ import annotations
 import datetime as dt
 import json
 import logging
-from typing import Any
+from typing import Any, cast
 
 from . import dienst, fallanlage, katalog, regeln
 from .auskunft import GatewayAuskunft
@@ -86,6 +86,8 @@ class Prueflauf:
                 self._staffeln_holen(kennung)
             elif art == "initialisierung":
                 self._initialisieren(kennung, auftrag.get("staffel_id"))
+            elif art == "karten":
+                self._karten_nachholen(kennung, auftrag.get("staffel_id"))
             else:
                 self._pruefen(kennung, auftrag.get("staffel_id"))
         except Exception as fehler:
@@ -632,6 +634,8 @@ class Prueflauf:
                     ),
                 )
 
+            self._unbekannte_nachlesen(kennung, staffel, bearbeitet)
+
             mannschaften = self._mannschaften_von(staffel)
 
             if zeilen:
@@ -694,6 +698,146 @@ class Prueflauf:
             )
             return
 
+        self._gateway.abschluss(kennung, "fertig")
+
+    # ── Karten nachholen ──────────────────────────────────────────────────
+    #
+    # Gewuenscht am 30.11.2026: wer mitten in der Saison umsteigt oder einen
+    # Tag Ausfall hatte, verlor die Karten davor -- und mit ihnen den Nutzen
+    # des Verwarnungszaehlers nach Paragraf 58.
+
+    def _karten_lesen(
+        self, kennung: str, name: str, zeilen: list[dienst.Spielzeile]
+    ) -> tuple[list[dict[str, object]], int]:
+        """Aus jedem gespielten Bericht nur die Karten. (Spiele, nicht bekommen)
+
+        **Ohne die Einsatzabfragen je Spieler**: fuer Karten braucht es die
+        Aufstellung (die Passnummern), aber nicht die dreissig Abfragen der
+        Saisoneinsaetze -- sie sind der langsamste Teil eines Berichts.
+        """
+        gespielt = [z for z in zeilen if z.gespielt and z.brauchbar]
+        spiele: list[dict[str, object]] = []
+        nicht_bekommen = 0
+        vorher = self._leser.mit_einsaetzen
+        self._leser.mit_einsaetzen = False
+        try:
+            for nummer, zeile in enumerate(gespielt):
+                bericht = self._leser.bericht(zeile.dfbnet_id)
+                if bericht is None:
+                    nicht_bekommen += 1
+                    continue
+                assert zeile.datum is not None
+                karten = regeln.karten_aus(bericht)
+                spiele.append(
+                    {
+                        "dfbnet_id": zeile.dfbnet_id,
+                        "datum": zeile.datum.isoformat(),
+                        "heim": zeile.heim,
+                        "gast": zeile.gast,
+                        "ergebnis": zeile.ergebnis,
+                        "karten": karten,
+                        "wettbewerb": bericht.meta.competition,
+                        **regeln.kopfdaten_aus(bericht),
+                        "freigegeben": dienst.schon_bearbeitet(zeile.status),
+                        "befunde": [],
+                    }
+                )
+                self._gateway.fortschritt(
+                    kennung,
+                    zeile=(
+                        f"{name} {nummer + 1}/{len(gespielt)}: {zeile.heim} gegen "
+                        f"{zeile.gast}, {len(karten)} Karte(n)"
+                    ),
+                )
+        finally:
+            self._leser.mit_einsaetzen = vorher
+        return spiele, nicht_bekommen
+
+    def _unbekannte_nachlesen(
+        self, kennung: str, staffel: dict[str, Any], bearbeitet: list[dienst.Spielzeile]
+    ) -> None:
+        """Freigegebene Spiele, die StaffelPilot nie gelesen hat: ihre Karten.
+
+        Der Prueflauf ueberspringt, was in DFBnet schon freigegeben ist. Kannte
+        StaffelPilot ein solches Spiel nicht -- ein Tag Ausfall, oder von Hand
+        in DFBnet freigegeben --, fehlten seine Karten fuer immer.
+        """
+        if not bearbeitet:
+            return
+        try:
+            bekannt = set(self._gateway.spielkennungen(str(staffel["id"])))
+        except GatewayFehler:
+            logger.exception("Die bekannten Spiele liessen sich nicht holen")
+            return
+        unbekannt = [z for z in bearbeitet if z.dfbnet_id not in bekannt]
+        if not unbekannt:
+            return
+        name = str(staffel["name"])
+        spiele, _ = self._karten_lesen(kennung, name, unbekannt)
+        if spiele:
+            self._gateway.einspielen(str(staffel["id"]), spiele, nur_karten=True)
+            self._gateway.fortschritt(
+                kennung,
+                zeile=(
+                    f"{name}: {len(spiele)} freigegebene(s) Spiel(e) kannte StaffelPilot "
+                    "noch nicht — Karten nachgeholt"
+                ),
+            )
+
+    def _karten_nachholen(self, kennung: str, staffel_id: object) -> None:
+        """Die Karten der ganzen Saison, auch aus freigegebenen Berichten.
+
+        Keine Befunde, kein Haken: das Artefakt ersetzt nur die Karten je Spiel
+        (`nur_karten`). Ein zweiter Lauf verdoppelt deshalb nichts.
+        """
+        staffeln = self._staffeln(staffel_id)
+        if not staffeln:
+            self._ohne_staffel(kennung, "Karten nachholen")
+            return
+
+        self._anmelden(kennung)
+        heute = dt.date.today()
+        von = dt.date(heute.year if heute.month >= 7 else heute.year - 1, 7, 1)
+        self._gateway.fortschritt(
+            kennung,
+            zeile=(
+                f"Karten nachholen: {dienst.als_dfbnet_datum(von)} bis "
+                f"{dienst.als_dfbnet_datum(heute)}"
+            ),
+        )
+
+        nicht_gelesen: list[str] = []
+        for i, staffel in enumerate(staffeln):
+            name = str(staffel["name"])
+            self._gateway.fortschritt(
+                kennung,
+                schritt=f"Karten aus {name}",
+                fortschritt=dienst.fortschritt(i, len(staffeln)),
+            )
+            try:
+                zeilen = self._leser.spiele(dienst.kennung_aus(staffel), von, heute)
+            except dienst.StaffelNichtGefunden as fehler:
+                nicht_gelesen.append(name)
+                self._gateway.fortschritt(kennung, zeile=f"{name}: {fehler}")
+                continue
+
+            spiele, nicht_bekommen = self._karten_lesen(kennung, name, zeilen)
+            if spiele:
+                self._gateway.einspielen(str(staffel["id"]), spiele, nur_karten=True)
+            karten = sum(len(cast(list[object], s["karten"])) for s in spiele)
+            zusatz = f", {nicht_bekommen} Bericht(e) nicht bekommen" if nicht_bekommen else ""
+            self._gateway.fortschritt(
+                kennung,
+                zeile=f"{name}: {len(spiele)} Spiel(e) gelesen, {karten} Karte(n){zusatz}",
+            )
+
+        if nicht_gelesen:
+            self._gateway.abschluss(
+                kennung,
+                "gescheitert",
+                "Nicht gelesen, weil DFBnet sie nicht angeboten hat: " + ", ".join(nicht_gelesen),
+            )
+            return
         self._gateway.abschluss(kennung, "fertig")
 
     def _ohne_staffel(self, kennung: str, tun: str) -> None:

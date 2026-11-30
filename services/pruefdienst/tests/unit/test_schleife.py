@@ -75,6 +75,11 @@ class FalschesGateway:
         self.fortschritte: list[dict[str, Any]] = []
         self.abschluesse: list[tuple[str, str, str]] = []
         self.importe: list[tuple[str, list[dict[str, Any]]]] = []
+        #: Was als "nur Karten" eingespielt wurde -- getrennt, damit kein
+        #: Test eine Nachlese fuer einen Prueflauf haelt.
+        self.nachgetragen: list[tuple[str, list[dict[str, Any]]]] = []
+        #: Die Spielkennungen, die das Artefakt schon kennt.
+        self.bekannte_spiele: set[str] = set()
         self.meldungen: list[tuple[str, list[dict[str, Any]]]] = []
         self.geaendert: list[tuple[str, dict[str, Any]]] = []
         self.werte: dict[str, Any] = {"pruefzeitraum_tage": 30, "frist_tage": 14}
@@ -157,9 +162,17 @@ class FalschesGateway:
     def abschluss(self, auftrag_id: str, zustand: str, meldung: str = "") -> None:
         self.abschluesse.append((auftrag_id, zustand, meldung))
 
-    def einspielen(self, staffel_id: str, spiele: list[dict[str, Any]]) -> dict[str, Any]:
-        self.importe.append((staffel_id, spiele))
+    def einspielen(
+        self, staffel_id: str, spiele: list[dict[str, Any]], nur_karten: bool = False
+    ) -> dict[str, Any]:
+        if nur_karten:
+            self.nachgetragen.append((staffel_id, spiele))
+        else:
+            self.importe.append((staffel_id, spiele))
         return {"angelegt": len(spiele), "aktualisiert": 0, "befunde": 0}
+
+    def spielkennungen(self, staffel_id: str) -> list[str]:
+        return sorted(self.bekannte_spiele)
 
     def mannschaften_setzen(
         self, staffel_id: str, mannschaften: list[dict[str, Any]]
@@ -597,7 +610,7 @@ class TestFuerWen:
         assert gateway.zugaenge == ["k7"]
         assert leser.angemeldet_als == "dfbnet-k7"
 
-    @pytest.mark.parametrize("art", ["pruflauf", "initialisierung", "staffeln"])
+    @pytest.mark.parametrize("art", ["pruflauf", "initialisierung", "staffeln", "karten"])
     def test_kein_aufruf_geht_am_konto_vorbei(self, art: str) -> None:
         """Mit leerem Konto sähe der Dienst die Staffeln aller."""
         gesehen: list[tuple[str, str]] = []
@@ -1921,3 +1934,128 @@ class TestRegeldateienSpiegeln:
         self._lauf(gateway, tmp_path)
 
         assert (tmp_path / "95_eigene.py").exists()
+
+
+def mit_karte(kennung: str, tage_her: int = 1, wer: str = "Max") -> MatchReport:
+    """Ein Bericht mit einer gelben Karte, die einem Spieler gehoert."""
+    from homepi_pruefdienst.bericht import CardEvent
+
+    return MatchReport(
+        meta=MatchMeta(
+            match_id=kennung,
+            home_team="SG Gittersee",
+            away_team="SV Fortschritt",
+            match_date=(HEUTE - dt.timedelta(days=tage_her)).strftime("%d.%m.%Y"),
+            competition="Meisterschaft",
+        ),
+        home_squad=TeamSquad(
+            team_name="SG Gittersee",
+            starting_eleven=[Player(name=wer, pass_number="P-1")],
+        ),
+        cards=[CardEvent(minute="30", team="SG Gittersee", player=wer, card_type="Gelbe Karte")],
+    )
+
+
+class MerktEinsaetze(DemoLeser):
+    """Schreibt mit, ob beim Lesen nach den Einsaetzen gefragt worden waere."""
+
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+        self.mit_einsaetzen_beim_lesen: list[bool] = []
+
+    def bericht(self, kennung: str) -> MatchReport | None:
+        self.mit_einsaetzen_beim_lesen.append(self.mit_einsaetzen)
+        return super().bericht(kennung)
+
+
+class TestKartenNachholen:
+    """Gewuenscht am 30.11.2026: wer mitten in der Saison umsteigt oder einen
+    Tag Ausfall hatte, verlor die Karten davor -- und mit ihnen den Nutzen
+    des Verwarnungszaehlers."""
+
+    def _auftrag(self) -> dict[str, Any]:
+        return {"id": "a1", "art": "karten", "konto": "k1", "staffel_id": None}
+
+    def test_liest_auch_freigegebene_und_spielt_nur_karten_ein(self) -> None:
+        gateway = FalschesGateway(self._auftrag())
+        leser = DemoLeser(
+            {"Stadtliga C": [zeile("M-1", status="Prüferfreigabe"), zeile("M-2", tage_her=3)]},
+            berichte_je_spiel={"M-1": mit_karte("M-1"), "M-2": mit_karte("M-2", 3)},
+        )
+
+        lauf(gateway, leser).runde()
+
+        assert gateway.importe == []
+        _, spiele = gateway.nachgetragen[0]
+        nach_kennung = {s["dfbnet_id"]: s for s in spiele}
+        assert set(nach_kennung) == {"M-1", "M-2"}
+        assert nach_kennung["M-1"]["karten"][0]["pass_nr"] == "P-1"
+        assert nach_kennung["M-1"]["freigegeben"] is True
+        assert nach_kennung["M-2"]["freigegeben"] is False
+        assert all(s["befunde"] == [] for s in spiele)
+        assert gateway.abschluesse[-1][1] == "fertig"
+
+    def test_ab_dem_ersten_juli(self) -> None:
+        """Die ganze Saison und nicht der Pruefzeitraum."""
+        juli = dt.date(HEUTE.year if HEUTE.month >= 7 else HEUTE.year - 1, 7, 1)
+        alt = (HEUTE - juli).days + 5
+        drin = (HEUTE - juli).days - 1
+        gateway = FalschesGateway(self._auftrag())
+        leser = DemoLeser(
+            {"Stadtliga C": [zeile("ALT", tage_her=alt), zeile("DRIN", tage_her=drin)]},
+            berichte_je_spiel={"DRIN": mit_karte("DRIN", drin), "ALT": mit_karte("ALT", alt)},
+        )
+
+        lauf(gateway, leser).runde()
+
+        _, spiele = gateway.nachgetragen[0]
+        assert [s["dfbnet_id"] for s in spiele] == ["DRIN"]
+
+    def test_ohne_die_einsaetze_je_spieler(self) -> None:
+        """Fuer Karten braucht es die Aufstellung (Passnummern), aber nicht
+        die dreissig Einsatzabfragen je Spiel."""
+        gateway = FalschesGateway(self._auftrag())
+        leser = MerktEinsaetze(
+            {"Stadtliga C": [zeile("M-1")]}, berichte_je_spiel={"M-1": mit_karte("M-1")}
+        )
+
+        lauf(gateway, leser).runde()
+
+        assert leser.mit_einsaetzen_beim_lesen == [False]
+        assert leser.mit_einsaetzen is True, "danach wieder wie vorher"
+
+    def test_ein_bericht_der_nicht_kam_steht_im_protokoll(self) -> None:
+        gateway = FalschesGateway(self._auftrag())
+        leser = DemoLeser(
+            {"Stadtliga C": [zeile("M-1"), zeile("M-2")]},
+            berichte_je_spiel={"M-1": mit_karte("M-1")},
+        )
+
+        lauf(gateway, leser).runde()
+
+        assert "1 Bericht(e) nicht bekommen" in gateway.protokoll
+
+
+class TestSelbstheilung:
+    """Ein Spiel, das in DFBnet schon freigegeben ist, ueberspringt der
+    Prueflauf. Kannte StaffelPilot es nie -- ein Tag Ausfall, oder von Hand
+    in DFBnet freigegeben --, holt er wenigstens seine Karten nach."""
+
+    def test_unbekannte_freigegebene_werden_auf_karten_gelesen(self) -> None:
+        gateway = FalschesGateway({"id": "a1", "art": "pruflauf", "staffel_id": None})
+        gateway.bekannte_spiele = {"BEKANNT"}
+        leser = DemoLeser(
+            {
+                "Stadtliga C": [
+                    zeile("BEKANNT", status="Prüferfreigabe"),
+                    zeile("NEU", status="Prüferfreigabe"),
+                ]
+            },
+            berichte_je_spiel={"NEU": mit_karte("NEU"), "BEKANNT": mit_karte("BEKANNT")},
+        )
+
+        lauf(gateway, leser).runde()
+
+        _, spiele = gateway.nachgetragen[0]
+        assert [s["dfbnet_id"] for s in spiele] == ["NEU"]
+        assert spiele[0]["freigegeben"] is True
