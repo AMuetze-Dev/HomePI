@@ -203,6 +203,13 @@ def _im_verlauf(seite) -> bool:
     return any(wort in sichtbar for wort in NUR_IM_VERLAUF)
 
 
+def _am_knopf_freigegeben(seite) -> bool:
+    """Freigegeben: "Prüferfreigabe" ist weg, "Freigabe zurücknehmen" ist da."""
+    return not _vorhanden(_aktion(seite, FREIGABE_LABEL)) and _vorhanden(
+        _aktion(seite, ZURUECKNEHMEN_LABEL)
+    )
+
+
 def _verlauf_oeffnen(seite) -> bool:
     """Den Reiter "Spielverlauf" oeffnen -- und nachsehen, ob er offen ist.
 
@@ -260,11 +267,15 @@ def pruferfreigabe(seite: Any, report_id: str) -> Ergebnis:
                 f"den Reiter Info. Status laut DFBnet: {vorher or 'unbekannt'}."
                 + _was_da_war(seite)
             )
-        if (
-            _vorhanden(_aktion(seite, ZURUECKNEHMEN_LABEL))
-            and ZIEL_STATUS in _status_text(seite).lower()
-        ):
-            return Ergebnis(True, "War bereits freigegeben.", schon_erledigt=True)
+        if _am_knopf_freigegeben(seite):
+            # Nicht am Status: nach einer Nacherfassung steht dort
+            # "Nacherfassung erfolgt", und der Info-Reiter zieht nach einer
+            # Freigabe nicht sofort nach (30.11.2026).
+            return Ergebnis(
+                True,
+                f"War bereits freigegeben. Status laut DFBnet: {vorher or 'unbekannt'}.",
+                schon_erledigt=True,
+            )
         raise KnopfFehlt(
             f"Knopf „Prüferfreigabe“ nicht gefunden. Status laut DFBnet: {vorher or 'unbekannt'}."
             + _was_da_war(seite)
@@ -277,6 +288,16 @@ def pruferfreigabe(seite: Any, report_id: str) -> Ergebnis:
 
     knopf.first.click(timeout=KLICK_MS)
     bestaetigt = _dialog_bestaetigen(seite)
+
+    # Zuerst hier, am Spielverlauf: der Knopf "Prüferfreigabe" ist weg und
+    # "Freigabe zurücknehmen" da. Am 30.11.2026 gingen so zwei Freigaben
+    # durch, waehrend der Info-Reiter nach dem Neuladen noch
+    # "Schiedsrichterfreigabe" zeigte -- und der Dienst "gescheitert" meldete.
+    for _ in range(VERSUCHE_REITER):
+        seite.wait_for_timeout(1000)
+        if _am_knopf_freigegeben(seite):
+            logger.info("Report %s released, the action bar says so", report_id)
+            return Ergebnis(True, "Freigegeben — in DFBnet steht jetzt „Freigabe zurücknehmen“.")
 
     # Read the status back. A click that "worked" is not evidence.
     #

@@ -33,7 +33,10 @@ class FalscheSeite:
         gesperrt: bool = False,
         dialog: bool = True,
         sichtbar: tuple[str, ...] = (),
+        nach_der_freigabe: tuple[str, ...] | None = None,
     ) -> None:
+        #: Die Knoepfe, nachdem "Prüferfreigabe" gedrueckt und bestaetigt ist.
+        self._nach_der_freigabe = nach_der_freigabe
         self._sichtbar = sichtbar
         self.url = "https://www.dfbnet.org/spielplus/report-details/X"
         self._status = status
@@ -146,6 +149,8 @@ class _DialogKnopf:
 
     def click(self, **_egal: Any) -> None:
         self.seite.geklickt.append("OK")
+        if self.seite._nach_der_freigabe is not None:
+            self.seite._knoepfe = self.seite._nach_der_freigabe
 
 
 class TestSchonFreigegeben:
@@ -186,6 +191,37 @@ class TestFreigeben:
         freigabe.pruferfreigabe(seite, "M-1")
 
         assert seite.neu_geladen >= 1
+
+
+class TestWieErfolgErkanntWird:
+    """Am 30.11.2026 gingen zwei Freigaben durch -- der Staffelleiter hat es
+    in DFBnet gesehen --, aber der Status auf dem Reiter Info stand nach dem
+    Neuladen noch auf "Schiedsrichterfreigabe". Der Dienst meldete
+    "gescheitert". Das verlaesslichere Zeichen steht am Spielverlauf: der
+    Knopf "Prüferfreigabe" ist weg, "Freigabe zurücknehmen" ist da."""
+
+    def test_am_knopf_und_nicht_am_status(self) -> None:
+        seite = FalscheSeite(
+            ["Schiedsrichterfreigabe"], nach_der_freigabe=("Freigabe zurücknehmen",)
+        )
+
+        ergebnis = freigabe.pruferfreigabe(seite, "M-1")
+
+        assert ergebnis.erfolg is True
+        assert ergebnis.schon_erledigt is False
+
+    def test_schon_freigegeben_auch_bei_anderem_status(self) -> None:
+        """ "Nacherfassung erfolgt" mit "Freigabe zurücknehmen" und ohne
+        "Prüferfreigabe": erledigt. Kein Klick."""
+        seite = FalscheSeite(
+            ["Nacherfassung erfolgt"], knoepfe=("Freigabe zurücknehmen", "Drucken")
+        )
+
+        ergebnis = freigabe.pruferfreigabe(seite, "M-1")
+
+        assert ergebnis.schon_erledigt is True
+        assert "Prüferfreigabe" not in seite.geklickt
+        assert "OK" not in seite.geklickt
 
 
 class TestWennEsNichtKlappt:
