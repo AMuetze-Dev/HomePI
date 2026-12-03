@@ -73,6 +73,8 @@ class FalschesGateway:
         self._offen = offen
 
         self.fortschritte: list[dict[str, Any]] = []
+        #: Abbilder fuers Zusehen: (art, schritt).
+        self.ansichten: list[tuple[str, str]] = []
         self.abschluesse: list[tuple[str, str, str]] = []
         self.importe: list[tuple[str, list[dict[str, Any]]]] = []
         #: Was als "nur Karten" eingespielt wurde -- getrennt, damit kein
@@ -158,6 +160,9 @@ class FalschesGateway:
 
     def fortschritt(self, auftrag_id: str, **felder: Any) -> None:
         self.fortschritte.append({"id": auftrag_id, **felder})
+
+    def ansicht(self, auftrag_id: str, art: str, bild: bytes, schritt: str = "") -> None:
+        self.ansichten.append((art, schritt))
 
     def abschluss(self, auftrag_id: str, zustand: str, meldung: str = "") -> None:
         self.abschluesse.append((auftrag_id, zustand, meldung))
@@ -873,6 +878,61 @@ class TestZusehen:
 
         zeilen = [str(f.get("zeile", "")) for f in gateway.fortschritte]
         assert any("sichtbar" in z for z in zeilen)
+
+
+class FotografierenderLeser(DemoLeser):
+    """Ein Demo-Leser mit Seite: er liefert ein Abbild, das sich zaehlen laesst."""
+
+    def abbild(self) -> bytes:
+        return b"jpeg"
+
+
+class TestLaufendZusehen:
+    """Am 03.12.2026 auf dem Pi: "Was der Pruefdienst gerade sieht" zeigte
+    den ganzen Lauf lang die Startseite nach der Anmeldung. Abgelegt wurde
+    ein Abbild nur beim Anmelden und an zwei, drei Stellen der Suche - beim
+    Lesen der Berichte, also fast die ganze Zeit, nie."""
+
+    def _lauf(self, takt: float) -> FalschesGateway:
+        gateway = FalschesGateway({"id": "a1", "art": "pruflauf", "staffel_id": None})
+        gateway.werte = {**gateway.werte, "browser_sichtbar": True}
+        leser = FotografierenderLeser({"Stadtliga C": [zeile("M-1"), zeile("M-2")]})
+        pruefung = lauf(gateway, leser)
+        pruefung.vorschau_takt_s = takt
+        pruefung.runde()
+        return gateway
+
+    def test_mit_jedem_schritt_kommt_ein_neues_bild(self) -> None:
+        gateway = self._lauf(takt=0)
+
+        aktuelle = [schritt for art, schritt in gateway.ansichten if art == "aktuell"]
+        # Mehr als das eine Bild nach der Anmeldung - und zwar eines je
+        # gemeldetem Schritt.
+        assert len(aktuelle) > 2
+        assert len(aktuelle) >= len(gateway.fortschritte) - 1
+
+    def test_aber_nicht_oefter_als_der_takt(self) -> None:
+        """Ein Bild kostet ~85 KiB. Alle paar Millisekunden eines waere eine
+        Leitung voller Bilder, die niemand sieht."""
+
+        def zahl(gateway: FalschesGateway) -> int:
+            return sum(1 for art, _ in gateway.ansichten if art == "aktuell")
+
+        langsam = zahl(self._lauf(takt=3600))
+        schnell = zahl(self._lauf(takt=0))
+
+        # Mit langem Takt bleiben nur die festen Stellen (Anmelden, Suche).
+        assert langsam < schnell
+        assert langsam <= 3
+
+    def test_ohne_zusehen_kein_bild(self) -> None:
+        gateway = FalschesGateway({"id": "a1", "art": "pruflauf", "staffel_id": None})
+        pruefung = lauf(gateway, FotografierenderLeser({"Stadtliga C": [zeile()]}))
+        pruefung.vorschau_takt_s = 0
+
+        pruefung.runde()
+
+        assert gateway.ansichten == []
 
 
 class TestPrueflauf:

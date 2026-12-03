@@ -353,7 +353,7 @@ const VORSCHAU_TAKT_MS = 2000;
  * Es erscheint **nur, wenn es etwas zu zeigen gibt**: der Schalter dafür
  * steht in den Einstellungen unter „Beim Prüfen zusehen".
  */
-function Vorschau({
+export function Vorschau({
   auftrag,
 }: {
   // Nur Kennung und Zustand. Der ganze `Auftrag` waere zu viel verlangt: im
@@ -361,7 +361,11 @@ function Vorschau({
   auftrag: Pick<Auftrag, "id" | "zustand">;
 }) {
   const [arten, setArten] = useState<string[]>([]);
-  const [stand, setStand] = useState(() => Date.now());
+  const [staende, setStaende] = useState<Record<string, string>>({});
+  // Was gerade zu sehen ist. Ein neues Bild lädt daneben im Verborgenen und
+  // ersetzt es erst, wenn es da ist - vorher flackerte das Fenster alle zwei
+  // Sekunden leer (03.12.2026).
+  const [gezeigt, setGezeigt] = useState("");
   const [gross, setGross] = useState(false);
 
   const laeuft = auftrag.zustand === "laeuft" || auftrag.zustand === "angefordert";
@@ -375,7 +379,7 @@ function Vorschau({
         .then((a) => {
           if (!aktiv) return;
           setArten(a.arten);
-          setStand(Date.now());
+          setStaende(a.stand ?? {});
         })
         .catch(() => {
           // Eine Zugabe. Ohne sie bleibt der Fortschritt, und der ist die
@@ -402,9 +406,20 @@ function Vorschau({
     : arten.includes("aktuell")
       ? "aktuell"
       : "";
+  // Neu geladen wird nur, wenn das Bild einen neuen Stand hat. Vorher hing
+  // an jeder Adresse die Uhrzeit, und alle zwei Sekunden kam dasselbe Bild.
+  const adresse = art ? ansichtAdresse(auftrag.id, art, staende[art] ?? "") : "";
+  // Das Fehlerbild wird sofort gezeigt - es ersetzt kein laufendes Bild,
+  // sondern ist der Beweis, woran es lag.
+  const sichtbar = art === "fehler" || !gezeigt ? adresse : gezeigt;
+
+  // Das allererste Bild steht sofort da - es gibt kein altes, das es halten müsste.
+  useEffect(() => {
+    if (!gezeigt && adresse) setGezeigt(adresse);
+  }, [gezeigt, adresse]);
+
   if (!art) return null;
 
-  const adresse = ansichtAdresse(auftrag.id, art, stand);
   const beschriftung =
     art === "fehler"
       ? "Die Seite im Augenblick des Scheiterns"
@@ -418,10 +433,16 @@ function Vorschau({
           {gross ? "Verkleinern" : "Vergrößern"}
         </Knopf>
       </figcaption>
-      {/* Ohne `key` tauscht der Browser die Quelle, behält aber das alte Bild
-          stehen, bis das neue da ist - bei einem Fehlerbild wäre das die
-          Ansicht von davor. */}
-      <img key={adresse} className={stil.vorschauBild} src={adresse} alt={beschriftung} />
+      <img className={stil.vorschauBild} src={sichtbar} alt={beschriftung} />
+      {adresse !== sichtbar && (
+        <img
+          src={adresse}
+          alt=""
+          aria-hidden="true"
+          hidden
+          onLoad={() => setGezeigt(adresse)}
+        />
+      )}
     </figure>
   );
 }

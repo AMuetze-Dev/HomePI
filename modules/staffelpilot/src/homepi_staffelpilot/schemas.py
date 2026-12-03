@@ -380,6 +380,9 @@ class Ansichten(BaseModel):
     """
 
     arten: list[str] = Field(default_factory=list)
+    #: Je Art, wann das Bild zuletzt ersetzt wurde. Daran merkt die Oberflaeche,
+    #: ob es ein NEUES gibt - statt alle zwei Sekunden dasselbe neu zu laden.
+    stand: dict[str, str] = Field(default_factory=dict)
 
 
 class Beispieldatenstand(BaseModel):

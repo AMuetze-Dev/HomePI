@@ -690,8 +690,8 @@ describe("Die uebrigen Endpunkte", () => {
 
   it("haengt an die Adresse eines Abbilds den Stand an", () => {
     // Ohne ihn zeigt mancher Browser trotz no-store das alte Bild weiter.
-    const erste = ansichtAdresse("a1", "seite", 1000);
-    const zweite = ansichtAdresse("a1", "seite", 2000);
+    const erste = ansichtAdresse("a1", "seite", "1000");
+    const zweite = ansichtAdresse("a1", "seite", "2000");
 
     expect(erste).toContain("/staffelpilot/auftraege/a1/ansicht/seite?t=1000");
     expect(erste).not.toBe(zweite);

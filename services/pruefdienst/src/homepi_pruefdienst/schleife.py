@@ -11,6 +11,7 @@ from __future__ import annotations
 import datetime as dt
 import json
 import logging
+import time
 from typing import Any, cast
 
 from . import dienst, fallanlage, katalog, regeln
@@ -38,6 +39,11 @@ class Prueflauf:
         # gelesen -- vor dem Anmelden ist es aus, denn ohne Seite gibt es auch
         # nichts zu fotografieren.
         self._zuschauen = False
+        # Wie oft hoechstens ein Abbild hinausgeht, solange jemand zusieht.
+        # Die Oberflaeche fragt alle zwei Sekunden nach; oefter waere eine
+        # Leitung voller Bilder (~85 KiB je Stueck), die niemand sieht.
+        self.vorschau_takt_s = 2.0
+        self._letztes_abbild = float("-inf")
         # Ob Katalog und Vorlagen seit dem Start im Artefakt stehen. Siehe
         # `_abgleichen`.
         self._abgeglichen = False
@@ -118,10 +124,28 @@ class Prueflauf:
         """
         if not self._zuschauen:
             return
+        self._letztes_abbild = time.monotonic()
         try:
             self._gateway.ansicht(kennung, art, self._leser.abbild(), schritt)
         except Exception:
             logger.warning("Das Zusehen ist gescheitert", exc_info=True)
+
+    def _fortschritt(self, kennung: str | None, **felder: Any) -> None:
+        """Fortschritt melden - und dabei, wenn jemand zusieht, die Seite zeigen.
+
+        Am 03.12.2026 zeigte das Vorschaufenster den ganzen Lauf lang die
+        Startseite nach der Anmeldung: ein Abbild ging nur an zwei, drei
+        festen Stellen hinaus, beim Lesen der Berichte nie. Jeder gemeldete
+        Schritt ist eine Stelle, an der sich die Seite geaendert haben kann -
+        also geht dort eines hinaus, hoechstens alle `vorschau_takt_s`.
+        """
+        self._gateway.fortschritt(kennung, **felder)  # type: ignore[arg-type]
+        if kennung is None or not self._zuschauen:
+            return
+        if time.monotonic() - self._letztes_abbild < self.vorschau_takt_s:
+            return
+        schritt = str(felder.get("schritt") or felder.get("zeile") or "")
+        self._zusehen(kennung, schritt[:200])
 
     def _melden_dass_gescheitert(self, kennung: str, fehler: Exception) -> None:
         try:
@@ -163,7 +187,7 @@ class Prueflauf:
     def _zeile(self, kennung: str | None, zeile: str) -> None:
         """Eine Zeile ins Protokoll des Auftrags -- wenn es einen gibt."""
         if kennung is not None:
-            self._gateway.fortschritt(kennung, zeile=zeile)
+            self._fortschritt(kennung, zeile=zeile)
 
     def _vorlagen_anbieten(self, kennung: str | None) -> None:
         """Die mitgelieferten Regeldateien dem Artefakt anbieten.
@@ -329,7 +353,7 @@ class Prueflauf:
             satz = self._gateway.regelsatz()
         except Exception:
             logger.exception("Der Regelsatz liess sich nicht lesen")
-            self._gateway.fortschritt(
+            self._fortschritt(
                 kennung,
                 zeile="Der Regelsatz liess sich nicht lesen -- geprüft wird mit den Vorgaben",
             )
@@ -341,7 +365,7 @@ class Prueflauf:
         # Nicht verschweigen: eine abgeschaltete Regel ist nicht dasselbe wie
         # eine, die nichts gefunden hat.
         zusatz = f", {len(aus)} Regel(n) abgeschaltet" if aus else ""
-        self._gateway.fortschritt(kennung, zeile=f"{wessen}{zusatz}")
+        self._fortschritt(kennung, zeile=f"{wessen}{zusatz}")
         return aus, dict(satz.get("werte") or {})
 
     def _mannschaften_von(self, staffel: dict[str, Any]) -> list[dict[str, Any]]:
@@ -410,7 +434,7 @@ class Prueflauf:
         )
 
     def _anmelden(self, kennung: str) -> None:
-        self._gateway.fortschritt(
+        self._fortschritt(
             kennung, schritt="Melde mich bei DFBnet an", zeile="Hole die Zugangsdaten"
         )
         # Vor dem Anmelden, denn dabei entsteht der Browser: der Schalter aus
@@ -431,7 +455,7 @@ class Prueflauf:
         # zurueck, und in der Oberflaeche stuende trotzdem "sichtbar".
         if gewuenscht:
             if getattr(self._leser, "sichtbar_misslungen", False):
-                self._gateway.fortschritt(
+                self._fortschritt(
                     kennung,
                     zeile=(
                         "Kein Fenster: der Dienst laeuft ohne Bildschirm (Container). "
@@ -439,9 +463,9 @@ class Prueflauf:
                     ),
                 )
             else:
-                self._gateway.fortschritt(kennung, zeile="Der Browser ist sichtbar")
+                self._fortschritt(kennung, zeile="Der Browser ist sichtbar")
 
-        self._gateway.fortschritt(kennung, zeile=f"Angemeldet als {benutzer}")
+        self._fortschritt(kennung, zeile=f"Angemeldet als {benutzer}")
         self._zusehen(kennung, "Angemeldet")
 
     def _anmeldeprobe(self, kennung: str) -> None:
@@ -457,9 +481,7 @@ class Prueflauf:
         anfasst, ist keine Probe -- und ein Verband sieht jeden Zugriff.
         """
         self._anmelden(kennung)
-        self._gateway.fortschritt(
-            kennung, schritt="Angemeldet", fortschritt=100, zeile="Der Zugang stimmt"
-        )
+        self._fortschritt(kennung, schritt="Angemeldet", fortschritt=100, zeile="Der Zugang stimmt")
         self._zusehen(kennung, "Angemeldet")
         self._gateway.abschluss(kennung, "fertig", "Die Anmeldung bei DFBnet hat geklappt")
 
@@ -479,7 +501,7 @@ class Prueflauf:
             raise RuntimeError("Zu dieser Probe steht kein Vorgang")
 
         self._anmelden(kennung)
-        self._gateway.fortschritt(
+        self._fortschritt(
             kennung,
             schritt="Suche den Fall",
             fortschritt=40,
@@ -535,7 +557,7 @@ class Prueflauf:
             (str(s.get("saison") or "") for s in self._gateway.staffeln() if s.get("saison")), ""
         )
 
-        self._gateway.fortschritt(
+        self._fortschritt(
             kennung, schritt="Hole die eigenen Staffeln", fortschritt=40, zeile="Suche in DFBnet"
         )
         gefunden = self._leser.eigene_staffeln(saison, verband)
@@ -546,7 +568,7 @@ class Prueflauf:
                 "Saison?"
             )
 
-        self._gateway.fortschritt(
+        self._fortschritt(
             kennung,
             fortschritt=80,
             zeile="Gefunden: " + ", ".join(str(s.get("name") or "?") for s in gefunden),
@@ -570,7 +592,7 @@ class Prueflauf:
 
         werte = self._gateway.einstellungen()
         von, bis = dienst.zeitraum(dt.date.today(), int(werte["pruefzeitraum_tage"]))
-        self._gateway.fortschritt(
+        self._fortschritt(
             kennung,
             zeile=f"Zeitraum {dienst.als_dfbnet_datum(von)} bis {dienst.als_dfbnet_datum(bis)}",
         )
@@ -589,7 +611,7 @@ class Prueflauf:
         nicht_geprueft: list[str] = []
         for i, staffel in enumerate(staffeln):
             name = str(staffel["name"])
-            self._gateway.fortschritt(
+            self._fortschritt(
                 kennung,
                 schritt=f"Lese {name}",
                 fortschritt=dienst.fortschritt(i, len(staffeln)),
@@ -602,7 +624,7 @@ class Prueflauf:
                 # auch nicht verschweigen -- diese hier ist ungeprueft, und das
                 # sieht sonst aus wie "keine Spiele im Zeitraum".
                 nicht_geprueft.append(name)
-                self._gateway.fortschritt(kennung, zeile=f"{name}: {fehler}")
+                self._fortschritt(kennung, zeile=f"{name}: {fehler}")
                 logger.error("Staffel %s wurde nicht geprueft: %s", name, fehler)
                 # Die Suchmaske steht noch, samt dem, was in den Auswahlfeldern
                 # stand. Genau dieses Bild beantwortet die Frage, woran es lag:
@@ -626,7 +648,7 @@ class Prueflauf:
             bearbeitet = [z for z in zeilen if dienst.schon_bearbeitet(z.status)]
             if bearbeitet:
                 zeilen = [z for z in zeilen if not dienst.schon_bearbeitet(z.status)]
-                self._gateway.fortschritt(
+                self._fortschritt(
                     kennung,
                     zeile=(
                         f"{name}: {len(bearbeitet)} Bericht(e) mit Prüferfreigabe "
@@ -639,7 +661,7 @@ class Prueflauf:
             mannschaften = self._mannschaften_von(staffel)
 
             if zeilen:
-                self._gateway.fortschritt(
+                self._fortschritt(
                     kennung, zeile=f"{name}: {len(zeilen)} Spielbericht(e) im Zeitraum"
                 )
 
@@ -652,7 +674,7 @@ class Prueflauf:
                 # Je Bericht eine Meldung: ein Lauf ueber achtzig Berichte
                 # dauert eine Viertelstunde, und ein Balken, der dabei steht,
                 # sieht aus wie ein Dienst, der haengt.
-                self._gateway.fortschritt(
+                self._fortschritt(
                     kennung,
                     fortschritt=dienst.fortschritt_im_schritt(
                         i, len(staffeln), nummer + 1, len(zeilen)
@@ -665,7 +687,7 @@ class Prueflauf:
                 )
 
             if ausbeute.uebersprungen:
-                self._gateway.fortschritt(
+                self._fortschritt(
                     kennung,
                     zeile=f"{name}: {ausbeute.uebersprungen} Zeile(n) ohne Datum übersprungen",
                 )
@@ -674,7 +696,7 @@ class Prueflauf:
                 ergebnis = self._gateway.einspielen(str(staffel["id"]), ausbeute.spiele)
                 gepruefte += len(ausbeute.spiele)
                 befunde += ausbeute.befunde
-                self._gateway.fortschritt(
+                self._fortschritt(
                     kennung,
                     gepruefte=gepruefte,
                     befunde=befunde,
@@ -685,7 +707,7 @@ class Prueflauf:
                     ),
                 )
             else:
-                self._gateway.fortschritt(kennung, zeile=f"{name}: nichts im Zeitraum")
+                self._fortschritt(kennung, zeile=f"{name}: nichts im Zeitraum")
 
         if nicht_geprueft:
             # Nicht "fertig": der Lauf hat nicht getan, wofuer er angefordert
@@ -742,7 +764,7 @@ class Prueflauf:
                         "befunde": [],
                     }
                 )
-                self._gateway.fortschritt(
+                self._fortschritt(
                     kennung,
                     zeile=(
                         f"{name} {nummer + 1}/{len(gespielt)}: {zeile.heim} gegen "
@@ -776,7 +798,7 @@ class Prueflauf:
         spiele, _ = self._karten_lesen(kennung, name, unbekannt)
         if spiele:
             self._gateway.einspielen(str(staffel["id"]), spiele, nur_karten=True)
-            self._gateway.fortschritt(
+            self._fortschritt(
                 kennung,
                 zeile=(
                     f"{name}: {len(spiele)} freigegebene(s) Spiel(e) kannte StaffelPilot "
@@ -798,7 +820,7 @@ class Prueflauf:
         self._anmelden(kennung)
         heute = dt.date.today()
         von = dt.date(heute.year if heute.month >= 7 else heute.year - 1, 7, 1)
-        self._gateway.fortschritt(
+        self._fortschritt(
             kennung,
             zeile=(
                 f"Karten nachholen: {dienst.als_dfbnet_datum(von)} bis "
@@ -809,7 +831,7 @@ class Prueflauf:
         nicht_gelesen: list[str] = []
         for i, staffel in enumerate(staffeln):
             name = str(staffel["name"])
-            self._gateway.fortschritt(
+            self._fortschritt(
                 kennung,
                 schritt=f"Karten aus {name}",
                 fortschritt=dienst.fortschritt(i, len(staffeln)),
@@ -818,7 +840,7 @@ class Prueflauf:
                 zeilen = self._leser.spiele(dienst.kennung_aus(staffel), von, heute)
             except dienst.StaffelNichtGefunden as fehler:
                 nicht_gelesen.append(name)
-                self._gateway.fortschritt(kennung, zeile=f"{name}: {fehler}")
+                self._fortschritt(kennung, zeile=f"{name}: {fehler}")
                 continue
 
             spiele, nicht_bekommen = self._karten_lesen(kennung, name, zeilen)
@@ -826,7 +848,7 @@ class Prueflauf:
                 self._gateway.einspielen(str(staffel["id"]), spiele, nur_karten=True)
             karten = sum(len(cast(list[object], s["karten"])) for s in spiele)
             zusatz = f", {nicht_bekommen} Bericht(e) nicht bekommen" if nicht_bekommen else ""
-            self._gateway.fortschritt(
+            self._fortschritt(
                 kennung,
                 zeile=f"{name}: {len(spiele)} Spiel(e) gelesen, {karten} Karte(n){zusatz}",
             )
@@ -851,7 +873,7 @@ class Prueflauf:
         meldung = (
             f"Keine aktive Staffel — es gibt nichts zu {tun}. Erst unter 'Staffeln' eine anlegen."
         )
-        self._gateway.fortschritt(kennung, zeile=meldung)
+        self._fortschritt(kennung, zeile=meldung)
         self._gateway.abschluss(kennung, "fertig", meldung)
 
     def _initialisieren(self, kennung: str, staffel_id: object) -> None:
@@ -871,7 +893,7 @@ class Prueflauf:
         nicht_gefunden: list[str] = []
         for i, staffel in enumerate(staffeln):
             name = str(staffel["name"])
-            self._gateway.fortschritt(
+            self._fortschritt(
                 kennung,
                 schritt=f"Hole die Meldung zu {name}",
                 fortschritt=dienst.fortschritt(i, len(staffeln)),
@@ -880,7 +902,7 @@ class Prueflauf:
                 mannschaften = self._leser.mannschaften(dienst.kennung_aus(staffel), verband)
             except dienst.StaffelNichtGefunden as fehler:
                 nicht_gefunden.append(name)
-                self._gateway.fortschritt(kennung, zeile=f"{name}: {fehler}")
+                self._fortschritt(kennung, zeile=f"{name}: {fehler}")
                 logger.error("Meldung zu %s nicht geholt: %s", name, fehler)
                 continue
             # Die Spieltage stehen in der Meisterschaftsliste, an der die
@@ -890,22 +912,18 @@ class Prueflauf:
             spieltage = int(getattr(self._leser, "spieltage", 0) or 0)
             if spieltage and spieltage != int(staffel.get("spieltage") or 0):
                 self._gateway.staffel_aendern(str(staffel["id"]), {"spieltage": spieltage})
-                self._gateway.fortschritt(
-                    kennung, zeile=f"{name}: {spieltage} Spieltage übernommen"
-                )
+                self._fortschritt(kennung, zeile=f"{name}: {spieltage} Spieltage übernommen")
 
             if mannschaften:
                 self._gateway.mannschaften_setzen(str(staffel["id"]), mannschaften)
                 gesamt += len(mannschaften)
-                self._gateway.fortschritt(
+                self._fortschritt(
                     kennung, zeile=f"{name}: {len(mannschaften)} Mannschaften übernommen"
                 )
             else:
                 # Eine leere Meldung ueberschreibt nichts - und darf deshalb
                 # auch nicht wie ein Erfolg aussehen.
-                self._gateway.fortschritt(
-                    kennung, zeile=f"{name}: nichts gemeldet, nichts geändert"
-                )
+                self._fortschritt(kennung, zeile=f"{name}: nichts gemeldet, nichts geändert")
 
         if nicht_gefunden:
             self._gateway.abschluss(
