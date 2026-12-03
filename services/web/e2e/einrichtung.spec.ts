@@ -215,8 +215,14 @@ test.describe("Eine Staffelleiterin richtet ein", () => {
     // ist kein Zurücksetzen.
     await anmelden(page);
     await artefakt(page, "StaffelPilot").click();
+    // Der vorige Test hat die Einrichtung wieder geöffnet; die Startfläche
+    // leitet deshalb dorthin um -- aber erst, wenn ihr Stand geladen ist.
+    // Erst abwarten, sonst zieht die späte Umleitung den Klick auf
+    // "Einstellungen" wieder weg.
+    await expect(schritte(page)).toBeVisible();
     // Seit dem 30.11.2026 ein Abschnitt der Einstellungen.
     await bereich(page, "Einstellungen").click();
+    await expect(page.getByRole("heading", { name: "DFBnet-Zugang" })).toBeVisible();
 
     await expect(page.getByText(/Hinterlegt für/)).toContainText("beispiel");
   });
