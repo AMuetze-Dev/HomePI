@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -184,7 +184,9 @@ describe("Dashboard", () => {
     const tische = within(await screen.findByRole("region", { name: "An den Tischen" }));
     expect(tische.getByText("gleich dran")).toBeInTheDocument();
     expect(tische.getByLabelText("Glocke an")).toBeInTheDocument();
-    expect(meldeSpion).toHaveBeenCalled();
+    // Die Meldung geht aus einem Effekt hinaus, also nach dem Zeichnen. Ohne
+    // Warten war das auf einem ausgelasteten CI-Runner rot (03.12.2026).
+    await waitFor(() => expect(meldeSpion).toHaveBeenCalled());
   });
 
   it("meldet sich nicht bei fremden Spielen", async () => {
