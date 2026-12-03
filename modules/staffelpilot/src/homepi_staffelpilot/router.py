@@ -1285,7 +1285,11 @@ async def ansicht_setzen(
 
 @router.get("/auftraege/{auftrag_id}/ansichten", summary="Welche Abbilder es gibt")
 async def ansichten(auftrag_id: uuid.UUID, sitzung: DbSitzung, blick: HierBlick) -> Ansichten:
-    return Ansichten(arten=await speicher.ansicht_arten(sitzung, blick.konto, auftrag_id))
+    vorhanden = await speicher.ansicht_arten(sitzung, blick.konto, auftrag_id)
+    return Ansichten(
+        arten=list(vorhanden),
+        stand={art: zeit.isoformat() for art, zeit in vorhanden.items()},
+    )
 
 
 @router.get(

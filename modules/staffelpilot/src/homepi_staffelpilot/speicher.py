@@ -264,17 +264,23 @@ async def ansicht(sitzung: AsyncSession, konto: Konto, auftrag_id: uuid.UUID, ar
     return ziel
 
 
-async def ansicht_arten(sitzung: AsyncSession, konto: Konto, auftrag_id: uuid.UUID) -> list[str]:
-    """Welche Abbilder es zu diesem Auftrag gibt.
+async def ansicht_arten(
+    sitzung: AsyncSession, konto: Konto, auftrag_id: uuid.UUID
+) -> dict[str, dt.datetime]:
+    """Welche Abbilder es zu diesem Auftrag gibt, und wann jedes zuletzt kam.
 
     Damit die Oberflaeche nicht auf zwei Adressen raten muss, von denen eine
     404 gibt -- ein Fehler im Protokoll des Browsers, den niemand bestellt hat.
+    Der Zeitpunkt sagt ihr, ob sich das Nachladen lohnt. Das Bild selbst wird
+    hier nicht gelesen.
     """
     await auftrag(sitzung, konto, auftrag_id)
     gefunden = await sitzung.execute(
-        select(Ansicht.art).where(Ansicht.auftrag_id == auftrag_id).order_by(Ansicht.art)
+        select(Ansicht.art, Ansicht.geaendert)
+        .where(Ansicht.auftrag_id == auftrag_id)
+        .order_by(Ansicht.art)
     )
-    return [str(a) for a in gefunden.scalars()]
+    return {str(art): geaendert for art, geaendert in gefunden.all()}
 
 
 async def staffeln_aus_dfbnet(

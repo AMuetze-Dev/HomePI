@@ -732,6 +732,8 @@ export function probeFallanlage(vorgangId: string): Promise<Auftrag> {
 /** Welche Abbilder es zu einem Auftrag gibt. */
 export interface Ansichten {
   arten: string[];
+  /** Je Art, wann das Bild zuletzt ersetzt wurde. Neu laden nur, wenn sich das ändert. */
+  stand?: Record<string, string>;
 }
 
 export function ladeAnsichten(
@@ -749,8 +751,10 @@ export function ladeAnsichten(
  * alte weiter — eine Ansicht von vor zwei Minuten, die aussieht wie eine
  * aktuelle.
  */
-export function ansichtAdresse(auftragId: string, art: string, stand: number): string {
-  return API.adresse(`/auftraege/${auftragId}/ansicht/${art}?t=${stand}`);
+export function ansichtAdresse(auftragId: string, art: string, stand: string): string {
+  return API.adresse(
+    `/auftraege/${auftragId}/ansicht/${art}?t=${encodeURIComponent(stand)}`,
+  );
 }
 
 // ── Regeldateien ─────────────────────────────────────────────────────────

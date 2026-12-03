@@ -119,6 +119,35 @@ class TestWelcheEsGibt:
         assert antwort.json()["arten"] == ["aktuell", "fehler"]
 
 
+class TestStand:
+    """Woran die Oberflaeche merkt, dass ein NEUES Bild da ist.
+
+    Bisher lud sie das Bild alle zwei Sekunden neu, ob es sich geaendert
+    hatte oder nicht - mit einem neuen <img> jedes Mal. Das flackerte
+    (03.12.2026), und ueber die Leitung gingen ~85 KiB je Takt fuer nichts.
+    """
+
+    async def test_ein_neues_bild_hat_einen_neuen_stand(self, client: AsyncClient) -> None:
+        auftrag_id = await auftrag_anfordern(client)
+        await ablegen(client, auftrag_id, "aktuell")
+        vorher = (await client.get(f"/staffelpilot/auftraege/{auftrag_id}/ansichten")).json()
+
+        await ablegen(client, auftrag_id, "aktuell")
+        nachher = (await client.get(f"/staffelpilot/auftraege/{auftrag_id}/ansichten")).json()
+
+        assert vorher["stand"]["aktuell"]
+        assert nachher["stand"]["aktuell"] != vorher["stand"]["aktuell"]
+
+    async def test_ohne_neues_bild_bleibt_er(self, client: AsyncClient) -> None:
+        auftrag_id = await auftrag_anfordern(client)
+        await ablegen(client, auftrag_id, "aktuell")
+
+        erst = (await client.get(f"/staffelpilot/auftraege/{auftrag_id}/ansichten")).json()
+        dann = (await client.get(f"/staffelpilot/auftraege/{auftrag_id}/ansichten")).json()
+
+        assert erst["stand"] == dann["stand"]
+
+
 class TestAbgewiesen:
     async def test_eine_erfundene_art_gibt_es_nicht(self, client: AsyncClient) -> None:
         auftrag_id = await auftrag_anfordern(client)
