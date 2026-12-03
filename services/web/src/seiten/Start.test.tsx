@@ -48,7 +48,7 @@ describe("Startseite", () => {
   it("baut eine Kachel je Artefakt aus dem Manifest", async () => {
     zeige([modul(), modul({ id: "messwerte", titel: "Messwerte" })]);
 
-    const liste = await screen.findByRole("list", { name: "Artefakte" });
+    const liste = await screen.findByRole("list", { name: "Anwendungen" });
 
     expect(within(liste).getAllByRole("listitem")).toHaveLength(2);
     // Der Verweis umschliesst die ganze Kachel; sein zugaenglicher Name ist
@@ -78,7 +78,7 @@ describe("Startseite", () => {
   it("zeigt oeffentliche Artefakte auch ohne Anmeldung", async () => {
     zeige([modul({ id: "start", titel: "Start", zugang: "oeffentlich" })], false);
 
-    expect(await screen.findByRole("list", { name: "Artefakte" })).toBeInTheDocument();
+    expect(await screen.findByRole("list", { name: "Anwendungen" })).toBeInTheDocument();
   });
 
   it("benennt ein defektes Artefakt, statt es wegzulassen", async () => {

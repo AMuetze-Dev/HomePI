@@ -16,8 +16,11 @@ import stil from "./Anmeldeformular.module.css";
  * Anmelden weiter.
  */
 export function Passwortwechsel() {
-  const { benutzer, uebernimm, abmelden } = useAnmeldung();
-  const [altes, setAltes] = useState("");
+  const { benutzer, uebernimm, abmelden, startpasswort } = useAnmeldung();
+  // Gerade damit angemeldet? Dann steht es schon fest und wird nicht noch
+  // einmal abgefragt (Rundgang am 03.12.2026).
+  const [altes, setAltes] = useState(startpasswort ?? "");
+  const bekannt = Boolean(startpasswort);
   const [neues, setNeues] = useState("");
   const [wiederholung, setWiederholung] = useState("");
   const [fehler, setFehler] = useState("");
@@ -65,16 +68,18 @@ export function Passwortwechsel() {
         </p>
 
         <form className={stil.formular} onSubmit={absenden}>
-          <Feld
-            beschriftung="Startpasswort"
-            name="altes"
-            type="password"
-            autoComplete="current-password"
-            required
-            value={altes}
-            hinweis="Das, mit dem du dich gerade angemeldet hast."
-            onChange={(e) => setAltes(e.target.value)}
-          />
+          {!bekannt && (
+            <Feld
+              beschriftung="Startpasswort"
+              name="altes"
+              type="password"
+              autoComplete="current-password"
+              required
+              value={altes}
+              hinweis="Das, mit dem du dich angemeldet hast."
+              onChange={(e) => setAltes(e.target.value)}
+            />
+          )}
 
           <Feld
             beschriftung="Neues Passwort"

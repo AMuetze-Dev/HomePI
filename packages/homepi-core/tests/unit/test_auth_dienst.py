@@ -21,6 +21,7 @@ from homepi_core.auth.dienst import (
     Rolle,
     darf,
     darf_verwalten,
+    fehlendes_recht,
     laeuft_ab_am,
     neues_einrichtungstoken,
     neues_startpasswort,
@@ -29,7 +30,53 @@ from homepi_core.auth.dienst import (
     pruefe_letzter_verwalter,
     pruefe_passwort,
     pruefe_sitzung,
+    startpasswort_form,
 )
+
+
+class TestRollenwort:
+    """Was ein Mensch liest. "leser/nutzer/verwalter" ist die Sprache der
+    Datenbank - in der Oberflaeche heisst es, was man damit tun kann."""
+
+    @pytest.mark.parametrize(
+        ("rolle", "wort"),
+        [(Rolle.LESER, "Ansehen"), (Rolle.NUTZER, "Benutzen"), (Rolle.VERWALTER, "Verwalten")],
+    )
+    def test_jede_rolle_hat_ein_wort(self, rolle: Rolle, wort: str) -> None:
+        assert rolle.wort == wort
+
+    def test_ein_fehlendes_recht_sagt_was_fehlt_und_wer_hilft(self) -> None:
+        satz = fehlendes_recht(Rolle.VERWALTER)
+
+        assert "„Verwalten“" in satz
+        assert "Verwaltung" in satz
+        # Kein Datenbankwort und keine Kennung in Hochkommas.
+        assert "verwalter" not in satz
+        assert "'" not in satz
+
+
+class TestStartpasswortForm:
+    """Ein Startpasswort wird abgetippt - vom Zettel oder am Telefon
+    buchstabiert. Leerzeichen statt Bindestriche oder Grossbuchstaben sind
+    dann kein falsches Passwort, sondern dasselbe."""
+
+    @pytest.mark.parametrize(
+        "eingabe",
+        [
+            "hbkn hzag 4rpr uft7",
+            "HBKN-HZAG-4RPR-UFT7",
+            " hbknhzag4rpruft7 ",
+            "hbkn \u2013 hzag \u2013 4rpr \u2013 uft7",
+        ],
+    )
+    def test_findet_die_form(self, eingabe: str) -> None:
+        assert startpasswort_form(eingabe) == "hbkn-hzag-4rpr-uft7"
+
+    @pytest.mark.parametrize(
+        "eingabe", ["", "kurz", "ein ganz normales eigenes passwort", "hbkn-hzag-4rpr"]
+    )
+    def test_anderes_ist_keines(self, eingabe: str) -> None:
+        assert startpasswort_form(eingabe) is None
 
 
 class TestRollen:

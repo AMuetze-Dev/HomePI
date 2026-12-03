@@ -6,6 +6,7 @@ import { Anmeldeformular } from "../anmeldung/Anmeldeformular";
 import { useAnmeldung } from "../anmeldung/kontext";
 import { useModule } from "../module/useModule";
 import { Etikett, Knopf, Leerzustand, Platzhalter, Regel } from "../ui";
+import { ErsteSchritte } from "./ErsteSchritte";
 import { QrKarte } from "./QrKarte";
 import stil from "./Start.module.css";
 
@@ -129,7 +130,7 @@ export function Start() {
           )}
 
           {zustand.phase === "fertig" && module.length === 0 && (
-            <Leerzustand titel="Noch kein Artefakt angemeldet">
+            <Leerzustand titel="Noch keine Anwendung angemeldet">
               Ein neues legst du mit <code>homepi new &lt;name&gt;</code> an. Nach dem
               Deploy erscheint es hier von selbst — am Frontend ist dafür nichts zu
               ändern.
@@ -137,7 +138,7 @@ export function Start() {
           )}
 
           {module.length > 0 && (
-            <ul className={stil.liste} aria-label="Artefakte">
+            <ul className={stil.liste} aria-label="Anwendungen">
               <Regel />
               {module.map((modul, i) => (
                 <li key={modul.id}>
@@ -147,6 +148,8 @@ export function Start() {
               ))}
             </ul>
           )}
+
+          <ErsteSchritte />
         </div>
         {qr.sichtbar && <QrKarte url={qr.url} />}
       </div>
@@ -189,7 +192,7 @@ function Zeile({ modul, nummer }: { modul: ModulEintrag; nummer: number }) {
         {/* Die Meldung des Gateways wörtlich. Eine eigene Formulierung
             darüber wäre die eine Zeile, die beim Suchen fehlt. */}
         <p className={stil.grund} role="alert">
-          {modul.beschreibung || "Das Artefakt konnte nicht geladen werden."}
+          {modul.beschreibung || "Die Anwendung konnte nicht geladen werden."}
         </p>
       </div>
     );

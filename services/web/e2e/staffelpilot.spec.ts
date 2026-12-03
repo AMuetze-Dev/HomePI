@@ -9,7 +9,7 @@ import { expect, test, type Page } from "@playwright/test";
  * Startseite stehen.
  */
 function artefakt(page: Page, name: string | RegExp) {
-  return page.getByRole("list", { name: "Artefakte" }).getByRole("link", { name });
+  return page.getByRole("list", { name: "Anwendungen" }).getByRole("link", { name });
 }
 
 /**
@@ -27,7 +27,7 @@ function bereich(page: Page, name: string) {
 
 /** Wartet, bis die Sitzung wirklich steht: das Kürzel in der Kopfzeile. */
 function konto(page: Page) {
-  return page.getByRole("banner").getByRole("link", { name: /^Einstellungen für / });
+  return page.getByRole("banner").getByRole("button", { name: /^Konto von / });
 }
 
 /**

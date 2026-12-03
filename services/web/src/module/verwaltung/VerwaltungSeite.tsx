@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 
+import { ROLLEN_ERKLAERT, ROLLENWORT } from "../../api/anmeldung";
 import { useAnmeldung } from "../../anmeldung/kontext";
 import {
   Abschnitt,
@@ -146,7 +147,7 @@ export function VerwaltungSeite() {
 
       {konten.length === 0 ? (
         <Leerzustand titel="Noch kein Konto">
-          Lege das erste an — ohne Konto kommt niemand an ein Artefakt.
+          Lege das erste an — ohne Konto kommt niemand an eine Anwendung.
           <p className={stil.leerknopf}>
             <Knopf auspraegung="primaer" onClick={() => setAnlegen(true)}>
               Konto anlegen
@@ -226,7 +227,7 @@ function Kontoreihe({
           {konto.passwort_wechseln && !ichSelbst && (
             <p className={stil.selbsthinweis}>
               Benutzt noch das vergebene Startpasswort. Bis es ersetzt ist, kommt dieses
-              Konto an kein Artefakt.
+              Konto an keine Anwendung.
             </p>
           )}
 
@@ -300,7 +301,7 @@ function Kontoreihe({
       <Zelle leise>
         {anzahl === 0
           ? "kein Recht"
-          : `${anzahl} ${anzahl === 1 ? "Artefakt" : "Artefakte"}`}
+          : `${anzahl} ${anzahl === 1 ? "Anwendung" : "Anwendungen"}`}
       </Zelle>
     </Reihe>
   );
@@ -319,7 +320,7 @@ function Rechte({
 }) {
   if (artefakte.length === 0) {
     return (
-      <p className={stil.leerhinweis}>Dieses Gateway hat keine Artefakte geladen.</p>
+      <p className={stil.leerhinweis}>Dieses Gateway hat keine Anwendungen geladen.</p>
     );
   }
 
@@ -358,13 +359,14 @@ function Rechte({
               <option value={OHNE}>kein Recht</option>
               {ROLLEN.map((rolle) => (
                 <option key={rolle} value={rolle}>
-                  {rolle}
+                  {ROLLENWORT[rolle]}
                 </option>
               ))}
             </select>
           </li>
         );
       })}
+      <li className={stil.rollenhinweis}>{ROLLEN_ERKLAERT}</li>
     </ul>
   );
 }

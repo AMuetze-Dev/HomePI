@@ -83,6 +83,26 @@ def rechte_von(benutzer: Benutzer) -> dict[str, dienst.Rolle]:
 # --- Anmelden --------------------------------------------------------------
 
 
+def passwort_passt(benutzer: Benutzer, eingabe: str) -> bool:
+    """Stimmt die Eingabe? Bei einem Startpasswort auch anders geschrieben.
+
+    Ein Startpasswort, abgetippt mit Leerzeichen oder in Grossbuchstaben,
+    ist dasselbe Passwort. Ein eigenes bleibt genau - siehe
+    dienst.startpasswort_form. Gilt fuer die Anmeldung UND den Wechsel:
+    der bekommt es so, wie es bei der Anmeldung getippt wurde.
+    """
+    if passwoerter.passwort_stimmt(benutzer.passwort_hash, eingabe):
+        return True
+    if not benutzer.passwort_wechseln:
+        return False
+    form = dienst.startpasswort_form(eingabe)
+    return (
+        form is not None
+        and form != eingabe
+        and passwoerter.passwort_stimmt(benutzer.passwort_hash, form)
+    )
+
+
 async def melde_an(sitzung: AsyncSession, name: str, passwort: str) -> tuple[Benutzer, str]:
     """Prueft und legt eine Sitzung an. Gibt Benutzer und Klartext-Token zurueck.
 
@@ -101,7 +121,7 @@ async def melde_an(sitzung: AsyncSession, name: str, passwort: str) -> tuple[Ben
         )
         raise dienst.AnmeldungFehlgeschlagen("Benutzername oder Passwort stimmt nicht")
 
-    if not passwoerter.passwort_stimmt(benutzer.passwort_hash, passwort):
+    if not passwort_passt(benutzer, passwort):
         raise dienst.AnmeldungFehlgeschlagen("Benutzername oder Passwort stimmt nicht")
 
     if not benutzer.aktiv:

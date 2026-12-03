@@ -24,6 +24,7 @@ from .dienst import (
     Rolle,
     ZugriffVerweigert,
     darf,
+    fehlendes_recht,
     pruefe_sitzung,
 )
 from .modelle import Benutzer
@@ -118,7 +119,7 @@ def erfordert(artefakt: str, rolle: Rolle) -> Abhaengigkeit:
     async def pruefer(benutzer: AktuellerBenutzer) -> None:
         if not darf(speicher.rechte_von(benutzer), artefakt, rolle):
             raise ZugriffVerweigert(
-                f"Für '{artefakt}' fehlt die Rolle '{rolle.value}'",
+                fehlendes_recht(rolle),
                 artefakt=artefakt,
                 benoetigt=rolle.value,
             )

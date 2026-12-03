@@ -3,7 +3,7 @@ import { useSearchParams } from "react-router-dom";
 
 import { QrKarte } from "../../seiten/QrKarte";
 import { Feld, Hinweis, Karte, Knopf, Platzhalter, Tafel } from "../../ui";
-import { codeAusEingabe, restSekunden, useRundenstand } from "./abruf";
+import { codeAusEingabe, codeGrund, restSekunden, useRundenstand } from "./abruf";
 import { beitrittsAdresse, useBasisAdresse } from "./adresse";
 import {
   rundenbildAdresse,
@@ -57,7 +57,11 @@ export function AnzeigeTafel() {
               autoComplete="off"
               className={stil.codefeld}
             />
-            <Knopf type="submit" disabled={codeAusEingabe(eingabe).length !== 6}>
+            <Knopf
+              type="submit"
+              disabled={codeAusEingabe(eingabe).length !== 6}
+              grund={codeGrund(codeAusEingabe(eingabe))}
+            >
               Anzeigen
             </Knopf>
           </form>

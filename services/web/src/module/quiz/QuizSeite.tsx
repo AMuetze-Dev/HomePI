@@ -33,7 +33,7 @@ export function QuizSeite({ unterseite = "spielen" }: ModulProps) {
         {zustand === "abgemeldet" && (
           <Anmeldeformular
             titel="Anmeldung nötig"
-            beschreibung="Zum Pflegen von Katalogen brauchst du ein Recht auf diesem Artefakt."
+            beschreibung="Zum Pflegen von Katalogen brauchst du ein Recht für diese Anwendung."
           />
         )}
       </Tafel>

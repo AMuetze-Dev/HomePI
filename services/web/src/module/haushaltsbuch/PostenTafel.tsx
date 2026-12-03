@@ -26,6 +26,8 @@ import {
 import type { Daten } from "./daten";
 import { abbuchungstext, alsEuro, alsZahl, MONATE, rhythmus } from "./geld";
 import stil from "./HaushaltsbuchSeite.module.css";
+import { Verwaltend, WeiterZu } from "./nurLesen";
+import { NUR_LESEN_SATZ, useNurLesen } from "./nurLesenKontext";
 
 interface Props {
   daten: Daten;
@@ -50,6 +52,7 @@ function alsZahlenfeld(eingabe: string): string {
 }
 
 export function PostenTafel({ daten, aktion }: Props) {
+  const nurLesen = useNurLesen();
   // Welcher Posten gerade im Formular liegt. null heißt: ein neuer.
   const [bearbeitet, setBearbeitet] = useState<Posten | null>(null);
   // Das Formular steht nicht dauernd offen. Wer hier ist, sieht meistens
@@ -67,8 +70,13 @@ export function PostenTafel({ daten, aktion }: Props) {
   if (daten.konten.length === 0) {
     return (
       <Leerzustand titel="Erst ein Konto, dann die Posten">
-        Ein Posten liegt immer auf einem Konto. Lege unter <strong>Stammdaten</strong>
-        mindestens eines an.
+        Ein Posten liegt immer auf einem Konto.{" "}
+        {nurLesen ? NUR_LESEN_SATZ : "Lege unter Konten & Personen mindestens eines an."}
+        <Verwaltend>
+          <p className={stil.leerknopf}>
+            <WeiterZu bereich="stammdaten">Konten & Personen einrichten →</WeiterZu>
+          </p>
+        </Verwaltend>
       </Leerzustand>
     );
   }
@@ -137,11 +145,13 @@ function Liste({
         Trage ein, was jeden Monat kommt und geht — Gehalt, Miete, Versicherung. Was
         seltener abgebucht wird, bekommt ein Intervall; die monatliche Rücklage rechnet
         das Haushaltsbuch selbst.
-        <p className={stil.leerknopf}>
-          <Knopf auspraegung="primaer" onClick={onAnlegen}>
-            Posten anlegen
-          </Knopf>
-        </p>
+        <Verwaltend>
+          <p className={stil.leerknopf}>
+            <Knopf auspraegung="primaer" onClick={onAnlegen}>
+              Posten anlegen
+            </Knopf>
+          </p>
+        </Verwaltend>
       </Leerzustand>
     );
   }
@@ -183,9 +193,11 @@ function Liste({
           <span className={stil.summenwort}>Ausgaben im Monat</span>
           {alsEuro(String(summe))}
         </p>
-        <Knopf auspraegung="primaer" groesse="sm" onClick={onAnlegen}>
-          Posten anlegen
-        </Knopf>
+        <Verwaltend>
+          <Knopf auspraegung="primaer" groesse="sm" onClick={onAnlegen}>
+            Posten anlegen
+          </Knopf>
+        </Verwaltend>
       </div>
 
       {sichtbar.length === 0 ? (
@@ -299,32 +311,34 @@ function PostenReihe({
             )}
           </dl>
 
-          <div className={stil.aktionen}>
-            <Knopf
-              groesse="sm"
-              onClick={onBearbeiten}
-              aria-label={`${posten.name} ändern`}
-            >
-              Ändern
-            </Knopf>
-            <Knopf
-              groesse="sm"
-              onClick={() =>
-                void aktion(() => aenderePosten(posten.id, { aktiv: !posten.aktiv }))
-              }
-              aria-label={`${posten.name} ${posten.aktiv ? "pausieren" : "wieder aufnehmen"}`}
-            >
-              {posten.aktiv ? "Pausieren" : "Aufnehmen"}
-            </Knopf>
-            <Knopf
-              groesse="sm"
-              auspraegung="leise"
-              onClick={() => void aktion(() => entfernePosten(posten.id))}
-              aria-label={`${posten.name} entfernen`}
-            >
-              Entfernen
-            </Knopf>
-          </div>
+          <Verwaltend>
+            <div className={stil.aktionen}>
+              <Knopf
+                groesse="sm"
+                onClick={onBearbeiten}
+                aria-label={`${posten.name} ändern`}
+              >
+                Ändern
+              </Knopf>
+              <Knopf
+                groesse="sm"
+                onClick={() =>
+                  void aktion(() => aenderePosten(posten.id, { aktiv: !posten.aktiv }))
+                }
+                aria-label={`${posten.name} ${posten.aktiv ? "pausieren" : "wieder aufnehmen"}`}
+              >
+                {posten.aktiv ? "Pausieren" : "Aufnehmen"}
+              </Knopf>
+              <Knopf
+                groesse="sm"
+                auspraegung="leise"
+                onClick={() => void aktion(() => entfernePosten(posten.id))}
+                aria-label={`${posten.name} entfernen`}
+              >
+                Entfernen
+              </Knopf>
+            </div>
+          </Verwaltend>
         </div>
       }
     >

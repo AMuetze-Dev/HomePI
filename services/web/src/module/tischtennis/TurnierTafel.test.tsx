@@ -212,7 +212,7 @@ describe("Turnier: vor dem Auswürfeln", () => {
 
     expect(screen.queryByRole("button", { name: "Würfeln" })).not.toBeInTheDocument();
     expect(
-      screen.getByText(/Auswürfeln darf, wer dieses Artefakt verwaltet/),
+      screen.getByText(/Auswürfeln darf, wer diese Anwendung verwaltet/),
     ).toBeInTheDocument();
   });
 });

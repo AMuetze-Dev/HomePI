@@ -3,6 +3,8 @@ import type { PersonBilanz, PostenZeile, Uebersicht } from "./api";
 import { alsEuro, alsProzent, alsZahl, monatswort, rhythmus } from "./geld";
 import type { Daten } from "./daten";
 import stil from "./HaushaltsbuchSeite.module.css";
+import { WeiterZu } from "./nurLesen";
+import { useNurLesen } from "./nurLesenKontext";
 
 interface Props {
   daten: Daten;
@@ -10,15 +12,36 @@ interface Props {
 
 /* Den Monat wählt die Hülle in der Titelzeile - sie hält den Zeitraum. */
 export function UebersichtTafel({ daten }: Props) {
+  const nurLesen = useNurLesen();
   const { uebersicht } = daten;
 
   if (daten.posten.length === 0) {
+    const eingerichtet = daten.personen.length > 0 && daten.konten.length > 0;
     return (
       <Leerzustand titel="Noch kein Posten erfasst">
-        Lege zuerst unter <strong>Stammdaten</strong> die Personen und Konten an — und
-        dort mit einem Griff die üblichen Kategorien. Danach trägst du unter{" "}
-        <strong>Posten</strong> ein, was jeden Monat kommt und geht. Diese Seite rechnet
-        aus, wer wie viel einzahlt.
+        {nurLesen ? (
+          <>
+            Hier ist noch nichts eingetragen. Das übernimmt, wer das Haushaltsbuch
+            verwaltet - sobald Posten da sind, steht hier, wer wie viel einzahlt.
+          </>
+        ) : eingerichtet ? (
+          <>
+            Personen und Konten stehen. Trag jetzt ein, was jeden Monat kommt und geht -
+            diese Seite rechnet daraus aus, wer wie viel einzahlt.
+            <p className={stil.leerknopf}>
+              <WeiterZu bereich="posten">Ersten Posten eintragen →</WeiterZu>
+            </p>
+          </>
+        ) : (
+          <>
+            Zuerst kommen die Personen und Konten, dort mit einem Griff auch die üblichen
+            Kategorien. Danach trägst du ein, was jeden Monat kommt und geht - und diese
+            Seite rechnet aus, wer wie viel einzahlt.
+            <p className={stil.leerknopf}>
+              <WeiterZu bereich="stammdaten">Konten & Personen einrichten →</WeiterZu>
+            </p>
+          </>
+        )}
       </Leerzustand>
     );
   }

@@ -64,6 +64,17 @@ describe("Einstellungen ohne Anmeldung", () => {
     expect(speichern).not.toHaveBeenCalled();
   });
 
+  it("bietet unter Konto das Abmelden an", async () => {
+    // Im Rundgang am 03.12.2026 stand es hier nicht - man suchte es zuerst
+    // genau an dieser Stelle.
+    zeige();
+    const abmelden = vi.spyOn(anmeldungApi, "abmelden").mockResolvedValue(undefined);
+
+    await userEvent.click(await screen.findByRole("button", { name: "Abmelden" }));
+
+    expect(abmelden).toHaveBeenCalled();
+  });
+
   it("zeigt kein leeres Konto und keine Rechte, sondern den Weg zur Anmeldung", async () => {
     // Leere Felder "Anzeigename" und "Benutzername" sähen aus wie ein
     // kaputtes Konto - es gibt hier schlicht keins.
@@ -202,17 +213,17 @@ describe("Einstellungen", () => {
     // nicht - dort bleibt die Kennung stehen, statt die Zeile zu
     // verschweigen. Gewartet wird auf den Titel: Bis das Verzeichnis da
     // ist, steht auch bei "geraete" noch die Kennung.
-    expect(await screen.findByText("Geräte · Verwalter")).toBeInTheDocument();
+    expect(await screen.findByText("Geräte · Verwalten")).toBeInTheDocument();
 
     const rechte = screen.getByRole("list", { name: "Rechte" });
-    expect(rechte).toHaveTextContent("messwerte · Verwalter");
+    expect(rechte).toHaveTextContent("messwerte · Verwalten");
   });
 
   it("sagt es, wenn für dieses Konto noch nichts freigeschaltet ist", async () => {
     zeige({ ...TESTBENUTZER, rechte: {} });
 
     expect(
-      await screen.findByText(/noch kein Artefakt freigeschaltet/),
+      await screen.findByText(/noch keine Anwendung freigeschaltet/),
     ).toBeInTheDocument();
   });
 

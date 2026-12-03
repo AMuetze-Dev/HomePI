@@ -75,6 +75,16 @@ describe("Anmeldeformular", () => {
     expect(await screen.findByRole("button", { name: "Anmelden" })).toBeDisabled();
   });
 
+  it("sagt, was bei vergessenem Passwort zu tun ist", async () => {
+    // Im Rundgang am 03.12.2026 stand dazu nichts - und ein Knopf "Passwort
+    // vergessen" ohne E-Mail-Versand wäre ein Versprechen ohne Einlösung.
+    zeige();
+
+    expect(await screen.findByText(/Passwort vergessen\?/)).toHaveTextContent(
+      /Wer dir das Konto gegeben hat, setzt es zurück/,
+    );
+  });
+
   it("sagt, dass es keine Selbstregistrierung gibt", async () => {
     // Sonst sucht man den Knopf, den es absichtlich nicht gibt.
     zeige();

@@ -12,7 +12,7 @@ import {
   Platzhalter,
   Tafel,
 } from "../../ui";
-import { codeAusEingabe, useRundenstand } from "./abruf";
+import { codeAusEingabe, codeGrund, useRundenstand } from "./abruf";
 import {
   antworte,
   buzzere,
@@ -84,7 +84,7 @@ function CodeFormular({ weiter }: { weiter: (code: string) => void }) {
           maxLength={9}
           className={stil.codefeld}
         />
-        <Knopf type="submit" disabled={code.length !== 6}>
+        <Knopf type="submit" disabled={code.length !== 6} grund={codeGrund(code)}>
           Weiter
         </Knopf>
         <p className={stil.nebensache}>

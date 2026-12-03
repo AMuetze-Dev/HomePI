@@ -19,6 +19,8 @@ import {
 } from "./api";
 import type { Daten } from "./daten";
 import stil from "./HaushaltsbuchSeite.module.css";
+import { Verwaltend } from "./nurLesen";
+import { useNurLesen } from "./nurLesenKontext";
 import { Auswahl } from "./PostenTafel";
 
 interface Props {
@@ -65,6 +67,7 @@ function Zeilenknoepfe({
   onBearbeiten: () => void;
   onEntfernen: () => void;
 }) {
+  if (useNurLesen()) return null;
   return (
     <>
       <Knopf groesse="sm" onClick={onBearbeiten} aria-label={`${was} ändern`}>
@@ -144,46 +147,48 @@ function Personen({ daten, aktion }: Props) {
         </ul>
       )}
 
-      <Karte>
-        <form onSubmit={(e) => void absenden(e)} className={stil.formular}>
-          <Feld
-            beschriftung="Name"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            placeholder="Aaron"
-            autoComplete="off"
-          />
-          {bearbeitet && (
+      <Verwaltend>
+        <Karte>
+          <form onSubmit={(e) => void absenden(e)} className={stil.formular}>
             <Feld
-              beschriftung="Puffer, der liegen bleibt"
-              hinweis="Nur für Posten, die sich am Überschuss orientieren: So viel bleibt vorher auf dem Konto."
-              value={sockel}
-              onChange={(e) => setSockel(e.target.value)}
-              inputMode="decimal"
-              placeholder="0,00"
+              beschriftung="Name"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="Aaron"
+              autoComplete="off"
             />
-          )}
-          <div className={stil.formularfuss}>
             {bearbeitet && (
-              <Knopf type="button" auspraegung="leise" onClick={abbrechen}>
-                Abbrechen
-              </Knopf>
+              <Feld
+                beschriftung="Puffer, der liegen bleibt"
+                hinweis="Nur für Posten, die sich am Überschuss orientieren: So viel bleibt vorher auf dem Konto."
+                value={sockel}
+                onChange={(e) => setSockel(e.target.value)}
+                inputMode="decimal"
+                placeholder="0,00"
+              />
             )}
-            <Knopf
-              type="submit"
-              auspraegung="primaer"
-              disabled={name.trim() === "" || laeuft}
-              grund={name.trim() === "" ? "Erst einen Namen eintragen" : undefined}
-            >
-              {laeuft
-                ? "Wird gespeichert …"
-                : bearbeitet
-                  ? `„${bearbeitet.name}" umbenennen`
-                  : "Person anlegen"}
-            </Knopf>
-          </div>
-        </form>
-      </Karte>
+            <div className={stil.formularfuss}>
+              {bearbeitet && (
+                <Knopf type="button" auspraegung="leise" onClick={abbrechen}>
+                  Abbrechen
+                </Knopf>
+              )}
+              <Knopf
+                type="submit"
+                auspraegung="primaer"
+                disabled={name.trim() === "" || laeuft}
+                grund={name.trim() === "" ? "Erst einen Namen eintragen" : undefined}
+              >
+                {laeuft
+                  ? "Wird gespeichert …"
+                  : bearbeitet
+                    ? `„${bearbeitet.name}" umbenennen`
+                    : "Person anlegen"}
+              </Knopf>
+            </div>
+          </form>
+        </Karte>
+      </Verwaltend>
     </Abschnitt>
   );
 }
@@ -270,51 +275,53 @@ function Konten({ daten, aktion }: Props) {
         </ul>
       )}
 
-      <Karte>
-        <form onSubmit={(e) => void absenden(e)} className={stil.formular}>
-          <Feld
-            beschriftung="Name"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            placeholder="Gemeinschaftskonto"
-            autoComplete="off"
-          />
-          <Auswahl
-            beschriftung="Art"
-            value={art}
-            onChange={(wert) => setArt(wert as Kontoart)}
-            optionen={KONTOARTEN}
-          />
-          <Auswahl
-            beschriftung="Inhaber"
-            value={inhaber}
-            onChange={setInhaber}
-            optionen={[
-              ["", "gemeinsam"],
-              ...daten.personen.map((p): [string, string] => [p.id, p.name]),
-            ]}
-          />
-          <div className={stil.formularfuss}>
-            {bearbeitet && (
-              <Knopf type="button" auspraegung="leise" onClick={abbrechen}>
-                Abbrechen
+      <Verwaltend>
+        <Karte>
+          <form onSubmit={(e) => void absenden(e)} className={stil.formular}>
+            <Feld
+              beschriftung="Name"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="Gemeinschaftskonto"
+              autoComplete="off"
+            />
+            <Auswahl
+              beschriftung="Art"
+              value={art}
+              onChange={(wert) => setArt(wert as Kontoart)}
+              optionen={KONTOARTEN}
+            />
+            <Auswahl
+              beschriftung="Inhaber"
+              value={inhaber}
+              onChange={setInhaber}
+              optionen={[
+                ["", "gemeinsam"],
+                ...daten.personen.map((p): [string, string] => [p.id, p.name]),
+              ]}
+            />
+            <div className={stil.formularfuss}>
+              {bearbeitet && (
+                <Knopf type="button" auspraegung="leise" onClick={abbrechen}>
+                  Abbrechen
+                </Knopf>
+              )}
+              <Knopf
+                type="submit"
+                auspraegung="primaer"
+                disabled={name.trim() === "" || laeuft}
+                grund={name.trim() === "" ? "Erst einen Namen eintragen" : undefined}
+              >
+                {laeuft
+                  ? "Wird gespeichert …"
+                  : bearbeitet
+                    ? `„${bearbeitet.name}" ändern`
+                    : "Konto anlegen"}
               </Knopf>
-            )}
-            <Knopf
-              type="submit"
-              auspraegung="primaer"
-              disabled={name.trim() === "" || laeuft}
-              grund={name.trim() === "" ? "Erst einen Namen eintragen" : undefined}
-            >
-              {laeuft
-                ? "Wird gespeichert …"
-                : bearbeitet
-                  ? `„${bearbeitet.name}" ändern`
-                  : "Konto anlegen"}
-            </Knopf>
-          </div>
-        </form>
-      </Karte>
+            </div>
+          </form>
+        </Karte>
+      </Verwaltend>
     </Abschnitt>
   );
 }
@@ -357,12 +364,14 @@ function Kategorien({ daten, aktion }: Props) {
         <Leerzustand
           titel="Noch keine Kategorie"
           aktion={
-            <Knopf
-              auspraegung="primaer"
-              onClick={() => void aktion(() => legeGrundgeruestAn())}
-            >
-              Die üblichen anlegen
-            </Knopf>
+            <Verwaltend>
+              <Knopf
+                auspraegung="primaer"
+                onClick={() => void aktion(() => legeGrundgeruestAn())}
+              >
+                Die üblichen anlegen
+              </Knopf>
+            </Verwaltend>
           }
         >
           Kategorien fassen Posten zusammen — und sagen, was Verbrauch ist und was Sparen.
@@ -388,50 +397,52 @@ function Kategorien({ daten, aktion }: Props) {
         </ul>
       )}
 
-      <Karte>
-        <form onSubmit={(e) => void absenden(e)} className={stil.formular}>
-          <Feld
-            beschriftung="Name"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            placeholder="Mobilität"
-            autoComplete="off"
-          />
-          <label className={stil.schalter}>
-            <input
-              type="checkbox"
-              checked={spart}
-              onChange={(e) => setSpart(e.target.checked)}
+      <Verwaltend>
+        <Karte>
+          <form onSubmit={(e) => void absenden(e)} className={stil.formular}>
+            <Feld
+              beschriftung="Name"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="Mobilität"
+              autoComplete="off"
             />
-            <span>
-              Zählt als Sparen
-              <span className={stil.unterzeile}>
-                Was hierhin geht, ist kein Verbrauch — es erhöht die Sparquote statt die
-                festen Kosten.
+            <label className={stil.schalter}>
+              <input
+                type="checkbox"
+                checked={spart}
+                onChange={(e) => setSpart(e.target.checked)}
+              />
+              <span>
+                Zählt als Sparen
+                <span className={stil.unterzeile}>
+                  Was hierhin geht, ist kein Verbrauch — es erhöht die Sparquote statt die
+                  festen Kosten.
+                </span>
               </span>
-            </span>
-          </label>
-          <div className={stil.formularfuss}>
-            {bearbeitet && (
-              <Knopf type="button" auspraegung="leise" onClick={abbrechen}>
-                Abbrechen
+            </label>
+            <div className={stil.formularfuss}>
+              {bearbeitet && (
+                <Knopf type="button" auspraegung="leise" onClick={abbrechen}>
+                  Abbrechen
+                </Knopf>
+              )}
+              <Knopf
+                type="submit"
+                auspraegung="primaer"
+                disabled={name.trim() === "" || laeuft}
+                grund={name.trim() === "" ? "Erst einen Namen eintragen" : undefined}
+              >
+                {laeuft
+                  ? "Wird gespeichert …"
+                  : bearbeitet
+                    ? `„${bearbeitet.name}" ändern`
+                    : "Kategorie anlegen"}
               </Knopf>
-            )}
-            <Knopf
-              type="submit"
-              auspraegung="primaer"
-              disabled={name.trim() === "" || laeuft}
-              grund={name.trim() === "" ? "Erst einen Namen eintragen" : undefined}
-            >
-              {laeuft
-                ? "Wird gespeichert …"
-                : bearbeitet
-                  ? `„${bearbeitet.name}" ändern`
-                  : "Kategorie anlegen"}
-            </Knopf>
-          </div>
-        </form>
-      </Karte>
+            </div>
+          </form>
+        </Karte>
+      </Verwaltend>
     </Abschnitt>
   );
 }

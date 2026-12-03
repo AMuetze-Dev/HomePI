@@ -23,6 +23,8 @@ import stil from "./HaushaltsbuchSeite.module.css";
 import { PostenTafel } from "./PostenTafel";
 import { StammdatenTafel } from "./StammdatenTafel";
 import { UebersichtTafel } from "./UebersichtTafel";
+import { NUR_LESEN_SATZ, NurLesen } from "./nurLesenKontext";
+import { useDarf } from "../../anmeldung/kontext";
 import { meldung } from "../../api/client";
 
 type Zustand =
@@ -32,6 +34,7 @@ type Zustand =
 
 export function HaushaltsbuchSeite({ unterseite }: ModulProps) {
   const [zustand, setZustand] = useState<Zustand>({ phase: "laedt" });
+  const darfAendern = useDarf("haushaltsbuch", "verwalter");
   const [zeitraum, setZeitraum] = useState<Zeitraum>(dieserMonat);
   // Getrennt vom Ladezustand: ein Fehler beim Anlegen darf die ganze Seite
   // nicht gegen eine Fehlermeldung austauschen.
@@ -118,27 +121,33 @@ export function HaushaltsbuchSeite({ unterseite }: ModulProps) {
   }
 
   const { daten } = zustand;
+  const schreibend = unterseite === "posten" || unterseite === "stammdaten";
 
   return (
-    <Tafel {...kopf} beiwort={kopf.beiwort ?? zahlen(unterseite, daten)}>
-      {aktionsfehler && (
-        <Hinweis ton="fehler" dringend>
-          {aktionsfehler}
-        </Hinweis>
-      )}
+    <NurLesen.Provider value={!darfAendern}>
+      <Tafel {...kopf} beiwort={kopf.beiwort ?? zahlen(unterseite, daten)}>
+        {!darfAendern && schreibend && (
+          <Hinweis beschriftung="Nur ansehen">{NUR_LESEN_SATZ}</Hinweis>
+        )}
+        {aktionsfehler && (
+          <Hinweis ton="fehler" dringend>
+            {aktionsfehler}
+          </Hinweis>
+        )}
 
-      {unterseite === "fluss" && <FlussTafel bild={daten.flussbild} />}
+        {unterseite === "fluss" && <FlussTafel bild={daten.flussbild} />}
 
-      {unterseite === "posten" && (
-        <PostenTafel daten={daten} aktion={mitFehlerbehandlung} />
-      )}
+        {unterseite === "posten" && (
+          <PostenTafel daten={daten} aktion={mitFehlerbehandlung} />
+        )}
 
-      {unterseite === "stammdaten" && (
-        <StammdatenTafel daten={daten} aktion={mitFehlerbehandlung} />
-      )}
+        {unterseite === "stammdaten" && (
+          <StammdatenTafel daten={daten} aktion={mitFehlerbehandlung} />
+        )}
 
-      {aufMonatsplan && <UebersichtTafel daten={daten} />}
-    </Tafel>
+        {aufMonatsplan && <UebersichtTafel daten={daten} />}
+      </Tafel>
+    </NurLesen.Provider>
   );
 }
 

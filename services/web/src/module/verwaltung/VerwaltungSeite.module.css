@@ -142,6 +142,15 @@
   width: 100%;
 }
 
+/* Unter der Auswahl: was die drei Rollen bedeuten. Ein Satz, kein Handbuch. */
+.rollenhinweis {
+  list-style: none;
+  padding-top: var(--raum-2);
+  color: var(--farbe-text-leise);
+  font-size: var(--text-sm);
+  line-height: var(--zeile-weit);
+}
+
 .leerhinweis {
   color: var(--farbe-text-gedaempft);
   font-size: var(--text-sm);

@@ -58,6 +58,18 @@ describe("Mitspielen ohne Konto", () => {
     expect(api.ladeRundenstand).toHaveBeenCalledWith("ABC234", {});
   });
 
+  it("sagt am gesperrten Knopf, wie viele Zeichen noch fehlen", async () => {
+    // Im Rundgang am 03.12.2026: "abc 12" - fünf Zeichen, der Knopf
+    // gesperrt, und niemand sagte, warum.
+    zeige(<QuizSeite unterseite="spielen" />, "/modul/quiz/spielen");
+
+    await userEvent.type(screen.getByLabelText("Rundencode"), "abc 12");
+
+    expect(
+      screen.getByRole("button", { name: "Weiter" }).closest("[title]"),
+    ).toHaveAttribute("title", "Noch 1 Zeichen - der Code hat sechs");
+  });
+
   it("zeigt beim Laden einen Platzhalter", () => {
     vi.spyOn(api, "ladeRundenstand").mockReturnValue(new Promise(() => {}));
     zeige(<QuizSeite unterseite="spielen" />, "/modul/quiz/spielen?code=ABC234");

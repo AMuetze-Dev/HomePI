@@ -37,7 +37,7 @@ export function GenerischeAnsicht({ modul }: { modul: ModulEintrag }) {
   if (endpunkte.length === 0) {
     return (
       <Leerzustand titel="Noch keine Oberfläche">
-        Dieses Artefakt bringt keine eigene Ansicht mit, und über seine Schnittstelle ist
+        Diese Anwendung bringt keine eigene Ansicht mit, und über seine Schnittstelle ist
         hier nichts zu erfahren — es meldet keine Endpunkte, oder das Schema ist
         abgeschaltet, wie in Produktion üblich. Eine eigene Oberfläche trägst du in{" "}
         <code>src/module/register.ts</code> ein.
@@ -51,7 +51,7 @@ export function GenerischeAnsicht({ modul }: { modul: ModulEintrag }) {
         Schnittstelle
       </h2>
       <p className={stil.einleitung}>
-        Dieses Artefakt hat noch keine eigene Oberfläche. Solange das so ist, steht hier,
+        Diese Anwendung hat noch keine eigene Oberfläche. Solange das so ist, steht hier,
         was es anbietet — direkt aus seinem Schema gelesen.
       </p>
 

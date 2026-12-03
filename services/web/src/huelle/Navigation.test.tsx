@@ -125,7 +125,7 @@ describe("Die Navigationsfläche", () => {
   });
 
   it("benennt keine Liste so wie die Artefaktliste der Startseite", async () => {
-    // Die Startseite hat eine Liste "Artefakte" - und sie liegt UNTER
+    // Die Startseite hat eine Liste "Anwendungen" - und sie liegt UNTER
     // dieser Flaeche, nicht hinter einer geschlossenen Tuer. Traegt die
     // Flaeche denselben Namen, stehen zwei gleichnamige Listen im Dokument:
     // Ein Screenreader sagt zweimal "Artefakte, Liste" an, und jede Suche
@@ -133,7 +133,7 @@ describe("Die Navigationsfläche", () => {
     zeige("/");
     await screen.findByRole("link", { name: /StaffelPilot/ });
 
-    expect(screen.queryByRole("list", { name: "Artefakte" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("list", { name: "Anwendungen" })).not.toBeInTheDocument();
   });
 
   it("sagt eine Störung auch dort, wo keine Farbe ankommt", async () => {

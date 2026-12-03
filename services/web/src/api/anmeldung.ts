@@ -93,3 +93,20 @@ export function holeDarstellung(signal?: AbortSignal): Promise<Darstellungswahl 
 export function speichereDarstellung(wahl: Darstellungswahl): Promise<Darstellungswahl> {
   return AUTH.sende<Darstellungswahl>("PUT", "/darstellung", wahl);
 }
+
+/**
+ * Was ein Mensch über eine Rolle liest: was man damit tun kann.
+ *
+ * "leser / nutzer / verwalter" ist die Sprache der Datenbank; so stand es bis
+ * zum Rundgang am 03.12.2026 in der Auswahl der Verwaltung, und die
+ * Einstellungen sagten dazu "Lesen / Schreiben / Verwalter". Dieselben
+ * Wörter nennt auch das Backend, wenn ein Recht fehlt (homepi_core).
+ */
+export const ROLLENWORT: Record<Rolle, string> = {
+  leser: "Ansehen",
+  nutzer: "Benutzen",
+  verwalter: "Verwalten",
+};
+
+export const ROLLEN_ERKLAERT =
+  "Ansehen heißt nur lesen. Benutzen heißt mitmachen, wo die Anwendung es vorsieht - eintragen, mitspielen, abhaken. Verwalten heißt einrichten und alles ändern.";

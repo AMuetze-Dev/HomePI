@@ -41,10 +41,28 @@ class Rolle(StrEnum):
     def rang(self) -> int:
         return {"leser": 1, "nutzer": 2, "verwalter": 3}[self.value]
 
+    @property
+    def wort(self) -> str:
+        """Was ein Mensch liest: was man mit dem Recht tun kann."""
+        return {"leser": "Ansehen", "nutzer": "Benutzen", "verwalter": "Verwalten"}[self.value]
+
     def deckt(self, benoetigt: Rolle) -> bool:
         """Verwalter darf alles, was ein Nutzer darf; Nutzer alles, was ein
         Leser darf."""
         return self.rang >= benoetigt.rang
+
+
+def fehlendes_recht(benoetigt: Rolle) -> str:
+    """Der Satz, wenn ein Recht fehlt - fuer Menschen, nicht fuer Entwickler.
+
+    Vorher stand dort "Für 'haushaltsbuch' fehlt die Rolle 'verwalter'": eine
+    Kennung, ein Datenbankwort und keine Antwort auf die eine Frage, die man
+    dann hat - wer kann das aendern?
+    """
+    return (
+        f"Dafür brauchst du hier das Recht „{benoetigt.wort}“. "
+        "Geben kann es dir, wer die Verwaltung bedient."
+    )
 
 
 # --- Fehler ----------------------------------------------------------------
@@ -318,6 +336,24 @@ def neues_startpasswort() -> str:
         for _ in range(STARTGRUPPEN)
     )
     return "-".join(gruppen)
+
+
+def startpasswort_form(eingabe: str) -> str | None:
+    """Die Eingabe in der Form eines Startpassworts - oder None.
+
+    Ein Startpasswort wird abgetippt, vom Zettel oder am Telefon buchstabiert.
+    Leerzeichen statt Bindestriche, Grossbuchstaben, ein Gedankenstrich aus
+    der Autokorrektur: dasselbe Passwort, nur anders geschrieben. Gilt NUR
+    fuer Konten, die noch ein Startpasswort haben - ein eigenes Passwort
+    bleibt genau so, wie es gewaehlt wurde.
+    """
+    zeichen = "".join(z for z in eingabe.lower() if z not in " -\u2013\u2014\t")
+    laenge = STARTGRUPPEN * STARTGRUPPENLAENGE
+    if len(zeichen) != laenge or any(z not in STARTALPHABET for z in zeichen):
+        return None
+    return "-".join(
+        zeichen[i : i + STARTGRUPPENLAENGE] for i in range(0, laenge, STARTGRUPPENLAENGE)
+    )
 
 
 # --- Einrichtung -----------------------------------------------------------

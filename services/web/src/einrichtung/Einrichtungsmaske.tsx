@@ -31,9 +31,34 @@ export function Einrichtungsmaske({ onFertig }: Props) {
   const [fehler, setFehler] = useState("");
   const [laeuft, setLaeuft] = useState(false);
 
+  // Welche Felder schon einmal verlassen wurden. Geprüft wird erst dann -
+  // nicht beim ersten Tastendruck: wer gerade tippt, ist noch nicht fertig.
+  const [verlassen, setVerlassen] = useState<Record<string, boolean>>({});
+  const verlasse = (feld: string) => () =>
+    setVerlassen((alt) => ({ ...alt, [feld]: true }));
+
   const passwoerterGleich = passwort === wiederholung;
-  const vollstaendig =
-    token.trim() !== "" && name.trim() !== "" && passwort !== "" && passwoerterGleich;
+  const nameFehler = namensfehler(name);
+  const passwortFehler = laengenfehler(passwort);
+  // Die Wiederholung gilt als fertig, wenn sie verlassen wurde oder so lang
+  // ist wie das Passwort - dann ist ein Unterschied kein Zwischenstand mehr.
+  const wiederholungFertig =
+    verlassen.wiederholung === true || wiederholung.length >= passwort.length;
+  const grund =
+    token.trim() === ""
+      ? "Erst das Einrichtungstoken eintragen"
+      : name.trim() === ""
+        ? "Erst einen Benutzernamen eintragen"
+        : nameFehler
+          ? "Der Benutzername passt noch nicht"
+          : passwort === ""
+            ? "Erst ein Passwort wählen"
+            : passwortFehler
+              ? "Das Passwort ist noch zu kurz"
+              : !passwoerterGleich
+                ? "Die beiden Passwörter stimmen nicht überein"
+                : undefined;
+  const vollstaendig = grund === undefined;
 
   function absenden(ereignis: React.FormEvent) {
     ereignis.preventDefault();
@@ -97,6 +122,8 @@ export function Einrichtungsmaske({ onFertig }: Props) {
           required
           value={name}
           hinweis="Klein, 3 bis 32 Zeichen. Damit meldest du dich künftig an."
+          fehler={verlassen.name ? nameFehler : undefined}
+          onBlur={verlasse("name")}
           onChange={(e) => setName(e.target.value)}
         />
 
@@ -117,6 +144,8 @@ export function Einrichtungsmaske({ onFertig }: Props) {
           required
           value={passwort}
           hinweis="Mindestens 12 Zeichen. Länge zählt, nicht Sonderzeichen."
+          fehler={verlassen.passwort ? passwortFehler : undefined}
+          onBlur={verlasse("passwort")}
           onChange={(e) => setPasswort(e.target.value)}
         />
 
@@ -127,12 +156,14 @@ export function Einrichtungsmaske({ onFertig }: Props) {
           autoComplete="new-password"
           required
           value={wiederholung}
+          fehler={
+            wiederholung !== "" && wiederholungFertig && !passwoerterGleich
+              ? "Die beiden Passwörter stimmen nicht überein."
+              : undefined
+          }
+          onBlur={verlasse("wiederholung")}
           onChange={(e) => setWiederholung(e.target.value)}
         />
-
-        {wiederholung !== "" && !passwoerterGleich && (
-          <Hinweis ton="warnung">Die beiden Passwörter stimmen nicht überein.</Hinweis>
-        )}
 
         {fehler && (
           <Hinweis ton="fehler" dringend>
@@ -145,6 +176,7 @@ export function Einrichtungsmaske({ onFertig }: Props) {
           auspraegung="primaer"
           className={stil.knopf}
           disabled={laeuft || !vollstaendig}
+          grund={grund}
         >
           {laeuft ? "Einen Moment …" : "Einrichten"}
         </Knopf>
@@ -159,4 +191,24 @@ export function Einrichtungsmaske({ onFertig }: Props) {
       </form>
     </Karte>
   );
+}
+
+/** Dieselbe Regel wie im Backend (homepi_core.auth.dienst.BENUTZERNAME_MUSTER). */
+const NAME_MUSTER = /^[a-z0-9]([a-z0-9._-]{1,30})[a-z0-9]$/;
+const MIN_LAENGE = 12;
+
+function namensfehler(name: string): string | undefined {
+  const sauber = name.trim().toLowerCase();
+  if (sauber === "") return undefined;
+  if (/\s/.test(sauber)) return "Bitte ohne Leerzeichen - zum Beispiel betreiber.";
+  if (sauber.length < 3 || sauber.length > 32) return "3 bis 32 Zeichen.";
+  if (!NAME_MUSTER.test(sauber)) {
+    return "Nur Buchstaben, Ziffern und . _ - und am Anfang und Ende kein Zeichen davon.";
+  }
+  return undefined;
+}
+
+function laengenfehler(passwort: string): string | undefined {
+  if (passwort === "" || passwort.length >= MIN_LAENGE) return undefined;
+  return `Zu kurz - noch ${MIN_LAENGE - passwort.length} Zeichen bis zu den nötigen ${MIN_LAENGE}.`;
 }

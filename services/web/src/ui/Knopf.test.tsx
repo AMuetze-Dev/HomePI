@@ -25,3 +25,21 @@ describe("Ein gesperrter Knopf", () => {
     expect(screen.getByRole("button", { name: "Eintragen" })).toBeEnabled();
   });
 });
+
+describe("Knopf, der frei wird", () => {
+  it("bleibt derselbe Knopf, wenn sein Grund wegfällt", () => {
+    // Der Aufrufer schreibt grund={fehlt ? "…" : undefined}. Hinge die Hülle
+    // am Wert, baute React den Knopf neu, sobald er frei wird - und wer ihn
+    // in der Hand hielt (Fokus, Test), hielt danach einen anderen.
+    const { rerender } = render(
+      <Knopf disabled grund="Erst etwas eintragen">
+        Weiter
+      </Knopf>,
+    );
+    const vorher = screen.getByRole("button", { name: "Weiter" });
+
+    rerender(<Knopf grund={undefined}>Weiter</Knopf>);
+
+    expect(screen.getByRole("button", { name: "Weiter" })).toBe(vorher);
+  });
+});

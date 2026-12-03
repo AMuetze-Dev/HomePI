@@ -5,6 +5,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import * as api from "../api/anmeldung";
 import { ApiError } from "../api/client";
 import { TESTBENUTZER, mitAnmeldung } from "../testhilfen";
+import { Anmeldeformular } from "./Anmeldeformular";
+import { AnmeldungProvider } from "./AnmeldungProvider";
 import { Passwortwechsel } from "./Passwortwechsel";
 import { Passwortwechseltor } from "./Passwortwechseltor";
 
@@ -124,5 +126,38 @@ describe("Passwortwechsel", () => {
     await userEvent.click(await screen.findByRole("button", { name: "Abmelden" }));
 
     expect(abmelden).toHaveBeenCalled();
+  });
+});
+
+/**
+ * Direkt nach der Anmeldung mit dem Startpasswort fragte die Seite es ein
+ * zweites Mal ab (Rundgang am 03.12.2026). Wer es gerade getippt hat, muss
+ * es nicht noch einmal tippen - es liegt im Speicher der Seite, bis der
+ * Wechsel erledigt ist.
+ */
+describe("Wechsel gleich nach der Anmeldung", () => {
+  it("fragt das Startpasswort nicht noch einmal ab", async () => {
+    vi.spyOn(api, "anmelden").mockResolvedValue(MIT_WECHSEL);
+    const aendern = vi.spyOn(api, "aenderePasswort").mockResolvedValue(undefined);
+    vi.spyOn(api, "holeIch").mockResolvedValueOnce(null).mockResolvedValue(TESTBENUTZER);
+    render(
+      <AnmeldungProvider>
+        <Anmeldeformular />
+        <Passwortwechseltor>Die Anwendung</Passwortwechseltor>
+      </AnmeldungProvider>,
+    );
+    const benutzer = userEvent.setup();
+    await benutzer.type(await screen.findByLabelText("Benutzername"), "mama");
+    await benutzer.type(screen.getByLabelText("Passwort"), START);
+    await benutzer.click(screen.getByRole("button", { name: "Anmelden" }));
+
+    await screen.findByRole("heading", { name: "Eigenes Passwort wählen" });
+    expect(screen.queryByLabelText("Startpasswort")).not.toBeInTheDocument();
+
+    await benutzer.type(screen.getByLabelText("Neues Passwort"), EIGENES);
+    await benutzer.type(screen.getByLabelText("Neues Passwort wiederholen"), EIGENES);
+    await benutzer.click(screen.getByRole("button", { name: "Passwort setzen" }));
+
+    expect(aendern).toHaveBeenCalledWith(START, EIGENES);
   });
 });

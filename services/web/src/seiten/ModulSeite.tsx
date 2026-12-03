@@ -69,7 +69,7 @@ export function ModulSeite() {
             mit dem Weg, wie man es bekommt. */}
         <Leerzustand titel={`Kein Modul mit der Kennung „${id}“`}>
           Entweder ist es nicht für dich freigeschaltet - dann kann es dir freischalten,
-          wer die Verwaltung bedienen darf. Oder es gibt hier kein Artefakt unter diesem
+          wer die Verwaltung bedienen darf. Oder es gibt hier keine Anwendung unter diesem
           Namen.
         </Leerzustand>
       </Inhaltsbreite>

@@ -1,4 +1,6 @@
 import { render, screen, within } from "@testing-library/react";
+import type { ReactElement } from "react";
+import { MemoryRouter } from "react-router-dom";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -6,6 +8,21 @@ import { ApiError } from "../../api/client";
 import * as api from "./api";
 import { verschiebe } from "./daten";
 import { HaushaltsbuchSeite } from "./HaushaltsbuchSeite";
+import { mitAnmeldung, TESTBENUTZER } from "../../testhilfen";
+
+/** Im Router, wie in der Hülle. Ohne Anmeldung darüber entscheidet das Backend. */
+function zeige(seite: ReactElement) {
+  return render(<MemoryRouter>{seite}</MemoryRouter>);
+}
+
+/** Als jemand, der das Haushaltsbuch nur benutzt - nicht verwaltet. */
+function alsNutzer(seite: ReactElement) {
+  return render(
+    <MemoryRouter>
+      {mitAnmeldung(seite, { ...TESTBENUTZER, rechte: { haushaltsbuch: "nutzer" } })}
+    </MemoryRouter>,
+  );
+}
 
 const AARON = "11111111-1111-1111-1111-111111111111";
 const JESSI = "22222222-2222-2222-2222-222222222222";
@@ -227,7 +244,7 @@ describe("Haushaltsbuch", () => {
     alles();
     vi.spyOn(api, "ladeUebersicht").mockReturnValue(new Promise(() => {}));
 
-    render(<HaushaltsbuchSeite />);
+    zeige(<HaushaltsbuchSeite />);
 
     expect(screen.getByRole("status")).toBeInTheDocument();
   });
@@ -236,7 +253,7 @@ describe("Haushaltsbuch", () => {
     alles();
     vi.spyOn(api, "ladeUebersicht").mockRejectedValue(new ApiError("Gateway weg", 503));
 
-    render(<HaushaltsbuchSeite />);
+    zeige(<HaushaltsbuchSeite />);
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Gateway weg");
   });
@@ -247,7 +264,7 @@ describe("Haushaltsbuch", () => {
       uebersicht: uebersicht({ personen: [], faellig: [], alle: [] }),
     });
 
-    render(<HaushaltsbuchSeite />);
+    zeige(<HaushaltsbuchSeite />);
 
     expect(await screen.findByText(/Noch kein Posten erfasst/)).toBeInTheDocument();
   });
@@ -257,7 +274,7 @@ describe("Monatsplan", () => {
   it("zeigt, wer wie viel in die Gemeinschaft einzahlt", async () => {
     alles();
 
-    render(<HaushaltsbuchSeite unterseite="uebersicht" />);
+    zeige(<HaushaltsbuchSeite unterseite="uebersicht" />);
 
     const gemeinsam = await screen.findByLabelText("Einzahlungen in die Gemeinschaft");
     expect(within(gemeinsam).getByText(/600,00/)).toBeInTheDocument();
@@ -277,14 +294,14 @@ describe("Monatsplan", () => {
       }),
     });
 
-    render(<HaushaltsbuchSeite unterseite="uebersicht" />);
+    zeige(<HaushaltsbuchSeite unterseite="uebersicht" />);
 
     expect(await screen.findByText(/Strom/)).toBeInTheDocument();
   });
 
   it("holt beim Monatswechsel den neuen Monat", async () => {
     alles();
-    render(<HaushaltsbuchSeite unterseite="uebersicht" />);
+    zeige(<HaushaltsbuchSeite unterseite="uebersicht" />);
     await screen.findByRole("button", { name: "Heute" });
 
     const vorher = vi.mocked(api.ladeUebersicht).mock.calls.at(-1)?.[0];
@@ -296,7 +313,7 @@ describe("Monatsplan", () => {
 
   it("kommt über 'Heute' und einen Schritt zurück wieder in diesen Monat", async () => {
     alles();
-    render(<HaushaltsbuchSeite unterseite="uebersicht" />);
+    zeige(<HaushaltsbuchSeite unterseite="uebersicht" />);
     await screen.findByRole("button", { name: "Heute" });
 
     await userEvent.click(screen.getByRole("button", { name: "Einen Monat zurück" }));
@@ -323,7 +340,7 @@ describe("Monatsplan", () => {
     };
     alles({ uebersicht: uebersicht({ faellig: [zeile(), jaehrlich] }) });
 
-    render(<HaushaltsbuchSeite unterseite="uebersicht" />);
+    zeige(<HaushaltsbuchSeite unterseite="uebersicht" />);
 
     const tabelle = await screen.findByRole("table", { name: /bucht die Bank ab/ });
     const namen = within(tabelle)
@@ -339,7 +356,7 @@ describe("Monatsplan", () => {
     const knapp = { ...bilanz("Aaron", "600.00"), rest: "-120.00" };
     alles({ uebersicht: uebersicht({ personen: [knapp] }) });
 
-    render(<HaushaltsbuchSeite unterseite="uebersicht" />);
+    zeige(<HaushaltsbuchSeite unterseite="uebersicht" />);
 
     expect(await screen.findByText("Unterdeckung")).toBeInTheDocument();
   });
@@ -348,7 +365,7 @@ describe("Monatsplan", () => {
     const ohne = { ...bilanz("Jessi", "0.00"), einnahmen: "0.00", feste_kosten: "0.00" };
     alles({ uebersicht: uebersicht({ personen: [ohne] }) });
 
-    render(<HaushaltsbuchSeite unterseite="uebersicht" />);
+    zeige(<HaushaltsbuchSeite unterseite="uebersicht" />);
 
     await screen.findByText("Jessi");
     expect(screen.queryByRole("img", { name: /Jessi:/ })).not.toBeInTheDocument();
@@ -368,7 +385,7 @@ describe("Monatsplan", () => {
     };
     alles({ uebersicht: uebersicht({ ruecklagen: [kfz], ruecklagen_summe: "250.00" }) });
 
-    render(<HaushaltsbuchSeite unterseite="uebersicht" />);
+    zeige(<HaushaltsbuchSeite unterseite="uebersicht" />);
 
     const tabelle = await screen.findByRole("table", { name: "Rücklagen" });
     // Einmal in der Zeile, einmal in der Summe darunter.
@@ -384,7 +401,7 @@ describe("Posten", () => {
        nicht, die man an dieser Stelle hat: wie viel zahle ICH dafuer. */
     alles();
 
-    render(<HaushaltsbuchSeite unterseite="posten" />);
+    zeige(<HaushaltsbuchSeite unterseite="posten" />);
     await zeileOeffnen("Miete");
 
     const traeger = screen.getByText("Wer trägt das").parentElement;
@@ -398,7 +415,7 @@ describe("Posten", () => {
   it("zeigt die Handlungen erst in der offenen Zeile", async () => {
     alles();
 
-    render(<HaushaltsbuchSeite unterseite="posten" />);
+    zeige(<HaushaltsbuchSeite unterseite="posten" />);
     await screen.findByText("Miete");
 
     expect(
@@ -419,7 +436,7 @@ describe("Posten", () => {
       konten: [...konten(), EIGENES],
     });
 
-    render(<HaushaltsbuchSeite unterseite="posten" />);
+    zeige(<HaushaltsbuchSeite unterseite="posten" />);
     await screen.findByText("Miete");
     await userEvent.click(screen.getByRole("radio", { name: "Aaron" }));
 
@@ -432,7 +449,7 @@ describe("Posten", () => {
        nirgends stand. */
     alles();
 
-    render(<HaushaltsbuchSeite unterseite="posten" />);
+    zeige(<HaushaltsbuchSeite unterseite="posten" />);
 
     const summe = (await screen.findByText("Ausgaben im Monat")).parentElement;
 
@@ -442,7 +459,7 @@ describe("Posten", () => {
   it("zeigt das Anlegeformular erst auf Knopfdruck", async () => {
     alles();
 
-    render(<HaushaltsbuchSeite unterseite="posten" />);
+    zeige(<HaushaltsbuchSeite unterseite="posten" />);
     await screen.findByText("Miete");
 
     expect(screen.queryByLabelText(/Betrag je Abbuchung/)).not.toBeInTheDocument();
@@ -454,7 +471,7 @@ describe("Posten", () => {
 
   it("pausiert einen Posten, statt ihn zu löschen", async () => {
     alles();
-    render(<HaushaltsbuchSeite unterseite="posten" />);
+    zeige(<HaushaltsbuchSeite unterseite="posten" />);
 
     await zeileOeffnen("Miete");
     await userEvent.click(screen.getByRole("button", { name: /Miete pausieren/ }));
@@ -466,7 +483,7 @@ describe("Posten", () => {
     // Auf einer deutschen Tastatur tippt man 549,09 - das Backend will einen
     // Punkt, und niemand soll das wissen müssen.
     alles({ posten: [] });
-    render(<HaushaltsbuchSeite unterseite="posten" />);
+    zeige(<HaushaltsbuchSeite unterseite="posten" />);
 
     await formularOeffnen();
     await userEvent.type(screen.getByLabelText("Name"), "Kfz");
@@ -480,7 +497,7 @@ describe("Posten", () => {
 
   it("fragt den Fälligkeitsmonat erst, wenn er gebraucht wird", async () => {
     alles({ posten: [] });
-    render(<HaushaltsbuchSeite unterseite="posten" />);
+    zeige(<HaushaltsbuchSeite unterseite="posten" />);
 
     await formularOeffnen();
     expect(screen.queryByLabelText(/Erstmals fällig/)).not.toBeInTheDocument();
@@ -495,7 +512,7 @@ describe("Posten", () => {
     vi.spyOn(api, "legePostenAn").mockRejectedValue(
       new ApiError("Ein Posten namens 'Kfz' gibt es bereits", 409),
     );
-    render(<HaushaltsbuchSeite unterseite="posten" />);
+    zeige(<HaushaltsbuchSeite unterseite="posten" />);
 
     await formularOeffnen();
     await userEvent.type(screen.getByLabelText("Name"), "Kfz");
@@ -509,7 +526,7 @@ describe("Posten", () => {
   it("warnt, solange ein gemeinsamer Posten niemandem gehört", async () => {
     alles({ posten: [] });
 
-    render(<HaushaltsbuchSeite unterseite="posten" />);
+    zeige(<HaushaltsbuchSeite unterseite="posten" />);
 
     await formularOeffnen();
 
@@ -520,7 +537,7 @@ describe("Posten", () => {
 
   it("entfernt einen Posten", async () => {
     alles();
-    render(<HaushaltsbuchSeite unterseite="posten" />);
+    zeige(<HaushaltsbuchSeite unterseite="posten" />);
 
     await zeileOeffnen("Miete");
     await userEvent.click(screen.getByRole("button", { name: "Miete entfernen" }));
@@ -530,7 +547,7 @@ describe("Posten", () => {
 
   it("nimmt Art, Kategorie und Gewichte aus dem Formular", async () => {
     alles({ posten: [] });
-    render(<HaushaltsbuchSeite unterseite="posten" />);
+    zeige(<HaushaltsbuchSeite unterseite="posten" />);
 
     await formularOeffnen();
     await userEvent.type(screen.getByLabelText("Name"), "Kindergeld");
@@ -563,7 +580,7 @@ describe("Posten", () => {
   it("verlangt erst ein Konto", async () => {
     alles({ konten: [], posten: [] });
 
-    render(<HaushaltsbuchSeite unterseite="posten" />);
+    zeige(<HaushaltsbuchSeite unterseite="posten" />);
 
     expect(await screen.findByText(/Erst ein Konto/)).toBeInTheDocument();
   });
@@ -574,7 +591,7 @@ describe("Posten ändern", () => {
     // Der Grund für diese ganze Maske: ein falscher Betrag soll sich
     // korrigieren lassen, ohne den Posten samt Aufteilung wegzuwerfen.
     alles();
-    render(<HaushaltsbuchSeite unterseite="posten" />);
+    zeige(<HaushaltsbuchSeite unterseite="posten" />);
 
     await zeileOeffnen("Miete");
     await userEvent.click(screen.getByRole("button", { name: "Miete ändern" }));
@@ -593,7 +610,7 @@ describe("Posten ändern", () => {
 
   it("schickt die Änderung als PATCH und behält die Aufteilung", async () => {
     alles();
-    render(<HaushaltsbuchSeite unterseite="posten" />);
+    zeige(<HaushaltsbuchSeite unterseite="posten" />);
     await zeileOeffnen("Miete");
     await userEvent.click(screen.getByRole("button", { name: "Miete ändern" }));
 
@@ -620,7 +637,7 @@ describe("Posten ändern", () => {
     // Ein leeres Feld hieße beim PATCH sonst "nicht angefasst" - der Posten
     // behielte seine Kategorie, obwohl man sie gerade entfernt hat.
     alles();
-    render(<HaushaltsbuchSeite unterseite="posten" />);
+    zeige(<HaushaltsbuchSeite unterseite="posten" />);
     await zeileOeffnen("Miete");
     await userEvent.click(screen.getByRole("button", { name: "Miete ändern" }));
 
@@ -636,7 +653,7 @@ describe("Posten ändern", () => {
 
   it("lässt sich abbrechen, ohne etwas zu schicken", async () => {
     alles();
-    render(<HaushaltsbuchSeite unterseite="posten" />);
+    zeige(<HaushaltsbuchSeite unterseite="posten" />);
     await zeileOeffnen("Miete");
     await userEvent.click(screen.getByRole("button", { name: "Miete ändern" }));
 
@@ -648,7 +665,7 @@ describe("Posten ändern", () => {
 
   it("dreht die Richtung um, statt den Posten wegzuwerfen", async () => {
     alles();
-    render(<HaushaltsbuchSeite unterseite="posten" />);
+    zeige(<HaushaltsbuchSeite unterseite="posten" />);
     await zeileOeffnen("Miete");
     await userEvent.click(screen.getByRole("button", { name: "Miete ändern" }));
 
@@ -665,7 +682,7 @@ describe("Posten ändern", () => {
 describe("Stammdaten", () => {
   it("legt eine Person an und leert danach das Feld", async () => {
     alles();
-    render(<HaushaltsbuchSeite unterseite="stammdaten" />);
+    zeige(<HaushaltsbuchSeite unterseite="stammdaten" />);
 
     const abschnitt = within(await screen.findByRole("region", { name: "Personen" }));
     await userEvent.type(abschnitt.getByLabelText("Name"), "Neu");
@@ -677,7 +694,7 @@ describe("Stammdaten", () => {
 
   it("bietet im leeren Zustand die üblichen Kategorien an", async () => {
     alles({ kategorien: [] });
-    render(<HaushaltsbuchSeite unterseite="stammdaten" />);
+    zeige(<HaushaltsbuchSeite unterseite="stammdaten" />);
 
     await userEvent.click(
       await screen.findByRole("button", { name: "Die üblichen anlegen" }),
@@ -691,7 +708,7 @@ describe("Stammdaten", () => {
     vi.spyOn(api, "entfernePerson").mockRejectedValue(
       new ApiError("Diese Person hat noch Konten oder Anteile.", 409),
     );
-    render(<HaushaltsbuchSeite unterseite="stammdaten" />);
+    zeige(<HaushaltsbuchSeite unterseite="stammdaten" />);
 
     await userEvent.click(await screen.findByRole("button", { name: "Aaron entfernen" }));
 
@@ -702,7 +719,7 @@ describe("Stammdaten", () => {
 
   it("legt ein Konto mit Inhaber an", async () => {
     alles();
-    render(<HaushaltsbuchSeite unterseite="stammdaten" />);
+    zeige(<HaushaltsbuchSeite unterseite="stammdaten" />);
 
     const abschnitt = within(await screen.findByRole("region", { name: "Konten" }));
     await userEvent.type(abschnitt.getByLabelText("Name"), "CON1");
@@ -719,7 +736,7 @@ describe("Stammdaten", () => {
 
   it("legt eine Kategorie an, die als Sparen zählt", async () => {
     alles();
-    render(<HaushaltsbuchSeite unterseite="stammdaten" />);
+    zeige(<HaushaltsbuchSeite unterseite="stammdaten" />);
 
     const abschnitt = within(await screen.findByRole("region", { name: "Kategorien" }));
     await userEvent.type(abschnitt.getByLabelText("Name"), "Investments");
@@ -736,7 +753,7 @@ describe("Stammdaten", () => {
     alles();
     vi.spyOn(api, "entferneKonto").mockResolvedValue(undefined);
     vi.spyOn(api, "entferneKategorie").mockResolvedValue(undefined);
-    render(<HaushaltsbuchSeite unterseite="stammdaten" />);
+    zeige(<HaushaltsbuchSeite unterseite="stammdaten" />);
 
     await userEvent.click(await screen.findByRole("button", { name: "DKB1 entfernen" }));
     await userEvent.click(screen.getByRole("button", { name: "Wohnen entfernen" }));
@@ -747,7 +764,7 @@ describe("Stammdaten", () => {
 
   it("benennt eine Person um, statt sie neu anzulegen", async () => {
     alles();
-    render(<HaushaltsbuchSeite unterseite="stammdaten" />);
+    zeige(<HaushaltsbuchSeite unterseite="stammdaten" />);
 
     const abschnitt = within(await screen.findByRole("region", { name: "Personen" }));
     await userEvent.click(abschnitt.getByRole("button", { name: "Aaron ändern" }));
@@ -771,7 +788,7 @@ describe("Stammdaten", () => {
     alles({
       konten: [{ ...konten()[0]!, inhaber_id: AARON, name: "CON1", art: "verbrauch" }],
     });
-    render(<HaushaltsbuchSeite unterseite="stammdaten" />);
+    zeige(<HaushaltsbuchSeite unterseite="stammdaten" />);
 
     const abschnitt = within(await screen.findByRole("region", { name: "Konten" }));
     await userEvent.click(abschnitt.getByRole("button", { name: "CON1 ändern" }));
@@ -788,7 +805,7 @@ describe("Stammdaten", () => {
 
   it("ändert, ob eine Kategorie als Sparen zählt", async () => {
     alles();
-    render(<HaushaltsbuchSeite unterseite="stammdaten" />);
+    zeige(<HaushaltsbuchSeite unterseite="stammdaten" />);
 
     const abschnitt = within(await screen.findByRole("region", { name: "Kategorien" }));
     await userEvent.click(abschnitt.getByRole("button", { name: "Wohnen ändern" }));
@@ -804,7 +821,7 @@ describe("Stammdaten", () => {
   it("sagt, dass ein Konto ohne Inhaber ein gemeinsames ist", async () => {
     alles({ konten: [] });
 
-    render(<HaushaltsbuchSeite unterseite="stammdaten" />);
+    zeige(<HaushaltsbuchSeite unterseite="stammdaten" />);
 
     expect(await screen.findByText(/Ein Konto ohne Inhaber/)).toBeInTheDocument();
   });
@@ -814,7 +831,7 @@ describe("Geldfluss", () => {
   it("zeichnet die Bänder und sagt dasselbe als Tabelle", async () => {
     alles();
 
-    render(<HaushaltsbuchSeite unterseite="fluss" />);
+    zeige(<HaushaltsbuchSeite unterseite="fluss" />);
 
     expect(
       await screen.findByRole("img", { name: /Geldfluss eines Monats/ }),
@@ -826,7 +843,7 @@ describe("Geldfluss", () => {
   it("erklärt im leeren Zustand, was fehlt", async () => {
     alles({ flussbild: { knoten: [], fluesse: [], ebenen: 0 } });
 
-    render(<HaushaltsbuchSeite unterseite="fluss" />);
+    zeige(<HaushaltsbuchSeite unterseite="fluss" />);
 
     expect(await screen.findByText(/Noch nichts zu zeigen/)).toBeInTheDocument();
   });
@@ -838,7 +855,7 @@ describe("Anlage aus dem Überschuss", () => {
        Haushaltsbuch Monat für Monat aus dem aus, was übrig bleibt. */
     alles({ konten: [...konten(), EIGENES] });
 
-    render(<HaushaltsbuchSeite unterseite="posten" />);
+    zeige(<HaushaltsbuchSeite unterseite="posten" />);
 
     await formularOeffnen();
     await userEvent.type(screen.getByLabelText("Name"), "ETF Welt");
@@ -860,7 +877,7 @@ describe("Anlage aus dem Überschuss", () => {
   it("fragt beim Anlageposten nicht mehr nach Betrag und Rhythmus", async () => {
     alles({ konten: [...konten(), EIGENES] });
 
-    render(<HaushaltsbuchSeite unterseite="posten" />);
+    zeige(<HaushaltsbuchSeite unterseite="posten" />);
 
     await formularOeffnen();
     await userEvent.selectOptions(screen.getByLabelText("Konto"), EIGENES.id);
@@ -886,7 +903,7 @@ describe("Anlage aus dem Überschuss", () => {
       }),
     });
 
-    render(<HaushaltsbuchSeite unterseite="posten" />);
+    zeige(<HaushaltsbuchSeite unterseite="posten" />);
 
     const reihe = await screen.findByRole("button", { name: /^ETF Welt/ });
 
@@ -907,7 +924,7 @@ describe("Anlage aus dem Überschuss", () => {
       }),
     });
 
-    render(<HaushaltsbuchSeite unterseite="uebersicht" />);
+    zeige(<HaushaltsbuchSeite unterseite="uebersicht" />);
 
     expect(await screen.findByText("Angelegt")).toBeInTheDocument();
     expect(screen.getByText(/1\.000,00/)).toBeInTheDocument();
@@ -917,7 +934,7 @@ describe("Anlage aus dem Überschuss", () => {
   it("trägt den Puffer bei der Person ein", async () => {
     alles();
 
-    render(<HaushaltsbuchSeite unterseite="stammdaten" />);
+    zeige(<HaushaltsbuchSeite unterseite="stammdaten" />);
 
     const abschnitt = within(await screen.findByRole("region", { name: "Personen" }));
     await userEvent.click(abschnitt.getByRole("button", { name: "Aaron ändern" }));
@@ -930,5 +947,95 @@ describe("Anlage aus dem Überschuss", () => {
       AARON,
       expect.objectContaining({ sockel: "300" }),
     );
+  });
+});
+
+/**
+ * Wer das Haushaltsbuch nur benutzt, darf nichts anlegen - das Backend
+ * verlangt dafür „Verwalten". Am 03.12.2026 im Rundgang stand trotzdem jedes
+ * Formular offen, und nach dem Klick kam "Für 'haushaltsbuch' fehlt die
+ * Rolle 'verwalter'". Jetzt steht da, was geht und wer den Rest übernimmt.
+ */
+describe("Wer nur benutzt", () => {
+  it("bekommt im Erstzustand gesagt, wer einrichtet - statt eines Auftrags", async () => {
+    alles({
+      posten: [],
+      uebersicht: uebersicht({ personen: [], faellig: [], alle: [] }),
+    });
+
+    alsNutzer(<HaushaltsbuchSeite />);
+
+    expect(
+      await screen.findByText(/wer das Haushaltsbuch verwaltet/),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /einrichten/ })).not.toBeInTheDocument();
+  });
+
+  it("sieht Personen und Konten, aber keine Formulare", async () => {
+    alles();
+
+    alsNutzer(<HaushaltsbuchSeite unterseite="stammdaten" />);
+
+    expect(await screen.findByText("Aaron")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /Person anlegen/ }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /Aaron ändern/ }),
+    ).not.toBeInTheDocument();
+    expect(screen.getByRole("status", { name: "Nur ansehen" })).toHaveTextContent(
+      /wer das Haushaltsbuch verwaltet/,
+    );
+  });
+
+  it("bekommt auch bei leeren Kategorien keinen Knopf zum Anlegen", async () => {
+    alles({ kategorien: [] });
+
+    alsNutzer(<HaushaltsbuchSeite unterseite="stammdaten" />);
+
+    expect(await screen.findByText("Noch keine Kategorie")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Die üblichen anlegen" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("sieht die Posten, kann aber keine anlegen", async () => {
+    alles();
+
+    alsNutzer(<HaushaltsbuchSeite unterseite="posten" />);
+
+    expect(await screen.findByText("Miete")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Posten anlegen" }),
+    ).not.toBeInTheDocument();
+  });
+});
+
+describe("Der Erstzustand führt weiter", () => {
+  it("mit einem Knopf zu Konten & Personen - unter dem Namen, den der Reiter trägt", async () => {
+    alles({
+      posten: [],
+      personen: [],
+      konten: [],
+      uebersicht: uebersicht({ personen: [], faellig: [], alle: [] }),
+    });
+
+    zeige(<HaushaltsbuchSeite />);
+
+    const weiter = await screen.findByRole("link", {
+      name: /Konten & Personen einrichten/,
+    });
+    expect(weiter).toHaveAttribute("href", "/modul/haushaltsbuch/stammdaten");
+    expect(screen.queryByText(/Stammdaten/)).not.toBeInTheDocument();
+  });
+
+  it("zu den Posten, sobald Konten da sind", async () => {
+    alles({ posten: [], uebersicht: uebersicht({ faellig: [], alle: [] }) });
+
+    zeige(<HaushaltsbuchSeite />);
+
+    expect(
+      await screen.findByRole("link", { name: /Ersten Posten eintragen/ }),
+    ).toHaveAttribute("href", "/modul/haushaltsbuch/posten");
   });
 });

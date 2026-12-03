@@ -68,6 +68,52 @@
   color: var(--farbe-text-leise);
 }
 
+.fehler {
+  font-size: var(--text-sm);
+  color: var(--signal-fehler);
+}
+
+.eingabe[aria-invalid="true"] {
+  border-color: var(--signal-fehler);
+}
+
+/* Passwort: Feld und Knopf zum Anzeigen in einer Zeile. Der Knopf liegt
+   IM Feld, damit die Breite gleich bleibt wie bei jedem anderen. */
+.zeile {
+  position: relative;
+  display: flex;
+}
+
+.mitKnopf {
+  padding-right: 6.5rem;
+}
+
+.zeigen {
+  position: absolute;
+  top: 50%;
+  right: var(--raum-1);
+  transform: translateY(-50%);
+  min-height: 2rem;
+  padding-inline: var(--raum-3);
+  border: 0;
+  border-radius: var(--rundung-sm);
+  background: none;
+  color: var(--farbe-text-gedaempft);
+  font: inherit;
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+.zeigen:hover {
+  color: var(--farbe-text);
+  background: var(--farbe-flaeche-gedaempft);
+}
+
+.zeigen:focus-visible {
+  outline: 2px solid var(--farbe-fokus);
+  outline-offset: -2px;
+}
+
 /* Am Finger 44 px wie die Knöpfe (siehe Knopf.module.css): Sonst steht ein
    36 px hohes Feld neben einem 44 px hohen Knopf, und die Zeile wackelt.
    Am Ende der Datei, damit es die Höhe oben überstimmt. */

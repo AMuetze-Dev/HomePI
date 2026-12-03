@@ -99,7 +99,7 @@ async def passwort_aendern(
     """
     from . import passwoerter
 
-    if not passwoerter.passwort_stimmt(benutzer.passwort_hash, daten.altes_passwort):
+    if not speicher.passwort_passt(benutzer, daten.altes_passwort):
         raise AnmeldungFehlgeschlagen("Das alte Passwort stimmt nicht")
 
     pruefe_passwort(daten.neues_passwort, benutzer.name)

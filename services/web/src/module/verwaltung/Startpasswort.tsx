@@ -55,7 +55,7 @@ export function Startpasswort({ name, wert, onWeg }: Props) {
 
       <Hinweis ton="warnung">
         Notiere es jetzt — es ist danach nicht mehr abrufbar. {name} muss es beim ersten
-        Anmelden durch ein eigenes ersetzen und kommt bis dahin an kein Artefakt.
+        Anmelden durch ein eigenes ersetzen und kommt bis dahin an keine Anwendung.
       </Hinweis>
     </Karte>
   );

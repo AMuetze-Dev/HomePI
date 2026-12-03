@@ -206,7 +206,7 @@ export function Navigation({ beiSchliessen }: Props) {
 
             <Regel className={stil.regel} />
 
-            <p className={stil.gruppe}>Artefakte</p>
+            <p className={stil.gruppe}>Anwendungen</p>
 
             {zustand.phase === "laedt" && (
               <div className={stil.laden} aria-hidden="true">
@@ -229,7 +229,7 @@ export function Navigation({ beiSchliessen }: Props) {
             )}
 
             {/* Die Liste bleibt bewusst OHNE aria-label: Die Startseite
-                darunter hat bereits eine namens „Artefakte". Zwei
+                darunter hat bereits eine namens „Anwendungen". Zwei
                 gleichnamige Listen sagt ein Screenreader zweimal an, und
                 jede Suche nach einem Eintrag trifft doppelt. Den Namen
                 trägt hier der Dialog darum herum. */}

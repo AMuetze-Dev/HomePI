@@ -115,6 +115,10 @@ export function Anmeldeformular({
           Kein Konto? Es gibt keine Selbstregistrierung. Konten legt der Betreiber dieser
           Installation an.
         </p>
+        <p className={stil.fuss}>
+          Passwort vergessen? Wer dir das Konto gegeben hat, setzt es zurück - du bekommst
+          dann ein neues Startpasswort.
+        </p>
       </div>
     </div>
   );

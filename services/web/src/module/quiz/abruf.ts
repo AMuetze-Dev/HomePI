@@ -87,3 +87,13 @@ export function useRundenstand(
 export function codeAusEingabe(eingabe: string): string {
   return eingabe.replace(/[\s-]/g, "").toUpperCase();
 }
+
+/** Warum "Weiter" noch gesperrt ist - leer, wenn es das nicht ist. */
+export function codeGrund(code: string): string | undefined {
+  if (code.length === 0) return "Erst den Code eintragen";
+  if (code.length < 6) {
+    return `Noch ${6 - code.length} Zeichen - der Code hat sechs`;
+  }
+  if (code.length > 6) return "Das sind zu viele Zeichen - der Code hat sechs";
+  return undefined;
+}

@@ -153,6 +153,68 @@ class TestDrossel:
         assert (await _anmelden(client)).status_code == 200
 
 
+class TestStartpasswortTolerant:
+    async def test_abgetippt_mit_leerzeichen_geht_es(
+        self, client: AsyncClient, app_und_kontext
+    ) -> None:
+        """Am 03.12.2026 im Rundgang: "hbkn hzag 4rpr uft7" wurde abgelehnt,
+        weil auf dem Zettel Bindestriche standen."""
+        _, kontext = app_und_kontext
+        async with kontext.db.session() as sitzung:
+            await auth_speicher.lege_benutzer_an(
+                sitzung, "neu", "hbkn-hzag-4rpr-uft7", "Neu", wechsel_erzwingen=True
+            )
+            await sitzung.commit()
+
+        antwort = await _anmelden(client, name="neu", passwort="HBKN hzag 4rpr uft7")
+
+        assert antwort.status_code == 200
+
+    async def test_auch_beim_wechsel_gilt_es_abgetippt(
+        self, client: AsyncClient, app_und_kontext
+    ) -> None:
+        """Der Wechsel bekommt das Startpasswort so, wie es bei der Anmeldung
+        getippt wurde - die Oberflaeche fragt es nicht noch einmal ab."""
+        _, kontext = app_und_kontext
+        async with kontext.db.session() as sitzung:
+            await auth_speicher.lege_benutzer_an(
+                sitzung, "neu", "hbkn-hzag-4rpr-uft7", "Neu", wechsel_erzwingen=True
+            )
+            await sitzung.commit()
+        await _anmelden(client, name="neu", passwort="hbkn hzag 4rpr uft7")
+
+        antwort = await client.post(
+            "/auth/passwort",
+            json={"altes_passwort": "hbkn hzag 4rpr uft7", "neues_passwort": "ein-ganz-eigenes"},
+        )
+
+        assert antwort.status_code < 300, antwort.text
+
+    async def test_ein_eigenes_passwort_bleibt_genau(
+        self, client: AsyncClient, app_und_kontext
+    ) -> None:
+        """Nur das Startpasswort hat eine bekannte Form. Ein eigenes, das
+        zufaellig so aussieht, wird nicht umgeformt."""
+        _, kontext = app_und_kontext
+        async with kontext.db.session() as sitzung:
+            await auth_speicher.lege_benutzer_an(sitzung, "eigen", "hbkn-hzag-4rpr-uft7", "Eigen")
+            await sitzung.commit()
+
+        antwort = await _anmelden(client, name="eigen", passwort="hbkn hzag 4rpr uft7")
+
+        assert antwort.status_code == 401
+
+
+class TestFehlendesRecht:
+    async def test_sagt_in_worten_was_fehlt(self, client: AsyncClient, benutzer) -> None:
+        await _anmelden(client)
+
+        antwort = await client.get("/probe/verwaltung")
+
+        assert antwort.status_code == 403
+        assert "„Verwalten“" in antwort.json()["detail"]
+
+
 class TestAnmelden:
     async def test_richtige_daten_setzen_ein_cookie(self, client: AsyncClient, benutzer) -> None:
         antwort = await _anmelden(client)

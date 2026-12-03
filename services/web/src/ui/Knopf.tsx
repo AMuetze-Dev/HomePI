@@ -38,16 +38,21 @@ function klassen(
  * - sekundaer: gleichwertige Alternativen daneben
  * - leise:     alles, was nur mitläuft
  */
-export function Knopf({
-  auspraegung = "sekundaer",
-  groesse = "md",
-  type = "button",
-  className,
-  children,
-  grund,
-  ...rest
-}: Props) {
-  if (grund === undefined) {
+export function Knopf(props: Props) {
+  const {
+    auspraegung = "sekundaer",
+    groesse = "md",
+    type = "button",
+    className,
+    children,
+    grund,
+    ...rest
+  } = props;
+  // Die Hülle hängt daran, OB ein Grund übergeben wird, nicht an seinem
+  // Wert: Aufrufer schreiben grund={fehlt ? "…" : undefined}. Hinge sie am
+  // Wert, baute React den Knopf neu, sobald er frei wird - und der Fokus
+  // wäre weg.
+  if (!("grund" in props)) {
     return (
       <button type={type} className={klassen(auspraegung, groesse, className)} {...rest}>
         {children}

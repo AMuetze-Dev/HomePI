@@ -42,7 +42,7 @@ const DIENST_WARTET = 45_000;
 
 /** Ein Artefakt in der Liste der Startseite. */
 function artefakt(page: Page, name: string | RegExp) {
-  return page.getByRole("list", { name: "Artefakte" }).getByRole("link", { name });
+  return page.getByRole("list", { name: "Anwendungen" }).getByRole("link", { name });
 }
 
 /** Ein Bereich innerhalb des geöffneten Artefakts - die Leiste über dem Inhalt. */
@@ -54,7 +54,7 @@ function bereich(page: Page, name: string) {
 
 /** Das Kürzel in der Kopfzeile - es erscheint nur bei bestehender Sitzung. */
 function konto(page: Page) {
-  return page.getByRole("banner").getByRole("link", { name: /^Einstellungen für / });
+  return page.getByRole("banner").getByRole("button", { name: /^Konto von / });
 }
 
 /** Die Schrittleiste des Weges. Sie ist das Versprechen "so viel kommt noch". */

@@ -22,6 +22,13 @@ export interface Anmeldung {
   uebernimm: (benutzer: Benutzer) => void;
   /** Hat der Benutzer fuer dieses Artefakt mindestens diese Rolle? */
   darf: (artefakt: string, benoetigt?: Rolle) => boolean;
+  /**
+   * Das Startpasswort, mit dem gerade angemeldet wurde - solange der
+   * Wechsel aussteht, nur im Speicher dieser Seite. Damit fragt der Wechsel
+   * es nicht ein zweites Mal ab. Nach einem Neuladen ist es weg, dann
+   * fragt er wieder.
+   */
+  startpasswort?: string | null;
 }
 
 /** Rangfolge wie im Backend. Aendert sich eine Seite, muss die andere mit. */
@@ -35,4 +42,16 @@ export function useAnmeldung(): Anmeldung {
     throw new Error("useAnmeldung braucht einen AnmeldungProvider darueber");
   }
   return wert;
+}
+
+/**
+ * Hat, wer hier ist, für dieses Artefakt mindestens diese Rolle?
+ *
+ * Ohne Anmeldung darüber - eine Seite allein im Test - sagt es ja: dann
+ * entscheidet das Backend allein, wie vor dieser Frage. In der Hülle gibt
+ * es die Anmeldung immer.
+ */
+export function useDarf(artefakt: string, benoetigt: Rolle): boolean {
+  const wert = useContext(AnmeldungKontext);
+  return wert === null ? true : wert.darf(artefakt, benoetigt);
 }

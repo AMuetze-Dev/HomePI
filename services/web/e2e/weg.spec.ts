@@ -9,7 +9,7 @@ import { expect, test, type Page } from "@playwright/test";
  * Schritte unten nach dem Anmelden dort stehen.
  */
 function startliste(page: Page) {
-  return page.getByRole("list", { name: "Artefakte" });
+  return page.getByRole("list", { name: "Anwendungen" });
 }
 
 function artefakt(page: Page, name: string | RegExp) {
@@ -91,7 +91,7 @@ test.describe("Der Weg einer frischen Installation", () => {
     // Sie ist damit angemeldet - ohne zweiten Schritt.
     await expect(startliste(page)).toBeVisible();
     await expect(
-      page.getByRole("link", { name: `Einstellungen für ${VERWALTERIN.anzeige}` }),
+      page.getByRole("button", { name: `Konto von ${VERWALTERIN.anzeige}` }),
     ).toBeVisible();
   });
 
@@ -190,7 +190,7 @@ test.describe("Der Weg einer frischen Installation", () => {
     await expect(page.getByLabel("Haushaltsbuch")).toHaveValue("nutzer");
   });
 
-  test("der Neue kommt mit dem Startpasswort hinein, aber an kein Artefakt", async ({
+  test("der Neue kommt mit dem Startpasswort hinein, aber an keine Anwendung", async ({
     page,
   }) => {
     expect(startpasswort, "Startpasswort aus dem vorigen Schritt").toBeTruthy();
@@ -217,7 +217,9 @@ test.describe("Der Weg einer frischen Installation", () => {
   test("nach dem Wechsel ist der Weg frei", async ({ page }) => {
     await anmelden(page, NEULING.name, startpasswort);
 
-    await page.getByLabel("Startpasswort").fill(startpasswort);
+    // Das Startpasswort wird direkt nach der Anmeldung nicht noch einmal
+    // abgefragt - die Seite hat es gerade bekommen.
+    await expect(page.getByLabel("Startpasswort")).toHaveCount(0);
     await page.getByLabel("Neues Passwort", { exact: true }).fill(NEULING.eigenes);
     await page.getByLabel("Neues Passwort wiederholen").fill(NEULING.eigenes);
     await page.getByRole("button", { name: "Passwort setzen" }).click();
@@ -283,6 +285,6 @@ async function anmelden(page: Page, name: string, passwort: string): Promise<voi
   await page.getByLabel("Passwort").fill(passwort);
   await page.getByRole("button", { name: "Anmelden" }).click();
   await expect(
-    page.getByRole("banner").getByRole("link", { name: /^Einstellungen für / }),
+    page.getByRole("banner").getByRole("button", { name: /^Konto von / }),
   ).toBeVisible();
 }

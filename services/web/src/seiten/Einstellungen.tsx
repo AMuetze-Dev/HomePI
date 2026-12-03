@@ -1,11 +1,12 @@
 import { useState, type ReactNode } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 
 import {
   aenderePasswort,
   type Benutzer,
   type Darstellungswahl,
   type Rolle,
+  ROLLENWORT,
 } from "../api/anmeldung";
 import { useAnmeldung } from "../anmeldung/kontext";
 import { SystemStatus } from "./SystemStatus";
@@ -32,12 +33,6 @@ const THEMEN = [
   { wert: "hell", wort: "Hell" },
   { wert: "dunkel", wort: "Dunkel" },
 ] as const satisfies readonly { wert: Thema; wort: string }[];
-
-const ROLLENWORT: Record<Rolle, string> = {
-  leser: "Lesen",
-  nutzer: "Schreiben",
-  verwalter: "Verwalter",
-};
 
 /**
  * Was dieses Konto an dieser Installation einstellen kann.
@@ -154,6 +149,7 @@ function Kontoteil({ benutzer }: { benutzer: Benutzer | null }) {
         </p>
 
         <Passwortzeile />
+        <Abmeldezeile />
       </Abschnitt>
 
       <Abschnitt regel titel="Rechte">
@@ -164,6 +160,22 @@ function Kontoteil({ benutzer }: { benutzer: Benutzer | null }) {
         <SystemStatus />
       </Abschnitt>
     </>
+  );
+}
+
+/** Abmelden steht dort, wo man es zuerst sucht - unter dem eigenen Konto. */
+function Abmeldezeile() {
+  const { abmelden } = useAnmeldung();
+  const navigiere = useNavigate();
+  return (
+    <Zeile wort="Abmelden" erklaerung="Nur auf diesem Gerät. Andere bleiben angemeldet.">
+      <Knopf
+        auspraegung="sekundaer"
+        onClick={() => void abmelden().then(() => navigiere("/"))}
+      >
+        Abmelden
+      </Knopf>
+    </Zeile>
   );
 }
 
@@ -236,7 +248,7 @@ function Passwortzeile() {
       <>
         <Zeile
           wort="Passwort"
-          erklaerung="Die laufende Sitzung bleibt bestehen, alle anderen Geräte fliegen raus."
+          erklaerung="Dieses Gerät bleibt angemeldet, alle anderen werden abgemeldet."
         >
           <Knopf
             auspraegung="sekundaer"
@@ -326,7 +338,7 @@ function Rechte({ rechte }: { rechte: Record<string, Rolle> }) {
   if (eintraege.length === 0) {
     return (
       <p className={stil.nachtrag}>
-        Für dieses Konto ist noch kein Artefakt freigeschaltet. Wer die Nutzerverwaltung
+        Für dieses Konto ist noch keine Anwendung freigeschaltet. Wer die Nutzerverwaltung
         bedienen darf, vergibt die Rechte dort.
       </p>
     );

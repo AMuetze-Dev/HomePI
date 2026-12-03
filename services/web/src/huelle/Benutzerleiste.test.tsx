@@ -1,4 +1,5 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -20,14 +21,38 @@ function zeige(benutzer: api.Benutzer | null, pfad = "/") {
 }
 
 describe("Benutzerleiste", () => {
-  it("führt mit dem Kürzel zu den Einstellungen", async () => {
-    // Der volle Name stand hier vorher und wurde bei jedem zweiten Konto
-    // abgeschnitten. Ausgeschrieben steht er dort, wohin das Kuerzel fuehrt.
+  it("öffnet am Kürzel ein Kontomenü mit Name, Einstellungen und Abmelden", async () => {
+    // Im Rundgang am 03.12.2026 führte das Kürzel geradewegs in die
+    // Einstellungen, und Abmelden stand nur in der Navigationsfläche. Auf
+    // einem Familien-Tablet blieb so angemeldet, wer zuletzt dran war.
     zeige(TESTBENUTZER);
+    const abmelden = vi.spyOn(api, "abmelden").mockResolvedValue(undefined);
 
-    const verweis = await screen.findByRole("link", { name: /Prüfer/ });
+    const knopf = await screen.findByRole("button", { name: /Konto von Prüfer/ });
+    expect(knopf).toHaveAttribute("aria-expanded", "false");
+    await userEvent.click(knopf);
 
-    expect(verweis).toHaveAttribute("href", "/einstellungen");
+    expect(knopf).toHaveAttribute("aria-expanded", "true");
+    const menue = screen.getByRole("group", { name: "Konto" });
+    expect(menue).toHaveTextContent(/Angemeldet als Prüfer/);
+    expect(within(menue).getByRole("link", { name: "Einstellungen" })).toHaveAttribute(
+      "href",
+      "/einstellungen",
+    );
+
+    await userEvent.click(within(menue).getByRole("button", { name: "Abmelden" }));
+    expect(abmelden).toHaveBeenCalled();
+  });
+
+  it("schließt das Kontomenü mit Escape", async () => {
+    zeige(TESTBENUTZER);
+    const knopf = await screen.findByRole("button", { name: /Konto von Prüfer/ });
+    await userEvent.click(knopf);
+
+    await userEvent.keyboard("{Escape}");
+
+    expect(knopf).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByRole("group", { name: "Konto" })).not.toBeInTheDocument();
   });
 
   it("bietet den Weg hinein, wenn niemand angemeldet ist", async () => {
@@ -88,15 +113,17 @@ describe("Benutzerleiste", () => {
     );
 
     expect(screen.queryByRole("link", { name: "Anmelden" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: /Prüfer/ })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /Konto von Prüfer/ }),
+    ).not.toBeInTheDocument();
   });
 
-  it("trägt das Abmelden nicht mehr in der Kopfzeile", async () => {
+  it("trägt das Abmelden nicht dauerhaft in der Kopfzeile", async () => {
     // Es ist die seltenste Handlung dieser Oberflaeche und stand als Knopf
-    // dauerhaft neben einer, die man staendig braucht. Sein Platz ist die
-    // Navigation.
+    // dauerhaft neben einer, die man staendig braucht. Jetzt liegt es im
+    // Kontomenü - einen Klick entfernt, aber nicht im Weg.
     zeige(TESTBENUTZER);
-    await screen.findByRole("link", { name: /Prüfer/ });
+    await screen.findByRole("button", { name: /Konto von Prüfer/ });
 
     expect(screen.queryByRole("button", { name: "Abmelden" })).not.toBeInTheDocument();
   });

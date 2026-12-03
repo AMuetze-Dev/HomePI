@@ -223,7 +223,7 @@ describe("Der Bereich Einstellungen", () => {
     render(mitAnmeldung(<TischtennisSeite unterseite="einstellungen" />, NUTZER));
 
     expect(
-      await screen.findByText(/Die Einstellungen ändert, wer dieses Artefakt verwaltet/),
+      await screen.findByText(/Die Einstellungen ändert, wer diese Anwendung verwaltet/),
     ).toBeInTheDocument();
   });
 

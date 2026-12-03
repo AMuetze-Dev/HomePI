@@ -98,7 +98,7 @@ export function TurnierTafel({
         {darfEinrichten ? (
           <Wuerfel turnier={turnier} onLosen={onLosen} onUebernehmen={onUebernehmen} />
         ) : (
-          <Hinweis>Auswürfeln darf, wer dieses Artefakt verwaltet.</Hinweis>
+          <Hinweis>Auswürfeln darf, wer diese Anwendung verwaltet.</Hinweis>
         )}
       </>
     );

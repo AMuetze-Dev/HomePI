@@ -1,0 +1,86 @@
+/* Nur Tokens (docs/08-design.md). */
+
+.karte {
+  display: flex;
+  flex-direction: column;
+  gap: var(--raum-3);
+  margin-top: var(--raum-6);
+  padding: var(--raum-4) var(--raum-5);
+  border: 1px solid var(--farbe-rand);
+  border-radius: var(--rundung-md);
+  background: var(--farbe-flaeche);
+}
+
+.kopf {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--raum-3);
+}
+
+.titel {
+  margin: 0;
+  font-size: var(--text-md);
+  font-weight: var(--gewicht-halbfett);
+}
+
+.schritte {
+  display: flex;
+  flex-direction: column;
+  gap: var(--raum-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.offen,
+.erledigt {
+  display: grid;
+  grid-template-columns: 1.5rem minmax(0, 1fr);
+  gap: var(--raum-3);
+  align-items: start;
+  font-size: var(--text-sm);
+  line-height: var(--zeile-weit);
+  color: var(--farbe-text-gedaempft);
+}
+
+.offen strong {
+  color: var(--farbe-text);
+  font-weight: var(--gewicht-mittel);
+}
+
+.erledigt {
+  color: var(--farbe-text-leise);
+}
+
+.zeichen {
+  display: grid;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border: 1px solid var(--farbe-rand-stark);
+  border-radius: var(--rundung-voll);
+  font-size: var(--text-xs);
+}
+
+.erledigt .zeichen {
+  border-color: var(--signal-gut);
+  color: var(--signal-gut);
+}
+
+.text {
+  min-width: 0;
+}
+
+.stand {
+  color: var(--signal-gut);
+}
+
+.verweis {
+  color: var(--farbe-aktion);
+  white-space: nowrap;
+}
+
+.verweis:hover {
+  text-decoration: underline;
+}

@@ -86,7 +86,7 @@ describe("Verwaltungsseite", () => {
   });
 
   it("kennzeichnet ein noch nicht gewechseltes Startpasswort", async () => {
-    // Bis es ersetzt ist, kommt das Konto an kein Artefakt - das soll man
+    // Bis es ersetzt ist, kommt das Konto an keine Anwendung - das soll man
     // sehen, ohne es ausprobieren zu muessen.
     zeige([ICH, konto({ passwort_wechseln: true })]);
 
@@ -96,7 +96,7 @@ describe("Verwaltungsseite", () => {
     // Warum das zaehlt, steht in der offenen Zeile - das Etikett allein
     // sagt, DASS etwas ist, nicht was daraus folgt.
     await zeileOeffnen();
-    expect(screen.getByText(/an kein Artefakt/)).toBeInTheDocument();
+    expect(screen.getByText(/an keine Anwendung/)).toBeInTheDocument();
   });
 
   it("weist Verwalter und Sperren aus", async () => {
@@ -185,6 +185,20 @@ describe("Verwaltungsseite", () => {
       const feld = screen.getByLabelText("Geräte");
       expect(feld).toHaveValue("-");
       expect(within(feld as HTMLSelectElement).getAllByRole("option")).toHaveLength(4);
+    });
+
+    it("nennt die Rollen beim Namen dessen, was man damit tut, und erklärt sie", async () => {
+      // "leser / nutzer / verwalter" ist die Sprache der Datenbank. Im
+      // Rundgang am 03.12.2026 stand das so in der Auswahl, ohne ein Wort dazu.
+      await oeffneRechte();
+
+      const feld = screen.getByLabelText("Geräte");
+      expect(
+        within(feld)
+          .getAllByRole("option")
+          .map((o) => o.textContent),
+      ).toEqual(["kein Recht", "Ansehen", "Benutzen", "Verwalten"]);
+      expect(screen.getByText(/Ansehen heißt nur lesen/)).toBeInTheDocument();
     });
 
     it("setzt ein Recht", async () => {

@@ -9,6 +9,7 @@ import { AnmeldungKontext, RANG, type Anmeldung } from "./kontext";
 export function AnmeldungProvider({ children }: { children: ReactNode }) {
   const [benutzer, setBenutzer] = useState<Benutzer | null>(null);
   const [laedt, setLaedt] = useState(true);
+  const [startpasswort, setStartpasswort] = useState<string | null>(null);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -29,7 +30,9 @@ export function AnmeldungProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const anmelden = useCallback(async (name: string, passwort: string) => {
-    setBenutzer(await api.anmelden(name, passwort));
+    const angemeldet = await api.anmelden(name, passwort);
+    setStartpasswort(angemeldet.passwort_wechseln ? passwort : null);
+    setBenutzer(angemeldet);
   }, []);
 
   const abmelden = useCallback(async () => {
@@ -41,13 +44,17 @@ export function AnmeldungProvider({ children }: { children: ReactNode }) {
       // ausrichten. Angemeldet zu bleiben, weil das Netz kurz weg war, wäre
       // aber das schlechtere von beiden.
     }
+    setStartpasswort(null);
     setBenutzer(null);
   }, []);
 
   // Die Ersteinrichtung legt den ersten Verwalter an und meldet ihn in
   // einem Zug an. Ohne diesen Weg muesste die Oberflaeche danach neu
   // laden, nur um zu erfahren, was sie schon weiss.
-  const uebernimm = useCallback((neuer: Benutzer) => setBenutzer(neuer), []);
+  const uebernimm = useCallback((neuer: Benutzer) => {
+    if (!neuer.passwort_wechseln) setStartpasswort(null);
+    setBenutzer(neuer);
+  }, []);
 
   const darf = useCallback(
     (artefakt: string, benoetigt: Rolle = "leser") => {
@@ -65,6 +72,7 @@ export function AnmeldungProvider({ children }: { children: ReactNode }) {
     abmelden,
     uebernimm,
     darf,
+    startpasswort,
   };
 
   return <AnmeldungKontext.Provider value={wert}>{children}</AnmeldungKontext.Provider>;

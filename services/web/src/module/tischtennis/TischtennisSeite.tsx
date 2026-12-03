@@ -186,7 +186,7 @@ export function TischtennisSeite({ unterseite = "dashboard" }: ModulProps) {
         {anmeldung === "abgemeldet" && (
           <Anmeldeformular
             titel="Anmeldung nötig"
-            beschreibung="Zum Eintragen von Ergebnissen brauchst du ein Recht auf diesem Artefakt."
+            beschreibung="Zum Eintragen von Ergebnissen brauchst du ein Recht für diese Anwendung."
           />
         )}
       </Tafel>
@@ -252,7 +252,7 @@ export function TischtennisSeite({ unterseite = "dashboard" }: ModulProps) {
           />
         ) : (
           <Leerzustand titel="Noch kein Turnier">
-            Ein Turnier legt an, wer dieses Artefakt verwaltet.
+            Ein Turnier legt an, wer diese Anwendung verwaltet.
           </Leerzustand>
         )}
       </Tafel>
@@ -285,7 +285,7 @@ export function TischtennisSeite({ unterseite = "dashboard" }: ModulProps) {
         ) : (
           <Karte>
             <p className={stil.nebensache}>
-              Die Einstellungen ändert, wer dieses Artefakt verwaltet.
+              Die Einstellungen ändert, wer diese Anwendung verwaltet.
             </p>
           </Karte>
         )}

@@ -35,7 +35,7 @@ let code = "";
 let moderatorcode = "";
 
 function artefakt(page: Page, name: string | RegExp) {
-  return page.getByRole("list", { name: "Artefakte" }).getByRole("link", { name });
+  return page.getByRole("list", { name: "Anwendungen" }).getByRole("link", { name });
 }
 
 function bereich(page: Page, name: string) {
@@ -45,7 +45,7 @@ function bereich(page: Page, name: string) {
 }
 
 function konto(page: Page) {
-  return page.getByRole("banner").getByRole("link", { name: /^Einstellungen für / });
+  return page.getByRole("banner").getByRole("button", { name: /^Konto von / });
 }
 
 async function anmelden(page: Page): Promise<void> {

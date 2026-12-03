@@ -128,7 +128,7 @@ export function GeraeteTafel({
         <Leerzustand titel="Noch kein Gerät">
           {darfVerwalten
             ? "Legt das Gerät hier an. Ihr bekommt ein Token, das in die Firmware gehört - damit darf es Figuren und Aufnahmen holen und sein Protokoll schicken."
-            : "Ein Gerät legt an, wer dieses Artefakt verwaltet."}
+            : "Ein Gerät legt an, wer diese Anwendung verwaltet."}
         </Leerzustand>
       ) : (
         <Tabelle

@@ -89,6 +89,8 @@ describe("Einrichtungsmaske", () => {
     zeige();
 
     await ausfuellen({ passwort: PASSWORT, wiederholung: "etwas-anderes-langes" });
+    // Die Meldung kommt beim Verlassen der Wiederholung, nicht beim Tippen.
+    await userEvent.tab();
 
     expect(screen.getByRole("button", { name: "Einrichten" })).toBeDisabled();
     expect(screen.getByText(/nicht überein/)).toBeInTheDocument();
@@ -131,5 +133,59 @@ describe("Einrichtungsmaske", () => {
     zeige();
 
     expect(await screen.findByText(/homepi benutzer anlegen/)).toBeInTheDocument();
+  });
+});
+
+/**
+ * Geprüft wird beim Verlassen eines Feldes, nicht beim ersten Tastendruck -
+ * und der Knopf sagt, was ihm fehlt. Im Rundgang am 03.12.2026 stand
+ * „stimmen nicht überein" schon nach dem ersten Zeichen der Wiederholung,
+ * ein Benutzername mit Leerzeichen wurde nicht beanstandet, und „Einrichten"
+ * war gesperrt, ohne einen Grund zu nennen.
+ */
+describe("Prüfen zur rechten Zeit", () => {
+  it("beanstandet einen Benutzernamen mit Leerzeichen erst beim Verlassen", async () => {
+    zeige();
+    const name = screen.getByLabelText("Benutzername");
+
+    await userEvent.type(name, "Betreiber Test");
+    expect(name).not.toHaveAttribute("aria-invalid");
+
+    await userEvent.tab();
+    expect(name).toHaveAttribute("aria-invalid", "true");
+    expect(name).toHaveAccessibleDescription(/ohne Leerzeichen/);
+  });
+
+  it("sagt erst nach dem Verlassen, dass die Wiederholung nicht passt", async () => {
+    zeige();
+    await userEvent.type(screen.getByLabelText("Passwort"), "ein-langes-passwort");
+    const wiederholung = screen.getByLabelText("Passwort wiederholen");
+
+    await userEvent.type(wiederholung, "ein");
+    expect(screen.queryByText(/stimmen nicht überein/)).not.toBeInTheDocument();
+
+    await userEvent.tab();
+    expect(wiederholung).toHaveAccessibleDescription(/stimmen nicht überein/);
+  });
+
+  it("nennt ein zu kurzes Passwort beim Verlassen", async () => {
+    zeige();
+    const passwort = screen.getByLabelText("Passwort");
+
+    await userEvent.type(passwort, "kurz");
+    await userEvent.tab();
+
+    expect(passwort).toHaveAccessibleDescription(/noch 8 Zeichen/);
+  });
+
+  it("sagt am gesperrten Knopf, was noch fehlt", () => {
+    zeige();
+
+    const knopf = screen.getByRole("button", { name: "Einrichten" });
+    expect(knopf).toBeDisabled();
+    expect(knopf.closest("[title]")).toHaveAttribute(
+      "title",
+      "Erst das Einrichtungstoken eintragen",
+    );
   });
 });
