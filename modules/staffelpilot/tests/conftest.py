@@ -96,6 +96,24 @@ async def verwalterin(umgebung: Any, client: AsyncClient) -> AsyncIterator[Async
 
 
 @pytest.fixture
+async def betreiber(umgebung: Any, client: AsyncClient) -> AsyncIterator[AsyncClient]:
+    """Wer die Installation verwaltet - und deshalb Regeldateien schreiben darf.
+
+    Regeldateien sind Programmcode, der im Pruefdienst laeuft; "Verwalten" im
+    StaffelPilot allein reicht dafuer nicht (`dienst.darf_regeln_schreiben`).
+    """
+    async with umgebung.state.homepi.db.session() as sitzung:
+        benutzer = await auth_speicher.lege_benutzer_an(sitzung, "betreiber", PASSWORT, "Betreiber")
+        await auth_speicher.setze_recht(sitzung, benutzer.id, artefakt.id, Rolle.VERWALTER)
+        await auth_speicher.setze_recht(sitzung, benutzer.id, "verwaltung", Rolle.VERWALTER)
+    c = AsyncClient(transport=ASGITransport(app=umgebung), base_url="http://test")
+    antwort = await c.post("/auth/anmelden", json={"name": "betreiber", "passwort": PASSWORT})
+    assert antwort.status_code == 200, antwort.text
+    yield c
+    await c.aclose()
+
+
+@pytest.fixture
 async def pruefdienst(umgebung: Any, client: AsyncClient) -> AsyncIterator[AsyncClient]:
     """Der Pruefdienst: das eine Konto, das alles erreicht."""
     c = await _angemeldet(umgebung, DIENSTKONTO, "Pruefdienst", Rolle.VERWALTER)

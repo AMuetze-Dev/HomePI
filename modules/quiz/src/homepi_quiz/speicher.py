@@ -685,12 +685,18 @@ async def moderation_setzen(
 
 
 async def offene_ohne_konto(sitzung: AsyncSession) -> int:
+    """Runden ohne Konto, die noch Platz belegen - auch beendete.
+
+    Bis zum Aufraeumen nach zwei Ruhetagen liegt ihr Katalog in der
+    Datenbank. Zaehlten nur laufende, liesse sich mit "starten, beenden,
+    starten" beliebig viel ablegen (Sicherheitspruefung am 03.12.2026).
+    """
     return int(
         await sitzung.scalar(
             select(func.count())
             .select_from(Moderation)
             .join(Runde, Runde.id == Moderation.runde_id)
-            .where(Moderation.ohne_konto.is_(True), Runde.status != "beendet")
+            .where(Moderation.ohne_konto.is_(True))
         )
         or 0
     )

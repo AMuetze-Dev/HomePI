@@ -21,6 +21,7 @@ import {
 import { Quelltexteditor } from "./Quelltexteditor";
 import stil from "./StaffelpilotSeite.module.css";
 import { meldung } from "../../api/client";
+import { useDarf } from "../../anmeldung/kontext";
 
 /** Was das Gateway als Dateinamen annimmt. Dieselbe Prüfung dort, nicht hier. */
 const NAME_MUSTER = /^[0-9A-Za-z_]+\.py$/;
@@ -47,6 +48,13 @@ export function RegeldateienTafel({
   anspringen?: boolean;
 } = {}) {
   const [dateien, setDateien] = useState<Regeldatei[] | null>(null);
+  // Regeldateien sind Programmcode, der im Prüfdienst mit dessen Konto läuft:
+  // wer sie schreibt, käme an die DFBnet-Zugänge aller Staffelleiter
+  // (Sicherheitsprüfung am 03.12.2026). Schreiben darf deshalb nur, wer auch
+  // die Verwaltung bedient - geprüft im Backend, hier nur nicht angeboten.
+  const darfVerwalten = useDarf("staffelpilot", "verwalter");
+  const darfBetreiben = useDarf("verwaltung", "verwalter");
+  const schreiben = darfVerwalten && darfBetreiben;
   const [fehler, setFehler] = useState("");
   const [offen, setOffen] = useState<string | null>(null);
 
@@ -108,9 +116,17 @@ export function RegeldateienTafel({
           lässt der Prüfdienst stehen und meldet sie als fehlerhafte Regel — sie reißt
           keinen Lauf um, aber sie prüft auch nichts.
         </Hinweis>
-        <Hochladen
-          onFertig={(name, inhalt) => handeln(() => speichereRegeldatei(name, inhalt))}
-        />
+        {schreiben ? (
+          <Hochladen
+            onFertig={(name, inhalt) => handeln(() => speichereRegeldatei(name, inhalt))}
+          />
+        ) : (
+          <Hinweis beschriftung="Nur ansehen">
+            Ändern, hochladen und entfernen darf nur, wer auch die Verwaltung bedient -
+            denn dieser Code läuft im Prüfdienst und kommt dort an die Zugänge aller
+            Staffelleiter.
+          </Hinweis>
+        )}
       </Karte>
 
       {fehler && (
@@ -131,6 +147,7 @@ export function RegeldateienTafel({
             <li key={d.id}>
               <DateiKarte
                 datei={d}
+                schreiben={schreiben}
                 offen={offen === d.id}
                 onOeffnen={() => setOffen(offen === d.id ? null : d.id)}
                 onSpeichern={(inhalt) =>
@@ -210,6 +227,7 @@ function Hochladen({
 
 function DateiKarte({
   datei,
+  schreiben,
   offen,
   onOeffnen,
   onSpeichern,
@@ -217,6 +235,7 @@ function DateiKarte({
   onEntfernen,
 }: {
   datei: Regeldatei;
+  schreiben: boolean;
   offen: boolean;
   onOeffnen: () => void;
   onSpeichern: (inhalt: string) => Promise<void>;
@@ -258,6 +277,11 @@ function DateiKarte({
         <div className={stil.detail}>
           {inhalt === null ? (
             <Platzhalter breite="100%" hoehe="12rem" />
+          ) : !schreiben ? (
+            <>
+              <span className={stil.textfeldEtikett}>Quelltext</span>
+              <pre className={stil.quelltextLesen}>{inhalt}</pre>
+            </>
           ) : (
             <>
               <span className={stil.textfeldEtikett}>Quelltext</span>

@@ -1017,3 +1017,18 @@
   margin-top: 0;
   margin-bottom: 0;
 }
+
+/* Quelltext zum Lesen - fuer alle, die Regeldateien nicht schreiben duerfen. */
+.quelltextLesen {
+  margin: 0;
+  max-height: 28rem;
+  overflow: auto;
+  padding: var(--raum-3);
+  border: 1px solid var(--farbe-rand);
+  border-radius: var(--rundung-md);
+  background: var(--farbe-flaeche-gedaempft);
+  font-family: var(--schrift-mono);
+  font-size: var(--text-sm);
+  line-height: var(--zeile-weit);
+  white-space: pre;
+}

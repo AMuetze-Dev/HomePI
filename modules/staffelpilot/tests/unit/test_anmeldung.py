@@ -61,13 +61,11 @@ def test_jeder_endpunkt_hat_eine_beschreibung(modul: Modul) -> None:
 
 
 #: Was niemandem gehoert: die Regeldateien sind Programm und kein Inhalt.
+#: Nur das LESEN - wer schreibt, wird ueber den Blick geprueft (Betreiber
+#: oder Pruefdienst, `dienst.darf_regeln_schreiben`).
 OHNE_BLICK = {
     "regeldateien",
     "regeldatei",
-    "regeldatei_setzen",
-    "vorlagen_uebernehmen",
-    "regeldatei_aendern",
-    "regeldatei_loeschen",
 }
 
 
@@ -84,3 +82,25 @@ def test_jede_route_weiss_fuer_wen_sie_antwortet() -> None:
     }
 
     assert ohne == OHNE_BLICK
+
+
+def _haengt_an(knoten: Any, ziel: Any) -> bool:
+    return any(d.call is ziel or _haengt_an(d, ziel) for d in knoten.dependencies)
+
+
+def test_regeldateien_schreibt_nur_der_betreiber() -> None:
+    """Regeldateien sind Programmcode: der Pruefdienst fuehrt sie aus, mit
+    seinem Konto und seiner Umgebung. Wer sie schreiben darf, kommt damit an
+    das Passwort des Dienstkontos - und ueber `/zugang/abholen` an die
+    DFBnet-Zugaenge ALLER Staffelleiter (Pruefung am 03.12.2026). Jede
+    schreibende Route der Regeldateien haengt deshalb an derselben Pruefung
+    (`dienst.darf_regeln_schreiben`), nicht an "Verwalten" im StaffelPilot."""
+    offen = [
+        f"{methode} {route.path}"
+        for route in router_modul.router.routes
+        if isinstance(route, APIRoute) and route.path.startswith("/regeldateien")
+        for methode in route.methods - {"GET", "HEAD"}
+        if not _haengt_an(route.dependant, router_modul._regeln_schreiben)
+    ]
+
+    assert offen == []

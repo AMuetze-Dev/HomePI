@@ -27,6 +27,7 @@ from __future__ import annotations
 import asyncio
 import dataclasses
 import datetime as dt
+import functools
 import random
 import uuid
 from collections import defaultdict
@@ -34,6 +35,7 @@ from collections.abc import AsyncIterator, Callable, Coroutine, Hashable
 from dataclasses import dataclass
 from typing import Annotated, Any, cast
 
+import anyio
 from fastapi import APIRouter, Depends, Request, Response, status
 from fastapi.params import Depends as Abhaengigkeit
 from fastapi.responses import StreamingResponse
@@ -294,6 +296,27 @@ async def _aufraeumen(sitzung: DbSitzung) -> None:
 
 def _jetzt() -> dt.datetime:
     return dt.datetime.now(dt.UTC)
+
+
+def _angegebene_laenge(request: Request) -> int:
+    """Content-Length - und 0, wenn sie fehlt oder Unsinn ist (sonst 500)."""
+    try:
+        return max(0, int(request.headers.get("content-length") or 0))
+    except ValueError:
+        return 0
+
+
+async def _gedeckelt_lesen(request: Request, pruefe: Callable[[int], None]) -> bytes:
+    """Den Rumpf lesen, aber nie mehr als `pruefe` zulaesst.
+
+    Ohne Laengenangabe (chunked) sah die Pruefung davor 0, und
+    `request.body()` las unbegrenzt in den Speicher.
+    """
+    roh = bytearray()
+    async for teil in request.stream():
+        roh += teil
+        pruefe(len(roh))
+    return bytes(roh)
 
 
 # ------------------------------------------------------------- Spielertoken
@@ -2058,12 +2081,20 @@ async def starten_eigenes(
 ) -> RundeGestartet:
     await _aufraeumen(sitzung)
     mit_recht = _darf(benutzer, Rolle.NUTZER)
-    dienst.pruefe_eigenes_paket(int(request.headers.get("content-length") or 0))
-    roh = await request.body()
-    dienst.pruefe_eigenes_paket(len(roh))
     if not mit_recht:
         dienst.pruefe_neue_runde(await speicher.offene_ohne_konto(sitzung))
-    paket = austausch.lies_paket(roh, request.query_params.get("titel"))
+    dienst.pruefe_eigenes_paket(_angegebene_laenge(request))
+    roh = await _gedeckelt_lesen(request, dienst.pruefe_eigenes_paket)
+    # Entpacken ist Rechenarbeit; im einzigen Worker stuende solange alles,
+    # auch jeder Live-Abgleich der anderen Runden.
+    paket = await anyio.to_thread.run_sync(
+        functools.partial(
+            austausch.lies_paket,
+            roh,
+            request.query_params.get("titel"),
+            max_entpackt=dienst.MAX_EIGENES_ENTPACKT,
+        )
+    )
     dienst.pruefe_katalog_spielbar(len(paket.fragen))
     katalog = await speicher.katalog_anlegen(
         sitzung, KatalogEingabe(titel=paket.titel, beschreibung=paket.beschreibung)
@@ -2201,7 +2232,17 @@ async def steuerung(runde_id: uuid.UUID, sitzung: DbSitzung) -> Steuerung:
     dependencies=[FUEHREN],
 )
 async def runde_loeschen(runde_id: uuid.UUID, sitzung: DbSitzung) -> None:
-    await speicher.runde_loeschen(sitzung, await speicher.runde(sitzung, runde_id))
+    """Die Runde - und ein eigener Katalog, der nur fuer sie hochgeladen wurde.
+
+    Vorher blieb er liegen: zaehlte gegen keine Grenze und wurde nie
+    aufgeraeumt. Ohne Konto, aus dem Internet, liess sich so in einer
+    Schleife die SSD des Pi fuellen (Sicherheitspruefung am 03.12.2026).
+    """
+    runde = await speicher.runde(sitzung, runde_id)
+    eintrag = await speicher.moderation(sitzung, runde.id)
+    eigener = runde.katalog_id if eintrag is not None and eintrag.eigener_katalog else None
+    await speicher.runde_und_katalog_loeschen(sitzung, runde.id, eigener)
+    kanal.vergessen(runde.id)
 
 
 @router.post("/leitung/{runde_id}/frage", summary="Frage auswählen", dependencies=[FUEHREN])

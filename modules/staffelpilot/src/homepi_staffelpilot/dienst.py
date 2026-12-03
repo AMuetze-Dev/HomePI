@@ -18,6 +18,7 @@ from uuid import UUID
 
 from cryptography.fernet import Fernet, InvalidToken
 from homepi_core import ServiceError
+from homepi_core.auth import VERWALTUNG, Rolle
 
 # Liest eine Datei -- aber eine, die im Paket liegt und sich nie aendert,
 # einmal gelesen und danach im Speicher. Das ist eine Tabelle von Konstanten
@@ -1398,6 +1399,40 @@ class KontoFremd(ServiceError):
 class KontoFehlt(ServiceError):
     status = 422
     title = "Konto fehlt"
+
+
+class RegelnNurBetreiber(ServiceError):
+    status = 403
+    title = "Nicht erlaubt"
+
+
+def darf_regeln_schreiben(rechte: Mapping[str, Rolle], *, ist_dienst: bool) -> bool:
+    """Regeldateien schreibt nur, wer die ganze Installation verwaltet.
+
+    Sie sind Programmcode: der Pruefdienst fuehrt sie mit seinem Konto und
+    seiner Umgebung aus. Wer sie schreibt, kommt an dessen Passwort und
+    darueber an die DFBnet-Zugaenge ALLER Staffelleiter
+    (Sicherheitspruefung am 03.12.2026). "Verwalten" im StaffelPilot reicht
+    deshalb nicht - es braucht zusaetzlich "Verwalten" in der Verwaltung.
+    Der Pruefdienst selbst darf: er bietet nur seine mitgelieferten Vorlagen
+    an, die ohnehin in seinem Abbild liegen.
+    """
+    if ist_dienst:
+        return True
+
+    def hat(artefakt: str) -> bool:
+        rolle = rechte.get(artefakt)
+        return rolle is not None and rolle.deckt(Rolle.VERWALTER)
+
+    return hat("staffelpilot") and hat(VERWALTUNG)
+
+
+def pruefe_regeln_schreiben(rechte: Mapping[str, Rolle], *, ist_dienst: bool) -> None:
+    if not darf_regeln_schreiben(rechte, ist_dienst=ist_dienst):
+        raise RegelnNurBetreiber(
+            "Regeldateien sind Programmcode, der im Prüfdienst läuft. Ändern darf sie "
+            "nur, wer auch die Verwaltung bedient."
+        )
 
 
 class NurPruefdienst(ServiceError):

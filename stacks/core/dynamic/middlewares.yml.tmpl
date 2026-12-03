@@ -60,6 +60,16 @@ http:
           ipStrategy:
             depth: 1
 
+    # Wie gross eine Anfrage aus dem Internet hoechstens sein darf. Vorher gab
+    # es keine Grenze: ein Rumpf ohne Laengenangabe wurde ganz gelesen, bevor
+    # eine Pruefung im Gateway ihn sah (Sicherheitspruefung am 03.12.2026).
+    # 70 MB, knapp ueber dem groessten erlaubten Upload (Quiz-Import mit Konto,
+    # 64 MB). Darueber antwortet Traefik mit 413, das Gateway sieht nichts.
+    koerper-grenze-funnel:
+      buffering:
+        maxRequestBodyBytes: 73400320
+        memRequestBodyBytes: 2097152
+
     anmelde-bremse-funnel:
       rateLimit:
         average: 10

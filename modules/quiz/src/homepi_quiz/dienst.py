@@ -1053,6 +1053,11 @@ class LeitungVerweigert(ServiceError):
 MAX_RUNDEN_OHNE_KONTO = 40
 #: Ein eigenes Quiz ohne Konto. Das echte Battle.Net-Quiz hat 7 MB.
 MAX_EIGENES_PAKET = 20 * 1024 * 1024
+#: ... und entpackt hoechstens so viel. Die Grenze fuer angemeldete Importe
+#: (256 MB, `austausch.MAX_ENTPACKT_BYTES`) galt vorher auch hier: ein ZIP
+#: voller Nullen von ein paar hundert Kilobyte wurde ohne Konto zu 256 MB im
+#: Speicher und in der Datenbank. Das echte Battle.Net-Quiz entpackt zu ~8 MB.
+MAX_EIGENES_ENTPACKT = 40 * 1024 * 1024
 #: Ohne Aktivitaet so lange, dann wird aufgeraeumt (Entscheidung 2026-11-28).
 RUHEZEIT = dt.timedelta(hours=48)
 #: Aktivitaet wird hoechstens so oft geschrieben - fuer eine Frist von zwei

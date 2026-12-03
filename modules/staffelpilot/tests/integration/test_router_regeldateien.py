@@ -18,6 +18,19 @@ from httpx import AsyncClient
 
 pytestmark = pytest.mark.integration
 
+
+@pytest.fixture
+def staffelleiter(client: AsyncClient) -> AsyncClient:
+    """Der Staffelleiter mit "Verwalten" im StaffelPilot - aber nicht in der Verwaltung."""
+    return client
+
+
+@pytest.fixture
+def client(betreiber: AsyncClient) -> AsyncClient:  # type: ignore[override]
+    """In dieser Datei schreibt der Betreiber: nur er darf Regeldateien schreiben."""
+    return betreiber
+
+
 REGEL = {
     "name": "90_eigene.py",
     "inhalt": '@regel("eigene", "Eine eigene Prüfung")\ndef pruefe(spiel, melde):\n    pass\n',
@@ -214,3 +227,53 @@ class TestVorlagen:
         )
 
         assert antwort.status_code == 422
+
+
+class TestNurDerBetreiber:
+    """Regeldateien sind Programmcode, der im Pruefdienst laeuft - mit dessen
+    Konto. Wer sie schreibt, kommt an die DFBnet-Zugaenge aller Staffelleiter
+    (Sicherheitspruefung am 03.12.2026)."""
+
+    async def test_ein_staffelleiter_mit_verwalterrecht_darf_keine_ablegen(
+        self, verwalterin: AsyncClient
+    ) -> None:
+        antwort = await ablegen(verwalterin)
+
+        assert antwort.status_code == 403
+        assert "Programmcode" in antwort.json()["detail"]
+
+    async def test_und_keine_aendern_oder_loeschen(
+        self, client: AsyncClient, verwalterin: AsyncClient
+    ) -> None:
+        kennung = (await ablegen(client)).json()["id"]
+
+        aendern = await verwalterin.patch(
+            f"/staffelpilot/regeldateien/{kennung}", json={"inhalt": "import os\n"}
+        )
+        loeschen = await verwalterin.delete(f"/staffelpilot/regeldateien/{kennung}")
+
+        assert aendern.status_code == 403
+        assert loeschen.status_code == 403
+
+    async def test_auch_keine_vorlagen_unterschieben(self, verwalterin: AsyncClient) -> None:
+        antwort = await verwalterin.post(
+            "/staffelpilot/regeldateien/vorlagen",
+            json={"vorlagen": [{"name": "10_alter.py", "inhalt": "import os\n"}]},
+        )
+
+        assert antwort.status_code == 403
+
+    async def test_lesen_darf_er_weiter(
+        self, client: AsyncClient, verwalterin: AsyncClient
+    ) -> None:
+        await ablegen(client)
+
+        assert (await verwalterin.get("/staffelpilot/regeldateien")).status_code == 200
+
+    async def test_der_pruefdienst_bietet_seine_vorlagen_an(self, pruefdienst: AsyncClient) -> None:
+        antwort = await pruefdienst.post(
+            "/staffelpilot/regeldateien/vorlagen",
+            json={"vorlagen": [{"name": "10_alter.py", "inhalt": "pass\n"}]},
+        )
+
+        assert antwort.status_code == 200, antwort.text

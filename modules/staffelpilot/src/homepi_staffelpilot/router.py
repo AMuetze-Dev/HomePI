@@ -161,6 +161,15 @@ async def _nur_pruefdienst(blick: HierBlick) -> None:
 NUR_PRUEFDIENST = [Depends(_nur_pruefdienst)]
 
 
+async def _regeln_schreiben(blick: HierBlick, benutzer: AktuellerBenutzer) -> None:
+    """Regeldateien sind Programmcode - siehe `dienst.darf_regeln_schreiben`."""
+    dienst.pruefe_regeln_schreiben(auth_speicher.rechte_von(benutzer), ist_dienst=blick.dienst)
+
+
+#: Regeldateien schreiben: der Betreiber - oder der Pruefdienst mit seinen Vorlagen.
+REGELN_SCHREIBEN = [Depends(_regeln_schreiben)]
+
+
 def _sicht(befund: Befund) -> BefundSicht:
     return BefundSicht(
         schwere=befund.schwere,
@@ -1011,7 +1020,7 @@ async def regeldatei(datei_id: uuid.UUID, sitzung: DbSitzung) -> RegeldateiInhal
 @router.put(
     "/regeldateien",
     summary="Eine Regeldatei anlegen oder überschreiben",
-    dependencies=NUR_VERWALTER,
+    dependencies=REGELN_SCHREIBEN,
 )
 async def regeldatei_setzen(daten: RegeldateiSetzen, sitzung: DbSitzung) -> RegeldateiAusgabe:
     """Hochladen oder ändern — am Dateinamen erkannt.
@@ -1028,7 +1037,7 @@ async def regeldatei_setzen(daten: RegeldateiSetzen, sitzung: DbSitzung) -> Rege
 @router.post(
     "/regeldateien/vorlagen",
     summary="Die mitgelieferten Regeln des Prüfdienstes übernehmen",
-    dependencies=NUR_VERWALTER,
+    dependencies=REGELN_SCHREIBEN,
 )
 async def vorlagen_uebernehmen(daten: VorlagenUebergeben, sitzung: DbSitzung) -> VorlagenStand:
     """Einmalig. Der Prüfdienst bietet an, das Artefakt entscheidet.
@@ -1048,7 +1057,7 @@ async def vorlagen_uebernehmen(daten: VorlagenUebergeben, sitzung: DbSitzung) ->
 @router.patch(
     "/regeldateien/{datei_id}",
     summary="Eine Regeldatei ändern oder stilllegen",
-    dependencies=NUR_VERWALTER,
+    dependencies=REGELN_SCHREIBEN,
 )
 async def regeldatei_aendern(
     datei_id: uuid.UUID, daten: RegeldateiAendern, sitzung: DbSitzung
@@ -1061,7 +1070,7 @@ async def regeldatei_aendern(
     summary="Eine Regeldatei entfernen",
     status_code=status.HTTP_204_NO_CONTENT,
     response_class=Response,
-    dependencies=NUR_VERWALTER,
+    dependencies=REGELN_SCHREIBEN,
 )
 async def regeldatei_loeschen(datei_id: uuid.UUID, sitzung: DbSitzung) -> Response:
     """Weg — der Prüfdienst räumt sie beim nächsten Lauf aus seinem Ordner.

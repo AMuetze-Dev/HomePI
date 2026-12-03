@@ -108,13 +108,13 @@ class Paket:
 # ------------------------------------------------------------- Lesen
 
 
-def lies_paket(roh: bytes, titel: str | None = None) -> Paket:
+def lies_paket(roh: bytes, titel: str | None = None, *, max_entpackt: int | None = None) -> Paket:
     """ZIP (Battle.Net oder eigenes), JSON oder CSV. ``titel`` gilt fuer die
     CSV - eine Tabelle hat keinen eigenen, also nimmt sie den Dateinamen."""
     if len(roh) > MAX_PAKET_BYTES:
         raise ImportUngueltig(f"Die Datei ist größer als {MAX_PAKET_BYTES // (1024 * 1024)} MB.")
     if roh[:2] == b"PK":
-        return _lies_zip(roh)
+        return _lies_zip(roh, max_entpackt)
     # Windows-Editoren setzen gern ein BOM vor die JSON-Datei.
     if roh.removeprefix(codecs.BOM_UTF8).lstrip()[:1] == b"{":
         daten = _json(roh)
@@ -140,7 +140,10 @@ def _json(roh: bytes) -> dict[str, Any]:
     return daten
 
 
-def _lies_zip(roh: bytes) -> Paket:
+def _lies_zip(roh: bytes, max_entpackt: int | None = None) -> Paket:
+    # Zur Laufzeit gelesen, nicht als Vorgabewert: sonst saehe ein Test, der
+    # die Konstante umstellt, die alte.
+    grenze = MAX_ENTPACKT_BYTES if max_entpackt is None else max_entpackt
     try:
         archiv = zipfile.ZipFile(io.BytesIO(roh))
     except zipfile.BadZipFile as fehler:
@@ -151,8 +154,10 @@ def _lies_zip(roh: bytes) -> Paket:
             raise ImportUngueltig(f"Das ZIP hat mehr als {MAX_EINTRAEGE} Dateien.")
         # Die Groessen stehen im Verzeichnis des ZIP. Geprueft wird vor dem
         # Entpacken - sonst waere die Pruefung erst nach dem Schaden fertig.
-        if sum(e.file_size for e in eintraege) > MAX_ENTPACKT_BYTES:
-            raise ImportUngueltig("Das ZIP ist entpackt zu groß.")
+        if sum(e.file_size for e in eintraege) > grenze:
+            raise ImportUngueltig(
+                f"Das ZIP ist entpackt zu groß - höchstens {grenze // (1024 * 1024)} MB."
+            )
         namen = {e.filename for e in eintraege}
 
         def lies(name: str) -> bytes:

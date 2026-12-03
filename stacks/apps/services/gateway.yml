@@ -61,7 +61,7 @@ services:
       # middlewares.yml.tmpl, "rate-limit-funnel".
       traefik.http.routers.funnel-api.rule: "PathPrefix(`/api`)"
       traefik.http.routers.funnel-api.entrypoints: "funnel"
-      traefik.http.routers.funnel-api.middlewares: "api-praefix@file,rate-limit-funnel@file"
+      traefik.http.routers.funnel-api.middlewares: "api-praefix@file,rate-limit-funnel@file,koerper-grenze-funnel@file"
       traefik.http.routers.funnel-api.service: "gateway"
       traefik.http.routers.funnel-anmelden.rule: "Path(`/api/auth/anmelden`)"
       traefik.http.routers.funnel-anmelden.entrypoints: "funnel"

@@ -319,3 +319,94 @@ async def test_ein_geraet_kennt_seine_runden(client: AsyncClient, spieler: Spiel
         await moderator.post(f"/quiz/leitung/{zweite['runde']['id']}/beenden")
         meine = (await moderator.get("/quiz/leitung/meine")).json()
         assert [r["status"] for r in meine if r["id"] == zweite["runde"]["id"]] == ["beendet"]
+
+
+# --------------------------------------------- eigenes Quiz: was liegen bleibt
+#
+# Sicherheitspruefung am 03.12.2026: "Eigenes Quiz" ist ohne Konto aus dem
+# Internet erreichbar. Wer die Runde gleich wieder loeschte, liess den
+# Katalog samt Medien zurueck - er zaehlte gegen keine Grenze und wurde nie
+# aufgeraeumt. In einer Schleife fuellte das die SSD des Pi.
+
+
+async def _katalog_titel(anwendung: FastAPI) -> list[str]:
+    async with anwendung.state.homepi.db.session() as sitzung:
+        return list((await sitzung.scalars(select(Katalog.titel))).all())
+
+
+async def test_loeschen_nimmt_den_eigenen_katalog_mit(
+    spieler: Spielerfabrik, anwendung: FastAPI
+) -> None:
+    async with spieler() as moderator:
+        rid = (await moderator.post("/quiz/starten/eigenes", content=_quiz_zip())).json()["runde"][
+            "id"
+        ]
+        assert "Mein Quiz" in await _katalog_titel(anwendung)
+
+        antwort = await moderator.delete(f"/quiz/leitung/{rid}")
+
+    assert antwort.status_code == 204
+    assert "Mein Quiz" not in await _katalog_titel(anwendung)
+
+
+async def test_loeschen_laesst_einen_fremden_katalog_stehen(
+    client: AsyncClient, spieler: Spielerfabrik, anwendung: FastAPI
+) -> None:
+    katalog_id = await _katalog(client)
+    async with spieler() as moderator:
+        rid = (await moderator.post("/quiz/starten", json={"katalog_id": katalog_id})).json()[
+            "runde"
+        ]["id"]
+        assert (await moderator.delete(f"/quiz/leitung/{rid}")).status_code == 204
+
+    assert "Abend" in await _katalog_titel(anwendung)
+
+
+async def test_auch_beendete_runden_ohne_konto_zaehlen(
+    spieler: Spielerfabrik, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Sonst: starten, beenden, starten - beliebig oft, jedes Mal ein Katalog."""
+    from homepi_quiz import dienst
+
+    monkeypatch.setattr(dienst, "MAX_RUNDEN_OHNE_KONTO", 1)
+    async with spieler() as moderator:
+        rid = (await moderator.post("/quiz/starten/eigenes", content=_quiz_zip())).json()["runde"][
+            "id"
+        ]
+        await moderator.post(f"/quiz/leitung/{rid}/beenden")
+
+        antwort = await moderator.post("/quiz/starten/eigenes", content=_quiz_zip())
+
+    assert antwort.status_code == 429
+
+
+async def test_ein_upload_ohne_laengenangabe_wird_trotzdem_gedeckelt(
+    spieler: Spielerfabrik, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Chunked, also ohne Content-Length: die Pruefung vor dem Lesen sah 0."""
+    from homepi_quiz import dienst
+
+    monkeypatch.setattr(dienst, "MAX_EIGENES_PAKET", 10)
+
+    async def stueckweise():  # type: ignore[no-untyped-def]
+        for _ in range(100):
+            yield b"x" * 1024
+
+    async with spieler() as moderator:
+        antwort = await moderator.post("/quiz/starten/eigenes", content=stueckweise())
+
+    assert antwort.status_code == 413
+
+
+async def test_ein_eigenes_paket_entpackt_hoechstens_so_viel(
+    spieler: Spielerfabrik, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Ein kleines ZIP voller Nullen wurde bis 256 MB entpackt - ohne Konto."""
+    from homepi_quiz import dienst
+
+    monkeypatch.setattr(dienst, "MAX_EIGENES_ENTPACKT", 100)
+    async with spieler() as moderator:
+        antwort = await moderator.post("/quiz/starten/eigenes", content=_quiz_zip())
+
+    assert antwort.status_code == 422
+    assert "entpackt" in antwort.json()["detail"]

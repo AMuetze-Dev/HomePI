@@ -522,6 +522,14 @@ Kennung.
 Gemeinsam bleiben der Regelkatalog und die Regeldateien. Sie sind Programm und
 kein Inhalt; aendern darf sie nur ein Verwalter.
 
+**Regeldateien schreibt nur der Betreiber** -- "Verwalten" im StaffelPilot
+**und** in der Verwaltung (`dienst.darf_regeln_schreiben`). Sie sind
+Programmcode, den der Pruefdienst mit seinem Konto ausfuehrt; wer sie
+schreibt, kaeme ueber `/zugang/abholen` an die DFBnet-Zugaenge aller
+Staffelleiter (Sicherheitspruefung am 03.12.2026). Die mitgelieferten
+Vorlagen bietet der Pruefdienst selbst an. Offen: die Regeln im Pruefdienst
+in einem Kindprozess ohne Umgebung und Netz auszufuehren.
+
 **Fremdes ist 404, nicht 403.** Dass es etwas gibt, ist auch schon eine
 Auskunft.
 
