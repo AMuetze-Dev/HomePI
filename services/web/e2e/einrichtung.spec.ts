@@ -215,7 +215,8 @@ test.describe("Eine Staffelleiterin richtet ein", () => {
     // ist kein Zurücksetzen.
     await anmelden(page);
     await artefakt(page, "StaffelPilot").click();
-    await bereich(page, "DFBnet-Zugang").click();
+    // Seit dem 30.11.2026 ein Abschnitt der Einstellungen.
+    await bereich(page, "Einstellungen").click();
 
     await expect(page.getByText(/Hinterlegt für/)).toContainText("beispiel");
   });

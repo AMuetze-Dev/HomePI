@@ -145,7 +145,10 @@ test.describe("Ein Staffelleiter richtet ein und prüft", () => {
 
   test("der DFBnet-Zugang lässt sich hinterlegen", async ({ page }) => {
     await zuStaffelpilot(page);
-    await bereich(page, "DFBnet-Zugang").click();
+    // Seit dem 30.11.2026 ein Abschnitt der Einstellungen, keine eigene
+    // Fläche in der Leiste mehr.
+    await bereich(page, "Einstellungen").click();
+    await expect(page.getByRole("heading", { name: "DFBnet-Zugang" })).toBeVisible();
 
     await page.getByLabel(/DFBnet-Benutzername/).fill("beispiel");
     await page.getByLabel(/DFBnet-Passwort/).fill("nur-ein-platzhalter");
@@ -266,7 +269,8 @@ test.describe("Ein Staffelleiter richtet ein und prüft", () => {
     // neun liefen. Dass sie herüberkommen, passiert beim ersten Lauf -- und
     // der ist in dieser Reise längst gewesen.
     await zuStaffelpilot(page);
-    await bereich(page, "Regeldateien").click();
+    // Seit dem 30.11.2026 stehen die Regeldateien unten auf "Regeln".
+    await bereich(page, "Regeln").click();
 
     const dateien = page.getByRole("list", { name: "Regeldateien" });
     await expect(dateien.getByText("10_altersklassen.py")).toBeVisible();
@@ -291,9 +295,10 @@ test.describe("Ein Staffelleiter richtet ein und prüft", () => {
     await expect(page.getByLabel("Kulanz (Stunden)")).toHaveValue("0");
   });
 
-  test("die Ergebnisse zählen mit", async ({ page }) => {
+  test("die Statistik zählt mit", async ({ page }) => {
+    // Bis zum 30.11.2026 hieß der Bereich "Ergebnisse".
     await zuStaffelpilot(page);
-    await bereich(page, "Ergebnisse").click();
+    await bereich(page, "Statistik").click();
 
     const bilanz = page.getByRole("list", { name: "Bilanz" });
     await expect(bilanz.getByText("Spiele")).toBeVisible();
