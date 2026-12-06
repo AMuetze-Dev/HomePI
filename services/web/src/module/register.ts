@@ -6,6 +6,7 @@ import { TischtennisSeite } from "./tischtennis/TischtennisSeite";
 import { KinderzimmerSeite } from "./kinderzimmer/KinderzimmerSeite";
 import { IhkSeite } from "./ihk/IhkSeite";
 import { QuizSeite } from "./quiz/QuizSeite";
+import { SchiedsrichterSeite } from "./schiedsrichter/SchiedsrichterSeite";
 
 /**
  * Eigene Oberflächen der Artefakte.
@@ -25,6 +26,7 @@ import { QuizSeite } from "./quiz/QuizSeite";
  * Artefakte zueinander verhalten, statt verteilt auf drei Dateien.
  */
 export const OBERFLAECHEN: readonly ModulOberflaeche[] = [
+  { id: "schiedsrichter", Komponente: SchiedsrichterSeite },
   {
     id: "quiz",
     Komponente: QuizSeite,

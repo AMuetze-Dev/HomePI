@@ -33,6 +33,9 @@ export interface Schnittstelle {
   sende: <T>(methode: Methode, pfad: string, daten?: unknown) => Promise<T>;
   /** Volle Adresse, für alles, was der Browser selbst lädt - ein PDF etwa. */
   adresse: (pfad: string) => string;
+  /** Schreibende Anfrage, deren Antwort eine Datei ist - ein PDF, das erst
+   *  aus den mitgeschickten Daten entsteht. Fehler wie bei `sende`. */
+  datei: (methode: Methode, pfad: string, daten: unknown) => Promise<Blob>;
 }
 
 /**
@@ -92,5 +95,16 @@ export function schnittstelle(basis: string): Schnittstelle {
     });
   }
 
-  return { anfrage, sende, adresse: (pfad) => `${BASE_URL}${basis}${pfad}` };
+  async function datei(methode: Methode, pfad: string, daten: unknown): Promise<Blob> {
+    const antwort = await fetch(`${BASE_URL}${basis}${pfad}`, {
+      method: methode,
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(daten),
+    });
+    if (!antwort.ok) throw new ApiError(await meldung(antwort), antwort.status);
+    return antwort.blob();
+  }
+
+  return { anfrage, sende, datei, adresse: (pfad) => `${BASE_URL}${basis}${pfad}` };
 }

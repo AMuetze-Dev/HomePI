@@ -131,4 +131,32 @@ describe("schnittstelle", () => {
       "Die Anfrage entspricht nicht dem erwarteten Schema (name)",
     );
   });
+
+  it("holt eine Datei als Blob, mit Sitzung und JSON-Körper", async () => {
+    const blob = new Blob(["%PDF"], { type: "application/pdf" });
+    const aufruf = vi
+      .fn()
+      .mockResolvedValue({ ok: true, status: 200, blob: () => Promise.resolve(blob) });
+    vi.stubGlobal("fetch", aufruf);
+
+    const datei = await schnittstelle("/x").datei("POST", "/pdf", { a: 1 });
+
+    expect(datei).toBe(blob);
+    expect(aufruf).toHaveBeenCalledWith(
+      "/x/pdf",
+      expect.objectContaining({
+        method: "POST",
+        credentials: "include",
+        body: '{"a":1}',
+      }),
+    );
+  });
+
+  it("reicht beim Datei-Abruf die Meldung des Backends durch", async () => {
+    antworteMit({ detail: "SR fährt mit - aber bei wem?" }, 422);
+
+    await expect(schnittstelle("/x").datei("POST", "/pdf", {})).rejects.toThrow(
+      "SR fährt mit - aber bei wem?",
+    );
+  });
 });

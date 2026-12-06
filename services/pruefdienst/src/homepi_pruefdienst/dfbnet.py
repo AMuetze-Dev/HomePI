@@ -140,6 +140,22 @@ class DfbnetLeser:
     # ── Anmelden ──────────────────────────────────────────────────────────
 
     def anmelden(self, benutzer: str, passwort: str) -> None:
+        self._einloggen(benutzer, passwort)
+
+        # Nicht auf die URL warten, sondern auf etwas Sichtbares: DFBnet
+        # schiebt nach der Anmeldung ueber mehrere Seiten weiter.
+        self._seite.get_by_role("link", name="Spielberichte").first.wait_for(
+            state="visible", timeout=ZEIT_MS
+        )
+        logger.info("Bei DFBnet angemeldet als %s", benutzer)
+
+    def _einloggen(self, benutzer: str, passwort: str) -> None:
+        """Browser starten, Anmeldemaske ausfuellen, abschicken.
+
+        Worauf danach gewartet wird, entscheidet der Aufrufer: ein
+        Staffelleiter sieht "Spielberichte", ein Schiedsrichter nur
+        "Schiriansetzung".
+        """
         # Erst hier importiert: wer den Demo-Leser benutzt, braucht kein
         # Playwright -- und ein Import, der einen Browser mitbringt,
         # gehoert nicht in den Start eines Dienstes, der ihn nie oeffnet.
@@ -160,13 +176,6 @@ class DfbnetLeser:
         self._seite.get_by_role("textbox", name="Benutzerkennung").fill(benutzer)
         self._seite.get_by_role("textbox", name="Passwort").fill(passwort)
         self._seite.get_by_role("button", name="Anmelden").click()
-
-        # Nicht auf die URL warten, sondern auf etwas Sichtbares: DFBnet
-        # schiebt nach der Anmeldung ueber mehrere Seiten weiter.
-        self._seite.get_by_role("link", name="Spielberichte").first.wait_for(
-            state="visible", timeout=ZEIT_MS
-        )
-        logger.info("Bei DFBnet angemeldet als %s", benutzer)
 
     def _starten(self) -> Any:
         """Den Browser starten -- sichtbar, wenn es gewuenscht ist und geht.

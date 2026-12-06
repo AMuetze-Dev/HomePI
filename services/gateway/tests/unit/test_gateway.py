@@ -105,3 +105,21 @@ async def test_die_ersteinrichtung_ist_erreichbar(client: AsyncClient) -> None:
 
     # Ohne Datenbank scheitert die Abfrage - aber die Route ist da.
     assert antwort.status_code != 404
+
+
+def test_die_tabellenklassen_aller_artefakte_vertragen_sich() -> None:
+    """Alle Artefakte teilen ein Register fuer Tabellenklassen.
+
+    Zwei gleichnamige Klassen (am 06.12.2026: `Spiel` in tischtennis und in
+    schiedsrichter) machen jede Beziehung, die die Klasse beim Namen nennt,
+    mehrdeutig. Das scheitert erst bei der ersten Abfrage - und dann im
+    fremden Artefakt, nicht in dem, das den Namen doppelt vergeben hat.
+    """
+    from importlib.metadata import entry_points
+
+    from sqlalchemy.orm import configure_mappers
+
+    for eintrag in entry_points(group="homepi.module"):
+        eintrag.load()
+
+    configure_mappers()

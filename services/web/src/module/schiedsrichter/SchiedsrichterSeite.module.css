@@ -1,0 +1,284 @@
+/* Nur Tokens aus src/styles/tokens.css - kein fester Farbwert, keine feste
+   Pixelzahl. Siehe docs/08-design.md. Mobil zuerst: alles untereinander,
+   nebeneinander erst ab genug Breite. */
+
+.stapel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--raum-4);
+  min-width: 0;
+}
+
+.stapelEng {
+  display: flex;
+  flex-direction: column;
+  gap: var(--raum-3);
+}
+
+.titel {
+  font-size: var(--text-lg);
+  font-weight: var(--gewicht-halbfett);
+  line-height: var(--zeile-eng);
+  overflow-wrap: anywhere;
+}
+
+.leise {
+  color: var(--farbe-text-leise);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+
+.fehlertext {
+  color: var(--signal-fehler);
+  font-size: var(--text-sm);
+}
+
+.fuss {
+  color: var(--farbe-text-leise);
+  font-size: var(--text-sm);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--raum-2);
+}
+
+/* ── Zugang ─────────────────────────────────────────────────────────── */
+
+.knoepfe {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--raum-2);
+}
+
+.zugang {
+  display: flex;
+  flex-direction: column;
+  gap: var(--raum-4);
+  max-width: var(--breite-text);
+}
+
+/* ── Abruf ──────────────────────────────────────────────────────────── */
+
+.abruf {
+  display: flex;
+  flex-direction: column;
+  gap: var(--raum-3);
+}
+
+.abrufKopf {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--raum-3);
+}
+
+.schritte {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 var(--raum-3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--raum-2);
+}
+
+.schritt,
+.schrittAktiv {
+  display: flex;
+  align-items: center;
+  gap: var(--raum-2);
+  color: var(--farbe-text-leise);
+}
+
+.schrittAktiv {
+  color: var(--farbe-text);
+  font-weight: var(--gewicht-mittel);
+}
+
+/* ── Spielliste ─────────────────────────────────────────────────────── */
+
+.spiele {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--raum-3);
+}
+
+.spiel {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--raum-2);
+  padding: var(--raum-4);
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  background: var(--farbe-flaeche);
+  border: 1px solid var(--farbe-rand);
+  border-radius: var(--rundung-md);
+  cursor: pointer;
+  transition:
+    border-color var(--dauer-schnell) var(--verlauf),
+    background-color var(--dauer-schnell) var(--verlauf);
+}
+
+.spiel:hover {
+  border-color: var(--farbe-akzent);
+  background: var(--farbe-flaeche-erhoben);
+}
+
+.spiel:focus-visible {
+  outline: 2px solid var(--farbe-fokus);
+  outline-offset: 2px;
+}
+
+.vorbei {
+  opacity: 0.75;
+}
+
+.wann {
+  display: flex;
+  align-items: baseline;
+  gap: var(--raum-2);
+}
+
+.datum {
+  font-size: var(--text-lg);
+  font-weight: var(--gewicht-halbfett);
+  font-variant-numeric: tabular-nums;
+}
+
+.paarung {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--raum-1) var(--raum-2);
+}
+
+.mannschaft {
+  font-weight: var(--gewicht-mittel);
+  overflow-wrap: anywhere;
+}
+
+.mehr {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--raum-1);
+}
+
+@media (width >= 48rem) {
+  .spiel {
+    grid-template-columns: 11rem 1fr 1fr;
+    align-items: center;
+  }
+
+  .wann {
+    flex-direction: column;
+    gap: 0;
+  }
+}
+
+/* ── Quittung ───────────────────────────────────────────────────────── */
+
+.spielkopf {
+  display: flex;
+  flex-direction: column;
+  gap: var(--raum-1);
+}
+
+.person {
+  display: flex;
+  flex-direction: column;
+  gap: var(--raum-4);
+}
+
+.personKopf {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: var(--raum-3);
+}
+
+.rolle {
+  font-size: var(--text-xs);
+  letter-spacing: var(--laufweite-weit);
+  text-transform: uppercase;
+  color: var(--farbe-akzent-schrift);
+}
+
+.name {
+  font-weight: var(--gewicht-halbfett);
+  overflow-wrap: anywhere;
+}
+
+.personSumme {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.raster {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--raum-3);
+}
+
+@media (width >= 40rem) {
+  .raster {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.zeile {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--raum-2);
+}
+
+.aufklapp > summary {
+  cursor: pointer;
+  color: var(--farbe-text-leise);
+  font-size: var(--text-sm);
+}
+
+.aufklapp[open] > summary {
+  margin-bottom: var(--raum-3);
+}
+
+.verweise {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--raum-2) var(--raum-4);
+  font-size: var(--text-sm);
+}
+
+.verweise a {
+  color: var(--farbe-akzent-schrift);
+}
+
+/* Unten klebend: die Summe und die eine Handlung, um die es geht. */
+.leiste {
+  position: sticky;
+  bottom: 0;
+  z-index: var(--ebene-klebend);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--raum-3);
+  padding: var(--raum-3) var(--raum-4);
+  background: var(--farbe-flaeche-erhoben);
+  border: 1px solid var(--farbe-rand);
+  border-radius: var(--rundung-md);
+  box-shadow: var(--schatten-md);
+}
+
+.summe {
+  font-size: var(--text-xl);
+  font-variant-numeric: tabular-nums;
+}

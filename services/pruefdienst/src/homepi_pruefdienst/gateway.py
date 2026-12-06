@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import copy
 import logging
-from typing import Any
+from typing import Any, Self
 
 import httpx
 
@@ -67,7 +67,7 @@ class Gateway:
         self._client = httpx.Client(base_url=basis.rstrip("/"), timeout=zeit_s, headers=kopf)
         self._konto = ""
 
-    def fuer(self, konto: str) -> Gateway:
+    def fuer(self, konto: str) -> Self:
         """Dasselbe Gateway, aber mit den Augen eines Staffelleiters.
 
         Jeder Aufruf nennt dann sein Konto: der Dienst sieht nur dessen
@@ -80,7 +80,7 @@ class Gateway:
         anderes._konto = konto
         return anderes
 
-    def __enter__(self) -> Gateway:
+    def __enter__(self) -> Self:
         return self
 
     def __exit__(self, *_: object) -> None:
@@ -345,4 +345,40 @@ class Gateway:
                 "meldung": meldung,
                 "aktenzeichen": aktenzeichen,
             },
+        )
+
+
+class SchiriGateway(Gateway):
+    """Derselbe Draht, aber zum Artefakt `schiedsrichter`.
+
+    Ein eigenes Objekt mit eigener Sitzung, weil die Schiri-Abrufe in einem
+    eigenen Faden laufen: ein Prueflauf fuer StaffelPilot dauert Minuten, und
+    wer auf seine Quittung wartet, soll nicht dahinter anstehen.
+    """
+
+    def offener_auftrag(self, warten: int = 0) -> dict[str, Any] | None:
+        """Haelt bis zu `warten` Sekunden, bis ein Auftrag kommt."""
+        return self._json(  # type: ignore[no-any-return]
+            "GET", "/schiedsrichter/auftraege/offen", params={"warten": warten}
+        )
+
+    def zugang(self) -> tuple[str, str]:
+        daten = self._json("POST", "/schiedsrichter/zugang/abholen")
+        return str(daten["benutzer"]), str(daten["passwort"])
+
+    def fortschritt(self, auftrag_id: str, **felder: Any) -> None:
+        self._json("POST", f"/schiedsrichter/auftraege/{auftrag_id}/fortschritt", json=felder)
+
+    def abschluss(self, auftrag_id: str, zustand: str, meldung: str = "") -> None:
+        self._json(
+            "POST",
+            f"/schiedsrichter/auftraege/{auftrag_id}/abschluss",
+            json={"zustand": zustand, "meldung": meldung},
+        )
+
+    def spiele_einspielen(self, auftrag_id: str, spiele: list[dict[str, Any]]) -> int:
+        return int(
+            self._json(
+                "PUT", "/schiedsrichter/spiele", json={"auftrag_id": auftrag_id, "spiele": spiele}
+            )
         )

@@ -27,6 +27,10 @@ services:
       # Welches Konto der Pruefdienst ist (stacks/apps/services/pruefdienst.yml).
       # Leer heisst: niemand holt Auftraege ab, und die Oberflaeche sagt das.
       STAFFELPILOT_DIENSTKONTO: ${STAFFELPILOT_DIENSTKONTO:-}
+      # Dasselbe fuer die Schiri-Quittung. Leer heisst: die Werte des
+      # StaffelPilot gelten - es ist derselbe Pruefdienst.
+      SCHIEDSRICHTER_SCHLUESSEL: ${SCHIEDSRICHTER_SCHLUESSEL:-}
+      SCHIEDSRICHTER_DIENSTKONTO: ${SCHIEDSRICHTER_DIENSTKONTO:-}
       # In Produktion aus: ein Schema aendert man mit einer Migration, nicht
       # beim Start. Siehe docs/04-runbook.md.
       DB_SCHEMA_ANLEGEN: "false"

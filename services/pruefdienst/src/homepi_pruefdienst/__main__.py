@@ -6,13 +6,15 @@ import logging
 import os
 import signal
 import sys
+import threading
 import time
 
 import httpx
 
 from .dienst import wartezeit
-from .gateway import Gateway, GatewayFehler
+from .gateway import Gateway, GatewayFehler, SchiriGateway
 from .leser import BeispielLeser, Leser
+from .schiri_lauf import BeispielSchiriLeser, SchiriLauf, SchiriLeser
 from .schleife import Prueflauf
 
 logger = logging.getLogger("homepi.pruefdienst")
@@ -20,6 +22,13 @@ logger = logging.getLogger("homepi.pruefdienst")
 
 def _ja(name: str) -> bool:
     return os.environ.get(name, "").strip().lower() in {"1", "true", "ja", "yes", "on"}
+
+
+def _ja_oder_vorgabe(name: str, *, ja: bool) -> bool:
+    """Wie `_ja`, aber ungesetzt gilt die Vorgabe."""
+    if not os.environ.get(name, "").strip():
+        return ja
+    return _ja(name)
 
 
 class Stopp:
@@ -57,6 +66,46 @@ def _leser() -> Leser:
 
     logger.info("Leser: Beispieldaten — es wird nichts von DFBnet geholt")
     return BeispielLeser()
+
+
+def _schiri_leser() -> SchiriLeser:
+    """Derselbe Schalter wie fuer StaffelPilot: demo oder dfbnet."""
+    if os.environ.get("PRUEFDIENST_LESER", "demo").strip().lower() == "dfbnet":
+        from .schiri_browser import SchiriBrowser
+
+        return SchiriBrowser(sichtbar=_ja("PRUEFDIENST_BROWSER_SICHTBAR"))
+    return BeispielSchiriLeser()
+
+
+#: So lange haelt das Artefakt die Frage nach Arbeit offen. Ein Auftrag
+#: beginnt damit binnen einer Viertelsekunde statt nach bis zu 30 s Leerlauf.
+SCHIRI_WARTEN_S = 20
+
+
+def _schiri_schleife(basis: str, benutzer: str, passwort: str, stopp: Stopp) -> None:
+    """Die Abrufe fuer die Schiri-Quittung -- in einem eigenen Faden.
+
+    Eigener Faden, weil ein Prueflauf fuer StaffelPilot Minuten dauert und
+    wer am Spielfeldrand auf seine Spiele wartet, nicht dahinter anstehen
+    soll. Eigene Sitzung am Gateway, damit sich die beiden nicht beim
+    Neuanmelden in die Quere kommen; eigener Browser je Abruf.
+    """
+    fehler = 0
+    with SchiriGateway(basis, benutzer, passwort, zeit_s=SCHIRI_WARTEN_S + 15) as gateway:
+        lauf = SchiriLauf(gateway, _schiri_leser)
+        while not stopp.gewuenscht:
+            try:
+                lauf.runde(warten=SCHIRI_WARTEN_S)
+                fehler = 0
+            except (GatewayFehler, httpx.HTTPError) as grund:
+                if fehler == 0:
+                    logger.warning("Schiri-Abrufe gehen nicht: %s", grund)
+                    logger.warning(
+                        "Recht vergeben:  homepi benutzer recht %s schiedsrichter verwalter",
+                        benutzer,
+                    )
+                fehler += 1
+                _warten(stopp, wartezeit(fehler))
 
 
 def _warten(stopp: Stopp, sekunden: float) -> None:
@@ -124,6 +173,15 @@ def main() -> int:
         if not _anmelden_bis_es_klappt(gateway, stopp, benutzer, basis):
             return 0
         lauf = Prueflauf(gateway, _leser(), darf_schreiben=darf_schreiben)
+
+        if _ja_oder_vorgabe("PRUEFDIENST_SCHIRI", ja=True):
+            schiri = threading.Thread(
+                target=_schiri_schleife,
+                args=(basis, benutzer, passwort, stopp),
+                name="schiri",
+                daemon=True,
+            )
+            schiri.start()
 
         while not stopp.gewuenscht:
             try:

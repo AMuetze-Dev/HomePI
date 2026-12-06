@@ -338,6 +338,7 @@ dev-testkonto:
 # das Konto laeuft der Container und kommt an kein Artefakt.
 dev-pruefdienst:
 	$(DEV) exec -T -w /app/services/gateway gateway sh -c "printf '%s' '$(PRUEFDIENST_PW)' | uv run homepi benutzer anlegen pruefdienst --artefakt staffelpilot --rolle verwalter --passwort-stdin" || true
+	$(DEV) exec -T -w /app/services/gateway gateway uv run homepi benutzer recht pruefdienst schiedsrichter verwalter
 	$(DEV) restart pruefdienst
 
 ## pruefdienst-zusehen: den Pruefdienst hier laufen lassen, mit sichtbarem Browser

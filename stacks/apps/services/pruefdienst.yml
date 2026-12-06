@@ -1,4 +1,5 @@
-# Der Pruefdienst: liest DFBnet und spielt in das Artefakt staffelpilot ein.
+# Der Pruefdienst: liest DFBnet und spielt in die Artefakte staffelpilot und
+# schiedsrichter ein.
 # Eigener Container und kein Modul im Gateway - er faehrt minutenlang einen
 # echten Browser (services/pruefdienst/README.md, docs/06-artefakte.md).
 #
@@ -15,6 +16,10 @@
 #      PRUEFDIENST_IMAGE.
 #   3. docker compose ... up -d  (das Gateway liest STAFFELPILOT_DIENSTKONTO
 #      beim Start - es muss also mit neu starten).
+#   4. Fuer die Schiri-Quittung dasselbe Konto, ein zweites Recht:
+#        docker exec gateway homepi benutzer recht pruefdienst schiedsrichter verwalter
+#      Die Schiri-Abrufe laufen in einem eigenen Faden (PRUEFDIENST_SCHIRI=0
+#      schaltet sie ab).
 services:
   pruefdienst:
     image: ${PRUEFDIENST_IMAGE}
