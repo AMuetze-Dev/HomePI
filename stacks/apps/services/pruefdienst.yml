@@ -20,6 +20,9 @@
 #        docker exec gateway homepi benutzer recht pruefdienst schiedsrichter verwalter
 #      Die Schiri-Abrufe laufen in einem eigenen Faden (PRUEFDIENST_SCHIRI=0
 #      schaltet sie ab).
+#   5. Fuer die Spielrechtspruefung der Trainer ebenso:
+#        docker exec gateway homepi benutzer recht pruefdienst spielrecht verwalter
+#      Eigener Faden auch hier (PRUEFDIENST_TRAINER=0 schaltet ihn ab).
 services:
   pruefdienst:
     image: ${PRUEFDIENST_IMAGE}

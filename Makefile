@@ -339,6 +339,7 @@ dev-testkonto:
 dev-pruefdienst:
 	$(DEV) exec -T -w /app/services/gateway gateway sh -c "printf '%s' '$(PRUEFDIENST_PW)' | uv run homepi benutzer anlegen pruefdienst --artefakt staffelpilot --rolle verwalter --passwort-stdin" || true
 	$(DEV) exec -T -w /app/services/gateway gateway uv run homepi benutzer recht pruefdienst schiedsrichter verwalter
+	$(DEV) exec -T -w /app/services/gateway gateway uv run homepi benutzer recht pruefdienst spielrecht verwalter
 	$(DEV) restart pruefdienst
 
 ## pruefdienst-zusehen: den Pruefdienst hier laufen lassen, mit sichtbarem Browser

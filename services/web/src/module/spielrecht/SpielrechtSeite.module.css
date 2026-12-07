@@ -1,0 +1,301 @@
+/* Nur Tokens aus src/styles/tokens.css - kein fester Farbwert, keine feste
+   Pixelzahl. Siehe docs/08-design.md. Mobil zuerst: alles untereinander. */
+
+.stapel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--raum-4);
+  min-width: 0;
+}
+
+.stapelEng {
+  display: flex;
+  flex-direction: column;
+  gap: var(--raum-2);
+  min-width: 0;
+}
+
+.titel {
+  font-size: var(--text-lg);
+  font-weight: var(--gewicht-halbfett);
+  line-height: var(--zeile-eng);
+  overflow-wrap: anywhere;
+}
+
+.untertitel {
+  font-size: var(--text-md);
+  font-weight: var(--gewicht-halbfett);
+}
+
+.leise {
+  color: var(--farbe-text-leise);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+
+.fuss {
+  color: var(--farbe-text-leise);
+  font-size: var(--text-sm);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--raum-2);
+  overflow-wrap: anywhere;
+}
+
+.knoepfe {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--raum-2);
+}
+
+.formular {
+  display: flex;
+  flex-direction: column;
+  gap: var(--raum-4);
+  max-width: var(--breite-text);
+}
+
+.zeile {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--raum-2);
+}
+
+.zeile > :first-child {
+  flex: 1 1 12rem;
+}
+
+.anleitung {
+  margin: 0;
+  list-style: decimal;
+  padding-inline-start: var(--raum-5);
+  display: flex;
+  flex-direction: column;
+  gap: var(--raum-1);
+}
+
+/* ── Auswahllisten ──────────────────────────────────────────────────── */
+
+.wahl {
+  display: flex;
+  flex-direction: column;
+  gap: var(--raum-2);
+  min-width: 0;
+}
+
+.wahlName {
+  font-size: var(--text-sm);
+  font-weight: var(--gewicht-mittel);
+  color: var(--farbe-text-gedaempft);
+}
+
+.auswahl {
+  width: 100%;
+  max-width: var(--breite-text);
+  padding: var(--raum-2) var(--raum-3);
+  border: 1px solid var(--farbe-rand-stark);
+  border-radius: var(--rundung-md);
+  background: var(--farbe-flaeche);
+  color: var(--farbe-text);
+  font-family: var(--schrift);
+  font-size: var(--text-md);
+}
+
+.auswahl:focus-visible {
+  outline: none;
+  border-color: var(--farbe-fokus);
+  box-shadow: 0 0 0 3px var(--farbe-auswahl);
+}
+
+/* ── Höhere Mannschaften ────────────────────────────────────────────── */
+
+.hoehere {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--raum-1);
+}
+
+.hoehereEintrag {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--raum-2);
+  overflow-wrap: anywhere;
+}
+
+/* ── Fortschritt ────────────────────────────────────────────────────── */
+
+.balken {
+  height: var(--raum-1);
+  border-radius: var(--rundung-voll);
+  background: var(--farbe-rand);
+  overflow: hidden;
+}
+
+.balkenFuellung {
+  height: 100%;
+  background: var(--farbe-akzent);
+  transform-origin: left;
+  transition: transform var(--dauer-normal) var(--verlauf);
+}
+
+.schritte {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--raum-2);
+}
+
+.schritt,
+.schrittAktiv {
+  display: flex;
+  align-items: center;
+  gap: var(--raum-2);
+  color: var(--farbe-text-leise);
+}
+
+.schrittAktiv {
+  color: var(--farbe-text);
+  font-weight: var(--gewicht-mittel);
+}
+
+/* ── Spiele ─────────────────────────────────────────────────────────── */
+
+.spielZelle {
+  display: flex;
+  flex-direction: column;
+  gap: var(--raum-1);
+  min-width: 0;
+}
+
+.paarung {
+  font-weight: var(--gewicht-mittel);
+  overflow-wrap: anywhere;
+}
+
+.etiketten {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--raum-1);
+}
+
+.detail {
+  display: flex;
+  flex-direction: column;
+  gap: var(--raum-4);
+  padding: var(--raum-2) 0 var(--raum-5);
+  min-width: 0;
+}
+
+/* ── Ergebnis ───────────────────────────────────────────────────────── */
+
+.spieler {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.spielerZeile {
+  display: flex;
+  flex-direction: column;
+  gap: var(--raum-2);
+  padding: var(--raum-3) 0;
+  border-bottom: 1px solid var(--farbe-rand);
+}
+
+.spielerKopf {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--raum-2);
+}
+
+.trikot {
+  min-width: 2ch;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: var(--farbe-text-leise);
+}
+
+.spielerName {
+  font-weight: var(--gewicht-mittel);
+  overflow-wrap: anywhere;
+}
+
+.urteil {
+  margin-inline-start: auto;
+}
+
+.befund {
+  display: flex;
+  flex-direction: column;
+  gap: var(--raum-1);
+  padding-inline-start: var(--raum-3);
+  border-inline-start: 2px solid var(--farbe-rand-stark);
+  overflow-wrap: anywhere;
+}
+
+.befundKritisch {
+  border-inline-start-color: var(--signal-fehler);
+}
+
+.befundWarnung {
+  border-inline-start-color: var(--signal-warnung);
+}
+
+.befundKopf {
+  font-size: var(--text-sm);
+  font-weight: var(--gewicht-mittel);
+}
+
+.aufklapp > summary {
+  cursor: pointer;
+  color: var(--farbe-text-leise);
+  font-size: var(--text-sm);
+}
+
+.aufklapp[open] > summary {
+  margin-bottom: var(--raum-3);
+}
+
+.regelgruppe {
+  display: flex;
+  flex-direction: column;
+  gap: var(--raum-1);
+  margin-top: var(--raum-3);
+}
+
+.quelle {
+  font-family: var(--schrift-mono);
+  font-size: var(--text-xs);
+  color: var(--farbe-akzent-schrift);
+  overflow-wrap: anywhere;
+}
+
+.regeln {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--raum-2);
+}
+
+.regeln > li {
+  display: flex;
+  flex-direction: column;
+}
+
+.regelName {
+  font-size: var(--text-sm);
+}

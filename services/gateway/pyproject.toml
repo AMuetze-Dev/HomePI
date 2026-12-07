@@ -5,6 +5,7 @@ description = "HomePI-Gateway: laedt die Artefakt-Module und stellt sie unter ei
 requires-python = ">=3.12"
 dependencies = [
     "homepi-core",
+    "homepi-spielrecht",
     "homepi-schiedsrichter",
     "homepi-quiz",
     "homepi-ihk",
@@ -25,6 +26,7 @@ stack = "apps"
 
 [tool.uv.sources]
 homepi-core = { path = "../../packages/homepi-core", editable = true }
+homepi-spielrecht = { path = "../../modules/spielrecht", editable = true }
 homepi-schiedsrichter = { path = "../../modules/schiedsrichter", editable = true }
 homepi-quiz = { path = "../../modules/quiz", editable = true }
 homepi-ihk = { path = "../../modules/ihk", editable = true }

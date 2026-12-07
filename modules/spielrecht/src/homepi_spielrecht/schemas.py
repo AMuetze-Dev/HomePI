@@ -1,0 +1,237 @@
+"""Der Vertrag nach aussen - fuer den Trainer und fuer den Pruefdienst."""
+
+from __future__ import annotations
+
+import datetime as dt
+import uuid
+from typing import Annotated, Any, Literal
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+Kurz = Annotated[str, Field(max_length=200)]
+Text = Annotated[str, Field(max_length=2000)]
+Schwere = Literal["hinweis", "warnung", "kritisch"]
+
+
+def _trimmen(wert: object) -> object:
+    return " ".join(wert.split()) if isinstance(wert, str) else wert
+
+
+# ── Zugang ────────────────────────────────────────────────────────────────
+
+
+class ZugangSetzen(BaseModel):
+    benutzer: Annotated[str, Field(min_length=1, max_length=200)]
+    passwort: Annotated[str, Field(min_length=1, max_length=200)]
+
+    @field_validator("benutzer", mode="before")
+    @classmethod
+    def _benutzer(cls, wert: object) -> object:
+        return _trimmen(wert)
+
+
+class ZugangGeheim(BaseModel):
+    benutzer: str
+    passwort: str
+
+
+# ── Altersklassen ─────────────────────────────────────────────────────────
+
+
+class AltersklasseAusgabe(BaseModel):
+    schluessel: str
+    name: str
+    bereich: str
+    freigegeben: bool
+    hinweis: str
+
+
+# ── Mannschaften ──────────────────────────────────────────────────────────
+
+
+class MannschaftAnlegen(BaseModel):
+    name: Annotated[str, Field(min_length=2, max_length=200)]
+    altersklasse: Annotated[str, Field(max_length=30)] = "herren"
+    spieltage: Annotated[int, Field(ge=1, le=60)] | None = None
+
+    @field_validator("name", mode="before")
+    @classmethod
+    def _name(cls, wert: object) -> object:
+        return _trimmen(wert)
+
+
+class MannschaftAendern(BaseModel):
+    """Ausgelassene Felder bleiben, wie sie sind."""
+
+    name: Annotated[str, Field(min_length=2, max_length=200)] | None = None
+    altersklasse: Annotated[str, Field(max_length=30)] | None = None
+    spieltage: Annotated[int, Field(ge=1, le=60)] | None = None
+    hoehere: Annotated[list[Kurz], Field(max_length=20)] | None = None
+    #: Mit `hoehere` zusammen: diese Liste stimmt so.
+    hoehere_bestaetigt: bool | None = None
+
+    @field_validator("name", mode="before")
+    @classmethod
+    def _name(cls, wert: object) -> object:
+        return _trimmen(wert)
+
+
+class MannschaftAusgabe(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    name: str
+    altersklasse: str
+    spieltage: int | None
+    hoehere: list[str]
+    hoehere_bestaetigt: bool
+    vorschlag: list[str]
+
+
+# ── Spiele ────────────────────────────────────────────────────────────────
+
+
+class SpielDaten(BaseModel):
+    """Ein Spiel, wie der Pruefdienst es liest. Was er nicht kennt, bleibt leer."""
+
+    kennung: Annotated[str, Field(min_length=1, max_length=60)]
+    heim: Kurz = ""
+    gast: Kurz = ""
+    datum: dt.date | None = None
+    uhrzeit: Annotated[str, Field(max_length=5)] = ""
+    spieltag: Annotated[int, Field(ge=0, le=99)] | None = None
+    spielklasse: Kurz = ""
+    wettbewerb: Kurz = ""
+
+
+class SpielHinzufuegen(BaseModel):
+    #: Link aus der Spielbericht-App oder die Kennung selbst.
+    link: Annotated[str, Field(min_length=1, max_length=250)]
+
+
+class BefundAusgabe(BaseModel):
+    regel: str
+    regelname: str
+    schwere: Schwere
+    paragraf: str
+    text: str
+    person: str
+    erklaerung: str
+
+
+class SpielerAusgabe(BaseModel):
+    name: str
+    pass_nr: str
+    trikot: str
+    aufstellung: Literal["startelf", "bank"]
+    urteil: Literal["spielberechtigt", "pruefen", "nicht_spielberechtigt"]
+    hinweis: str
+    befunde: list[BefundAusgabe]
+
+
+class RegelAusgabe(BaseModel):
+    schluessel: str
+    name: str
+    paragraf: str = ""
+    beschreibung: str = ""
+    schwere: str = ""
+    #: Die Regeldatei, aus der sie stammt - dieselbe wie beim StaffelPilot.
+    quelle: str = ""
+
+
+class PruefungAusgabe(BaseModel):
+    gesamt: Literal["zulaessig", "pruefen", "nicht_zulaessig", "keine_aufstellung"]
+    zusammenfassung: str
+    spieler: list[SpielerAusgabe]
+    mannschaft: list[BefundAusgabe]
+    unvollstaendig: bool
+    vorlaeufig: bool
+    #: Welche hoeheren Mannschaften gezaehlt wurden - bestaetigt oder geraten.
+    hoehere: list[str]
+    #: Die Regeln, nach denen geprueft wurde. Dieselben wie beim Staffelleiter.
+    regeln: list[RegelAusgabe]
+    geprueft: dt.datetime
+
+
+class SpielAusgabe(SpielDaten):
+    id: uuid.UUID
+    mannschaft_id: uuid.UUID
+    pruefung: PruefungAusgabe | None = None
+
+
+# ── Auftraege ─────────────────────────────────────────────────────────────
+
+
+class AuftragAusgabe(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    konto: uuid.UUID
+    art: str
+    mannschaft_id: uuid.UUID
+    spiel_id: uuid.UUID | None
+    angaben: dict[str, Any]
+    zustand: str
+    schritt: str
+    fortschritt: int
+    meldung: str
+    angelegt: dt.datetime
+    geaendert: dt.datetime
+
+
+class Fortschritt(BaseModel):
+    schritt: Annotated[str, Field(max_length=200)] = ""
+    fortschritt: Annotated[int, Field(ge=0, le=100)] = 0
+
+
+class Abschluss(BaseModel):
+    zustand: Literal["fertig", "gescheitert"]
+    meldung: Annotated[str, Field(max_length=1000)] = ""
+
+
+class SpieleEinspielen(BaseModel):
+    spiele: list[SpielDaten] = Field(max_length=200)
+
+
+class SpielerRoh(BaseModel):
+    name: Kurz
+    pass_nr: Kurz = ""
+    trikot: Annotated[str, Field(max_length=5)] = ""
+    aufstellung: Literal["startelf", "bank"] = "startelf"
+
+
+class BefundRoh(BaseModel):
+    regel: Kurz
+    regelname: Kurz = ""
+    schwere: Kurz = "warnung"
+    paragraf: Kurz = ""
+    text: Text = ""
+    person: Kurz = ""
+    pass_nr: Kurz = ""
+
+
+class ErgebnisEinspielen(BaseModel):
+    """Was der Pruefdienst nach einer Pruefung schickt."""
+
+    spiel: SpielDaten
+    spieler: list[SpielerRoh] = Field(max_length=40)
+    befunde: list[BefundRoh] = Field(max_length=200)
+    regeln: list[RegelAusgabe] = Field(default_factory=list, max_length=200)
+    hoehere: list[Kurz] = Field(default_factory=list, max_length=20)
+    vorschlag_hoehere: list[Kurz] = Field(default_factory=list, max_length=20)
+
+
+# ── Ueberblick ────────────────────────────────────────────────────────────
+
+
+class Ueberblick(BaseModel):
+    zugang: str | None
+    mannschaften: list[MannschaftAusgabe]
+    spiele: list[SpielAusgabe]
+    #: Je Mannschaft das naechste Spiel, falls eines ansteht.
+    naechste: dict[str, uuid.UUID]
+    #: Die offenen und der zuletzt abgeschlossene - der traegt die Meldung,
+    #: wenn etwas schiefging.
+    auftraege: list[AuftragAusgabe]
+    pruefdienst: Literal["bereit", "still", "fehlt"]
+    altersklassen: list[AltersklasseAusgabe]

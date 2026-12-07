@@ -1,0 +1,438 @@
+"""Der Router gegen eine echte Datenbank.
+
+Drei Arten von Aufrufern: der Trainer (nutzer), ein Verwalter, der nicht der
+Pruefdienst ist, und der Pruefdienst. Die wichtigsten Tests hier sind die,
+in denen jemand etwas **nicht** sieht.
+
+    HOMEPI_TEST_DATABASE_URL='postgresql+asyncpg://app:app@127.0.0.1:15432/test' \
+        uv run pytest -m 'not smoke'
+"""
+
+from __future__ import annotations
+
+import time
+from typing import Any
+
+import pytest
+from httpx import AsyncClient
+
+pytestmark = pytest.mark.integration
+
+KENNUNG = "02TK7M5HIG000000VS5489B3VVDH3E4E"
+LINK = f"https://www.dfbnet.org/sbo-mobile/v2/#/match-report/report/{KENNUNG}"
+
+
+async def _zugang(c: AsyncClient) -> None:
+    antwort = await c.put("/spielrecht/zugang", json={"benutzer": "verein01", "passwort": "geheim"})
+    assert antwort.status_code == 200, antwort.text
+
+
+async def _mannschaft(c: AsyncClient, name: str = "SV Muster 2", **mehr: Any) -> dict[str, Any]:
+    antwort = await c.post("/spielrecht/mannschaften", json={"name": name, **mehr})
+    assert antwort.status_code == 201, antwort.text
+    return dict(antwort.json())
+
+
+async def _spiel(c: AsyncClient, mannschaft_id: str, link: str = LINK) -> dict[str, Any]:
+    antwort = await c.post(f"/spielrecht/mannschaften/{mannschaft_id}/spiele", json={"link": link})
+    assert antwort.status_code == 201, antwort.text
+    return dict(antwort.json())
+
+
+async def _pruefung_vorbereitet(c: AsyncClient) -> tuple[dict, dict, dict]:
+    await _zugang(c)
+    mannschaft = await _mannschaft(c, spieltage=26)
+    spiel = await _spiel(c, mannschaft["id"])
+    antwort = await c.post(f"/spielrecht/spiele/{spiel['id']}/pruefen")
+    assert antwort.status_code == 201, antwort.text
+    return mannschaft, spiel, antwort.json()
+
+
+ERGEBNIS = {
+    "spiel": {
+        "kennung": KENNUNG,
+        "heim": "SV Muster 2",
+        "gast": "FC Probe",
+        "datum": "2099-12-13",
+        "uhrzeit": "14:00",
+        "spieltag": 15,
+        "spielklasse": "Kreisoberliga",
+        "wettbewerb": "Meisterschaft",
+    },
+    "spieler": [
+        {"name": "Muster, Max", "pass_nr": "1", "trikot": "1", "aufstellung": "startelf"},
+        {"name": "Probe, Paul", "pass_nr": "2", "trikot": "14", "aufstellung": "bank"},
+    ],
+    "befunde": [
+        {
+            "regel": "stammspieler_wartefrist",
+            "regelname": "Einsatz vor Ablauf der Wartefrist",
+            "schwere": "kritisch",
+            "paragraf": "§ 68 (2) a) SpO SFV",
+            "text": "Probe, Paul spielte am 10.12.2026 in einer höheren Mannschaft",
+            "person": "Probe, Paul",
+            "pass_nr": "2",
+        }
+    ],
+    "regeln": [
+        {
+            "schluessel": "stammspieler_wartefrist",
+            "name": "Einsatz vor Ablauf der Wartefrist",
+            "paragraf": "§ 68 (2) a) SpO SFV",
+            "beschreibung": "…",
+            "schwere": "kritisch",
+        }
+    ],
+    "hoehere": ["SV Muster"],
+    "vorschlag_hoehere": ["SV Muster"],
+}
+
+
+# ── Erstzustand und Zugang ────────────────────────────────────────────────
+
+
+async def test_leerer_ueberblick(client: AsyncClient) -> None:
+    daten = (await client.get("/spielrecht/")).json()
+
+    assert daten["zugang"] is None
+    assert daten["mannschaften"] == []
+    assert daten["auftraege"] == []
+    herren = next(k for k in daten["altersklassen"] if k["schluessel"] == "herren")
+    assert herren["freigegeben"]
+
+
+async def test_zugang_nennt_nie_das_passwort(client: AsyncClient) -> None:
+    await _zugang(client)
+
+    daten = (await client.get("/spielrecht/")).json()
+    assert daten["zugang"] == "verein01"
+    assert "geheim" not in str(daten)
+
+
+async def test_zugang_entfernen(client: AsyncClient) -> None:
+    await _zugang(client)
+
+    assert (await client.delete("/spielrecht/zugang")).status_code == 204
+    assert (await client.get("/spielrecht/")).json()["zugang"] is None
+
+
+# ── Mannschaften ──────────────────────────────────────────────────────────
+
+
+async def test_mannschaft_anlegen_und_doppelt(client: AsyncClient) -> None:
+    angelegt = await _mannschaft(client, "  SV  Muster 2 ")
+
+    assert angelegt["name"] == "SV Muster 2"
+    assert angelegt["hoehere_bestaetigt"] is False
+    doppelt = await client.post("/spielrecht/mannschaften", json={"name": "SV Muster 2"})
+    assert doppelt.status_code == 409
+    assert "problem+json" in doppelt.headers["content-type"]
+
+
+async def test_jugend_ist_noch_gesperrt(client: AsyncClient) -> None:
+    antwort = await client.post(
+        "/spielrecht/mannschaften", json={"name": "SV Muster A1", "altersklasse": "a_junioren"}
+    )
+
+    assert antwort.status_code == 422
+    assert "Jugend" in antwort.json()["detail"]
+
+
+async def test_hoehere_bestaetigen(client: AsyncClient) -> None:
+    mannschaft = await _mannschaft(client)
+
+    antwort = await client.patch(
+        f"/spielrecht/mannschaften/{mannschaft['id']}",
+        json={"hoehere": ["SV Muster", "SV Muster 2"], "hoehere_bestaetigt": True},
+    )
+
+    assert antwort.status_code == 200, antwort.text
+    assert antwort.json()["hoehere"] == ["SV Muster"]
+    assert antwort.json()["hoehere_bestaetigt"] is True
+
+
+async def test_geaenderte_liste_ohne_bestaetigung_ist_unbestaetigt(client: AsyncClient) -> None:
+    """Wer die Liste aendert, ohne zu bestaetigen, hat sie nicht bestaetigt."""
+    mannschaft = await _mannschaft(client)
+    pfad = f"/spielrecht/mannschaften/{mannschaft['id']}"
+    await client.patch(pfad, json={"hoehere": ["SV Muster"], "hoehere_bestaetigt": True})
+
+    antwort = await client.patch(pfad, json={"hoehere": ["SV Muster", "SV Muster 1"]})
+
+    assert antwort.json()["hoehere_bestaetigt"] is False
+
+
+async def test_mannschaft_loeschen_nimmt_die_spiele_mit(client: AsyncClient) -> None:
+    mannschaft = await _mannschaft(client)
+    await _spiel(client, mannschaft["id"])
+
+    assert (await client.delete(f"/spielrecht/mannschaften/{mannschaft['id']}")).status_code == 204
+    daten = (await client.get("/spielrecht/")).json()
+    assert daten["mannschaften"] == []
+    assert daten["spiele"] == []
+
+
+# ── Spiele ────────────────────────────────────────────────────────────────
+
+
+async def test_spiel_per_link(client: AsyncClient) -> None:
+    mannschaft = await _mannschaft(client)
+
+    spiel = await _spiel(client, mannschaft["id"])
+
+    assert spiel["kennung"] == KENNUNG
+    assert spiel["mannschaft_id"] == mannschaft["id"]
+    assert spiel["pruefung"] is None
+    doppelt = await client.post(
+        f"/spielrecht/mannschaften/{mannschaft['id']}/spiele", json={"link": KENNUNG}
+    )
+    assert doppelt.status_code == 409
+
+
+async def test_dasselbe_spiel_fuer_zwei_eigene_mannschaften(client: AsyncClient) -> None:
+    """Klare Trennung: dasselbe Spiel kann es je Mannschaft einmal geben."""
+    erste = await _mannschaft(client, "SV Muster 2")
+    zweite = await _mannschaft(client, "SV Muster 3")
+
+    await _spiel(client, erste["id"])
+    await _spiel(client, zweite["id"])
+
+    assert len((await client.get("/spielrecht/")).json()["spiele"]) == 2
+
+
+async def test_unbrauchbarer_link(client: AsyncClient) -> None:
+    mannschaft = await _mannschaft(client)
+
+    antwort = await client.post(
+        f"/spielrecht/mannschaften/{mannschaft['id']}/spiele", json={"link": "irgendwas"}
+    )
+
+    assert antwort.status_code == 422
+    assert "Spielkennung" in antwort.json()["detail"]
+
+
+async def test_pruefen_ohne_zugang(client: AsyncClient) -> None:
+    mannschaft = await _mannschaft(client)
+    spiel = await _spiel(client, mannschaft["id"])
+
+    antwort = await client.post(f"/spielrecht/spiele/{spiel['id']}/pruefen")
+
+    assert antwort.status_code == 409
+    assert "Zugang" in antwort.json()["detail"]
+
+
+async def test_zweimal_pruefen_ist_ein_auftrag(client: AsyncClient) -> None:
+    _, spiel, auftrag = await _pruefung_vorbereitet(client)
+
+    noch = await client.post(f"/spielrecht/spiele/{spiel['id']}/pruefen")
+
+    assert noch.json()["id"] == auftrag["id"]
+
+
+# ── Der ganze Weg ─────────────────────────────────────────────────────────
+
+
+async def test_warten_findet_auch_einen_auftrag_ohne_weckruf(
+    client: AsyncClient, pruefdienst: AsyncClient
+) -> None:
+    """Der Weckruf kommt vor dem Commit. Holt ein wartender Pruefdienst ihn
+    zu frueh ab, sieht er nichts - und darf dann nicht bis zum Ende seiner
+    Wartezeit schlafen. Beim Durchklicken waren das neun Sekunden."""
+    from homepi_spielrecht import speicher
+
+    _, _, auftrag = await _pruefung_vorbereitet(client)
+    speicher.PRUEFDIENST.vielleicht_arbeit = False
+
+    beginn = time.monotonic()
+    offen = (await pruefdienst.get("/spielrecht/auftraege/offen", params={"warten": 6})).json()
+
+    assert offen["id"] == auftrag["id"]
+    assert time.monotonic() - beginn < 2.5
+
+
+async def test_pruefung_von_anfang_bis_ende(client: AsyncClient, pruefdienst: AsyncClient) -> None:
+    mannschaft, _, auftrag = await _pruefung_vorbereitet(client)
+
+    offen = (await pruefdienst.get("/spielrecht/auftraege/offen")).json()
+    assert offen["id"] == auftrag["id"]
+    assert offen["art"] == "pruefung"
+    assert offen["angaben"]["mannschaft"] == {
+        "name": "SV Muster 2",
+        "altersklasse": "maenner",
+        "spieltage": 26,
+        "hoehere": None,
+    }
+    assert offen["angaben"]["spiel"]["kennung"] == KENNUNG
+
+    konto = offen["konto"]
+    zugang = await pruefdienst.post("/spielrecht/zugang/abholen", params={"konto": konto})
+    assert zugang.json() == {"benutzer": "verein01", "passwort": "geheim"}
+
+    schritt = await pruefdienst.post(
+        f"/spielrecht/auftraege/{auftrag['id']}/fortschritt",
+        json={"schritt": "Aufstellung lesen", "fortschritt": 40},
+    )
+    assert schritt.json()["zustand"] == "laeuft"
+    stand = (await client.get(f"/spielrecht/auftraege/{auftrag['id']}")).json()
+    assert stand["schritt"] == "Aufstellung lesen"
+
+    eingespielt = await pruefdienst.put(
+        f"/spielrecht/auftraege/{auftrag['id']}/ergebnis", json=ERGEBNIS
+    )
+    assert eingespielt.status_code == 204, eingespielt.text
+    await pruefdienst.post(
+        f"/spielrecht/auftraege/{auftrag['id']}/abschluss", json={"zustand": "fertig"}
+    )
+
+    daten = (await client.get("/spielrecht/")).json()
+    gelesen = daten["spiele"][0]
+    assert gelesen["heim"] == "SV Muster 2"
+    assert gelesen["spieltag"] == 15
+    pruefung = gelesen["pruefung"]
+    assert pruefung["gesamt"] == "nicht_zulaessig"
+    assert pruefung["vorlaeufig"] is True
+    assert pruefung["hoehere"] == ["SV Muster"]
+    assert [s["urteil"] for s in pruefung["spieler"]] == [
+        "spielberechtigt",
+        "nicht_spielberechtigt",
+    ]
+    assert pruefung["spieler"][1]["hinweis"] == "Darf nicht eingewechselt werden."
+    assert pruefung["spieler"][1]["befunde"][0]["paragraf"] == "§ 68 (2) a) SpO SFV"
+    assert pruefung["regeln"][0]["schluessel"] == "stammspieler_wartefrist"
+    assert daten["mannschaften"][0]["vorschlag"] == ["SV Muster"]
+    assert daten["auftraege"][0]["zustand"] == "fertig"
+    # Das Datum kam erst mit der Pruefung - jetzt ist es das naechste Spiel.
+    assert daten["naechste"] == {mannschaft["id"]: gelesen["id"]}
+
+
+async def test_bestaetigte_hoehere_gehen_mit(client: AsyncClient, pruefdienst: AsyncClient) -> None:
+    await _zugang(client)
+    mannschaft = await _mannschaft(client)
+    await client.patch(
+        f"/spielrecht/mannschaften/{mannschaft['id']}",
+        json={"hoehere": ["SV Muster"], "hoehere_bestaetigt": True},
+    )
+    spiel = await _spiel(client, mannschaft["id"])
+    await client.post(f"/spielrecht/spiele/{spiel['id']}/pruefen")
+
+    offen = (await pruefdienst.get("/spielrecht/auftraege/offen")).json()
+
+    assert offen["angaben"]["mannschaft"]["hoehere"] == ["SV Muster"]
+
+
+async def test_spiele_holen(client: AsyncClient, pruefdienst: AsyncClient) -> None:
+    await _zugang(client)
+    mannschaft = await _mannschaft(client)
+    antwort = await client.post(f"/spielrecht/mannschaften/{mannschaft['id']}/abrufen")
+    assert antwort.status_code == 201, antwort.text
+    auftrag = antwort.json()
+    assert auftrag["art"] == "spiele"
+
+    eingespielt = await pruefdienst.put(
+        f"/spielrecht/auftraege/{auftrag['id']}/spiele",
+        json={"spiele": [ERGEBNIS["spiel"], {**ERGEBNIS["spiel"], "kennung": "ANDERES1234"}]},
+    )
+    assert eingespielt.status_code == 204, eingespielt.text
+
+    spiele = (await client.get("/spielrecht/")).json()["spiele"]
+    assert sorted(s["kennung"] for s in spiele) == sorted([KENNUNG, "ANDERES1234"])
+
+
+async def test_ergebnis_nur_fuer_pruefauftraege(
+    client: AsyncClient, pruefdienst: AsyncClient
+) -> None:
+    await _zugang(client)
+    mannschaft = await _mannschaft(client)
+    auftrag = (await client.post(f"/spielrecht/mannschaften/{mannschaft['id']}/abrufen")).json()
+
+    antwort = await pruefdienst.put(
+        f"/spielrecht/auftraege/{auftrag['id']}/ergebnis", json=ERGEBNIS
+    )
+
+    assert antwort.status_code == 409
+
+
+async def test_abgeschlossener_auftrag_nimmt_kein_ergebnis(
+    client: AsyncClient, pruefdienst: AsyncClient
+) -> None:
+    _, _, auftrag = await _pruefung_vorbereitet(client)
+    await pruefdienst.post(
+        f"/spielrecht/auftraege/{auftrag['id']}/abschluss",
+        json={"zustand": "gescheitert", "meldung": "DFBnet nicht erreichbar"},
+    )
+
+    antwort = await pruefdienst.put(
+        f"/spielrecht/auftraege/{auftrag['id']}/ergebnis", json=ERGEBNIS
+    )
+
+    assert antwort.status_code == 409
+    daten = (await client.get("/spielrecht/")).json()
+    assert daten["auftraege"][0]["meldung"] == "DFBnet nicht erreichbar"
+
+
+# ── Wer was nicht sieht ───────────────────────────────────────────────────
+
+
+async def test_ein_anderer_trainer_sieht_nichts(client: AsyncClient, anderer: AsyncClient) -> None:
+    mannschaft, spiel, auftrag = await _pruefung_vorbereitet(client)
+
+    daten = (await anderer.get("/spielrecht/")).json()
+    assert daten["mannschaften"] == []
+    assert daten["spiele"] == []
+    assert daten["zugang"] is None
+    assert daten["auftraege"] == []
+    assert (await anderer.get(f"/spielrecht/auftraege/{auftrag['id']}")).status_code == 404
+    assert (await anderer.post(f"/spielrecht/spiele/{spiel['id']}/pruefen")).status_code == 404
+    assert (await anderer.delete(f"/spielrecht/spiele/{spiel['id']}")).status_code == 404
+    assert (
+        await anderer.patch(f"/spielrecht/mannschaften/{mannschaft['id']}", json={"spieltage": 3})
+    ).status_code == 404
+    assert (
+        await anderer.post(
+            f"/spielrecht/mannschaften/{mannschaft['id']}/spiele", json={"link": LINK}
+        )
+    ).status_code == 404
+
+
+async def test_ein_trainer_kommt_nicht_an_die_dienstwege(client: AsyncClient) -> None:
+    _, _, auftrag = await _pruefung_vorbereitet(client)
+    konto = auftrag["konto"]
+
+    assert (
+        await client.post("/spielrecht/zugang/abholen", params={"konto": konto})
+    ).status_code == 403
+    assert (
+        await client.put(f"/spielrecht/auftraege/{auftrag['id']}/ergebnis", json=ERGEBNIS)
+    ).status_code == 403
+    assert (
+        await client.post(
+            f"/spielrecht/auftraege/{auftrag['id']}/abschluss", json={"zustand": "fertig"}
+        )
+    ).status_code == 403
+
+
+async def test_ein_verwalter_ist_noch_nicht_der_pruefdienst(
+    client: AsyncClient, chef: AsyncClient
+) -> None:
+    """Verwalter heisst nicht: sieht die Zugaenge der Trainer."""
+    _, _, auftrag = await _pruefung_vorbereitet(client)
+
+    assert (await chef.get("/spielrecht/auftraege/offen")).json() is None
+    assert (
+        await chef.post("/spielrecht/zugang/abholen", params={"konto": auftrag["konto"]})
+    ).status_code == 403
+    assert (await chef.get("/spielrecht/")).json()["spiele"] == []
+
+
+async def test_der_pruefdienst_braucht_das_konto_fuer_den_zugang(pruefdienst: AsyncClient) -> None:
+    antwort = await pruefdienst.post("/spielrecht/zugang/abholen")
+
+    assert antwort.status_code == 403
+
+
+async def test_spiel_loeschen(client: AsyncClient) -> None:
+    mannschaft = await _mannschaft(client)
+    spiel = await _spiel(client, mannschaft["id"])
+
+    assert (await client.delete(f"/spielrecht/spiele/{spiel['id']}")).status_code == 204
+    assert (await client.get("/spielrecht/")).json()["spiele"] == []
