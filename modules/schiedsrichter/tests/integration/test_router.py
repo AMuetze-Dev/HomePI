@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import datetime as dt
 import io
+import time
 from decimal import Decimal
 from typing import Any
 
@@ -169,6 +170,25 @@ async def test_warten_endet_ohne_arbeit_mit_null(pruefdienst: AsyncClient) -> No
     assert (
         await pruefdienst.get("/schiedsrichter/auftraege/offen", params={"warten": 1})
     ).json() is None
+
+
+async def test_verpasster_weckruf_laesst_nicht_bis_zum_ende_warten(
+    client: AsyncClient, pruefdienst: AsyncClient
+) -> None:
+    """Der Weckruf kommt vor dem Commit. Wer ihn zu frueh abholt, sieht nichts
+    und darf deshalb nicht bis zum Ende der Wartezeit schlafen."""
+    from homepi_schiedsrichter import speicher
+
+    erster = (
+        await client.put("/schiedsrichter/zugang", json={"benutzer": "a", "passwort": "b"})
+    ).json()
+    speicher.PRUEFDIENST.vielleicht_arbeit = False
+
+    beginn = time.monotonic()
+    offen = (await pruefdienst.get("/schiedsrichter/auftraege/offen", params={"warten": 6})).json()
+
+    assert offen["id"] == erster["auftrag"]["id"]
+    assert time.monotonic() - beginn < 2.5
 
 
 async def test_gescheiterter_abruf_steht_mit_grund_da(
