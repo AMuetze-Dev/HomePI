@@ -137,20 +137,40 @@ in denselben Commit.
 | | GAIN | an VIN (6 dB) empfohlen; offen wären es 9 dB |
 | | + / − | Lautsprecher 4–8 Ω |
 | **PN532** | Schalter | I2C: SW1 = ON, SW2 = OFF |
-| 4er-Leiste | SCL | GPIO 9 |
-| | SDA | GPIO 8 |
+| 4er-Leiste | SCL | GPIO 18 |
+| | SDA | GPIO 17 |
 | | VCC | 3V3 |
 | | GND | GND |
-| 8er-Leiste | IRQ | GPIO 10 |
+| 8er-Leiste | IRQ | GPIO 16 |
 | | RSTO | frei lassen: Das ist der Reset-*Ausgang* des PN532 |
 | | SCK, MISO, MOSI, SS, VCC, GND | frei (SPI; Strom kommt über die 4er-Leiste) |
-| **WS2812B** | 5V | 5V, dazu 470–1000 µF zwischen 5V und GND |
+| **WS2812B** (2–3 Stück) | 5V | 5V, dazu 470–1000 µF zwischen 5V und GND |
 | | GND | GND |
-| | DIN | GPIO 47 über 330 Ω |
-| **Knöpfe 1–8** | Mikroschalter | GPIO 12, 13, 14, 15, 16, 21, 39, 40, jeweils gegen GND |
+| | DIN | GPIO 47, wahlweise über 220–470 Ω (nachrüsten, wenn die erste LED flackert) |
+| **Knöpfe 1–4** | Mikroschalter | GPIO 1, 2, 42, 41, gemeinsame Masse an GND (rechte Leiste, Pin 1) |
+| **Knöpfe 5–8** | Mikroschalter | GPIO 11, 12, 13, 14, gemeinsame Masse an GND (linke Leiste, Pin 22) |
 
-- **Die LEDs laufen in Reihe.** LED 1 sitzt unter Knopf 1, LED 2 unter Knopf 2
-  und so weiter. Die Firmware steuert 8 an; fehlen welche, schadet das nicht.
+### Nach Stiftleisten
+
+Jede Gruppe liegt als Block nebeneinander, damit sie als ein Kabelbündel an
+den ESP geht. Pins von der Antennenseite des Boards aus gezählt, wie im
+Pinout des DevKitC-1; maßgeblich ist die Beschriftung auf dem Board.
+
+| Linke Leiste | | Rechte Leiste | |
+|---|---|---|---|
+| 1–2 3V3 | Verstärker VIN, PN532 VCC | 1 GND | Masse Knöpfe 1–4 |
+| 4–7 GPIO 4, 5, 6, 7 | **Audio:** BCLK, LRC, DIN, SD | 4–7 GPIO 1, 2, 42, 41 | **Knöpfe 1–4** |
+| 9–11 GPIO 16, 17, 18 | **NFC:** IRQ, SDA, SCL | 17 GPIO 47 | **LED-Daten** |
+| 17–20 GPIO 11, 12, 13, 14 | **Knöpfe 5–8** | 21–22 GND | Masse Audio, NFC, LEDs |
+| 21 5V | LEDs | | |
+| 22 GND | Masse Knöpfe 5–8 | | |
+
+- **Die LEDs zeigen alle dieselbe Farbe**: die des Knopfs, der gerade
+  leuchtet. Sie sitzen gemeinsam im Gehäuse, nicht unter den Knöpfen, und
+  laufen in Reihe (DOUT der einen an DIN der nächsten). Die Firmware steuert
+  `LED_ANZAHL` = 3 an; fehlen welche, schadet das nicht.
+- **Masse der Knöpfe paarweise durchschleifen:** 1+2 und 3+4 verbunden, dann
+  gemeinsam an GND, ebenso 5–8. So gehen je Seite 5 Leitungen an den ESP.
 - Knöpfe brauchen keinen Widerstand, der interne Pull-up reicht. Ein nicht
   verdrahteter Knopfpin bleibt still.
 - Die erste WS2812B nimmt 3,3 V als Datenpegel meist an. Flackert sie, hilft
@@ -167,7 +187,7 @@ in denselben Commit.
   - Das gilt auch für die **WS2812B**: Sie brauchen echte 5 V. Erst mit dem
     Netzteil J1 an der 5-V-Schiene, also an 5V-Pin, VIN und LEDs zugleich,
     kommen 5 V überall an. Dann darf VIN wieder an 5 V.
-- **Strom:** Bei 40 % Helligkeit brauchen 8 LEDs rund 200 mA, der Verstärker
+- **Strom:** Bei 40 % Helligkeit brauchen 3 LEDs rund 70 mA, der Verstärker
   bei Spitzen bis 600 mA. Für ein fertiges Gerät besser ein Netzteil mit 5 V
   und 2 A an den 5V-Pin; für den Aufbau reicht USB.
 - Ausgelassen sind GPIO 0, 3, 45 und 46 (Strapping), 19 und 20 (USB), 26–37
