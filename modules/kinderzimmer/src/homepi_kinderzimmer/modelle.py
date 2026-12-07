@@ -63,6 +63,22 @@ class Figur(Base, ZeitstempelMixin):
     )
 
 
+class Symbol(Base, ZeitstempelMixin):
+    """Ein Plaettchen fuer die Knoepfe. Wo es klebt, steht in den Einstellungen."""
+
+    __tablename__ = "kinderzimmer_symbole"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    name: Mapped[str] = mapped_column(String(60), nullable=False, unique=True)
+    art: Mapped[str] = mapped_column(String(20), nullable=False)
+    farbe: Mapped[str | None] = mapped_column(String(20))
+    form: Mapped[str | None] = mapped_column(String(20))
+    menge: Mapped[int | None] = mapped_column(Integer)
+    klang_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("kinderzimmer_aufnahmen.id", ondelete="RESTRICT")
+    )
+
+
 class EinstellungenZeile(Base, ZeitstempelMixin):
     """Genau eine Zeile. Fehlt sie, gelten die Voreinstellungen aus schemas.py."""
 

@@ -7,21 +7,26 @@ import type { ModulProps } from "../typen";
 import {
   aendereAufnahme,
   aendereFigur,
+  aendereSymbol,
   entferneAufnahme,
   entferneFigur,
   entferneGeraet,
+  entferneSymbol,
   entferneTagebuch,
   ladeAufnahmeHoch,
   ladeAufnahmen,
   ladeEinstellungen,
   ladeFiguren,
   ladeGeraete,
+  ladeSymbole,
   ladeProtokoll,
   ladeTagebuch,
   ladeUebersicht,
   ladeUnbekannte,
   legeFigurAn,
   legeGeraetAn,
+  legeSymbolAn,
+  mischeKnoepfe,
   schreibeTagebuch,
   speichereEinstellungen,
   stelleTokenAus,
@@ -32,6 +37,8 @@ import {
   type FigurEingabe,
   type Geraet,
   type GeraetMitToken,
+  type Symbol,
+  type SymbolEingabe,
   type Tagebucheintrag,
   type Uebersicht,
   type UnbekannteFigur,
@@ -42,13 +49,16 @@ import { FigurenTafel } from "./FigurenTafel";
 import { GeraeteTafel } from "./GeraeteTafel";
 import stil from "./KinderzimmerSeite.module.css";
 import { SpieleTafel } from "./SpieleTafel";
+import { SymboleTafel } from "./SymboleTafel";
 import { TagebuchTafel } from "./TagebuchTafel";
-import { LEERE_FIGUR } from "./texte";
+import { anzahl, istEingerichtet, LEERE_FIGUR, LEERES_SYMBOL } from "./texte";
+import { UebersichtTafel } from "./UebersichtTafel";
 
 interface Daten {
   uebersicht: Uebersicht;
   einstellungen: Einstellungen;
   figuren: Figur[];
+  symbole: Symbol[];
   unbekannte: UnbekannteFigur[];
   aufnahmen: Aufnahme[];
   geraete: Geraet[];
@@ -64,8 +74,10 @@ type Zustand =
 /** Die Wörter stehen ein zweites Mal im Register - die Fläche braucht ihren
  *  Titel schon, solange sie lädt. */
 const TITEL: Record<string, string> = {
+  uebersicht: "Übersicht",
   spiele: "Spiele",
   figuren: "Figuren",
+  symbole: "Symbole",
   aufnahmen: "Aufnahmen",
   tagebuch: "Tagebuch",
   einstellungen: "Einstellungen",
@@ -77,6 +89,7 @@ async function ladeAlles(signal?: AbortSignal): Promise<Daten> {
     uebersicht,
     einstellungen,
     figuren,
+    symbole,
     unbekannte,
     aufnahmen,
     geraete,
@@ -86,6 +99,7 @@ async function ladeAlles(signal?: AbortSignal): Promise<Daten> {
     ladeUebersicht(signal),
     ladeEinstellungen(signal),
     ladeFiguren(signal),
+    ladeSymbole(signal),
     ladeUnbekannte(signal),
     ladeAufnahmen(signal),
     ladeGeraete(signal),
@@ -96,6 +110,7 @@ async function ladeAlles(signal?: AbortSignal): Promise<Daten> {
     uebersicht,
     einstellungen,
     figuren,
+    symbole,
     unbekannte,
     aufnahmen,
     geraete,
@@ -113,7 +128,7 @@ async function ladeAlles(signal?: AbortSignal): Promise<Daten> {
  * Moment bei den Figuren zur Wahl. Deshalb wird einmal alles geladen und
  * nicht je Bereich.
  */
-export function KinderzimmerSeite({ unterseite = "spiele" }: ModulProps) {
+export function KinderzimmerSeite({ unterseite = "uebersicht" }: ModulProps) {
   const { darf } = useAnmeldung();
   const [zustand, setZustand] = useState<Zustand>({ phase: "laedt" });
   // Getrennt vom Ladezustand: ein Fehler bei einer Aktion darf die Liste
@@ -122,10 +137,18 @@ export function KinderzimmerSeite({ unterseite = "spiele" }: ModulProps) {
 
   const [figurFormular, setFigurFormular] = useState<FigurEingabe | null>(null);
   const [figurBearbeitet, setFigurBearbeitet] = useState<Figur | null>(null);
+  const [symbolFormular, setSymbolFormular] = useState<SymbolEingabe | null>(null);
+  const [symbolBearbeitet, setSymbolBearbeitet] = useState<Symbol | null>(null);
   const [aufnahmeOffen, setAufnahmeOffen] = useState(false);
   const [geraetOffen, setGeraetOffen] = useState(false);
   const [neuesToken, setNeuesToken] = useState<GeraetMitToken | null>(null);
   const [notizOffen, setNotizOffen] = useState(false);
+  // Der Entwurf der Einstellungen liegt hier und nicht in der Fläche: Die
+  // wird bei jedem Bereichswechsel abgehängt, und mit ihr waren drei Regler,
+  // acht Schalter und vier Farben still verloren. Siehe EinstellungenTafel.
+  const [einstellungsentwurf, setEinstellungsentwurf] = useState<Einstellungen | null>(
+    null,
+  );
 
   const laden = useCallback(async (signal?: AbortSignal) => {
     try {
@@ -142,10 +165,13 @@ export function KinderzimmerSeite({ unterseite = "spiele" }: ModulProps) {
     return () => controller.abort();
   }, [laden]);
 
-  // Ein Bereichswechsel schließt offene Formulare und die alte Meldung.
+  // Ein Bereichswechsel schließt offene Formulare und die alte Meldung -
+  // aber NICHT den Entwurf der Einstellungen. Der ist der Grund, warum er
+  // hier oben liegt.
   useEffect(() => {
     setAktionsfehler("");
     setFigurFormular(null);
+    setSymbolFormular(null);
     setAufnahmeOffen(false);
     setGeraetOffen(false);
     setNotizOffen(false);
@@ -243,6 +269,52 @@ export function KinderzimmerSeite({ unterseite = "spiele" }: ModulProps) {
     );
   }
 
+  if (unterseite === "symbole") {
+    return (
+      <Tafel
+        titel={titel}
+        beiwort={`${daten.symbole.length} angelegt`}
+        aktionen={
+          darfAendern &&
+          symbolFormular === null && (
+            <Knopf
+              auspraegung="primaer"
+              onClick={() => {
+                setSymbolBearbeitet(null);
+                setSymbolFormular(LEERES_SYMBOL);
+              }}
+            >
+              Symbol anlegen
+            </Knopf>
+          )
+        }
+      >
+        {fehlerband}
+        <SymboleTafel
+          symbole={daten.symbole}
+          aufnahmen={daten.aufnahmen}
+          knoepfe={daten.einstellungen.knoepfe}
+          darfAendern={darfAendern}
+          formular={symbolFormular}
+          bearbeitet={symbolBearbeitet}
+          onFormular={(werte, symbol = null) => {
+            setAktionsfehler("");
+            setSymbolBearbeitet(symbol);
+            setSymbolFormular(werte);
+          }}
+          onSpeichern={async (werte, id) => {
+            const geklappt = await aktion(() =>
+              id === null ? legeSymbolAn(werte) : aendereSymbol(id, werte),
+            );
+            if (geklappt) setSymbolFormular(null);
+            return geklappt;
+          }}
+          onEntfernen={(symbol) => void aktion(() => entferneSymbol(symbol.id))}
+        />
+      </Tafel>
+    );
+  }
+
   if (unterseite === "aufnahmen") {
     return (
       <Tafel
@@ -282,11 +354,22 @@ export function KinderzimmerSeite({ unterseite = "spiele" }: ModulProps) {
       <Tafel titel={titel} beiwort={`Stand ${daten.uebersicht.stand}`}>
         {fehlerband}
         <EinstellungenTafel
-          einstellungen={daten.einstellungen}
+          gespeichert={daten.einstellungen}
+          werte={einstellungsentwurf ?? daten.einstellungen}
           spiele={daten.uebersicht.spiele}
           aufnahmen={daten.aufnahmen}
+          symbole={daten.symbole}
           darfAendern={darfAendern}
-          onSpeichern={(werte) => aktion(() => speichereEinstellungen(werte))}
+          beiAenderung={setEinstellungsentwurf}
+          beiVerwerfen={() => setEinstellungsentwurf(null)}
+          onSpeichern={async (werte) => {
+            const geklappt = await aktion(() => speichereEinstellungen(werte));
+            // Erst wenn es beim Gerät angekommen ist, ist der Entwurf keiner
+            // mehr - sonst stünde der Riegel weiter da.
+            if (geklappt) setEinstellungsentwurf(null);
+            return geklappt;
+          }}
+          onMischen={() => aktion(() => mischeKnoepfe())}
         />
       </Tafel>
     );
@@ -356,23 +439,45 @@ export function KinderzimmerSeite({ unterseite = "spiele" }: ModulProps) {
     );
   }
 
-  const { spiele, phasen } = daten.uebersicht;
-  const bereit = spiele.filter((s) => s.bereit).length;
+  if (unterseite === "spiele") {
+    const { spiele, phasen } = daten.uebersicht;
+    const bereit = spiele.filter((s) => s.bereit).length;
+    return (
+      <Tafel
+        titel={TITEL.spiele ?? "Spiele"}
+        beiwort={
+          <>
+            {bereit} von {spiele.length} am Gerät
+            <span className={stil.beiwortTrenner} aria-hidden="true">
+              ·
+            </span>
+            die übrigen sind geplant
+          </>
+        }
+      >
+        {fehlerband}
+        <SpieleTafel phasen={phasen} spiele={spiele} />
+      </Tafel>
+    );
+  }
+
   return (
     <Tafel
-      titel={TITEL.spiele ?? "Spiele"}
+      titel={TITEL.uebersicht ?? "Übersicht"}
       beiwort={
-        <>
-          {bereit} von {spiele.length} am Gerät
-          <span className={stil.beiwortTrenner} aria-hidden="true">
-            ·
-          </span>
-          die übrigen sind geplant
-        </>
+        istEingerichtet(daten)
+          ? `${anzahl(daten.geraete.length, "Gerät", "Geräte")} angemeldet`
+          : "noch nicht eingerichtet"
       }
     >
       {fehlerband}
-      <SpieleTafel phasen={phasen} spiele={spiele} />
+      <UebersichtTafel
+        uebersicht={daten.uebersicht}
+        einstellungen={einstellungsentwurf ?? daten.einstellungen}
+        figuren={daten.figuren}
+        aufnahmen={daten.aufnahmen}
+        geraete={daten.geraete}
+      />
     </Tafel>
   );
 }

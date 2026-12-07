@@ -19,7 +19,7 @@ import {
   type Knopf as GeraeteKnopf,
 } from "./api";
 import * as audio from "./audio";
-import { Auswahl } from "./bausteine";
+import { Auswahl, Rueckfrage } from "./bausteine";
 import stil from "./KinderzimmerSeite.module.css";
 import { dauer, verwendungen } from "./texte";
 
@@ -125,6 +125,7 @@ function Ausklappung({
 }) {
   const [titel, setTitel] = useState(aufnahme.titel);
   const [art, setArt] = useState<AufnahmeArt>(aufnahme.art);
+  const [frage, setFrage] = useState(false);
   const geaendert = titel.trim() !== aufnahme.titel || art !== aufnahme.art;
 
   return (
@@ -158,20 +159,36 @@ function Ausklappung({
             >
               Speichern
             </Knopf>
+            {/* Eine benutzte Aufnahme lehnt das Backend ohnehin ab. Der Knopf
+                sagt das vorher, und zwar sichtbar: Ein `title` ist am Telefon
+                gar nicht da. */}
             <Knopf
               groesse="sm"
               auspraegung="leise"
-              onClick={() => onEntfernen(aufnahme)}
-              title={
-                benutzt
-                  ? "Wird noch benutzt - erst bei Figur oder Knopf eine andere wählen"
-                  : undefined
-              }
+              disabled={benutzt}
+              onClick={() => setFrage(true)}
             >
-              „{aufnahme.titel}“ löschen
+              „{aufnahme.titel}“ löschen{benutzt ? "" : " …"}
             </Knopf>
           </div>
         </form>
+      )}
+      {darfAendern && benutzt && (
+        <p className={stil.nebensache}>
+          Wird noch benutzt – wählt erst bei der Figur oder dem Knopf eine andere
+          Aufnahme.
+        </p>
+      )}
+      {darfAendern && frage && (
+        <Rueckfrage
+          frage={`„${aufnahme.titel}“ löschen? Die Tonaufnahme ist danach weg – aufgenommene Stimmen lassen sich nicht wiederherstellen.`}
+          bestaetigung="Ja, löschen"
+          onJa={() => {
+            setFrage(false);
+            onEntfernen(aufnahme);
+          }}
+          onNein={() => setFrage(false)}
+        />
       )}
     </div>
   );

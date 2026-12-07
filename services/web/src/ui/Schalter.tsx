@@ -4,6 +4,14 @@ interface Props {
   beschriftung: string;
   an: boolean;
   beiWechsel: (an: boolean) => void;
+  /**
+   * Ohne Recht zu ändern wird der Schalter stumpf - und zwar echt.
+   *
+   * Vorher schluckte der Aufrufer den Wechsel still: Der Schalter ließ sich
+   * drücken und sprang zurück. Das ist die klassische kaputte Zusage, und
+   * sie kostet mehr Vertrauen als ein Schalter, der gar nicht erst mitmacht.
+   */
+  disabled?: boolean;
 }
 
 /**
@@ -17,13 +25,14 @@ interface Props {
  * Die Beschriftung steht hier nur für Screenreader; sichtbar trägt sie die
  * Zeile links daneben. Ohne sie wäre der Schalter namenlos.
  */
-export function Schalter({ beschriftung, an, beiWechsel }: Props) {
+export function Schalter({ beschriftung, an, beiWechsel, disabled = false }: Props) {
   return (
-    <label className={stil.schalter}>
+    <label className={disabled ? stil.schalterStumpf : stil.schalter}>
       <input
         type="checkbox"
         className={stil.feld}
         checked={an}
+        disabled={disabled}
         onChange={(e) => beiWechsel(e.target.checked)}
       />
       <span className="nur-vorlesen">{beschriftung}</span>

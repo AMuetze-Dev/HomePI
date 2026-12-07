@@ -14,6 +14,7 @@ Pruefung haengt deshalb an den beiden Routern statt am Modul -
 from __future__ import annotations
 
 import datetime as dt
+import random
 import uuid
 from typing import Annotated
 
@@ -41,6 +42,8 @@ from .schemas import (
     Manifest,
     PhaseAusgabe,
     SpielAusgabe,
+    SymbolAusgabe,
+    SymbolEingabe,
     TagebuchAusgabe,
     TagebuchEingabe,
     Uebersicht,
@@ -68,6 +71,7 @@ async def _manifest(sitzung: AsyncSession) -> Manifest:
         await speicher.einstellungen(sitzung),
         await speicher.figuren(sitzung),
         await speicher.aufnahmen(sitzung),
+        await speicher.symbole(sitzung),
     )
 
 
@@ -121,8 +125,24 @@ async def einstellungen_aendern(werte: Einstellungen, sitzung: DbSitzung) -> Ein
     dienst.pruefe_spielauswahl(werte)
     vorhanden = {a.id for a in await speicher.aufnahmen(sitzung)}
     dienst.pruefe_aufnahmen_vorhanden((k.klang for k in werte.knoepfe), vorhanden)
+    symbole = {s.id for s in await speicher.symbole(sitzung)}
+    dienst.pruefe_symbole_vorhanden((k.symbol for k in werte.knoepfe), symbole)
     await speicher.speichere_einstellungen(sitzung, werte)
     return werte
+
+
+@eltern.post(
+    "/einstellungen/mischen",
+    summary="Symbole zufällig neu auf die Knöpfe verteilen",
+    dependencies=SCHREIBEN,
+)
+async def einstellungen_mischen(sitzung: DbSitzung) -> Einstellungen:
+    werte = await speicher.einstellungen(sitzung)
+    gemischt = werte.model_copy(
+        update={"knoepfe": dienst.mische_symbole(werte.knoepfe, random.Random())}
+    )
+    await speicher.speichere_einstellungen(sitzung, gemischt)
+    return gemischt
 
 
 # --- Aufnahmen -----------------------------------------------------------------
@@ -178,7 +198,9 @@ async def aufnahme_aendern(
 )
 async def aufnahme_loeschen(aufnahme_id: uuid.UUID, sitzung: DbSitzung) -> None:
     knoepfe = (await speicher.einstellungen(sitzung)).knoepfe
-    dienst.pruefe_loeschbar(aufnahme_id, await speicher.figuren(sitzung), knoepfe)
+    dienst.pruefe_loeschbar(
+        aufnahme_id, await speicher.figuren(sitzung), knoepfe, await speicher.symbole(sitzung)
+    )
     await speicher.loesche_aufnahme(sitzung, aufnahme_id)
 
 
@@ -233,6 +255,50 @@ async def figur_aendern(
 )
 async def figur_loeschen(figur_id: uuid.UUID, sitzung: DbSitzung) -> None:
     await speicher.loesche_figur(sitzung, figur_id)
+
+
+# --- Symbole -------------------------------------------------------------------
+
+
+@eltern.get("/symbole", summary="Alle Symbole für die Knöpfe")
+async def symbole(sitzung: DbSitzung) -> list[SymbolAusgabe]:
+    return await speicher.symbole(sitzung)
+
+
+async def _pruefe_symbol(werte: SymbolEingabe, sitzung: AsyncSession) -> None:
+    vorhanden = {a.id for a in await speicher.aufnahmen(sitzung)}
+    dienst.pruefe_aufnahmen_vorhanden((werte.klang,), vorhanden)
+
+
+@eltern.post(
+    "/symbole",
+    status_code=status.HTTP_201_CREATED,
+    summary="Symbol anlegen",
+    dependencies=SCHREIBEN,
+)
+async def symbol_anlegen(werte: SymbolEingabe, sitzung: DbSitzung) -> SymbolAusgabe:
+    await _pruefe_symbol(werte, sitzung)
+    return await speicher.lege_symbol_an(sitzung, werte)
+
+
+@eltern.put("/symbole/{symbol_id}", summary="Symbol ändern", dependencies=SCHREIBEN)
+async def symbol_aendern(
+    symbol_id: uuid.UUID, werte: SymbolEingabe, sitzung: DbSitzung
+) -> SymbolAusgabe:
+    await _pruefe_symbol(werte, sitzung)
+    return await speicher.aendere_symbol(sitzung, symbol_id, werte)
+
+
+@eltern.delete(
+    "/symbole/{symbol_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Symbol löschen",
+    dependencies=SCHREIBEN,
+)
+async def symbol_loeschen(symbol_id: uuid.UUID, sitzung: DbSitzung) -> None:
+    gefunden = await speicher.symbol(sitzung, symbol_id)
+    dienst.pruefe_symbol_loeschbar(gefunden, (await speicher.einstellungen(sitzung)).knoepfe)
+    await speicher.loesche_symbol(sitzung, symbol_id)
 
 
 # --- Geraete -------------------------------------------------------------------

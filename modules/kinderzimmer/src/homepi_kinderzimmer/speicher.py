@@ -13,13 +13,23 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .dienst import NameVergeben, Unbekannt, WavInfo, konfliktmeldung
-from .modelle import Aufnahme, EinstellungenZeile, Ereignis, Figur, Geraet, Tagebucheintrag
+from .modelle import (
+    Aufnahme,
+    EinstellungenZeile,
+    Ereignis,
+    Figur,
+    Geraet,
+    Symbol,
+    Tagebucheintrag,
+)
 from .schemas import (
     AufnahmeAendern,
     AufnahmeAusgabe,
     Einstellungen,
     FigurAusgabe,
     FigurEingabe,
+    SymbolAusgabe,
+    SymbolEingabe,
     TagebuchEingabe,
     Zahlen,
 )
@@ -181,6 +191,69 @@ async def aendere_figur(
 
 async def loesche_figur(sitzung: AsyncSession, figur_id: uuid.UUID) -> None:
     await sitzung.delete(await _figur(sitzung, figur_id))
+
+
+# --- Symbole -------------------------------------------------------------------
+
+
+def _symbol_ausgabe(symbol: Symbol) -> SymbolAusgabe:
+    return SymbolAusgabe.model_validate(
+        {
+            "id": symbol.id,
+            "name": symbol.name,
+            "art": symbol.art,
+            "farbe": symbol.farbe,
+            "form": symbol.form,
+            "menge": symbol.menge,
+            "klang": symbol.klang_id,
+        }
+    )
+
+
+async def symbole(sitzung: AsyncSession) -> list[SymbolAusgabe]:
+    ergebnis = await sitzung.execute(select(Symbol).order_by(Symbol.name))
+    return [_symbol_ausgabe(s) for s in ergebnis.scalars()]
+
+
+def _uebertrage_symbol(symbol: Symbol, werte: SymbolEingabe) -> None:
+    symbol.name = werte.name
+    symbol.art = werte.art
+    symbol.farbe = werte.farbe
+    symbol.form = werte.form
+    symbol.menge = werte.menge
+    symbol.klang_id = werte.klang
+
+
+async def lege_symbol_an(sitzung: AsyncSession, werte: SymbolEingabe) -> SymbolAusgabe:
+    symbol = Symbol()
+    _uebertrage_symbol(symbol, werte)
+    sitzung.add(symbol)
+    await _flush(sitzung, f"Ein Symbol „{werte.name}“ gibt es schon.")
+    return _symbol_ausgabe(symbol)
+
+
+async def _symbol(sitzung: AsyncSession, symbol_id: uuid.UUID) -> Symbol:
+    symbol = await sitzung.get(Symbol, symbol_id)
+    if symbol is None:
+        raise Unbekannt("Dieses Symbol gibt es nicht (mehr).")
+    return symbol
+
+
+async def symbol(sitzung: AsyncSession, symbol_id: uuid.UUID) -> SymbolAusgabe:
+    return _symbol_ausgabe(await _symbol(sitzung, symbol_id))
+
+
+async def aendere_symbol(
+    sitzung: AsyncSession, symbol_id: uuid.UUID, werte: SymbolEingabe
+) -> SymbolAusgabe:
+    gefunden = await _symbol(sitzung, symbol_id)
+    _uebertrage_symbol(gefunden, werte)
+    await _flush(sitzung, f"Ein Symbol „{werte.name}“ gibt es schon.")
+    return _symbol_ausgabe(gefunden)
+
+
+async def loesche_symbol(sitzung: AsyncSession, symbol_id: uuid.UUID) -> None:
+    await sitzung.delete(await _symbol(sitzung, symbol_id))
 
 
 # --- Geraete -------------------------------------------------------------------

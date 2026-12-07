@@ -5,6 +5,7 @@ import type {
   Figur,
   Geraet,
   Spiel,
+  Symbol,
   Tagebucheintrag,
   Uebersicht,
 } from "./api";
@@ -57,7 +58,7 @@ export function einstellungen(rest: Partial<Einstellungen> = {}): Einstellungen 
     ruhe_nach_min: 10,
     startspiel: "licht-und-klang",
     spiele_aktiv: ["licht-und-klang", "stimmen"],
-    knoepfe: [{ nummer: 1, farbe: "#FFB000", klang: null }],
+    knoepfe: [{ nummer: 1, farbe: "#FFB000", klang: null, symbol: null }],
     ...rest,
   };
 }
@@ -119,6 +120,19 @@ export function notiz(rest: Partial<Tagebucheintrag> = {}): Tagebucheintrag {
     id: "t1",
     datum: "2026-11-20",
     text: "Hat gelacht, als Omas Stimme kam.",
+    ...rest,
+  };
+}
+
+export function symbol(rest: Partial<Symbol> = {}): Symbol {
+  return {
+    id: "s1",
+    name: "Kuh",
+    art: "tier",
+    farbe: null,
+    form: null,
+    menge: null,
+    klang: null,
     ...rest,
   };
 }

@@ -1,16 +1,25 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { Abschnitt, Hinweis, Knopf, Schalter } from "../../ui";
-import type { Aufnahme, Einstellungen, Spiel } from "./api";
-import { Auswahl, Regler } from "./bausteine";
+import type { Aufnahme, Einstellungen, Spiel, Symbol } from "./api";
+import { Auswahl, Hoerprobe, Regler } from "./bausteine";
 import stil from "./KinderzimmerSeite.module.css";
+import { einstellungenGleich } from "./texte";
 
 interface Props {
-  einstellungen: Einstellungen;
+  /** Was auf dem Pi steht - der Vergleichspunkt für „nicht gespeichert". */
+  gespeichert: Einstellungen;
+  /** Was im Formular steht: der Entwurf, oder `gespeichert`, wenn keiner da ist. */
+  werte: Einstellungen;
   spiele: readonly Spiel[];
   aufnahmen: readonly Aufnahme[];
+  symbole: readonly Symbol[];
   darfAendern: boolean;
+  beiAenderung: (werte: Einstellungen) => void;
+  beiVerwerfen: () => void;
   onSpeichern: (werte: Einstellungen) => Promise<boolean>;
+  /** Symbole zufällig neu verteilen. Wird sofort gespeichert. */
+  onMischen: () => Promise<boolean>;
 }
 
 const OHNE = "";
@@ -31,24 +40,50 @@ const FARBVORSCHLAEGE = [
  * Die Grenzen stehen oben, weil sie die wichtigsten sind: Lautstärke und
  * Helligkeit sind Obergrenzen, über die das Gerät nie hinausgeht - auch
  * nicht, wenn jemand am Gerät selbst dreht.
+ *
+ * **Die Fläche hält ihre Werte nicht selbst.** Sie bekommt sie von der
+ * Modulseite und meldet jede Änderung dorthin zurück. Der Grund ist ein
+ * stiller Datenverlust: Diese Fläche wird bei jedem Bereichswechsel
+ * abgehängt, und wer bei „Knopf 1" nachhören wollte, welcher Klang „Ton 2"
+ * ist, kam zurück und fand drei Regler, acht Schalter und vier Farben auf
+ * Anfang - ohne jede Meldung. Jetzt überlebt der Entwurf den Wechsel, und
+ * der Riegel am Fuß sagt, dass er noch nicht beim Gerät ist.
  */
 export function EinstellungenTafel({
-  einstellungen,
+  gespeichert,
+  werte,
   spiele,
   aufnahmen,
+  symbole,
   darfAendern,
+  beiAenderung,
+  beiVerwerfen,
   onSpeichern,
+  onMischen,
 }: Props) {
-  const [werte, setWerte] = useState<Einstellungen>(einstellungen);
   const [laeuft, setLaeuft] = useState(false);
-  const [gespeichert, setGespeichert] = useState(false);
+  const [bestaetigt, setBestaetigt] = useState(false);
+  const [gemischt, setGemischt] = useState(false);
+  const symbolVon = new Map(symbole.map((s) => [s.id, s]));
+
+  const geaendert = !einstellungenGleich(werte, gespeichert);
 
   const bereit = spiele.filter((s) => s.bereit);
   const titel = new Map(spiele.map((s) => [s.id, s.titel]));
 
+  // Das Neuladen der Seite ist der einzige Weg, auf dem ein Entwurf doch
+  // noch verloren geht - dagegen hilft nur der Browser selbst.
+  useEffect(() => {
+    if (!geaendert) return;
+    const warne = (ereignis: BeforeUnloadEvent) => ereignis.preventDefault();
+    window.addEventListener("beforeunload", warne);
+    return () => window.removeEventListener("beforeunload", warne);
+  }, [geaendert]);
+
   function setze<F extends keyof Einstellungen>(feld: F, wert: Einstellungen[F]) {
-    setGespeichert(false);
-    setWerte((vorher) => ({ ...vorher, [feld]: wert }));
+    setBestaetigt(false);
+    setGemischt(false);
+    beiAenderung({ ...werte, [feld]: wert });
   }
 
   function schalte(spielId: string, an: boolean) {
@@ -60,8 +95,8 @@ export function EinstellungenTafel({
     const startspiel = aktiv.includes(werte.startspiel)
       ? werte.startspiel
       : (aktiv[0] ?? werte.startspiel);
-    setGespeichert(false);
-    setWerte((vorher) => ({ ...vorher, spiele_aktiv: aktiv, startspiel }));
+    setBestaetigt(false);
+    beiAenderung({ ...werte, spiele_aktiv: aktiv, startspiel });
   }
 
   function aendereKnopf(
@@ -80,7 +115,16 @@ export function EinstellungenTafel({
     if (nummer === undefined) return;
     const farbe =
       FARBVORSCHLAEGE[werte.knoepfe.length % FARBVORSCHLAEGE.length] ?? "#FFB000";
-    setze("knoepfe", [...werte.knoepfe, { nummer, farbe, klang: null }]);
+    setze("knoepfe", [...werte.knoepfe, { nummer, farbe, klang: null, symbol: null }]);
+  }
+
+  async function mischen() {
+    if (laeuft) return;
+    setLaeuft(true);
+    setBestaetigt(false);
+    const geklappt = await onMischen();
+    setLaeuft(false);
+    setGemischt(geklappt);
   }
 
   async function absenden(ereignis: React.FormEvent) {
@@ -89,13 +133,30 @@ export function EinstellungenTafel({
     setLaeuft(true);
     const geklappt = await onSpeichern(werte);
     setLaeuft(false);
-    setGespeichert(geklappt);
+    setBestaetigt(geklappt);
   }
 
   const klaenge: (readonly [string, string])[] = [
     [OHNE, "Kein Klang, nur Licht"],
     ...aufnahmen.map((a) => [a.id, a.titel] as const),
   ];
+  // Ein Plättchen gibt es einmal: Was schon auf einem anderen Knopf klebt,
+  // steht in der Liste nicht zur Wahl.
+  const symbolwahl = (nummer: number): (readonly [string, string])[] => {
+    const anderswo = new Set(
+      werte.knoepfe.filter((k) => k.nummer !== nummer).map((k) => k.symbol),
+    );
+    return [
+      [OHNE, "kein Symbol"],
+      ...symbole.filter((s) => !anderswo.has(s.id)).map((s) => [s.id, s.name] as const),
+    ];
+  };
+  const hatSymbole = werte.knoepfe.some((k) => k.symbol !== null);
+
+  // Das letzte eingeschaltete Spiel bleibt an: Ohne Spiel hat das Gerät
+  // nichts zu tun, und das Backend lehnte das Speichern ohnehin ab - nur
+  // eben erst nach dem Klick auf „speichern", zwei Abschnitte weiter unten.
+  const letztesSpiel = werte.spiele_aktiv.length === 1;
 
   return (
     <form onSubmit={(e) => void absenden(e)} className={stil.formular}>
@@ -146,18 +207,28 @@ export function EinstellungenTafel({
             Was eingeschaltet ist, könnt ihr am Display auswählen. Spiele, die das Gerät
             noch nicht kann, stehen unter „Spiele“ als geplant.
           </p>
-          {bereit.map((spiel) => (
-            // Der Schalter nennt sich nur dem Screenreader - fürs Auge steht
-            // der Name daneben.
-            <div key={spiel.id} className={stil.schalterzeile}>
-              <span aria-hidden="true">{spiel.titel}</span>
-              <Schalter
-                beschriftung={spiel.titel}
-                an={werte.spiele_aktiv.includes(spiel.id)}
-                beiWechsel={(an) => darfAendern && schalte(spiel.id, an)}
-              />
-            </div>
-          ))}
+          {bereit.map((spiel) => {
+            const an = werte.spiele_aktiv.includes(spiel.id);
+            return (
+              // Der Schalter nennt sich nur dem Screenreader - fürs Auge steht
+              // der Name daneben.
+              <div key={spiel.id} className={stil.schalterzeile}>
+                <span aria-hidden="true">{spiel.titel}</span>
+                <Schalter
+                  beschriftung={spiel.titel}
+                  an={an}
+                  disabled={!darfAendern || (an && letztesSpiel)}
+                  beiWechsel={(nun) => schalte(spiel.id, nun)}
+                />
+              </div>
+            );
+          })}
+          {letztesSpiel && (
+            <p className={stil.nebensache}>
+              Mindestens ein Spiel bleibt eingeschaltet – ohne eines hat das Gerät nichts
+              zu tun.
+            </p>
+          )}
           <Auswahl
             beschriftung="Startet mit"
             wert={werte.startspiel}
@@ -172,6 +243,7 @@ export function EinstellungenTafel({
         <div className={stil.formular}>
           <p className={stil.nebensache}>
             Jeder Knopf hat immer dieselbe Farbe und denselben Klang. Fangt mit einem an.
+            Klebt ein Symbol auf dem Knopf, macht er das Geräusch des Symbols.
           </p>
           <ul className={stil.knoepfe} aria-label="Knöpfe">
             {werte.knoepfe.map((knopf) => (
@@ -188,15 +260,49 @@ export function EinstellungenTafel({
                     }
                   />
                 </label>
-                <Auswahl
-                  beschriftung={`Klang für Knopf ${knopf.nummer}`}
-                  wert={knopf.klang ?? OHNE}
-                  optionen={klaenge}
-                  beiWahl={(w) =>
-                    aendereKnopf(knopf.nummer, { klang: w === OHNE ? null : w })
-                  }
-                  disabled={!darfAendern}
-                />
+                <div className={stil.knopfbelegung}>
+                  <Auswahl
+                    beschriftung={`Symbol auf Knopf ${knopf.nummer}`}
+                    wert={knopf.symbol ?? OHNE}
+                    optionen={symbolwahl(knopf.nummer)}
+                    beiWahl={(w) =>
+                      aendereKnopf(knopf.nummer, { symbol: w === OHNE ? null : w })
+                    }
+                    disabled={!darfAendern}
+                  />
+                  <div className={stil.klangwahl}>
+                    {knopf.symbol !== null ? (
+                      // Das Symbol bestimmt den Klang. Der eigene bleibt
+                      // gespeichert und gilt wieder, sobald das Plättchen
+                      // abgenommen wird.
+                      <>
+                        <span className={stil.nebensache}>
+                          Geräusch von „{symbolVon.get(knopf.symbol)?.name ?? "?"}“
+                        </span>
+                        <Hoerprobe
+                          aufnahme={symbolVon.get(knopf.symbol)?.klang ?? null}
+                          was={`Klang für Knopf ${knopf.nummer}`}
+                        />
+                      </>
+                    ) : (
+                      <>
+                        <Auswahl
+                          beschriftung={`Klang für Knopf ${knopf.nummer}`}
+                          wert={knopf.klang ?? OHNE}
+                          optionen={klaenge}
+                          beiWahl={(w) =>
+                            aendereKnopf(knopf.nummer, { klang: w === OHNE ? null : w })
+                          }
+                          disabled={!darfAendern}
+                        />
+                        <Hoerprobe
+                          aufnahme={knopf.klang}
+                          was={`Klang für Knopf ${knopf.nummer}`}
+                        />
+                      </>
+                    )}
+                  </div>
+                </div>
                 {darfAendern && werte.knoepfe.length > 1 && (
                   <Knopf
                     groesse="sm"
@@ -222,15 +328,59 @@ export function EinstellungenTafel({
               </Knopf>
             </div>
           )}
+          {darfAendern && hatSymbole && (
+            <div className={stil.mischen}>
+              <p className={stil.nebensache}>
+                Später schwieriger: Mischen verteilt die Symbole zufällig neu, und jedes
+                landet auf einem anderen Knopf. So lernt sie das Bild statt der Stelle.
+              </p>
+              <div className={stil.handlungen}>
+                <Knopf
+                  groesse="sm"
+                  onClick={() => void mischen()}
+                  disabled={laeuft || geaendert}
+                >
+                  Symbole neu mischen
+                </Knopf>
+                {geaendert && (
+                  <span className={stil.nebensache}>
+                    Erst speichern oder verwerfen, dann mischen.
+                  </span>
+                )}
+              </div>
+              {gemischt && (
+                <Hinweis ton="warnung">
+                  Neu gemischt und gespeichert. Steckt die Plättchen jetzt so um, wie es
+                  oben steht – bis dahin macht ein Knopf das Geräusch eines anderen
+                  Bildes.
+                </Hinweis>
+              )}
+            </div>
+          )}
         </div>
       </Abschnitt>
 
       {darfAendern && (
-        <div className={stil.formularfuss}>
-          {gespeichert && (
-            <span className={stil.nebensache} role="status">
-              Gespeichert. Das Gerät übernimmt es, sobald gerade niemand spielt.
-            </span>
+        <div
+          className={
+            geaendert ? `${stil.formularfuss} ${stil.riegel}` : stil.formularfuss
+          }
+        >
+          {geaendert ? (
+            <>
+              <span className={stil.nebensache} role="status">
+                Nicht gespeichert – das Gerät kennt diese Werte noch nicht.
+              </span>
+              <Knopf auspraegung="leise" onClick={beiVerwerfen}>
+                Verwerfen
+              </Knopf>
+            </>
+          ) : (
+            bestaetigt && (
+              <span className={stil.nebensache} role="status">
+                Gespeichert. Das Gerät übernimmt es, sobald gerade niemand spielt.
+              </span>
+            )
           )}
           <Knopf type="submit" auspraegung="primaer" disabled={laeuft}>
             {laeuft ? "Wird gespeichert …" : "Einstellungen speichern"}
