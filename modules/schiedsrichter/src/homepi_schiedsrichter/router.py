@@ -172,6 +172,10 @@ async def auftrag_anfordern(sitzung: DbSitzung, sicht: HierSicht) -> AuftragAusg
 # ── Fuer den Pruefdienst (feste Pfade vor /{auftrag_id}) ──────────────────
 
 
+#: Wie oft eine wartende Anfrage selbst nachsieht, falls der Weckruf verpasst wurde.
+NACHSEHEN_S = 1.0
+
+
 @router.get("/auftraege/offen", summary="Der nächste offene Auftrag")
 async def auftrag_offen(
     sitzung: DbSitzung,
@@ -188,17 +192,27 @@ async def auftrag_offen(
         offen = await speicher.offener_auftrag(sitzung, _konto(sicht))
         return AuftragAusgabe.model_validate(offen) if offen else None
 
+    # Der Weckruf (`arbeit_da`) kommt, bevor der Auftrag committet ist. Wer
+    # ihn zu frueh abholt, sieht nichts - deshalb wird zusaetzlich jede
+    # Sekunde nachgesehen, statt bis zum Ende der Wartezeit zu schlafen.
     zustand = speicher.PRUEFDIENST
     zustand.wartet += 1
+    offen = None
     try:
         ende = time.monotonic() + warten
-        while not zustand.vielleicht_arbeit and time.monotonic() < ende:
+        naechste = 0.0
+        while True:
+            jetzt = time.monotonic()
+            if zustand.vielleicht_arbeit or jetzt >= naechste or jetzt >= ende:
+                zustand.vielleicht_arbeit = False
+                offen = await speicher.offener_auftrag(sitzung, None)
+                naechste = time.monotonic() + NACHSEHEN_S
+                if offen is not None or jetzt >= ende:
+                    break
             await asyncio.sleep(0.25)
     finally:
         zustand.wartet -= 1
         speicher.pruefdienst_gesehen()
-    zustand.vielleicht_arbeit = False
-    offen = await speicher.offener_auftrag(sitzung, None)
     if offen is not None:
         zustand.vielleicht_arbeit = True
     return AuftragAusgabe.model_validate(offen) if offen else None
