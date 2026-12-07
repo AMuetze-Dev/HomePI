@@ -92,7 +92,12 @@ async def test_einstellungen_haben_voreinstellungen_und_lassen_sich_aendern(
     assert antwort.status_code == 200, antwort.text
     gelesen = (await client.get("/kinderzimmer/einstellungen")).json()
     assert gelesen["lautstaerke_max"] == 30
-    assert gelesen["knoepfe"][0] == {"nummer": 1, "farbe": "#00AAFF", "klang": klang["id"]}
+    assert gelesen["knoepfe"][0] == {
+        "nummer": 1,
+        "farbe": "#00AAFF",
+        "klang": klang["id"],
+        "symbol": None,
+    }
 
 
 async def test_geplantes_spiel_laesst_sich_nicht_einschalten(client: AsyncClient) -> None:
@@ -349,3 +354,111 @@ async def test_leerer_tagebucheintrag_wird_abgelehnt(client: AsyncClient) -> Non
     )
 
     assert antwort.status_code == 422
+
+
+# --- Symbole auf den Knoepfen ----------------------------------------------------
+
+
+async def symbol_anlegen(
+    client: AsyncClient, name: str, klang: str | None = None
+) -> dict[str, Any]:
+    antwort = await client.post("/kinderzimmer/symbole", json={"name": name, "klang": klang})
+    assert antwort.status_code == 201, antwort.text
+    return dict(antwort.json())
+
+
+async def test_symbol_anlegen_aendern_loeschen(client: AsyncClient) -> None:
+    muh = (await hochladen(client, "Muh", "klang")).json()
+    kuh = await symbol_anlegen(client, "Kuh", muh["id"])
+    assert kuh["art"] == "tier"
+
+    geaendert = await client.put(
+        f"/kinderzimmer/symbole/{kuh['id']}", json={"name": "Rote Kuh", "klang": muh["id"]}
+    )
+    assert geaendert.json()["name"] == "Rote Kuh"
+    assert [s["name"] for s in (await client.get("/kinderzimmer/symbole")).json()] == ["Rote Kuh"]
+
+    assert (await client.delete(f"/kinderzimmer/symbole/{kuh['id']}")).status_code == 204
+    assert (await client.delete(f"/kinderzimmer/symbole/{kuh['id']}")).status_code == 404
+
+
+async def test_doppelter_symbolname(client: AsyncClient) -> None:
+    await symbol_anlegen(client, "Kuh")
+
+    antwort = await client.post("/kinderzimmer/symbole", json={"name": "Kuh"})
+
+    assert antwort.status_code == 409
+
+
+async def test_symbol_mit_unbekanntem_klang(client: AsyncClient) -> None:
+    antwort = await client.post(
+        "/kinderzimmer/symbole",
+        json={"name": "Kuh", "klang": "00000000-0000-0000-0000-000000000000"},
+    )
+
+    assert antwort.status_code == 422
+
+
+async def test_symbol_auf_knopf_klingt_am_geraet(client: AsyncClient) -> None:
+    muh = (await hochladen(client, "Muh", "klang")).json()
+    kuh = await symbol_anlegen(client, "Kuh", muh["id"])
+    werte = (await client.get("/kinderzimmer/einstellungen")).json()
+    werte["knoepfe"] = [{"nummer": 1, "farbe": "#FF69B4", "klang": None, "symbol": kuh["id"]}]
+    assert (await client.put("/kinderzimmer/einstellungen", json=werte)).status_code == 200
+    token = (await geraet(client))["token"]
+
+    manifest = (await client.get("/kinderzimmer/geraet/stand", headers=bearer(token))).json()
+
+    knopf = manifest["einstellungen"]["knoepfe"][0]
+    assert knopf["klang"] == muh["id"]
+    assert knopf["symbol"] == "Kuh"
+    assert [d["id"] for d in manifest["dateien"]] == [muh["id"]]
+
+    # Liegt die Kuh noch auf dem Knopf, bleiben Symbol und sein Klang.
+    weg = await client.delete(f"/kinderzimmer/symbole/{kuh['id']}")
+    assert weg.status_code == 409
+    assert "Knopf 1" in weg.json()["detail"]
+    klang_weg = await client.delete(f"/kinderzimmer/aufnahmen/{muh['id']}")
+    assert klang_weg.status_code == 409
+    assert "Symbol „Kuh“" in klang_weg.json()["detail"]
+
+
+async def test_unbekanntes_symbol_auf_knopf(client: AsyncClient) -> None:
+    werte = (await client.get("/kinderzimmer/einstellungen")).json()
+    werte["knoepfe"] = [
+        {"nummer": 1, "farbe": "#FF69B4", "symbol": "00000000-0000-0000-0000-000000000000"}
+    ]
+
+    antwort = await client.put("/kinderzimmer/einstellungen", json=werte)
+
+    assert antwort.status_code == 422
+
+
+async def test_mischen_verteilt_neu_und_speichert(client: AsyncClient) -> None:
+    kuh = await symbol_anlegen(client, "Kuh")
+    hund = await symbol_anlegen(client, "Hund")
+    werte = (await client.get("/kinderzimmer/einstellungen")).json()
+    werte["knoepfe"] = [
+        {"nummer": 1, "farbe": "#FF69B4", "symbol": kuh["id"]},
+        {"nummer": 2, "farbe": "#1E90FF", "symbol": hund["id"]},
+        {"nummer": 3, "farbe": "#FF69B4"},
+    ]
+    await client.put("/kinderzimmer/einstellungen", json=werte)
+
+    antwort = await client.post("/kinderzimmer/einstellungen/mischen")
+
+    assert antwort.status_code == 200, antwort.text
+    neu = {k["symbol"]: k["nummer"] for k in antwort.json()["knoepfe"] if k["symbol"]}
+    assert set(neu) == {kuh["id"], hund["id"]}
+    assert neu[kuh["id"]] != 1
+    assert neu[hund["id"]] != 2
+    gelesen = (await client.get("/kinderzimmer/einstellungen")).json()
+    assert gelesen["knoepfe"] == antwort.json()["knoepfe"]
+    assert [k["farbe"] for k in gelesen["knoepfe"]] == ["#FF69B4", "#1E90FF", "#FF69B4"]
+
+
+async def test_mischen_ohne_symbole(client: AsyncClient) -> None:
+    antwort = await client.post("/kinderzimmer/einstellungen/mischen")
+
+    assert antwort.status_code == 422
+    assert "kein Knopf" in antwort.json()["detail"]

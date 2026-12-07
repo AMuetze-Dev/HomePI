@@ -49,6 +49,7 @@ struct Ausgabe {
     uint32_t ton_nr = 0;           // Kennung fuer wiedergabe_ende()
     uint32_t ton_ab_ms = 0;        // erste Datei ab dieser Stelle (Kuckuck)
     bool ton_schleife = false;     // erste Datei immer wieder (Kuckuck)
+    bool probeton = false;         // kurzer Ton in der neuen Lautstaerke (Pult)
 };
 
 class Spielgeraet {

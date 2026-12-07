@@ -129,6 +129,43 @@ void test_gleiches_ziel_aendert_nichts() {
     TEST_ASSERT_EQUAL_UINT8(255, b.stufe());
 }
 
+// --- Gemeinsames Licht -----------------------------------------------------------
+// Die LEDs sitzen nicht unter den Knoepfen, sondern gemeinsam im Gehaeuse. Sie
+// zeigen alle dieselbe Farbe: die des Knopfs, der gerade leuchtet.
+
+void test_gemeinsam_zeigt_den_einen_leuchtenden_knopf() {
+    Farbe knoepfe[8] = {};
+    knoepfe[3] = {200, 40, 120};
+    Farbe f = gemeinsam(knoepfe, 8);
+    TEST_ASSERT_EQUAL_UINT8(200, f.r);
+    TEST_ASSERT_EQUAL_UINT8(40, f.g);
+    TEST_ASSERT_EQUAL_UINT8(120, f.b);
+}
+
+void test_gemeinsam_ist_aus_wenn_nichts_leuchtet() {
+    Farbe knoepfe[8] = {};
+    Farbe f = gemeinsam(knoepfe, 8);
+    TEST_ASSERT_EQUAL_UINT8(0, f.r);
+    TEST_ASSERT_EQUAL_UINT8(0, f.g);
+    TEST_ASSERT_EQUAL_UINT8(0, f.b);
+}
+
+void test_gemeinsam_ueberblendet_ohne_ueberlauf() {
+    // Waehrend der alte Knopf abblendet und der neue aufblendet, leuchten
+    // beide. Je Kanal das Hellere: kein Sprung, kein Ueberlauf, nie heller
+    // als einer der beiden allein.
+    Farbe knoepfe[2] = {{250, 0, 30}, {10, 0, 240}};
+    Farbe f = gemeinsam(knoepfe, 2);
+    TEST_ASSERT_EQUAL_UINT8(250, f.r);
+    TEST_ASSERT_EQUAL_UINT8(0, f.g);
+    TEST_ASSERT_EQUAL_UINT8(240, f.b);
+}
+
+void test_gemeinsam_ohne_knoepfe_ist_aus() {
+    Farbe f = gemeinsam(nullptr, 0);
+    TEST_ASSERT_EQUAL_UINT8(0, f.r + f.g + f.b);
+}
+
 int main(int, char**) {
     UNITY_BEGIN();
     RUN_TEST(test_hexfarbe_wird_gelesen);
@@ -145,5 +182,9 @@ int main(int, char**) {
     RUN_TEST(test_richtungswechsel_springt_nicht);
     RUN_TEST(test_kein_schritt_ist_groesser_als_die_rate_erlaubt);
     RUN_TEST(test_gleiches_ziel_aendert_nichts);
+    RUN_TEST(test_gemeinsam_zeigt_den_einen_leuchtenden_knopf);
+    RUN_TEST(test_gemeinsam_ist_aus_wenn_nichts_leuchtet);
+    RUN_TEST(test_gemeinsam_ueberblendet_ohne_ueberlauf);
+    RUN_TEST(test_gemeinsam_ohne_knoepfe_ist_aus);
     return UNITY_END();
 }

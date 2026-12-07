@@ -10,6 +10,7 @@ import datetime as dt
 import hashlib
 import io
 import json
+import random
 import secrets
 import uuid
 import wave
@@ -30,6 +31,7 @@ from .schemas import (
     ManifestEinstellungen,
     ManifestFigur,
     ManifestKnopf,
+    SymbolAusgabe,
 )
 from .spiele import spiel as finde_spiel
 from .uid import UidUngueltig, normalisiere_uid
@@ -65,6 +67,21 @@ class AufnahmeUngueltig(ServiceError):
 class AufnahmeInGebrauch(ServiceError):
     status = 409
     title = "Aufnahme wird noch benutzt"
+
+
+class SymbolUnbekannt(ServiceError):
+    status = 422
+    title = "Symbol unbekannt"
+
+
+class SymbolInGebrauch(ServiceError):
+    status = 409
+    title = "Symbol liegt noch auf einem Knopf"
+
+
+class MischenNichtMoeglich(ServiceError):
+    status = 422
+    title = "Nichts zu mischen"
 
 
 class SpielNichtVerfuegbar(ServiceError):
@@ -116,19 +133,26 @@ def pruefe_wav(daten: bytes) -> WavInfo:
 
 
 def verwendungen(
-    aufnahme_id: uuid.UUID, figuren: Sequence[FigurAusgabe], knoepfe: Sequence[Knopf]
+    aufnahme_id: uuid.UUID,
+    figuren: Sequence[FigurAusgabe],
+    knoepfe: Sequence[Knopf],
+    symbole: Sequence[SymbolAusgabe] = (),
 ) -> list[str]:
     wo = [f"Figur „{f.name}“" for f in figuren if aufnahme_id in (f.stimme, f.klang)]
+    wo += [f"Symbol „{s.name}“" for s in symbole if s.klang == aufnahme_id]
     wo += [f"Knopf {k.nummer}" for k in knoepfe if k.klang == aufnahme_id]
     return wo
 
 
 def pruefe_loeschbar(
-    aufnahme_id: uuid.UUID, figuren: Sequence[FigurAusgabe], knoepfe: Sequence[Knopf]
+    aufnahme_id: uuid.UUID,
+    figuren: Sequence[FigurAusgabe],
+    knoepfe: Sequence[Knopf],
+    symbole: Sequence[SymbolAusgabe] = (),
 ) -> None:
     """Weg waere sie nur hier. Auf dem Geraet fehlte ploetzlich ein Klang,
     und niemand wuesste, warum Omas Figur stumm ist."""
-    wo = verwendungen(aufnahme_id, figuren, knoepfe)
+    wo = verwendungen(aufnahme_id, figuren, knoepfe, symbole)
     if wo:
         raise AufnahmeInGebrauch(
             f"Die Aufnahme gehört noch zu {', '.join(wo)}. Erst dort eine andere wählen."
@@ -140,6 +164,54 @@ def pruefe_aufnahmen_vorhanden(
 ) -> None:
     if any(a is not None and a not in vorhanden for a in gewaehlt):
         raise AufnahmeUnbekannt("Eine gewählte Aufnahme gibt es nicht mehr. Bitte neu wählen.")
+
+
+# --- Symbole -------------------------------------------------------------------
+
+
+def pruefe_symbole_vorhanden(
+    gewaehlt: Iterable[uuid.UUID | None], vorhanden: set[uuid.UUID]
+) -> None:
+    if any(s is not None and s not in vorhanden for s in gewaehlt):
+        raise SymbolUnbekannt("Ein gewähltes Symbol gibt es nicht mehr. Bitte neu wählen.")
+
+
+def pruefe_symbol_loeschbar(symbol: SymbolAusgabe, knoepfe: Sequence[Knopf]) -> None:
+    auf = [k.nummer for k in knoepfe if k.symbol == symbol.id]
+    if auf:
+        raise SymbolInGebrauch(
+            f"„{symbol.name}“ klebt noch auf Knopf {auf[0]}. "
+            "Erst in den Einstellungen vom Knopf nehmen."
+        )
+
+
+def mische_symbole(knoepfe: Sequence[Knopf], zufall: random.Random) -> list[Knopf]:
+    """Verteilt die Symbole neu auf die Knoepfe.
+
+    Jedes Symbol landet auf einem anderen Knopf als vorher: Bliebe die Kuh
+    auf Knopf 3, lernte das Kind "Knopf 3 muht" statt "die Kuh muht". Die
+    Symbole wandern auf alle eingerichteten Knoepfe, auch auf bisher leere.
+    Farbe und eigener Klang bleiben am Knopf - die Kappe ist fest pink oder
+    blau, nur das Plaettchen wird umgesteckt.
+    """
+    belegt = {k.nummer: k.symbol for k in knoepfe if k.symbol is not None}
+    if not belegt:
+        raise MischenNichtMoeglich("Noch kein Knopf hat ein Symbol. Erst eines zuordnen.")
+    nummern = [k.nummer for k in knoepfe]
+    if len(nummern) < 2:
+        raise MischenNichtMoeglich("Zum Mischen braucht es mindestens zwei Knöpfe.")
+
+    symbole = list(belegt.values())
+    alt = {s: nr for nr, s in belegt.items()}
+    # Zufaellig ziehen, bis jedes Symbol woanders liegt. Bei n Symbolen auf
+    # mindestens n Knoepfen klappt das im Schnitt nach weniger als drei
+    # Versuchen; die Grenze ist nur ein Fallschirm.
+    for _ in range(1000):
+        ziele = zufall.sample(nummern, len(symbole))
+        if all(ziel != alt[s] for s, ziel in zip(symbole, ziele, strict=True)):
+            break
+    neu = dict(zip(ziele, symbole, strict=True))
+    return [k.model_copy(update={"symbol": neu.get(k.nummer)}) for k in knoepfe]
 
 
 # --- Einstellungen -------------------------------------------------------------
@@ -169,16 +241,28 @@ def baue_manifest(
     einstellungen: Einstellungen,
     figuren: Sequence[FigurAusgabe],
     aufnahmen: Sequence[AufnahmeAusgabe],
+    symbole: Sequence[SymbolAusgabe] = (),
 ) -> Manifest:
     """Was das Geraet wissen muss - und eine Pruefsumme darueber.
 
     Der Stand ist eine Pruefsumme und kein Zaehler: Speichern ohne Aenderung
     laesst ihn stehen, und kein Schreibweg kann vergessen, ihn zu erhoehen.
     """
-    knoepfe = [
-        ManifestKnopf(nummer=k.nummer, farbe=k.farbe, klang=_text(k.klang))
-        for k in sorted(einstellungen.knoepfe, key=lambda k: k.nummer)
-    ]
+    # Das Symbol auf dem Knopf bestimmt den Klang. Die Firmware bekommt ihn
+    # fertig aufgeloest und muss von Symbolen nichts wissen.
+    nach_id = {s.id: s for s in symbole}
+
+    def knopf(k: Knopf) -> ManifestKnopf:
+        auf = nach_id.get(k.symbol) if k.symbol is not None else None
+        klang = auf.klang if auf is not None else k.klang
+        return ManifestKnopf(
+            nummer=k.nummer,
+            farbe=k.farbe,
+            klang=_text(klang),
+            symbol=auf.name if auf is not None else None,
+        )
+
+    knoepfe = [knopf(k) for k in sorted(einstellungen.knoepfe, key=lambda k: k.nummer)]
     figurliste = [
         ManifestFigur(
             uid=f.uid,
@@ -192,7 +276,7 @@ def baue_manifest(
         )
         for f in sorted(figuren, key=lambda f: f.uid)
     ]
-    benutzt = {k.klang for k in einstellungen.knoepfe} | {
+    benutzt = {uuid.UUID(k.klang) for k in knoepfe if k.klang is not None} | {
         a for f in figuren for a in (f.stimme, f.klang)
     }
     dateien = [

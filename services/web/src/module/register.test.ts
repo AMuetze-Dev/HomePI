@@ -42,6 +42,23 @@ describe("Das Register der Oberflächen", () => {
     }
   });
 
+  it("stellt dem Kinderzimmer die Übersicht voran", () => {
+    // Die nötige Reihenfolge ist Gerät, Aufnahmen, Figuren, Grenzen - und die
+    // kennt niemand beim ersten Mal. Die Übersicht sagt sie, also steht sie
+    // vorn und ist die Fläche, auf der die Kachel landet.
+    expect(unterseitenFuer("kinderzimmer").map((u) => u.wort)).toEqual([
+      "Übersicht",
+      "Spiele",
+      "Figuren",
+      "Symbole",
+      "Aufnahmen",
+      "Tagebuch",
+      "Einstellungen",
+      "Geräte",
+    ]);
+    expect(ersteUnterseite("kinderzimmer")).toBe("uebersicht");
+  });
+
   it("nennt die Bereiche des Haushaltsbuchs so wie das Modul selbst", () => {
     // Die Wörter stehen zweimal: hier und in haushaltsbuch/daten.ts, weil die
     // Fläche ihren Titel schon braucht, solange sie lädt - und ein Import

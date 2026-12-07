@@ -1,11 +1,14 @@
 import type {
   Art,
   Aufnahme,
+  Einstellungen,
+  Farbwort,
   Figur,
   FigurEingabe,
-  Farbwort,
   Formwort,
+  Geraet,
   Knopf,
+  SymbolEingabe,
 } from "./api";
 
 export const ARTEN: readonly [Art, string][] = [
@@ -101,6 +104,51 @@ export function verwendungen(
 export function uidLesbar(uid: string): string {
   return uid.match(/.{1,2}/g)?.join(":") ?? uid;
 }
+
+/**
+ * Steht das Gerät? Gerät, Aufnahme, Figur - alles drei, sonst spielt es nicht.
+ *
+ * Die Übersicht fragt das für ihre Schritte, die Tafel darüber für ihr
+ * Beiwort. Deshalb hier: Zwei Stellen, die dasselbe verschieden beantworten,
+ * sind schlimmer als eine Zeile mehr.
+ */
+export function istEingerichtet(daten: {
+  figuren: readonly Figur[];
+  aufnahmen: readonly Aufnahme[];
+  geraete: readonly Geraet[];
+}): boolean {
+  return (
+    daten.geraete.length > 0 && daten.aufnahmen.length > 0 && daten.figuren.length > 0
+  );
+}
+
+/** „1 Figur", „2 Figuren" - eine Zahl allein ist in einem Satz nicht lesbar. */
+export function anzahl(n: number, einzahl: string, mehrzahl: string): string {
+  return `${n} ${n === 1 ? einzahl : mehrzahl}`;
+}
+
+/**
+ * Sind das dieselben Einstellungen?
+ *
+ * Entscheidet, ob der Riegel „Nicht gespeichert" steht. Die Reihenfolge von
+ * `spiele_aktiv` zählt dabei nicht: Ein Spiel aus- und wieder einzuschalten
+ * hängt es hinten an, und das ist keine Änderung, die man dem Gerät schickt.
+ */
+export function einstellungenGleich(a: Einstellungen, b: Einstellungen): boolean {
+  const geordnet = (e: Einstellungen) =>
+    JSON.stringify({ ...e, spiele_aktiv: [...e.spiele_aktiv].sort() });
+  return geordnet(a) === geordnet(b);
+}
+
+/** Ein leeres Symbolformular. Die meisten Plättchen sind Tiere. */
+export const LEERES_SYMBOL: SymbolEingabe = {
+  name: "",
+  art: "tier",
+  farbe: null,
+  form: null,
+  menge: null,
+  klang: null,
+};
 
 /** Ein leeres Figurformular. */
 export const LEERE_FIGUR: FigurEingabe = {

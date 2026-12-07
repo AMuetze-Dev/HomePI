@@ -4,6 +4,7 @@
 #include <HTTPClient.h>
 #include <LittleFS.h>
 #include <WiFi.h>
+#include <esp_wifi.h>
 #include <WiFiClientSecure.h>
 #include <mbedtls/sha256.h>
 #include <time.h>
@@ -300,7 +301,11 @@ void senden() {
         versand->erfolg(stapel);
         std::string neu;
         if (kz::antwort_lesen(antwort.c_str(), neu) && !bekannt(neu)) {
-            logbuch::schreibe("[netz] Der Pi hat einen neuen Stand: %s\n", neu.c_str());
+            // Bis zur naechsten Spielpause kommt diese Antwort oefter: nur
+            // einmal je Stand ins Log.
+            static std::string gemeldet;
+            if (neu != gemeldet) logbuch::schreibe("[netz] Der Pi hat einen neuen Stand: %s\n", neu.c_str());
+            gemeldet = neu;
             abgleich_noetig_ = true;
             abgleich_ab_ = 0;
         }
@@ -330,6 +335,7 @@ void aufgabe(void*) {
     // und solange er sucht, verliert das Elternpult (ESP-NOW) den Faden.
     // Deshalb hoechstens alle WLAN_VERSUCH_MS ein Versuch.
     WiFi.setAutoReconnect(false);
+    WiFi.setSleep(false);  // siehe main.cpp: sonst hoert das Pult kaum etwas
     WiFi.begin(WLAN_NAME, WLAN_PASSWORT);
     uint32_t letzter_versuch = millis();
     bool jemals_verbunden = false;

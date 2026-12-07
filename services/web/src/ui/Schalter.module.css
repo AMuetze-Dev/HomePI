@@ -72,3 +72,16 @@
   outline: 2px solid var(--farbe-fokus);
   outline-offset: 2px;
 }
+
+/* Ohne Recht zu ändern: kein Zeigefinger, kein Hover, gedämpft. Das Feld
+   selbst ist dann `disabled` - der Schalter macht wirklich nicht mehr mit,
+   statt den Klick zu schlucken und zurückzuspringen. */
+.schalterStumpf {
+  composes: schalter;
+  cursor: default;
+  opacity: 0.55;
+}
+
+.schalterStumpf:hover .griff {
+  background: var(--farbe-text-leise);
+}

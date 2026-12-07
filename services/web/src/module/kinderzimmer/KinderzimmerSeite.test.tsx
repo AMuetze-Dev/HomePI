@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { Benutzer } from "../../api/anmeldung";
@@ -15,20 +16,31 @@ import {
   figur,
   geraet,
   notiz,
+  symbol,
   uebersicht,
 } from "./testdaten";
 
 const ELTERN: Benutzer = { ...TESTBENUTZER, rechte: { kinderzimmer: "verwalter" } };
 const OMA: Benutzer = { ...TESTBENUTZER, rechte: { kinderzimmer: "leser" } };
 
+/** Die Uebersicht verweist auf die anderen Bereiche - ohne Router kein Link. */
+function huelle(unterseite: string, benutzer: Benutzer = ELTERN) {
+  return (
+    <MemoryRouter>
+      {mitAnmeldung(<KinderzimmerSeite unterseite={unterseite} />, benutzer)}
+    </MemoryRouter>
+  );
+}
+
 function zeige(unterseite: string, benutzer: Benutzer = ELTERN) {
-  return render(mitAnmeldung(<KinderzimmerSeite unterseite={unterseite} />, benutzer));
+  return render(huelle(unterseite, benutzer));
 }
 
 /** Alles, was die Seite beim Öffnen holt - leer, sofern nicht anders gesagt. */
 function daten(
   rest: Partial<{
     figuren: api.Figur[];
+    symbole: api.Symbol[];
     unbekannte: api.UnbekannteFigur[];
     aufnahmen: api.Aufnahme[];
     geraete: api.Geraet[];
@@ -42,6 +54,7 @@ function daten(
     rest.einstellungen ?? einstellungen(),
   );
   vi.spyOn(api, "ladeFiguren").mockResolvedValue(rest.figuren ?? []);
+  vi.spyOn(api, "ladeSymbole").mockResolvedValue(rest.symbole ?? []);
   vi.spyOn(api, "ladeUnbekannte").mockResolvedValue(rest.unbekannte ?? []);
   vi.spyOn(api, "ladeAufnahmen").mockResolvedValue(rest.aufnahmen ?? []);
   vi.spyOn(api, "ladeGeraete").mockResolvedValue(rest.geraete ?? []);
@@ -72,6 +85,66 @@ describe("Laden", () => {
     zeige("spiele");
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Gateway weg");
+  });
+});
+
+describe("Übersicht", () => {
+  it("führt beim ersten Mal durch die Einrichtung", async () => {
+    zeige("uebersicht");
+
+    expect(await screen.findByText(/noch nicht eingerichtet/)).toBeInTheDocument();
+    const schritte = screen.getByRole("list", { name: "Einrichtung" });
+    const ziel = (wort: string) =>
+      within(schritte).getByRole("link", { name: wort }).getAttribute("href");
+    expect(ziel("Gerät anmelden")).toBe("/modul/kinderzimmer/geraete");
+    expect(ziel("Stimmen aufnehmen")).toBe("/modul/kinderzimmer/aufnahmen");
+    expect(ziel("Figuren anlernen")).toBe("/modul/kinderzimmer/figuren");
+    expect(ziel("Grenzen setzen")).toBe("/modul/kinderzimmer/einstellungen");
+    // Drei echte Schritte sind offen; die Grenzen gelten immer schon.
+    expect(within(schritte).getAllByText("offen")).toHaveLength(3);
+    expect(screen.getByText(/Ohne Aufnahme bleibt das Gerät stumm/)).toBeInTheDocument();
+  });
+
+  it("zeigt den Zustand, sobald alles steht", async () => {
+    daten({
+      geraete: [
+        geraet({
+          zuletzt_gesehen: "2026-11-20T08:00:00Z",
+          firmware: "0.1.0",
+          stand_aktuell: true,
+        }),
+      ],
+      aufnahmen: [aufnahme()],
+      figuren: [figur()],
+    });
+    zeige("uebersicht");
+
+    expect(await screen.findByText("aktuell")).toBeInTheDocument();
+    expect(screen.queryByRole("list", { name: "Einrichtung" })).not.toBeInTheDocument();
+    expect(screen.getByText(/1 Aufnahme, 1 Figur/)).toBeInTheDocument();
+    expect(screen.getByText(/höchstens 40 %/)).toBeInTheDocument();
+  });
+
+  it("nennt, was das Gerät gerade spielen kann", async () => {
+    zeige("uebersicht");
+
+    expect(
+      await screen.findByRole("heading", { name: /Was das Gerät gerade kann/ }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Licht und Klang")).toBeInTheDocument();
+    expect(screen.getByText("Vertraute Stimmen")).toBeInTheDocument();
+    // Geplante Spiele gehören auf die Spieleseite, nicht in den Zustand.
+    expect(screen.queryByText("Kuckuck")).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: /Warum diese Spiele/ }).getAttribute("href"),
+    ).toBe("/modul/kinderzimmer/spiele");
+  });
+
+  it("sagt es, wenn kein Spiel eingeschaltet ist", async () => {
+    daten({ einstellungen: einstellungen({ spiele_aktiv: [], startspiel: "" }) });
+    zeige("uebersicht");
+
+    expect(await screen.findByText("Kein Spiel eingeschaltet")).toBeInTheDocument();
   });
 });
 
@@ -173,8 +246,35 @@ describe("Figuren", () => {
     );
     expect(vi.mocked(api.aendereFigur).mock.calls[0]?.[1]).not.toHaveProperty("id");
 
-    await userEvent.click(screen.getByRole("button", { name: "„Oma“ entfernen" }));
+    await userEvent.click(screen.getByRole("button", { name: "„Oma“ entfernen …" }));
+    expect(api.entferneFigur).not.toHaveBeenCalled();
+    expect(
+      screen.getByText(/Das Gerät erkennt den Tag danach nicht mehr/),
+    ).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Ja, entfernen" }));
     expect(api.entferneFigur).toHaveBeenCalledWith("f1");
+  });
+
+  it("lässt Stimme und Klang im Formular vorhören", async () => {
+    daten({
+      aufnahmen: [aufnahme(), aufnahme({ id: "a2", titel: "Glocke", art: "klang" })],
+    });
+    zeige("figuren");
+
+    await userEvent.click(await screen.findByRole("button", { name: "Figur anlegen" }));
+    // Nichts gewählt, nichts anzuhören.
+    expect(
+      screen.queryByRole("button", { name: "Stimme beim Auflegen anhören" }),
+    ).not.toBeInTheDocument();
+
+    await userEvent.selectOptions(screen.getByLabelText("Stimme beim Auflegen"), "a1");
+    await userEvent.click(
+      screen.getByRole("button", { name: "Stimme beim Auflegen anhören" }),
+    );
+    await userEvent.selectOptions(screen.getByLabelText("Klang beim Auflegen"), "a2");
+    expect(
+      screen.getByRole("button", { name: "Klang beim Auflegen anhören" }),
+    ).toBeInTheDocument();
   });
 
   it("zeigt Lesern nur die Liste", async () => {
@@ -209,7 +309,7 @@ describe("Aufnahmen", () => {
       aufnahmen: [aufnahme(), aufnahme({ id: "a2", titel: "Glocke", art: "klang" })],
       figuren: [figur({ stimme: "a1" })],
       einstellungen: einstellungen({
-        knoepfe: [{ nummer: 1, farbe: "#FFB000", klang: "a2" }],
+        knoepfe: [{ nummer: 1, farbe: "#FFB000", klang: "a2", symbol: null }],
       }),
     });
     zeige("aufnahmen");
@@ -279,11 +379,200 @@ describe("Aufnahmen", () => {
     });
 
     await userEvent.click(
-      screen.getByRole("button", { name: "„Oma sagt Hallo“ löschen" }),
+      screen.getByRole("button", { name: "„Oma sagt Hallo“ löschen …" }),
     );
+    expect(api.entferneAufnahme).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: "Ja, löschen" }));
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "gehört noch zu Figur „Oma“",
     );
+  });
+});
+
+describe("Symbole", () => {
+  beforeEach(() => {
+    vi.spyOn(api, "legeSymbolAn").mockResolvedValue(symbol());
+    vi.spyOn(api, "aendereSymbol").mockResolvedValue(symbol());
+    vi.spyOn(api, "entferneSymbol").mockResolvedValue(undefined);
+  });
+
+  it("erklärt im Erstzustand, was ein Symbol ist", async () => {
+    zeige("symbole");
+
+    expect(await screen.findByText("Noch kein Symbol")).toBeInTheDocument();
+    expect(screen.getByText(/Plättchen für einen Knopf/)).toBeInTheDocument();
+  });
+
+  it("legt ein Tier mit seinem Geräusch an", async () => {
+    daten({ aufnahmen: [aufnahme({ id: "muh", titel: "Muh", art: "klang" })] });
+    zeige("symbole");
+
+    await userEvent.click(await screen.findByRole("button", { name: "Symbol anlegen" }));
+    await userEvent.type(screen.getByLabelText("Name"), "Kuh");
+    await userEvent.selectOptions(screen.getByLabelText("Geräusch beim Drücken"), "muh");
+    await userEvent.click(screen.getByRole("button", { name: "Symbol anlegen" }));
+
+    expect(api.legeSymbolAn).toHaveBeenCalledWith({
+      name: "Kuh",
+      art: "tier",
+      farbe: null,
+      form: null,
+      menge: null,
+      klang: "muh",
+    });
+    await waitFor(() => expect(screen.queryByLabelText("Name")).not.toBeInTheDocument());
+  });
+
+  it("zeigt, auf welchem Knopf ein Symbol klebt, und ändert es", async () => {
+    daten({
+      symbole: [symbol({ id: "kuh", name: "Kuh", klang: "muh" })],
+      aufnahmen: [aufnahme({ id: "muh", titel: "Muh", art: "klang" })],
+      einstellungen: einstellungen({
+        knoepfe: [{ nummer: 3, farbe: "#FF69B4", klang: null, symbol: "kuh" }],
+      }),
+    });
+    zeige("symbole");
+
+    expect(await screen.findByText("Knopf 3")).toBeInTheDocument();
+    expect(screen.getByText("Muh")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: /Kuh/ }));
+    await userEvent.click(screen.getByRole("button", { name: "„Kuh“ ändern" }));
+    const name = screen.getByLabelText("Name");
+    await userEvent.clear(name);
+    await userEvent.type(name, "Rote Kuh");
+    await userEvent.click(screen.getByRole("button", { name: "Änderung speichern" }));
+
+    expect(api.aendereSymbol).toHaveBeenCalledWith(
+      "kuh",
+      expect.objectContaining({ name: "Rote Kuh", klang: "muh" }),
+    );
+    expect(vi.mocked(api.aendereSymbol).mock.calls[0]?.[1]).not.toHaveProperty("id");
+  });
+
+  it("entfernt erst nach Rückfrage und zeigt, warum es nicht geht", async () => {
+    daten({ symbole: [symbol({ id: "kuh", name: "Kuh" })] });
+    vi.spyOn(api, "entferneSymbol").mockRejectedValue(
+      new ApiError("„Kuh“ klebt noch auf Knopf 3.", 409),
+    );
+    zeige("symbole");
+
+    await userEvent.click(await screen.findByRole("button", { name: /Kuh/ }));
+    await userEvent.click(screen.getByRole("button", { name: "„Kuh“ entfernen …" }));
+    expect(api.entferneSymbol).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: "Ja, entfernen" }));
+
+    expect(api.entferneSymbol).toHaveBeenCalledWith("kuh");
+    expect(await screen.findByRole("alert")).toHaveTextContent("klebt noch auf Knopf 3");
+  });
+});
+
+describe("Symbole auf den Knöpfen", () => {
+  const KUH = symbol({ id: "kuh", name: "Kuh", klang: "muh" });
+  const HUND = symbol({ id: "hund", name: "Hund", klang: null });
+
+  beforeEach(() => {
+    vi.spyOn(api, "speichereEinstellungen").mockImplementation((w) => Promise.resolve(w));
+    vi.spyOn(api, "mischeKnoepfe").mockResolvedValue(einstellungen());
+  });
+
+  it("klebt ein Symbol auf einen Knopf, das dann den Klang bestimmt", async () => {
+    daten({
+      symbole: [KUH, HUND],
+      aufnahmen: [aufnahme({ id: "muh", titel: "Muh", art: "klang" })],
+    });
+    zeige("einstellungen");
+
+    expect(await screen.findByLabelText("Klang für Knopf 1")).toBeInTheDocument();
+    await userEvent.selectOptions(screen.getByLabelText("Symbol auf Knopf 1"), "kuh");
+
+    expect(screen.queryByLabelText("Klang für Knopf 1")).not.toBeInTheDocument();
+    expect(screen.getByText("Geräusch von „Kuh“")).toBeInTheDocument();
+    await userEvent.click(
+      screen.getByRole("button", { name: "Einstellungen speichern" }),
+    );
+    expect(api.speichereEinstellungen).toHaveBeenCalledWith(
+      expect.objectContaining({
+        knoepfe: [{ nummer: 1, farbe: "#FFB000", klang: null, symbol: "kuh" }],
+      }),
+    );
+  });
+
+  it("bietet ein Symbol nicht zweimal an", async () => {
+    daten({
+      symbole: [KUH, HUND],
+      einstellungen: einstellungen({
+        knoepfe: [
+          { nummer: 1, farbe: "#FFB000", klang: null, symbol: "kuh" },
+          { nummer: 2, farbe: "#2F80ED", klang: null, symbol: null },
+        ],
+      }),
+    });
+    zeige("einstellungen");
+
+    const wahl = await screen.findByLabelText("Symbol auf Knopf 2");
+    const namen = within(wahl)
+      .getAllByRole("option")
+      .map((o) => o.textContent);
+    expect(namen).toEqual(["kein Symbol", "Hund"]);
+  });
+
+  it("mischt neu und sagt, dass die Plättchen umgesteckt werden müssen", async () => {
+    daten({
+      symbole: [KUH, HUND],
+      einstellungen: einstellungen({
+        knoepfe: [
+          { nummer: 1, farbe: "#FFB000", klang: null, symbol: "kuh" },
+          { nummer: 2, farbe: "#2F80ED", klang: null, symbol: "hund" },
+        ],
+      }),
+    });
+    zeige("einstellungen");
+
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Symbole neu mischen" }),
+    );
+
+    expect(api.mischeKnoepfe).toHaveBeenCalled();
+    expect(
+      await screen.findByText(/Steckt die Plättchen jetzt so um/),
+    ).toBeInTheDocument();
+  });
+
+  it("mischt nicht über einen ungespeicherten Entwurf hinweg", async () => {
+    daten({
+      symbole: [KUH],
+      einstellungen: einstellungen({
+        knoepfe: [{ nummer: 1, farbe: "#FFB000", klang: null, symbol: "kuh" }],
+      }),
+    });
+    zeige("einstellungen");
+
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Knopf hinzufügen" }),
+    );
+
+    expect(screen.getByRole("button", { name: "Symbole neu mischen" })).toBeDisabled();
+    expect(screen.getByText(/Erst speichern oder verwerfen/)).toBeInTheDocument();
+  });
+
+  it("zeigt den Grund, wenn Mischen nicht geht", async () => {
+    daten({
+      symbole: [KUH],
+      einstellungen: einstellungen({
+        knoepfe: [{ nummer: 1, farbe: "#FFB000", klang: null, symbol: "kuh" }],
+      }),
+    });
+    vi.spyOn(api, "mischeKnoepfe").mockRejectedValue(
+      new ApiError("Zum Mischen braucht es mindestens zwei Knöpfe.", 422),
+    );
+    zeige("einstellungen");
+
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Symbole neu mischen" }),
+    );
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("mindestens zwei Knöpfe");
+    expect(screen.queryByText(/Steckt die Plättchen/)).not.toBeInTheDocument();
   });
 });
 
@@ -319,7 +608,7 @@ describe("Einstellungen", () => {
         spiele_aktiv: ["stimmen"],
         startspiel: "stimmen",
         knoepfe: [
-          { nummer: 1, farbe: "#FFB000", klang: null },
+          { nummer: 1, farbe: "#FFB000", klang: null, symbol: null },
           expect.objectContaining({ nummer: 2, klang: "a2" }),
         ],
       }),
@@ -333,8 +622,8 @@ describe("Einstellungen", () => {
     daten({
       einstellungen: einstellungen({
         knoepfe: [
-          { nummer: 1, farbe: "#FFB000", klang: null },
-          { nummer: 2, farbe: "#2F80ED", klang: null },
+          { nummer: 1, farbe: "#FFB000", klang: null, symbol: null },
+          { nummer: 2, farbe: "#2F80ED", klang: null, symbol: null },
         ],
       }),
     });
@@ -347,6 +636,58 @@ describe("Einstellungen", () => {
     expect(screen.queryByText("Knopf 2")).not.toBeInTheDocument();
     expect(
       screen.queryByRole("button", { name: "Knopf 1 entfernen" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("behält geänderte Werte beim Bereichswechsel", async () => {
+    const { rerender } = zeige("einstellungen");
+
+    fireEvent.change(await screen.findByLabelText("Höchste Lautstärke"), {
+      target: { value: "25" },
+    });
+    expect(screen.getByText(/Nicht gespeichert/)).toBeInTheDocument();
+
+    rerender(huelle("aufnahmen"));
+    expect(await screen.findByText("Noch keine Aufnahme")).toBeInTheDocument();
+
+    rerender(huelle("einstellungen"));
+    expect(await screen.findByText("25 %")).toBeInTheDocument();
+    expect(screen.getByText(/Nicht gespeichert/)).toBeInTheDocument();
+  });
+
+  it("verwirft geänderte Werte auf Wunsch", async () => {
+    zeige("einstellungen");
+
+    fireEvent.change(await screen.findByLabelText("Höchste Lautstärke"), {
+      target: { value: "25" },
+    });
+    expect(screen.getByText("25 %")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Verwerfen" }));
+
+    // Zurück auf den Wert vom Pi - 40 % steht dann zweimal da, bei
+    // Lautstärke und Helligkeit.
+    expect(screen.queryByText("25 %")).not.toBeInTheDocument();
+    expect(screen.getAllByText("40 %")).toHaveLength(2);
+    expect(screen.queryByText(/Nicht gespeichert/)).not.toBeInTheDocument();
+  });
+
+  it("lässt den Klang eines Knopfes vorhören", async () => {
+    daten({
+      aufnahmen: [aufnahme({ id: "a2", titel: "Glocke", art: "klang" })],
+      einstellungen: einstellungen({
+        knoepfe: [{ nummer: 1, farbe: "#FFB000", klang: "a2", symbol: null }],
+      }),
+    });
+    zeige("einstellungen");
+
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Klang für Knopf 1 anhören" }),
+    );
+
+    // Kein Klang gewählt, kein Knopf zum Anhören.
+    await userEvent.selectOptions(screen.getByLabelText("Klang für Knopf 1"), "");
+    expect(
+      screen.queryByRole("button", { name: "Klang für Knopf 1 anhören" }),
     ).not.toBeInTheDocument();
   });
 
@@ -395,7 +736,11 @@ describe("Geräte", () => {
     expect(screen.getByLabelText("Adresse für das Gerät")).toHaveDisplayValue(
       /\/kinderzimmer$/,
     );
-    await userEvent.click(screen.getByRole("button", { name: "Eingetragen" }));
+    expect(screen.getByText(/secrets\.h/)).toBeInTheDocument();
+    expect(screen.getByText(/neu aufspielen/)).toBeInTheDocument();
+    await userEvent.click(
+      screen.getByRole("button", { name: "Eingetragen, Karte schließen" }),
+    );
     expect(screen.queryByLabelText("Token")).not.toBeInTheDocument();
   });
 
@@ -416,15 +761,53 @@ describe("Geräte", () => {
     ).toBeInTheDocument();
     expect(screen.getByText("0.1.0")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: /Spielkiste/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Neues Token …" }));
+
+    // Ein neues Token macht das Geraet stumm, bis jemand neu flasht - das
+    // darf kein Klick allein auslösen.
+    expect(api.stelleTokenAus).not.toHaveBeenCalled();
+    expect(screen.getByText(/meldet sich erst wieder/)).toBeInTheDocument();
     await userEvent.click(
-      screen.getByRole("button", { name: "Neues Token für „Spielkiste“" }),
+      screen.getByRole("button", { name: "Ja, neues Token ausstellen" }),
     );
 
     expect(api.stelleTokenAus).toHaveBeenCalledWith("g1");
     expect(await screen.findByLabelText("Token")).toHaveValue("geheim-123");
+  });
 
-    await userEvent.click(screen.getByRole("button", { name: "„Spielkiste“ entfernen" }));
+  it("entfernt ein Gerät erst nach Rückfrage", async () => {
+    daten({ geraete: [geraet()] });
+    zeige("geraete");
+
+    await userEvent.click(await screen.findByRole("button", { name: /Spielkiste/ }));
+    await userEvent.click(
+      screen.getByRole("button", { name: "„Spielkiste“ entfernen …" }),
+    );
+    expect(api.entferneGeraet).not.toHaveBeenCalled();
+    expect(screen.getByText(/darf sich danach nicht mehr melden/)).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "Doch behalten" }));
+    expect(api.entferneGeraet).not.toHaveBeenCalled();
+
+    await userEvent.click(
+      screen.getByRole("button", { name: "„Spielkiste“ entfernen …" }),
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Ja, entfernen" }));
     expect(api.entferneGeraet).toHaveBeenCalledWith("g1");
+  });
+
+  it("kopiert Token und Adresse", async () => {
+    const schreibe = vi.fn().mockResolvedValue(undefined);
+    Object.assign(navigator, { clipboard: { writeText: schreibe } });
+    zeige("geraete");
+
+    await userEvent.click(await screen.findByRole("button", { name: "Gerät anlegen" }));
+    await userEvent.type(screen.getByLabelText("Name des Geräts"), "Spielkiste");
+    await userEvent.click(screen.getByRole("button", { name: "Gerät anlegen" }));
+
+    await userEvent.click(await screen.findByRole("button", { name: "Token kopieren" }));
+    expect(schreibe).toHaveBeenCalledWith("geheim-123");
+    expect(await screen.findByText("Kopiert")).toBeInTheDocument();
   });
 
   it("lässt nur Verwalter Geräte anlegen", async () => {

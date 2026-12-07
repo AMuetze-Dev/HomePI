@@ -175,6 +175,50 @@ void test_stelle_hinter_dem_ende_beginnt_von_vorn() {
     TEST_ASSERT_EQUAL_UINT32(0, bytes_ab_ms(5000, 44100));
 }
 
+// --- Probeton: ein kurzer, weicher Ton ohne Datei --------------------------------
+
+void test_probeton_hat_die_vereinbarte_laenge() {
+    TEST_ASSERT_EQUAL_UINT32(PROBETON_MS * 22050u / 1000u, probeton_samples());
+}
+
+void test_probeton_beginnt_und_endet_leise() {
+    int16_t anfang[8], ende[8];
+    probeton(anfang, 8, 0);
+    probeton(ende, 8, probeton_samples() - 8);
+    for (int i = 0; i < 4; ++i) {
+        TEST_ASSERT_INT16_WITHIN(800, 0, anfang[i]);
+        TEST_ASSERT_INT16_WITHIN(800, 0, ende[7 - i]);
+    }
+}
+
+void test_probeton_bleibt_unter_der_vollen_aussteuerung() {
+    // Zusaetzlich zur Lautstaerkegrenze: der Ton selbst ist nur halb laut.
+    int16_t puffer[256];
+    int16_t groesstes = 0;
+    for (uint32_t ab = 0; ab < probeton_samples(); ab += 256) {
+        size_t n = probeton_samples() - ab < 256 ? probeton_samples() - ab : 256;
+        probeton(puffer, n, ab);
+        for (size_t i = 0; i < n; ++i) {
+            int16_t b = puffer[i] < 0 ? static_cast<int16_t>(-puffer[i]) : puffer[i];
+            if (b > groesstes) groesstes = b;
+        }
+    }
+    TEST_ASSERT_GREATER_THAN_INT16(8000, groesstes);
+    TEST_ASSERT_LESS_OR_EQUAL_INT16(16384, groesstes);
+}
+
+void test_probeton_schwingt() {
+    // Mitten im Ton wechselt das Vorzeichen: es ist ein Ton, keine Gleichspannung.
+    int16_t puffer[64];
+    probeton(puffer, 64, probeton_samples() / 2);
+    bool plus = false, minus = false;
+    for (auto s : puffer) {
+        plus = plus || s > 1000;
+        minus = minus || s < -1000;
+    }
+    TEST_ASSERT_TRUE(plus && minus);
+}
+
 int main(int, char**) {
     UNITY_BEGIN();
     RUN_TEST(test_hundert_prozent_laesst_das_sample_fast_unveraendert);
@@ -188,6 +232,10 @@ int main(int, char**) {
     RUN_TEST(test_einblenden_ueber_mehrere_bloecke_ist_stetig);
     RUN_TEST(test_stelle_in_bytes_ist_auf_ganze_samples_gerundet);
     RUN_TEST(test_stelle_hinter_dem_ende_beginnt_von_vorn);
+    RUN_TEST(test_probeton_hat_die_vereinbarte_laenge);
+    RUN_TEST(test_probeton_beginnt_und_endet_leise);
+    RUN_TEST(test_probeton_bleibt_unter_der_vollen_aussteuerung);
+    RUN_TEST(test_probeton_schwingt);
     RUN_TEST(test_passendes_wav_wird_erkannt);
     RUN_TEST(test_fremde_bloecke_werden_uebersprungen);
     RUN_TEST(test_stereo_wird_abgelehnt);

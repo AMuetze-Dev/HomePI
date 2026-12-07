@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import datetime as dt
 import io
+import random
 import uuid
 import wave
 
@@ -22,6 +23,7 @@ from homepi_kinderzimmer.schemas import (
     EreignisEingang,
     FigurAusgabe,
     Knopf,
+    SymbolAusgabe,
 )
 
 JETZT = dt.datetime(2026, 11, 20, 9, 0, tzinfo=dt.UTC)
@@ -365,3 +367,144 @@ def test_konflikt_bei_der_uid_wird_beim_namen_genannt() -> None:
     assert "UID" in dienst.konfliktmeldung(text, "allgemein")
     assert "Namen" in dienst.konfliktmeldung(text.replace("uid", "name"), "allgemein")
     assert dienst.konfliktmeldung("irgendwas", "allgemein") == "allgemein"
+
+
+# --- Symbole auf den Knoepfen ----------------------------------------------------
+
+
+def symbol(**felder: object) -> SymbolAusgabe:
+    werte: dict[str, object] = {
+        "id": uuid.uuid4(),
+        "name": "Kuh",
+        "art": "tier",
+        "farbe": None,
+        "form": None,
+        "menge": None,
+        "klang": None,
+    }
+    werte.update(felder)
+    return SymbolAusgabe.model_validate(werte)
+
+
+def test_symbol_bestimmt_den_klang_des_knopfs() -> None:
+    """Auf dem Knopf klebt die Kuh - also muht er, egal was der Knopf
+    selbst als Klang hatte."""
+    muh, glocke = aufnahme(art="klang"), aufnahme(art="klang")
+    kuh = symbol(klang=muh.id)
+    einstellungen = Einstellungen(knoepfe=[Knopf(nummer=1, klang=glocke.id, symbol=kuh.id)])
+
+    manifest = dienst.baue_manifest(einstellungen, [], [muh, glocke], [kuh])
+
+    assert manifest.einstellungen.knoepfe[0].klang == str(muh.id)
+    assert manifest.einstellungen.knoepfe[0].symbol == "Kuh"
+    assert [d.id for d in manifest.dateien] == [str(muh.id)]
+
+
+def test_knopf_ohne_symbol_behaelt_seinen_klang() -> None:
+    glocke = aufnahme(art="klang")
+    einstellungen = Einstellungen(knoepfe=[Knopf(nummer=1, klang=glocke.id)])
+
+    knopf = dienst.baue_manifest(einstellungen, [], [glocke], []).einstellungen.knoepfe[0]
+
+    assert knopf.klang == str(glocke.id)
+    assert knopf.symbol is None
+
+
+def test_umstecken_aendert_den_stand() -> None:
+    """Das Geraet muss es mitbekommen, wenn die Kuh auf einen anderen Knopf
+    wandert - sonst muht der falsche."""
+    kuh = symbol()
+    vorher = Einstellungen(knoepfe=[Knopf(nummer=1, symbol=kuh.id), Knopf(nummer=2)])
+    nachher = Einstellungen(knoepfe=[Knopf(nummer=1), Knopf(nummer=2, symbol=kuh.id)])
+
+    assert (
+        dienst.baue_manifest(vorher, [], [], [kuh]).stand
+        != dienst.baue_manifest(nachher, [], [], [kuh]).stand
+    )
+
+
+def test_ein_symbol_liegt_nur_auf_einem_knopf() -> None:
+    """Ein Plaettchen gibt es einmal. Zweimal eingetragen hiesse: ein Knopf
+    verspricht ein Bild, das dort gar nicht klebt."""
+    kuh = uuid.uuid4()
+    with pytest.raises(ValueError, match="nur auf einem Knopf"):
+        Einstellungen(knoepfe=[Knopf(nummer=1, symbol=kuh), Knopf(nummer=2, symbol=kuh)])
+
+
+def test_unbekanntes_symbol_wird_abgelehnt() -> None:
+    with pytest.raises(dienst.SymbolUnbekannt):
+        dienst.pruefe_symbole_vorhanden([uuid.uuid4(), None], set())
+    bekannt = uuid.uuid4()
+    dienst.pruefe_symbole_vorhanden([bekannt, None], {bekannt})
+
+
+def test_symbol_auf_einem_knopf_laesst_sich_nicht_loeschen() -> None:
+    kuh = symbol()
+    knoepfe = [Knopf(nummer=3, symbol=kuh.id)]
+
+    with pytest.raises(dienst.SymbolInGebrauch, match="Knopf 3"):
+        dienst.pruefe_symbol_loeschbar(kuh, knoepfe)
+    dienst.pruefe_symbol_loeschbar(kuh, [Knopf(nummer=3)])
+
+
+def test_aufnahme_eines_symbols_bleibt() -> None:
+    muh = uuid.uuid4()
+    with pytest.raises(AufnahmeInGebrauch, match="Symbol „Kuh“"):
+        dienst.pruefe_loeschbar(muh, [], [], [symbol(klang=muh)])
+
+
+def _belegung(knoepfe: list[Knopf]) -> dict[int, uuid.UUID | None]:
+    return {k.nummer: k.symbol for k in knoepfe}
+
+
+def test_mischen_bewegt_jedes_symbol_auf_einen_anderen_knopf() -> None:
+    """Sonst lernt das Kind die Stelle statt das Bild."""
+    ids = [uuid.uuid4() for _ in range(4)]
+    knoepfe = [Knopf(nummer=n + 1, symbol=ids[n]) for n in range(4)] + [
+        Knopf(nummer=n) for n in (5, 6, 7, 8)
+    ]
+    for saat in range(50):
+        gemischt = dienst.mische_symbole(knoepfe, random.Random(saat))
+        vorher, nachher = _belegung(knoepfe), _belegung(gemischt)
+        neu = {sid: nr for nr, sid in nachher.items() if sid is not None}
+        assert sorted(neu, key=str) == sorted(ids, key=str), "kein Symbol geht verloren"
+        assert all(neu[sid] != nr for nr, sid in vorher.items() if sid is not None)
+
+
+def test_mischen_laesst_farbe_und_eigenen_klang_am_knopf() -> None:
+    """Die Kappe ist fest pink oder blau - nur das Plaettchen wandert."""
+    glocke = uuid.uuid4()
+    knoepfe = [
+        Knopf(nummer=1, farbe="#FF69B4", symbol=uuid.uuid4()),
+        Knopf(nummer=2, farbe="#1E90FF", klang=glocke, symbol=uuid.uuid4()),
+    ]
+
+    gemischt = dienst.mische_symbole(knoepfe, random.Random(1))
+
+    assert [(k.nummer, k.farbe, k.klang) for k in gemischt] == [
+        (1, "#FF69B4", None),
+        (2, "#1E90FF", glocke),
+    ]
+
+
+def test_mischen_ist_mal_so_mal_so() -> None:
+    ids = [uuid.uuid4() for _ in range(4)]
+    knoepfe = [Knopf(nummer=n + 1, symbol=ids[n]) for n in range(4)]
+
+    ergebnisse = {
+        tuple(k.symbol for k in dienst.mische_symbole(knoepfe, random.Random(s))) for s in range(30)
+    }
+
+    assert len(ergebnisse) > 1
+
+
+@pytest.mark.parametrize(
+    ("knoepfe", "grund"),
+    [
+        ([Knopf(nummer=1), Knopf(nummer=2)], "kein Knopf"),
+        ([Knopf(nummer=1, symbol=uuid.uuid4())], "zwei Knöpfe"),
+    ],
+)
+def test_mischen_braucht_etwas_zum_mischen(knoepfe: list[Knopf], grund: str) -> None:
+    with pytest.raises(dienst.MischenNichtMoeglich, match=grund):
+        dienst.mische_symbole(knoepfe, random.Random(0))

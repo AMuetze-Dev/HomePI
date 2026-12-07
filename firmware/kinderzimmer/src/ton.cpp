@@ -8,6 +8,7 @@
 
 #include "pegel.h"
 #include "pins.h"
+#include "verstaerker.h"
 #include "wav.h"
 #include "logbuch.h"
 
@@ -23,6 +24,7 @@ constexpr uint32_t RAMPE = 220;  // 10 ms weicher Einsatz, damit es nicht knackt
 
 struct Auftrag {
     bool stopp = false;
+    bool probe = false;
     uint32_t nr = 0;
     uint8_t lautstaerke = 0;
     uint8_t anzahl = 0;
@@ -85,17 +87,55 @@ Ergebnis datei_spielen(const char* pfad, uint16_t faktor, uint32_t ab_ms) {
     return Ergebnis::fertig;
 }
 
+// Stille vorweg, waehrend der Verstaerker anlaeuft.
+void vorlauf(uint32_t ms) {
+    int16_t null[BLOCK * 2] = {};
+    uint32_t frames = ms * kz::ABTASTRATE / 1000;
+    while (frames > 0) {
+        uint32_t n = frames < BLOCK ? frames : BLOCK;
+        size_t geschrieben = 0;
+        i2s_write(PORT, null, n * 4, &geschrieben, portMAX_DELAY);
+        frames -= n;
+    }
+}
+
+kz::Verstaerker schalter;
+
 void aufgabe(void*) {
     Auftrag a;
     for (;;) {
-        if (xQueueReceive(auftraege, &a, portMAX_DELAY) != pdTRUE) continue;
+        if (xQueueReceive(auftraege, &a, pdMS_TO_TICKS(250)) != pdTRUE) {
+            // Nachlauf vorbei: jetzt erst aus, damit in der Stille nichts rauscht.
+            if (schalter.abschalten(millis())) verstaerker(false);
+            continue;
+        }
         if (a.stopp) {
+            // Nicht sofort aus: Oft folgt gleich der naechste Ton, und ein
+            // neu anlaufender Verstaerker verzerrt dessen Anfang.
             stille();
-            verstaerker(false);
+            schalter.ende(millis());
             continue;
         }
         uint16_t faktor = kz::faktor_q15(a.lautstaerke);
+        uint32_t vor = schalter.beginne(millis());
         verstaerker(true);
+        if (vor > 0) vorlauf(vor);
+        if (a.probe) {
+            int16_t mono[BLOCK];
+            int16_t stereo[BLOCK * 2];
+            for (uint32_t ab = 0; ab < kz::probeton_samples(); ab += BLOCK) {
+                size_t n = kz::probeton_samples() - ab < BLOCK ? kz::probeton_samples() - ab : BLOCK;
+                kz::probeton(mono, n, ab);
+                kz::skaliere_puffer(mono, n, faktor);
+                for (size_t i = 0; i < n; ++i) stereo[2 * i] = stereo[2 * i + 1] = mono[i];
+                size_t geschrieben = 0;
+                i2s_write(PORT, stereo, n * 4, &geschrieben, portMAX_DELAY);
+            }
+            vTaskDelay(pdMS_TO_TICKS(60));
+            stille();
+            schalter.ende(millis());
+            continue;  // kein Ende melden: das Spielgeraet wartet auf keinen Probeton
+        }
         bool abgebrochen = false;
         if (a.schleife && a.anzahl > 0) {
             // Kuckuck: dasselbe Lied, bis die Figur weg ist (neuer Auftrag).
@@ -118,7 +158,7 @@ void aufgabe(void*) {
         // Die DMA-Puffer laufen noch leer, dann Ruhe.
         vTaskDelay(pdMS_TO_TICKS(60));
         stille();
-        if (uxQueueMessagesWaiting(auftraege) == 0) verstaerker(false);
+        schalter.ende(millis());
         xQueueSend(enden, &a.nr, 0);
     }
 }
@@ -170,6 +210,13 @@ void spielen(uint32_t nr, const std::vector<std::string>& pfade, uint8_t lautsta
         std::strncpy(a.pfad[a.anzahl], p.c_str(), PFAD_LAENGE - 1);
         ++a.anzahl;
     }
+    xQueueSend(auftraege, &a, pdMS_TO_TICKS(20));
+}
+
+void probeton(uint8_t lautstaerke) {
+    Auftrag a;
+    a.probe = true;
+    a.lautstaerke = lautstaerke;
     xQueueSend(auftraege, &a, pdMS_TO_TICKS(20));
 }
 

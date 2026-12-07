@@ -62,7 +62,10 @@ export interface Uebersicht {
 export interface Knopf {
   nummer: number;
   farbe: string;
+  /** Eigener Klang. Klebt ein Symbol auf dem Knopf, gilt dessen Klang. */
   klang: string | null;
+  /** Das Plättchen, das gerade auf dem Knopf klebt. */
+  symbol: string | null;
 }
 
 export interface Einstellungen {
@@ -96,6 +99,20 @@ export interface FigurEingabe {
 }
 
 export interface Figur extends FigurEingabe {
+  id: string;
+}
+
+/** Ein Plättchen für die Knöpfe: Bild vorn, Metall hinten. */
+export interface SymbolEingabe {
+  name: string;
+  art: Art;
+  farbe: Farbwort | null;
+  form: Formwort | null;
+  menge: number | null;
+  klang: string | null;
+}
+
+export interface Symbol extends SymbolEingabe {
   id: string;
 }
 
@@ -196,6 +213,27 @@ export function aendereFigur(id: string, werte: FigurEingabe): Promise<Figur> {
 
 export function entferneFigur(id: string): Promise<void> {
   return sende<void>("DELETE", `/figuren/${encodeURIComponent(id)}`);
+}
+
+export function ladeSymbole(signal?: AbortSignal): Promise<Symbol[]> {
+  return anfrage<Symbol[]>("/symbole", {}, signal);
+}
+
+export function legeSymbolAn(werte: SymbolEingabe): Promise<Symbol> {
+  return sende<Symbol>("POST", "/symbole", werte);
+}
+
+export function aendereSymbol(id: string, werte: SymbolEingabe): Promise<Symbol> {
+  return sende<Symbol>("PUT", `/symbole/${encodeURIComponent(id)}`, werte);
+}
+
+export function entferneSymbol(id: string): Promise<void> {
+  return sende<void>("DELETE", `/symbole/${encodeURIComponent(id)}`);
+}
+
+/** Verteilt die Symbole zufällig neu auf die Knöpfe - gespeichert, nicht als Entwurf. */
+export function mischeKnoepfe(): Promise<Einstellungen> {
+  return sende<Einstellungen>("POST", "/einstellungen/mischen");
 }
 
 export function ladeGeraete(signal?: AbortSignal): Promise<Geraet[]> {

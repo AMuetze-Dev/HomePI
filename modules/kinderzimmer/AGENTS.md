@@ -103,7 +103,8 @@ Antworten auf das Protokoll.
     "lautstaerke_max": 50, "helligkeit_max": 40, "ruhe_nach_min": 10,
     "startspiel": "licht-und-klang",
     "spiele_aktiv": ["licht-und-klang", "stimmen"],
-    "knoepfe": [{"nummer": 1, "farbe": "#FFB000", "klang": "<aufnahme-id>|null"}]
+    "knoepfe": [{"nummer": 1, "farbe": "#FFB000", "klang": "<aufnahme-id>|null",
+                 "symbol": "Kuh|null"}]
   },
   "figuren": [
     {"uid": "04A1B2C3D4E5F6", "name": "Oma", "art": "familie",
@@ -118,6 +119,11 @@ Antworten auf das Protokoll.
   ergibt denselben Stand, egal wie oft gespeichert wurde.
 - `dateien` enthält nur Aufnahmen, die eine Figur oder ein Knopf benutzt.
 - UIDs: Großbuchstaben in Hex ohne Trenner, 4, 7 oder 10 Byte.
+- **Symbole auf den Knöpfen** (Plättchen mit Magnet, austauschbar): Klebt ein
+  Symbol auf einem Knopf, steht im Manifest schon **dessen** Klang unter
+  `klang`, und `symbol` nennt seinen Namen (für Log und Pult). Die Firmware
+  muss von Symbolen nichts wissen. Ein neu gemischter oder umgesteckter Knopf
+  ändert den `stand` wie jede andere Änderung.
 
 ### Audioformat
 

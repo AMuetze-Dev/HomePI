@@ -70,9 +70,16 @@ export const OBERFLAECHEN: readonly ModulOberflaeche[] = [
     // Jeder Bereich baut seinen Kopf selbst: daneben steht die Zahl der
     // Figuren, der Stand, und die eine Handlung der Fläche.
     unterseiten: [
-      // Zuerst, weil hier steht, warum es das alles gibt.
+      // Zuerst, weil die nötige Reihenfolge - Gerät, Aufnahmen, Figuren,
+      // Grenzen - niemand beim ersten Mal kennt. Diese Fläche sagt sie und
+      // zeigt danach nur noch den Zustand.
+      { id: "uebersicht", wort: "Übersicht", breite: "text", eigenerTitel: true },
+      // Danach, weil hier steht, warum es das alles gibt.
       { id: "spiele", wort: "Spiele", eigenerTitel: true },
       { id: "figuren", wort: "Figuren", eigenerTitel: true },
+      // Plättchen für die Knöpfe. Neben den Figuren, weil es dieselbe Frage
+      // ist: Welches Bild macht welches Geräusch?
+      { id: "symbole", wort: "Symbole", eigenerTitel: true },
       { id: "aufnahmen", wort: "Aufnahmen", eigenerTitel: true },
       { id: "tagebuch", wort: "Tagebuch", eigenerTitel: true },
       { id: "einstellungen", wort: "Einstellungen", breite: "text", eigenerTitel: true },

@@ -32,10 +32,27 @@ uint8_t kanal_ = 0;
 uint32_t letztes_hallo = 0;
 bool an = false;
 
+// Funkstatistik fuer das serielle Log, alle 30 s.
+volatile uint32_t zahl_empfangen = 0;
+volatile uint32_t zahl_hallo_ok = 0;
+volatile uint32_t zahl_hallo_fehler = 0;
+uint32_t zahl_zustand = 0;
+uint32_t zahl_kanalwechsel = 0;
+uint32_t statistik_seit = 0;
+
+void gesendet(const uint8_t*, esp_now_send_status_t status) {
+    // Rundruf bekommt keine Bestaetigung; "ok" heisst hier: hinausgefunkt.
+    if (status == ESP_NOW_SEND_SUCCESS)
+        zahl_hallo_ok = zahl_hallo_ok + 1;
+    else
+        zahl_hallo_fehler = zahl_hallo_fehler + 1;
+}
+
 uint8_t spielgeraet[6] = {};
 bool spielgeraet_bekannt = false;
 
 void empfangen(const uint8_t* mac, const uint8_t* daten, int laenge) {
+    zahl_empfangen = zahl_empfangen + 1;
     if (eingang == nullptr || laenge <= 0 || laenge > static_cast<int>(pf::MAX_LAENGE)) return;
     Roh r;
     std::memcpy(r.mac, mac, 6);
@@ -62,6 +79,7 @@ void setze_kanal(uint8_t k) {
     esp_wifi_set_channel(k, WIFI_SECOND_CHAN_NONE);
     esp_wifi_set_promiscuous(false);
     kanal_ = k;
+    ++zahl_kanalwechsel;
 }
 
 void hallo() {
@@ -95,6 +113,7 @@ bool beginnen() {
     }
     eingang = xQueueCreate(8, sizeof(Roh));
     esp_now_register_recv_cb(empfangen);
+    esp_now_register_send_cb(gesendet);
     als_peer(RUNDRUF);
     an = true;
     Serial.printf("[funk] bereit, MAC %s\n", WiFi.macAddress().c_str());
@@ -112,6 +131,16 @@ void schritt(uint32_t jetzt, bool verbunden) {
         hallo();
         letztes_hallo = jetzt;
     }
+    if (jetzt - statistik_seit >= 30000) {
+        statistik_seit = jetzt;
+        Serial.printf("[funk] 30 s: %u Zustaende empfangen (%u Pakete), %u hallo gesendet / %u "
+                      "fehlgeschlagen, %u Kanalwechsel, Kanal %u, %s\n",
+                      static_cast<unsigned>(zahl_zustand), static_cast<unsigned>(zahl_empfangen),
+                      static_cast<unsigned>(zahl_hallo_ok), static_cast<unsigned>(zahl_hallo_fehler),
+                      static_cast<unsigned>(zahl_kanalwechsel), kanal_,
+                      verbunden ? "verbunden" : "sucht");
+        zahl_zustand = zahl_empfangen = zahl_hallo_ok = zahl_hallo_fehler = zahl_kanalwechsel = 0;
+    }
 }
 
 bool zustand(pf::Zustand& aus) {
@@ -124,6 +153,7 @@ bool zustand(pf::Zustand& aus) {
         std::memcpy(spielgeraet, r.mac, 6);
         spielgeraet_bekannt = true;
         als_peer(spielgeraet);
+        ++zahl_zustand;
         aus = m.zustand;
         neu = true;
     }

@@ -24,4 +24,13 @@ void einblenden(int16_t* samples, size_t anzahl, uint32_t schon, uint32_t rampe)
 // mono, 16 Bit), auf ganze Samples gerundet. Hinter dem Ende: 0.
 uint32_t bytes_ab_ms(uint32_t ms, uint32_t daten_bytes);
 
+// Probeton: ein kurzer, weich ein- und ausgeblendeter Sinus ohne Datei. Er
+// macht hoerbar, wie laut das Geraet nach einer Aenderung am Pult ist. Selbst
+// nur halb ausgesteuert; die Lautstaerkegrenze kommt wie bei allem dazu.
+constexpr uint32_t PROBETON_MS = 300;
+constexpr uint32_t PROBETON_HZ = 660;
+uint32_t probeton_samples();
+// `ab`: Sample-Nummer im Ton, `anzahl`: wie viele ab dort.
+void probeton(int16_t* aus, size_t anzahl, uint32_t ab);
+
 }  // namespace kz

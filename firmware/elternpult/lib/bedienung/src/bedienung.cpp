@@ -140,6 +140,13 @@ uint8_t Kanalsuche::kanal(uint32_t jetzt, bool verbunden) {
     }
     if (verbunden) {
         seit_ = jetzt;
+        war_verbunden_ = true;
+        zuletzt_verbunden_ = jetzt;
+        return kanal_;
+    }
+    // Nach einem Aussetzer erst eine Weile auf dem bekannten Kanal bleiben.
+    if (war_verbunden_ && jetzt - zuletzt_verbunden_ <= HALTEN_MS) {
+        seit_ = jetzt;
         return kanal_;
     }
     while (jetzt - seit_ >= WECHSEL_MS) {

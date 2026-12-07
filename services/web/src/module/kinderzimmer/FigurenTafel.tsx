@@ -11,7 +11,7 @@ import {
   Zelle,
 } from "../../ui";
 import type { Art, Aufnahme, Figur, FigurEingabe, UnbekannteFigur } from "./api";
-import { Auswahl } from "./bausteine";
+import { Auswahl, Hoerprobe, Rueckfrage } from "./bausteine";
 import stil from "./KinderzimmerSeite.module.css";
 import { ARTEN, FARBEN, FORMEN, LEERE_FIGUR, uidLesbar, wortFuer, zeit } from "./texte";
 
@@ -49,7 +49,14 @@ export function FigurenTafel({
   onEntfernen,
 }: Props) {
   const [offen, setOffen] = useState<string | null>(null);
+  const [frage, setFrage] = useState(false);
   const titel = new Map(aufnahmen.map((a) => [a.id, a.titel]));
+
+  /** Ein Wechsel der Zeile nimmt die Rückfrage mit - sie gehört zu ihr. */
+  function klappe(id: string) {
+    setFrage(false);
+    setOffen(offen === id ? null : id);
+  }
 
   return (
     <>
@@ -108,21 +115,35 @@ export function FigurenTafel({
             return (
               <Reihe
                 key={figur.id}
-                onKlick={() => setOffen(offen === figur.id ? null : figur.id)}
+                onKlick={() => klappe(figur.id)}
                 offen={offen === figur.id}
                 ausklappung={
                   darfAendern && (
-                    <div className={stil.handlungen}>
-                      <Knopf groesse="sm" onClick={() => onFormular(figur, figur)}>
-                        „{figur.name}“ ändern
-                      </Knopf>
-                      <Knopf
-                        groesse="sm"
-                        auspraegung="leise"
-                        onClick={() => onEntfernen(figur)}
-                      >
-                        „{figur.name}“ entfernen
-                      </Knopf>
+                    <div className={stil.ausklappung}>
+                      {frage ? (
+                        <Rueckfrage
+                          frage={`„${figur.name}“ entfernen? Das Gerät erkennt den Tag danach nicht mehr - die Figur bleibt stumm, bis sie neu angelegt ist.`}
+                          bestaetigung="Ja, entfernen"
+                          onJa={() => {
+                            setFrage(false);
+                            onEntfernen(figur);
+                          }}
+                          onNein={() => setFrage(false)}
+                        />
+                      ) : (
+                        <div className={stil.handlungen}>
+                          <Knopf groesse="sm" onClick={() => onFormular(figur, figur)}>
+                            „{figur.name}“ ändern
+                          </Knopf>
+                          <Knopf
+                            groesse="sm"
+                            auspraegung="leise"
+                            onClick={() => setFrage(true)}
+                          >
+                            „{figur.name}“ entfernen …
+                          </Knopf>
+                        </div>
+                      )}
                     </div>
                   )
                 }
@@ -211,18 +232,27 @@ function Figurformular({
             optionen={ARTEN}
             beiWahl={(w: Art) => setze("art", w)}
           />
-          <Auswahl
-            beschriftung="Stimme beim Auflegen"
-            wert={werte.stimme ?? OHNE}
-            optionen={auswahl("stimme")}
-            beiWahl={(w) => setze("stimme", w === OHNE ? null : w)}
-          />
-          <Auswahl
-            beschriftung="Klang beim Auflegen"
-            wert={werte.klang ?? OHNE}
-            optionen={auswahl("klang")}
-            beiWahl={(w) => setze("klang", w === OHNE ? null : w)}
-          />
+          {/* Mit Hörprobe daneben: Welche Aufnahme „Ton 2" ist, steht in
+              ihrem Titel nicht - und der Weg zum Nachhören führte bis
+              hierher aus dem halb gefüllten Formular heraus. */}
+          <div className={stil.klangwahl}>
+            <Auswahl
+              beschriftung="Stimme beim Auflegen"
+              wert={werte.stimme ?? OHNE}
+              optionen={auswahl("stimme")}
+              beiWahl={(w) => setze("stimme", w === OHNE ? null : w)}
+            />
+            <Hoerprobe aufnahme={werte.stimme} was="Stimme beim Auflegen" />
+          </div>
+          <div className={stil.klangwahl}>
+            <Auswahl
+              beschriftung="Klang beim Auflegen"
+              wert={werte.klang ?? OHNE}
+              optionen={auswahl("klang")}
+              beiWahl={(w) => setze("klang", w === OHNE ? null : w)}
+            />
+            <Hoerprobe aufnahme={werte.klang} was="Klang beim Auflegen" />
+          </div>
         </div>
         <p className={stil.nebensache}>
           Für spätere Spiele: Farbe, Form und Menge der Figur. Für Phase 1 braucht es sie

@@ -41,6 +41,47 @@ describe("Pfade und Methoden", () => {
       "GET",
     ],
     ["ladeGeraete", () => api.ladeGeraete(), "/kinderzimmer/geraete", "GET"],
+    ["ladeSymbole", () => api.ladeSymbole(), "/kinderzimmer/symbole", "GET"],
+    [
+      "legeSymbolAn",
+      () =>
+        api.legeSymbolAn({
+          name: "Kuh",
+          art: "tier",
+          farbe: null,
+          form: null,
+          menge: null,
+          klang: null,
+        }),
+      "/kinderzimmer/symbole",
+      "POST",
+    ],
+    [
+      "aendereSymbol",
+      () =>
+        api.aendereSymbol("s 1", {
+          name: "Kuh",
+          art: "tier",
+          farbe: null,
+          form: null,
+          menge: null,
+          klang: null,
+        }),
+      "/kinderzimmer/symbole/s%201",
+      "PUT",
+    ],
+    [
+      "entferneSymbol",
+      () => api.entferneSymbol("s1"),
+      "/kinderzimmer/symbole/s1",
+      "DELETE",
+    ],
+    [
+      "mischeKnoepfe",
+      () => api.mischeKnoepfe(),
+      "/kinderzimmer/einstellungen/mischen",
+      "POST",
+    ],
     ["ladeProtokoll", () => api.ladeProtokoll(), "/kinderzimmer/protokoll", "GET"],
     ["ladeTagebuch", () => api.ladeTagebuch(), "/kinderzimmer/tagebuch", "GET"],
     [

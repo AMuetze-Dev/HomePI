@@ -91,7 +91,10 @@ class Uebersicht(BaseModel):
 class Knopf(BaseModel):
     nummer: int = Field(ge=1, le=8)
     farbe: Hexfarbe = "#FFB000"
+    #: Eigener Klang des Knopfs. Klebt ein Symbol darauf, gilt dessen Klang.
     klang: uuid.UUID | None = None
+    #: Das Plaettchen, das gerade auf dem Knopf klebt (Magnet, austauschbar).
+    symbol: uuid.UUID | None = None
 
     @field_validator("farbe")
     @classmethod
@@ -121,6 +124,9 @@ class Einstellungen(BaseModel):
         nummern = [k.nummer for k in self.knoepfe]
         if len(nummern) != len(set(nummern)):
             raise ValueError("Jeder Knopf darf nur einmal vorkommen")
+        symbole = [k.symbol for k in self.knoepfe if k.symbol is not None]
+        if len(symbole) != len(set(symbole)):
+            raise ValueError("Ein Symbol kann nur auf einem Knopf kleben")
         return self
 
 
@@ -173,6 +179,26 @@ class FigurAusgabe(BaseModel):
     menge: int | None
     stimme: uuid.UUID | None
     klang: uuid.UUID | None
+
+
+class SymbolEingabe(BaseModel):
+    """Ein Plaettchen fuer die Knoepfe: Bild vorn, Metall hinten.
+
+    Wie eine Figur, nur ohne NFC-Tag - wo es klebt, sagt die Knopfbelegung in
+    den Einstellungen. Farbe, Form und Menge sind fuer spaetere Spiele, die
+    auf ein Merkmal des Bildes fragen.
+    """
+
+    name: Name60
+    art: Art = "tier"
+    farbe: Farbwort | None = None
+    form: Formwort | None = None
+    menge: int | None = Field(default=None, ge=1, le=10)
+    klang: uuid.UUID | None = None
+
+
+class SymbolAusgabe(SymbolEingabe):
+    id: uuid.UUID
 
 
 class UnbekannteFigur(BaseModel):
@@ -238,7 +264,10 @@ class TagebuchAusgabe(BaseModel):
 class ManifestKnopf(BaseModel):
     nummer: int
     farbe: str
+    #: Schon aufgeloest: der Klang des Symbols, sonst der eigene des Knopfs.
     klang: str | None
+    #: Name des Symbols auf dem Knopf, fuer Log und Elternpult.
+    symbol: str | None = None
 
 
 class ManifestEinstellungen(BaseModel):

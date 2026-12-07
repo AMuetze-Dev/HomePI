@@ -352,3 +352,179 @@
   display: grid;
   gap: var(--raum-2);
 }
+
+/* --------------------------------------------------------------- Übersicht */
+
+/* Die Einrichtungsschritte: Nummer, Wort, Zustand in einer Zeile, der Satz
+   darunter und eingerückt unter dem Wort - so liest man die vier Schritte
+   als Liste und nicht als vier Absätze. */
+.schritte {
+  display: grid;
+  gap: var(--raum-5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.schritt {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr);
+  align-items: baseline;
+  gap: var(--raum-1) var(--raum-3);
+}
+
+.schritt p {
+  grid-column: 2 / -1;
+}
+
+.schrittnummer {
+  font-variant-numeric: tabular-nums;
+  color: var(--farbe-text-leise);
+}
+
+.schrittwort {
+  font-size: var(--text-lg);
+  font-weight: var(--gewicht-mittel);
+  color: var(--farbe-akzent-schrift);
+  text-decoration: none;
+}
+
+.schrittwort:hover {
+  text-decoration: underline;
+}
+
+.schrittwort:focus-visible {
+  outline: 2px solid var(--farbe-fokus);
+  outline-offset: 2px;
+  border-radius: var(--rundung-sm);
+}
+
+/* Der Zustand, sobald die Schritte getan sind: Begriff und Wert, keine
+   Kennzahlen. Eine Prüfsumme als Kachel hat noch nie jemanden beruhigt. */
+.zustand {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--raum-3) var(--raum-5);
+  margin: 0;
+}
+
+.zustand dt {
+  font-size: var(--text-xs);
+  font-weight: var(--gewicht-halbfett);
+  letter-spacing: var(--laufweite-weit);
+  text-transform: uppercase;
+  color: var(--farbe-text-gedaempft);
+}
+
+.zustand dd {
+  margin: 0;
+  font-size: var(--text-md);
+  line-height: var(--zeile-normal);
+  color: var(--farbe-text);
+}
+
+.zustandsliste {
+  display: grid;
+  gap: var(--raum-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.zustandsliste li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--raum-2) var(--raum-3);
+}
+
+.weiter {
+  justify-self: start;
+  font-size: var(--text-md);
+  color: var(--farbe-akzent-schrift);
+  text-decoration: none;
+}
+
+.weiter:hover {
+  text-decoration: underline;
+}
+
+.weiter:focus-visible {
+  outline: 2px solid var(--farbe-fokus);
+  outline-offset: 2px;
+  border-radius: var(--rundung-sm);
+}
+
+/* ------------------------------------------------- Hörprobe und Rückfrage */
+
+/* Auswahlliste und Hörknopf gehören zusammen und bleiben deshalb EIN Kind
+   der Zeile darüber - sonst verschiebt die Hörprobe das Raster der Knöpfe. */
+.klangwahl {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: var(--raum-2);
+  min-width: 0;
+}
+
+.hoerprobe {
+  display: flex;
+  align-items: center;
+}
+
+/* Ohne `controls` zeichnet der Browser hier ohnehin nichts - erklärt steht
+   es in bausteine.tsx. Die Regel hält die Breitenregel der Ausklappung ab. */
+.hoerprobe audio {
+  display: none;
+}
+
+/* Die Rückfrage tritt an die Stelle der Handlungen, mit einem Hauch Akzent
+   von links: dieselbe Sprache wie eine betonte Zeile. */
+.rueckfrage {
+  display: grid;
+  gap: var(--raum-2);
+  padding-inline-start: var(--raum-3);
+  border-inline-start: 2px solid var(--farbe-akzent);
+}
+
+/* ---------------------------------------------------------------- Riegel */
+
+/* Solange etwas ungespeichert ist, bleibt der Fuß am unteren Rand stehen.
+   Eine Meldung, die drei Bildschirmhöhen weiter unten steht, ist keine. */
+.riegel {
+  position: sticky;
+  bottom: 0;
+  align-items: center;
+  padding-block: var(--raum-3);
+  border-top: 1px solid var(--farbe-linie);
+  background: var(--farbe-grund);
+}
+
+.riegel .nebensache {
+  margin-inline-end: auto;
+}
+
+.kopierzeile {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: var(--raum-3);
+}
+
+/* Symbol und Klang eines Knopfs nebeneinander; schmal untereinander. */
+.knopfbelegung {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  align-items: end;
+  gap: var(--raum-3);
+  min-width: 0;
+}
+
+/* Mischen der Symbole: eigener Block unter der Knopfliste, damit er nicht
+   wie eine Eigenschaft des letzten Knopfs aussieht. */
+.mischen {
+  display: grid;
+  gap: var(--raum-3);
+  padding-top: var(--raum-3);
+  border-top: 1px solid var(--farbe-linie);
+}

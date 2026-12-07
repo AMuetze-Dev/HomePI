@@ -1,5 +1,6 @@
 #pragma once
-// WS2812B unter den Knoepfen. Farbe, Blende und Helligkeitsgrenze rechnet
+// WS2812B, gemeinsam im Gehaeuse (nicht unter den Knoepfen). Farbe, Blende
+// und Helligkeitsgrenze rechnet
 // das Spielgeraet; hier wird nur hinausgeschrieben.
 
 #include "spielgeraet.h"

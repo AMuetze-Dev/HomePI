@@ -18,6 +18,8 @@ void beginnen();
 void spielen(uint32_t nr, const std::vector<std::string>& pfade, uint8_t lautstaerke,
              uint32_t ab_ms = 0, bool schleife = false);
 void stoppen();
+// Kurzer Ton ohne Datei, in dieser Lautstaerke (Prozent, Obergrenze).
+void probeton(uint8_t lautstaerke);
 
 // Ende einer Wiedergabe, die nicht abgebrochen wurde. true, solange es welche gibt.
 bool fertig(uint32_t& nr);

@@ -73,11 +73,15 @@ class Bedienung {
 class Kanalsuche {
    public:
     static constexpr uint32_t WECHSEL_MS = 250;
+    // So lange bleibt der zuletzt funktionierende Kanal nach einem Aussetzer.
+    static constexpr uint32_t HALTEN_MS = 10000;
     uint8_t kanal(uint32_t jetzt, bool verbunden);
 
    private:
     uint8_t kanal_ = 1;
     bool begonnen_ = false;
+    bool war_verbunden_ = false;
+    uint32_t zuletzt_verbunden_ = 0;
     uint32_t seit_ = 0;
 };
 

@@ -39,4 +39,14 @@ Farbe gedimmt(Farbe farbe, uint16_t prozent, uint8_t stufe) {
     return {kanal(farbe.r, p, stufe), kanal(farbe.g, p, stufe), kanal(farbe.b, p, stufe)};
 }
 
+Farbe gemeinsam(const Farbe* knoepfe, uint8_t anzahl) {
+    Farbe f;
+    for (uint8_t i = 0; i < anzahl; ++i) {
+        if (knoepfe[i].r > f.r) f.r = knoepfe[i].r;
+        if (knoepfe[i].g > f.g) f.g = knoepfe[i].g;
+        if (knoepfe[i].b > f.b) f.b = knoepfe[i].b;
+    }
+    return f;
+}
+
 }  // namespace kz

@@ -20,4 +20,11 @@ bool farbe_lesen(const char* hex, Farbe& aus);
 // kein Kanal liegt je ueber `kanal * prozent / 100`.
 Farbe gedimmt(Farbe farbe, uint16_t prozent, uint8_t stufe);
 
+// Eine Farbe fuer alle LEDs aus dem Licht der einzelnen Knoepfe: je Kanal
+// das Hellere. Leuchtet ein Knopf, ist es seine Farbe; blendet einer ab,
+// waehrend der naechste aufblendet, gehen beide ohne Sprung ineinander ueber.
+// Heller als der hellste Knopf wird es nie - die Helligkeitsgrenze, die
+// `gedimmt` gesetzt hat, bleibt also gewahrt.
+Farbe gemeinsam(const Farbe* knoepfe, uint8_t anzahl);
+
 }  // namespace kz
