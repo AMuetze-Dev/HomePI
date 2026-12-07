@@ -9,6 +9,7 @@ from dataclasses import dataclass
 
 from homepi_core.auth.modelle import Benutzer
 from sqlalchemy import ColumnElement, Select, delete, func, or_, select, true, update
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import InstrumentedAttribute, selectinload
@@ -893,13 +894,31 @@ async def _naechstes_aktenzeichen(sitzung: AsyncSession, konto: uuid.UUID, saiso
     Je Konto: eine Luecke in der eigenen Zaehlung verriete, wie viele Schreiben
     andere verschicken.
 
-    Gezaehlt wird, was schon vergeben ist, und nicht ein Zaehler in einer
-    eigenen Zeile: ein geloeschter Vorgang darf keine Luecke lassen.
+    Ein Zaehler in einer eigenen Zeile, und keine Abfrage dessen, was noch da
+    ist: ein verworfener Vorgang nimmt seine Nummer mit. Die Zeile wird
+    gesperrt, bevor gezaehlt wird -- zwei gleichzeitige Anlagen bekaemen sonst
+    dieselbe Nummer.
     """
-    kern = saison.strip().replace("/", "-") or "ohne-saison"
-    meine = _vorgaenge(konto).where(Vorgang.aktenzeichen.like(f"{kern}-%")).subquery()
-    ergebnis = await sitzung.execute(select(func.count()).select_from(meine))
-    return dienst.aktenzeichen(saison, int(ergebnis.scalar_one()) + 1)
+    schluessel = dienst.zaehlerschluessel(saison)
+    await sitzung.execute(
+        insert(Kontoeinstellung)
+        .values(benutzer_id=konto, schluessel=schluessel, wert="0")
+        .on_conflict_do_nothing(constraint="uq_kontoeinstellung")
+    )
+    zeile = await sitzung.execute(
+        select(Kontoeinstellung)
+        .where(Kontoeinstellung.benutzer_id == konto, Kontoeinstellung.schluessel == schluessel)
+        .with_for_update()
+        # Die Einstellungen sind in dieser Sitzung schon gelesen; ohne das
+        # kaeme der Stand von vor der Sperre zurueck.
+        .execution_options(populate_existing=True)
+    )
+    zaehler = zeile.scalar_one()
+    meine = _vorgaenge(konto).subquery()
+    vergebene = (await sitzung.execute(select(meine.c.aktenzeichen))).scalars()
+    nummer = dienst.naechste_laufnummer(saison, vergebene, int(zaehler.wert))
+    zaehler.wert = str(nummer)
+    return dienst.aktenzeichen(saison, nummer)
 
 
 async def vorgang_anlegen(

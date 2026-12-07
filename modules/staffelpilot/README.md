@@ -543,6 +543,15 @@ nur seines (`dfbnet_aktenzeichen`); eine Mahnung hat keines. Die eigene Zaehlung
 (`aktenzeichen`) bleibt als innere Nummer, weil die Spalte Pflicht ist: sie
 sortiert die Liste, zaehlt je Konto und steht auf keinem Schreiben.
 
+**Eine Nummer gibt es einmal**, auch die eines verworfenen Vorgangs. Ob das
+Schreiben nicht doch hinausging, weiss nur, wer es verworfen hat; zwei Schreiben
+mit derselben Nummer kann ein Verein nicht auseinanderhalten. Deshalb steht die
+letzte je Konto und Saison in `staffelpilot_kontoeinstellungen`
+(`_aktenzeichen_26-27`), und es wird nie zurueckgezaehlt. Der Preis sind Luecken:
+in der eigenen Zaehlung heisst eine fehlende Nummer *verworfen*, auch die eines
+Entwurfs zu Beispieldaten. Bis zum 23.11.2026 war die Nummer die Anzahl der
+Vorgaenge plus eins. Wer von zweien den ersten verwarf, bekam die zweite doppelt.
+
 **Die Rolle aendert daran nichts.** `nutzer` genuegt fuer alles Eigene, auch fuer
 den Zugang und die Fallanlage. Ein Verwalter betreibt das Artefakt (Katalog,
 Regeldateien) und sieht trotzdem nur seine Staffeln.

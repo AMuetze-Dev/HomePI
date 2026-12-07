@@ -214,6 +214,9 @@ class Einstellung(Base, ZeitstempelMixin):
 class Kontoeinstellung(Base, ZeitstempelMixin):
     """Was ein Staffelleiter fuer sich einstellt: Name, Verband, Zeitraeume.
 
+    Mit Unterstrich vorn ist es ein Vermerk des Programms: die letzte Nummer
+    einer Saison (`dienst.zaehlerschluessel`).
+
     Eine Zeile je Schluessel und keine Tabelle mit festen Spalten: eine
     Einstellung dazuzunehmen soll keine Wanderung der Datenbank kosten.
     Gelesen wird sie ueber `dienst.einstellungen_aus`, das aus den rohen

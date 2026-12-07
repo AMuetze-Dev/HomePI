@@ -644,8 +644,29 @@ def aktenzeichen(saison: str, laufnummer: int) -> str:
     Der Schraegstrich der Saison wird zum Bindestrich: das Aktenzeichen steht
     auch in Dateinamen, und ein Schraegstrich ist dort ein Verzeichnis.
     """
-    kern = saison.strip().replace("/", "-") or "ohne-saison"
-    return f"{kern}-{laufnummer:04d}"
+    return f"{_saisonkern(saison)}-{laufnummer:04d}"
+
+
+def _saisonkern(saison: str) -> str:
+    return saison.strip().replace("/", "-") or "ohne-saison"
+
+
+def zaehlerschluessel(saison: str) -> str:
+    """Unter welchem Schluessel die letzte Nummer der Saison beim Konto steht."""
+    return f"_aktenzeichen_{_saisonkern(saison)}"
+
+
+def naechste_laufnummer(saison: str, vergebene: Iterable[str], zuletzt: int) -> int:
+    """Eine Nummer gibt es einmal. Auch die eines verworfenen Vorgangs.
+
+    Weitergezaehlt wird ab der hoechsten, die je vergeben wurde (`zuletzt`), und
+    nicht ab der Anzahl: von zwei Vorgaengen den ersten zu verwerfen, vergaebe
+    sonst die Nummer des zweiten noch einmal. `vergebene` zaehlt mit, weil es
+    Schreiben gibt, die aelter sind als der Zaehler.
+    """
+    muster = re.compile(rf"{re.escape(_saisonkern(saison))}-(\d+)")
+    treffer = (muster.fullmatch(a) for a in vergebene)
+    return max([zuletzt, *(int(t[1]) for t in treffer if t)]) + 1
 
 
 #: Der Halbgeviertstrich zwischen Heim und Gast. So steht die Paarung auf
