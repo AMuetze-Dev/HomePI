@@ -7,6 +7,7 @@ import { KinderzimmerSeite } from "./kinderzimmer/KinderzimmerSeite";
 import { IhkSeite } from "./ihk/IhkSeite";
 import { QuizSeite } from "./quiz/QuizSeite";
 import { SchiedsrichterSeite } from "./schiedsrichter/SchiedsrichterSeite";
+import { SpielrechtSeite } from "./spielrecht/SpielrechtSeite";
 
 /**
  * Eigene Oberflächen der Artefakte.
@@ -26,6 +27,15 @@ import { SchiedsrichterSeite } from "./schiedsrichter/SchiedsrichterSeite";
  * Artefakte zueinander verhalten, statt verteilt auf drei Dateien.
  */
 export const OBERFLAECHEN: readonly ModulOberflaeche[] = [
+  {
+    id: "spielrecht",
+    Komponente: SpielrechtSeite,
+    // Eine Spalte Spieler mit ihren Gruenden - mehr Breite machte nur die
+    // Zeilen laenger. Die Tafel bringt ihren Kopf selbst: daneben steht die
+    // gewaehlte Mannschaft.
+    breite: "normal",
+    eigenerTitel: true,
+  },
   { id: "schiedsrichter", Komponente: SchiedsrichterSeite },
   {
     id: "quiz",

@@ -382,3 +382,38 @@ class SchiriGateway(Gateway):
                 "PUT", "/schiedsrichter/spiele", json={"auftrag_id": auftrag_id, "spiele": spiele}
             )
         )
+
+
+class TrainerGateway(Gateway):
+    """Derselbe Draht, aber zum Artefakt `spielrecht`.
+
+    Eigenes Objekt mit eigener Sitzung, weil die Pruefungen der Trainer in
+    einem eigenen Faden laufen: wer vor dem Anpfiff seine Aufstellung prueft,
+    soll nicht hinter einem Prueflauf des StaffelPilot anstehen.
+    """
+
+    def offener_auftrag(self, warten: int = 0) -> dict[str, Any] | None:
+        """Haelt bis zu `warten` Sekunden, bis ein Auftrag kommt."""
+        return self._json(  # type: ignore[no-any-return]
+            "GET", "/spielrecht/auftraege/offen", params={"warten": warten}
+        )
+
+    def zugang(self) -> tuple[str, str]:
+        daten = self._json("POST", "/spielrecht/zugang/abholen")
+        return str(daten["benutzer"]), str(daten["passwort"])
+
+    def fortschritt(self, auftrag_id: str, **felder: Any) -> None:
+        self._json("POST", f"/spielrecht/auftraege/{auftrag_id}/fortschritt", json=felder)
+
+    def abschluss(self, auftrag_id: str, zustand: str, meldung: str = "") -> None:
+        self._json(
+            "POST",
+            f"/spielrecht/auftraege/{auftrag_id}/abschluss",
+            json={"zustand": zustand, "meldung": meldung},
+        )
+
+    def spiele_einspielen(self, auftrag_id: str, spiele: list[dict[str, Any]]) -> None:
+        self._json("PUT", f"/spielrecht/auftraege/{auftrag_id}/spiele", json={"spiele": spiele})
+
+    def ergebnis_einspielen(self, auftrag_id: str, ergebnis: dict[str, Any]) -> None:
+        self._json("PUT", f"/spielrecht/auftraege/{auftrag_id}/ergebnis", json=ergebnis)

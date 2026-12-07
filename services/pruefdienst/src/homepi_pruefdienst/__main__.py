@@ -12,10 +12,11 @@ import time
 import httpx
 
 from .dienst import wartezeit
-from .gateway import Gateway, GatewayFehler, SchiriGateway
+from .gateway import Gateway, GatewayFehler, SchiriGateway, TrainerGateway
 from .leser import BeispielLeser, Leser
 from .schiri_lauf import BeispielSchiriLeser, SchiriLauf, SchiriLeser
 from .schleife import Prueflauf
+from .trainer_lauf import BeispielTrainerLeser, TrainerLauf, TrainerLeser
 
 logger = logging.getLogger("homepi.pruefdienst")
 
@@ -108,6 +109,40 @@ def _schiri_schleife(basis: str, benutzer: str, passwort: str, stopp: Stopp) -> 
                 _warten(stopp, wartezeit(fehler))
 
 
+def _trainer_leser() -> TrainerLeser:
+    """Derselbe Schalter wie fuer StaffelPilot: demo oder dfbnet."""
+    if os.environ.get("PRUEFDIENST_LESER", "demo").strip().lower() == "dfbnet":
+        from .trainer_browser import TrainerBrowser
+
+        return TrainerBrowser(sichtbar=_ja("PRUEFDIENST_BROWSER_SICHTBAR"))
+    return BeispielTrainerLeser()
+
+
+def _trainer_schleife(basis: str, benutzer: str, passwort: str, stopp: Stopp) -> None:
+    """Die Spielrechtspruefung fuer Trainer -- in einem eigenen Faden.
+
+    Aus demselben Grund wie die Schiri-Abrufe: ein Trainer, der eine halbe
+    Stunde vor dem Anpfiff seine Aufstellung pruefen will, steht nicht hinter
+    einem Prueflauf des Staffelleiters an.
+    """
+    fehler = 0
+    with TrainerGateway(basis, benutzer, passwort, zeit_s=SCHIRI_WARTEN_S + 15) as gateway:
+        lauf = TrainerLauf(gateway, _trainer_leser)
+        while not stopp.gewuenscht:
+            try:
+                lauf.runde(warten=SCHIRI_WARTEN_S)
+                fehler = 0
+            except (GatewayFehler, httpx.HTTPError) as grund:
+                if fehler == 0:
+                    logger.warning("Trainer-Pruefungen gehen nicht: %s", grund)
+                    logger.warning(
+                        "Recht vergeben:  homepi benutzer recht %s spielrecht verwalter",
+                        benutzer,
+                    )
+                fehler += 1
+                _warten(stopp, wartezeit(fehler))
+
+
 def _warten(stopp: Stopp, sekunden: float) -> None:
     """Warten, aber auf ein SIGTERM hören."""
     ende = time.monotonic() + sekunden
@@ -182,6 +217,14 @@ def main() -> int:
                 daemon=True,
             )
             schiri.start()
+
+        if _ja_oder_vorgabe("PRUEFDIENST_TRAINER", ja=True):
+            threading.Thread(
+                target=_trainer_schleife,
+                args=(basis, benutzer, passwort, stopp),
+                name="trainer",
+                daemon=True,
+            ).start()
 
         while not stopp.gewuenscht:
             try:

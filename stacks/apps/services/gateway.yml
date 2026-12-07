@@ -31,6 +31,9 @@ services:
       # StaffelPilot gelten - es ist derselbe Pruefdienst.
       SCHIEDSRICHTER_SCHLUESSEL: ${SCHIEDSRICHTER_SCHLUESSEL:-}
       SCHIEDSRICHTER_DIENSTKONTO: ${SCHIEDSRICHTER_DIENSTKONTO:-}
+      # Und fuer die Spielrechtspruefung der Trainer - ebenso.
+      SPIELRECHT_SCHLUESSEL: ${SPIELRECHT_SCHLUESSEL:-}
+      SPIELRECHT_DIENSTKONTO: ${SPIELRECHT_DIENSTKONTO:-}
       # In Produktion aus: ein Schema aendert man mit einer Migration, nicht
       # beim Start. Siehe docs/04-runbook.md.
       DB_SCHEMA_ANLEGEN: "false"
