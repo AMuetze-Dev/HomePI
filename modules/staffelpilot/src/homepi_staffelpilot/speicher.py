@@ -8,7 +8,7 @@ import uuid
 from dataclasses import dataclass
 
 from homepi_core.auth.modelle import Benutzer
-from sqlalchemy import ColumnElement, Select, delete, func, select, true, update
+from sqlalchemy import ColumnElement, Select, delete, func, or_, select, true, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import InstrumentedAttribute, selectinload
@@ -1378,14 +1378,22 @@ async def uebertragung_stand(sitzung: AsyncSession, konto: Konto) -> dict[str, i
     return {z: gezaehlt.get(z, 0) for z in ("offen", "laeuft", "fertig", "fehler")}
 
 
+def _darf_hinaus(konto: Konto, freigegeben: set[uuid.UUID]) -> Select[tuple[Uebertragung]]:
+    """Offen, vom Staffelleiter freigegeben, und das Spiel ist abgehakt.
+
+    Eine Stelle fuer die Zahl und fuer die Ausgabe: zaehlte der Pruefdienst
+    etwas mit, das er nie bekommt, fragte er in jedem Takt vergeblich.
+    """
+    return _uebertragungen(konto).where(
+        Uebertragung.zustand == "offen",
+        Staffelkonto.benutzer_id.in_(freigegeben),
+        or_(Uebertragung.aktion.not_in(dienst.NUR_ABGEHAKT), Spielbericht.abgehakt),
+    )
+
+
 async def freigegeben_offen(sitzung: AsyncSession) -> int:
     """Wie viele offene hinaus duerfen -- die Zahl fuer den Pruefdienst."""
-    darf = await freigegebene_konten(sitzung)
-    offene = (
-        _uebertragungen(None)
-        .where(Uebertragung.zustand == "offen", Staffelkonto.benutzer_id.in_(darf))
-        .subquery()
-    )
+    offene = _darf_hinaus(None, await freigegebene_konten(sitzung)).subquery()
     ergebnis = await sitzung.execute(select(func.count()).select_from(offene))
     return int(ergebnis.scalar_one())
 
@@ -1453,12 +1461,10 @@ async def uebertragung_uebernehmen(sitzung: AsyncSession, konto: Konto) -> Ueber
     Zeile und tragen dieselbe Freigabe zweimal in DFBnet ein. `FOR UPDATE SKIP
     LOCKED` laesst den zweiten die naechste nehmen, statt zu warten.
 
-    Nur Zeilen von Konten, die ihre Uebertragung freigegeben haben.
+    Nur, was `_darf_hinaus`.
     """
-    darf = await freigegebene_konten(sitzung)
     ergebnis = await sitzung.execute(
-        _uebertragungen(konto)
-        .where(Uebertragung.zustand == "offen", Staffelkonto.benutzer_id.in_(darf))
+        _darf_hinaus(konto, await freigegebene_konten(sitzung))
         .order_by(Uebertragung.angelegt)
         .limit(1)
         .with_for_update(of=Uebertragung, skip_locked=True)

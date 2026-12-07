@@ -113,13 +113,18 @@ ihr geschieht, richtet sich nach ihrem Zustand:
 | `laeuft` | bleibt. Der Pruefdienst ist in DFBnet schon dabei, und ohne die Zeile koennte er nicht melden, was herauskam |
 | `fertig` | bleibt, und ein erneutes Abhaken merkt keine zweite vor. Hat jemand die Freigabe in DFBnet zurueckgenommen, erteilt er sie dort auch wieder |
 
-Zurueckgezogen heisst geloescht und nicht angehalten: eine Zeile, die wartet,
-ohne dass jemand sieht worauf, waere eine offene Arbeit, die niemand erledigen
-kann. Das gilt auch, wenn der Haken vorher schon von Hand entfernt war. Die
-Fallanlage bleibt; sie gehoert zu ihrem Vorgang.
+Zurueckgezogen heisst hier geloescht und nicht angehalten: den Haken hat niemand
+angefasst, und eine Zeile, die wartet, ohne dass jemand weiss worauf, waere eine
+offene Arbeit, die niemand erledigen kann. Das gilt auch, wenn der Haken vorher
+schon von Hand entfernt war. Die Fallanlage bleibt; sie gehoert zu ihrem Vorgang.
 
-Eine Luecke bleibt: scheitert eine laufende Freigabe, nachdem der Haken gefallen
-ist, steht sie auf `fehler` und laesst sich von Hand wiederholen.
+**Eine Prueferfreigabe geht nur hinaus, solange das Spiel abgehakt ist.**
+Geprueft wird bei der Ausgabe an den Pruefdienst und nicht beim Vormerken:
+dazwischen liegen Stunden, in denen jemand den Haken entfernt, eine Entscheidung
+zuruecknimmt oder eine gescheiterte Freigabe wiederholt. Solange der Haken fehlt,
+bleibt die Zeile `offen` und wartet; das Abhaken gibt sie wieder frei. Der
+Staffelleiter zaehlt sie mit, der Pruefdienst nicht. Was er schon uebernommen hat
+(`laeuft`), holt auch das nicht zurueck.
 
 **Der Weg eines Befundes kommt von aussen.** Ob aus einem Feldverweis ein
 Sportgerichtsfall wird, steht in der Spielordnung, und die kennt dieses

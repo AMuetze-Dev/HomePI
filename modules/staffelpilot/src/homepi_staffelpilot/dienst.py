@@ -1021,6 +1021,10 @@ _UEBERTRAGUNGSWEGE: dict[str, tuple[str, ...]] = {
 #: ist in DFBnet schon dabei und muss melden koennen, was herauskam.
 ZURUECKZIEHBAR: tuple[str, ...] = ("offen", "fehler")
 
+#: Was nur hinausgeht, solange das Spiel abgehakt ist. Die Fallanlage nicht: sie
+#: wird am Vorgang vorgemerkt, oft lange bevor der Bericht fertig ist.
+NUR_ABGEHAKT: tuple[str, ...] = ("prueferfreigabe",)
+
 
 def uebertragung_weiter(alt: str, neu: str) -> str:
     if neu not in _UEBERTRAGUNGSWEGE.get(alt, ()):
