@@ -967,9 +967,17 @@ function MannschaftFlaeche({
           )}
 
           {spiele.length === 0 ? (
-            <Leerzustand titel="Noch kein Spiel">
-              Öffne das Spiel in der Spielbericht-App von DFBnet, kopier den Link aus der
-              Adresszeile und füg ihn hier mit „Spiel per Link hinzufügen“ ein.
+            <Leerzustand
+              titel="Noch kein Spiel"
+              aktion={
+                <Knopf auspraegung="primaer" onClick={onSpieleHolen} disabled={!!laufend}>
+                  Spiele aus DFBnet holen
+                </Knopf>
+              }
+            >
+              Hol die Spiele deiner Mannschaft aus DFBnet - die letzte Woche und die
+              nächsten fünf. Ein einzelnes Spiel geht auch per Link aus der
+              Spielbericht-App.
             </Leerzustand>
           ) : (
             kommende.length > 0 && (
@@ -992,16 +1000,18 @@ function MannschaftFlaeche({
           )}
 
           <div className={stil.knoepfe}>
-            <Knopf groesse="sm" onClick={() => setLinkOffen(true)} disabled={linkOffen}>
-              Spiel per Link hinzufügen
-            </Knopf>
+            {spiele.length > 0 && (
+              <Knopf groesse="sm" onClick={onSpieleHolen} disabled={!!laufend}>
+                Spiele aus DFBnet holen
+              </Knopf>
+            )}
             <Knopf
               groesse="sm"
               auspraegung="leise"
-              onClick={onSpieleHolen}
-              disabled={!!laufend}
+              onClick={() => setLinkOffen(true)}
+              disabled={linkOffen}
             >
-              Spiele aus DFBnet holen
+              Spiel per Link hinzufügen
             </Knopf>
           </div>
 

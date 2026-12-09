@@ -14,22 +14,23 @@ im Prüfdienst. Was sie tut und warum, steht im [README](README.md).
 - Grenzfälle von § 68 und § 56 in
   `services/pruefdienst/tests/unit/regelwerk/test_trainer_fristgrenzen.py`.
 
-**Offen - braucht eine echte Vereinskennung**
+**Der echte Leser - am 09.12.2026 mit einer Vereinskennung nachgesehen**
 
-`services/pruefdienst/src/homepi_pruefdienst/trainer_browser.py` ist nach
-dem gebaut, was für den StaffelPilot belegt ist, aber **nie gegen DFBnet
-gelaufen**. Mit einer Kennung nachsehen, nur lesen:
+`services/pruefdienst/src/homepi_pruefdienst/trainer_browser.py` geht den
+Weg, den ein Mensch geht (im Browser von Hand belegt, nur gelesen):
 
-1. Geht die Spielbericht-App für eine Vereinskennung unter
-   `sbo-mobile/v2/#/match-report/report/{kennung}` auf, und liefern
-   `report/{kennung}/teams`, `team/{id}/line-up` und
-   `.../appearance-statistic` dieselbe Form wie für den Staffelleiter?
-2. Woher kommen Datum und Spieltag (`ADRESSE_KOPF` ist geraten)?
-3. Wo steht die Spielliste einer Mannschaft? Bis dahin wirft
-   `TrainerBrowser.spiele` einen `TrainerFehler`, und der Trainer fügt sein
-   Spiel über den Link hinzu.
-4. Was steht nach der Anmeldung da? `_Vereinssitzung.anmelden` wartet nur,
-   bis die Passwortmaske weg ist.
+1. Anmelden; danach steht „Bitte wählen Sie die Applikation“ da.
+2. `spielplus/mod_sbo` („Spielberichte“): Suche nach Zeitraum, der Verein ist
+   vorbelegt. Die Trefferliste gruppiert nach Staffel („Herren, 2.Kreisliga
+   (B), …“) - Herren und Ü35 heißen in DFBnet gleich, die Gruppe trennt sie.
+3. Der Verweis der Zeile öffnet die App; sie tauscht die Kennung gegen die
+   des Berichts (`report/<k>/create` → `report-details/<bericht>/info`).
+   Danach antworten `report/<bericht>/teams` (mit `ownTeam`),
+   `report/<bericht>/info` (`planedKickoff`, `guestTeamName`, `matchDay`),
+   `team/<id>/line-up` und die Einsätze.
+
+**Direkt in die App gesprungen gab es auf dem Pi 401** - deshalb sucht jeder
+Lauf zuerst. Noch nicht auf dem Pi gelaufen ist dieser neue Weg selbst.
 
 **Später**
 

@@ -23,7 +23,9 @@ Melden = Callable[[str, int], None]
 class TrainerLeser(Protocol):
     def anmelden(self, benutzer: str, passwort: str) -> None: ...
 
-    def spiele(self, mannschaft: str, melden: Melden) -> list[dict[str, Any]]: ...
+    def spiele(
+        self, mannschaft: str, melden: Melden, altersklasse: str = ""
+    ) -> list[dict[str, Any]]: ...
 
     def aufstellung(
         self, spiel: dict[str, Any], mannschaft: str, melden: Melden
@@ -82,7 +84,9 @@ class TrainerLauf:
                 leser.anmelden(benutzer, passwort)
                 if auftrag.get("art") == "spiele":
                     melden("Spiele suchen", 20)
-                    spiele = leser.spiele(name, melden)
+                    spiele = leser.spiele(
+                        name, melden, altersklasse=str(mannschaft.get("altersklasse") or "")
+                    )
                     melden("Spiele übernehmen", 90)
                     gateway.spiele_einspielen(auftrag_id, spiele)
                     wort = "Spiel" if len(spiele) == 1 else "Spiele"
@@ -289,7 +293,9 @@ class BeispielTrainerLeser:
     def anmelden(self, benutzer: str, passwort: str) -> None:
         logger.info("Spielrecht-Beispieldaten fuer %s - es wird nichts von DFBnet geholt", benutzer)
 
-    def spiele(self, mannschaft: str, melden: Melden) -> list[dict[str, Any]]:
+    def spiele(
+        self, mannschaft: str, melden: Melden, altersklasse: str = ""
+    ) -> list[dict[str, Any]]:
         melden("Spielplan lesen", 50)
         return beispiel_spiele(self._heute(), mannschaft)
 
