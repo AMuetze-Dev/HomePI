@@ -299,3 +299,22 @@
 .regelName {
   font-size: var(--text-sm);
 }
+
+/* ── Spielberechtigte, gesammelt ────────────────────────────────────── */
+
+.berechtigt {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.berechtigtZeile {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--raum-2);
+  padding: var(--raum-2) 0;
+  border-bottom: 1px solid var(--farbe-rand);
+}

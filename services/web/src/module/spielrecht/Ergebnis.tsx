@@ -1,6 +1,7 @@
 import { Etikett, Hinweis, type Ton } from "../../ui";
 import type { Befund, Gesamt, Pruefung, Regel, Spieler, Urteil } from "./api";
 import stil from "./SpielrechtSeite.module.css";
+import { wannGeprueft } from "./zeit";
 
 const GESAMT_TON: Record<Gesamt, "gut" | "warnung" | "fehler" | "neutral"> = {
   zulaessig: "gut",
@@ -11,36 +12,44 @@ const GESAMT_TON: Record<Gesamt, "gut" | "warnung" | "fehler" | "neutral"> = {
 
 const URTEIL: Record<Urteil, { wort: string; ton: Ton }> = {
   spielberechtigt: { wort: "spielberechtigt", ton: "gut" },
-  pruefen: { wort: "prüfen", ton: "warnung" },
+  pruefen: { wort: "selbst prüfen", ton: "warnung" },
   nicht_spielberechtigt: { wort: "nicht spielberechtigt", ton: "fehler" },
 };
 
-function zeitpunkt(iso: string): string {
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return "";
-  return d.toLocaleString("de-DE", {
-    day: "2-digit",
-    month: "2-digit",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
-}
+/** Wer nicht spielen darf, kommt zuerst - dann, wer selbst zu prüfen ist. */
+const RANG: Record<Urteil, number> = {
+  nicht_spielberechtigt: 0,
+  pruefen: 1,
+  spielberechtigt: 2,
+};
 
 /**
  * Was der Prüfdienst über eine Aufstellung sagt - je Spieler ein Urteil.
  *
  * Wer nicht spielberechtigt ist, steht oben und trägt den Grund offen, nicht
  * hinter einem Klick: Eine halbe Stunde vor dem Anpfiff liest niemand eine
- * Ausklappung nach der anderen auf.
+ * Ausklappung nach der anderen auf. Die Spielberechtigten liegen gesammelt
+ * darunter und sind nur dann aufgeklappt, wenn es sonst nichts zu tun gibt.
  */
-export function Ergebnis({ pruefung }: { pruefung: Pruefung }) {
-  const wann = zeitpunkt(pruefung.geprueft);
+export function Ergebnis({
+  pruefung,
+  jetzt = new Date(),
+}: {
+  pruefung: Pruefung;
+  jetzt?: Date;
+}) {
+  const wann = wannGeprueft(pruefung.geprueft, jetzt);
+  const zuKlaeren = pruefung.spieler
+    .filter((s) => s.urteil !== "spielberechtigt")
+    .sort((a, b) => RANG[a.urteil] - RANG[b.urteil]);
+  const berechtigt = pruefung.spieler.filter((s) => s.urteil === "spielberechtigt");
+  const allesGut = zuKlaeren.length === 0 && pruefung.mannschaft.length === 0;
+
   return (
     <div className={stil.stapel}>
       <Hinweis ton={GESAMT_TON[pruefung.gesamt]} beschriftung="Ergebnis">
         <strong>{pruefung.zusammenfassung}</strong>
-        {wann && <span className={stil.leise}> Geprüft am {wann}.</span>}
+        {wann && <span className={stil.leise}> Geprüft {wann}.</span>}
       </Hinweis>
 
       {pruefung.vorlaeufig && (
@@ -57,21 +66,39 @@ export function Ergebnis({ pruefung }: { pruefung: Pruefung }) {
         </Hinweis>
       )}
 
-      {pruefung.spieler.length > 0 && (
-        <ul className={stil.spieler} aria-label="Spieler">
-          {pruefung.spieler.map((s) => (
+      {zuKlaeren.length > 0 && (
+        <ul className={stil.spieler} aria-label="Zu klären">
+          {zuKlaeren.map((s) => (
             <SpielerZeile key={`${s.pass_nr}-${s.name}`} spieler={s} />
           ))}
         </ul>
       )}
 
       {pruefung.mannschaft.length > 0 && (
-        <section className={stil.stapelEng} aria-label="Zur ganzen Mannschaft">
-          <h3 className={stil.untertitel}>Zur ganzen Mannschaft</h3>
+        <section className={stil.stapelEng} aria-label="Betrifft die ganze Aufstellung">
+          <h3 className={stil.untertitel}>Betrifft die ganze Aufstellung</h3>
           {pruefung.mannschaft.map((b, i) => (
             <BefundZeile key={`${b.regel}-${i}`} befund={b} />
           ))}
         </section>
+      )}
+
+      {berechtigt.length > 0 && (
+        <details key={pruefung.geprueft} className={stil.aufklapp} open={allesGut}>
+          <summary>{berechtigt.length} Spieler spielberechtigt</summary>
+          <ul className={stil.berechtigt} aria-label="Spielberechtigt">
+            {berechtigt.map((s) => (
+              <li key={`${s.pass_nr}-${s.name}`} className={stil.berechtigtZeile}>
+                <span className={stil.trikot} aria-label={`Trikot ${s.trikot || "ohne"}`}>
+                  {s.trikot || "–"}
+                </span>
+                <span className={stil.spielerName}>{s.name}</span>
+                {s.aufstellung === "bank" && <Etikett>Bank</Etikett>}
+                {s.hinweis && <span className={stil.leise}>{s.hinweis}</span>}
+              </li>
+            ))}
+          </ul>
+        </details>
       )}
 
       {pruefung.regeln.length > 0 && <Regeln regeln={pruefung.regeln} />}
