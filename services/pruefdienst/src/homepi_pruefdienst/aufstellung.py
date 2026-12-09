@@ -70,6 +70,24 @@ def foto_aus_api(spieler: dict[str, Any], fotos_sichtbar: bool) -> tuple[str, st
     return "vorhanden", str(foto.get("timestamp") or "")
 
 
+#: Was dasteht, wenn DFBnet nur "gesperrt: ja" sagt und keinen Grund nennt.
+SPERRVERMERK_OHNE_TEXT = "DFBnet hat diesen Spieler in der Aufstellung als gesperrt markiert."
+
+
+def sperrvermerk_aus_api(wert: object) -> str:
+    """`suspensionLineUpError` kommt als Text oder - in einer noch nicht
+    freigegebenen Aufstellung, belegt am 09.12.2026 - als `true`/`null`.
+
+    `true` ohne Text darf weder abstuerzen noch verschwinden: es ist eine
+    Sperre, die DFBnet selbst meldet.
+    """
+    if wert is True:
+        return SPERRVERMERK_OHNE_TEXT
+    if isinstance(wert, str):
+        return wert.strip()
+    return ""
+
+
 def spieler_aus_api(spieler: dict[str, Any], fotos_sichtbar: bool = True) -> dict[str, Any]:
     """Ein Spieler der Aufstellungsantwort in unsere Felder."""
     nationalitaet = (spieler.get("nationality") or {}).get("shortName", "")
@@ -98,7 +116,7 @@ def spieler_aus_api(spieler: dict[str, Any], fotos_sichtbar: bool = True) -> dic
         "competitive_from": spieler.get("beginDateForCompetitiveMatches") or "",
         "guest_eligibility": spieler.get("guestEligibility"),
         "second_eligibility": spieler.get("secondEligibility"),
-        "suspension_note": spieler.get("suspensionLineUpError") or "",
+        "suspension_note": sperrvermerk_aus_api(spieler.get("suspensionLineUpError")),
         "player_id": spieler.get("playerId", ""),
     }
 
