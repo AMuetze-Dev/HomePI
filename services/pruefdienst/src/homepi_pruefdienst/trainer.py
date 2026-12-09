@@ -20,7 +20,8 @@ Drei Dinge sind vor dem Spiel anders als danach:
 from __future__ import annotations
 
 import datetime as dt
-from collections.abc import Mapping, Sequence
+import re
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -63,7 +64,11 @@ def spiel_aus_api(kopf: object) -> dict[str, Any]:
         return {}
     daten: dict[str, Any] = {}
     try:
-        anstoss = dt.datetime.fromisoformat(str(kopf.get("kickoff") or ""))
+        # `report/<bericht>/info` sagt `planedKickoff` (sic), die
+        # Einsatzstatistik `kickoff`.
+        anstoss = dt.datetime.fromisoformat(
+            str(kopf.get("planedKickoff") or kopf.get("kickoff") or "")
+        )
     except ValueError:
         pass
     else:
@@ -71,11 +76,12 @@ def spiel_aus_api(kopf: object) -> dict[str, Any]:
         daten["uhrzeit"] = anstoss.strftime("%H:%M")
     for feld, schluessel in (
         ("heim", "homeTeamName"),
+        ("gast", "guestTeamName"),
         ("gast", "awayTeamName"),
         ("spielklasse", "divisionName"),
     ):
         wert = str(kopf.get(schluessel) or "").strip()
-        if wert:
+        if wert and feld not in daten:
             daten[feld] = wert
     spieltag = kopf.get("matchDay")
     if isinstance(spieltag, int) and not isinstance(spieltag, bool) and spieltag > 0:
@@ -97,11 +103,115 @@ def eigene_mannschaft(mannschaften: Sequence[Mapping[str, Any]], name: str) -> M
     for m in mannschaften:
         if _norm(m.get("teamName")) == gesucht:
             return m
+    # Passt der Name nicht, kennt DFBnet die eigene trotzdem: einer
+    # Vereinskennung markiert es sie mit `ownTeam`. Nur wenn es genau eine ist.
+    eigene = [m for m in mannschaften if m.get("ownTeam") is True]
+    if len(eigene) == 1:
+        return eigene[0]
     namen = " und ".join(f"„{m.get('teamName', '')}“" for m in mannschaften) or "keine"
     raise TrainerFehler(
         f"„{name}“ spielt laut DFBnet nicht in diesem Spiel (dort stehen {namen}). "
         "Stimmt der Name der Mannschaft genau so, wie DFBnet ihn schreibt?"
     )
+
+
+# ── Trefferliste der Spielberichte (Vereinskennung) ─────────────────────
+
+_DATUM = re.compile(r"(\d{2})\.(\d{2})\.(\d{4})")
+_UHR = re.compile(r"(\d{1,2}):(\d{2})")
+_VERWEIS = re.compile(r"/match-report/report(?:-details)?/([^/?#]+)")
+
+
+def _kennung(href: str) -> str:
+    treffer = _VERWEIS.search(href or "")
+    return treffer.group(1) if treffer else ""
+
+
+def _gruppe(zelle: str) -> tuple[str, str, str]:
+    """Die Gruppenzeile ueber den Spielen einer Staffel.
+
+    Etwa "Herren, 2.Kreisliga (B), Kreis X" und darunter
+    "633202 - Meisterschaft, Staffel B" ergibt (Mannschaftsart, Spielklasse,
+    Wettbewerb).
+    """
+    zeilen = (zelle or "").splitlines()
+    oben = [t.strip() for t in (zeilen[0] if zeilen else "").split(",")]
+    art = oben[0] if oben else ""
+    klasse = oben[1] if len(oben) > 1 else ""
+    wettbewerb = ""
+    if len(zeilen) > 1 and " - " in zeilen[1]:
+        wettbewerb = zeilen[1].split(" - ", 1)[1].split(",", 1)[0].strip()
+    return art, klasse, wettbewerb
+
+
+def _spielzeile(zellen: Sequence[str]) -> dict[str, Any] | None:
+    sauber = [str(z or "").strip() for z in zellen]
+    stelle = next((i for i, z in enumerate(sauber) if _DATUM.search(z)), -1)
+    strich = next((i for i, z in enumerate(sauber) if z == "-"), -1)
+    if stelle < 0 or strich <= 0 or strich + 1 >= len(sauber):
+        return None
+    tag, monat, jahr = _DATUM.search(sauber[stelle]).groups()  # type: ignore[union-attr]
+    zeile: dict[str, Any] = {
+        "heim": sauber[strich - 1],
+        "gast": sauber[strich + 1],
+        "datum": f"{jahr}-{monat}-{tag}",
+        "uhrzeit": "",
+        "spieltag": None,
+    }
+    uhr = _UHR.search(sauber[stelle])
+    if uhr:
+        zeile["uhrzeit"] = f"{int(uhr.group(1)):02d}:{uhr.group(2)}"
+    if stelle + 1 < strich - 1 and sauber[stelle + 1].isdigit():
+        zeile["spieltag"] = int(sauber[stelle + 1]) or None
+    return zeile
+
+
+def spiele_aus_trefferliste(
+    zeilen: Iterable[Mapping[str, Any]], mannschaft: str, arten: Sequence[str]
+) -> list[dict[str, Any]]:
+    """Die Spiele einer Mannschaft aus der Trefferliste "Spielberichte".
+
+    Ueber den Namen **und** die Mannschaftsart der Gruppenzeile: Herren und
+    Ue35 eines Vereins heissen in DFBnet gleich. Ist die Art unbekannt
+    (`arten` leer), entscheidet nur der Name.
+    """
+    gesucht = _norm(mannschaft)
+    erlaubt = {_norm(a) for a in arten}
+    art, klasse, wettbewerb = "", "", ""
+    spiele: list[dict[str, Any]] = []
+    for roh in zeilen:
+        zellen = list(roh.get("zellen") or [])
+        href = str(roh.get("href") or "")
+        if not href:
+            if len(zellen) == 1:
+                art, klasse, wettbewerb = _gruppe(str(zellen[0]))
+            continue
+        if erlaubt and _norm(art) not in erlaubt:
+            continue
+        zeile = _spielzeile(zellen)
+        kennung = _kennung(href)
+        if zeile is None or not kennung:
+            continue
+        if gesucht not in (_norm(zeile["heim"]), _norm(zeile["gast"])):
+            continue
+        spiele.append(
+            {
+                "kennung": kennung,
+                **zeile,
+                "spielklasse": klasse,
+                "wettbewerb": wettbewerb,
+            }
+        )
+    return spiele
+
+
+def verweis_zu(zeilen: Iterable[Mapping[str, Any]], kennung: str) -> str:
+    """Der Verweis der Trefferliste auf dieses Spiel, sonst leer."""
+    for roh in zeilen:
+        href = str(roh.get("href") or "")
+        if href and _kennung(href) == kennung:
+            return href
+    return ""
 
 
 def _kader(abholung: Abholung, name: str) -> TeamSquad:
