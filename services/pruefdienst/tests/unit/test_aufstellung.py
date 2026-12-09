@@ -165,6 +165,16 @@ class TestSpieler:
         assert roh["championship_from"] == ""
         assert roh["suspension_note"] == ""
 
+    def test_der_sperrvermerk_kommt_auch_als_ja_nein(self) -> None:
+        """In einer nicht freigegebenen Aufstellung (09.12.2026, Vereinskennung)
+        ist `suspensionLineUpError` `true` oder `null` - kein Text. Der Vermerk
+        darf weder abstuerzen noch verschwinden."""
+        gesperrt = aufstellung.spieler_aus_api(spieler(suspensionLineUpError=True))
+        frei = aufstellung.spieler_aus_api(spieler(suspensionLineUpError=False))
+
+        assert gesperrt["suspension_note"] == aufstellung.SPERRVERMERK_OHNE_TEXT
+        assert frei["suspension_note"] == ""
+
     def test_das_foto_kommt_mit(self) -> None:
         roh = aufstellung.spieler_aus_api(
             spieler(playerPhoto={"timestamp": "2019-07-01T10:00:00Z"})

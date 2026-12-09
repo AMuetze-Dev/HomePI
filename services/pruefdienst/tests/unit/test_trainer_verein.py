@@ -349,3 +349,37 @@ def test_der_lauf_gibt_die_altersklasse_mit() -> None:
     merker = _Merker()
     TrainerLauf(_Gateway(), lambda: merker).runde()
     assert merker.altersklasse == "maenner"
+
+
+# --- Entwurf vor der Freigabe: Sperrvermerk als true ----------------------
+
+
+@pytest.fixture
+def regelordner(tmp_path):  # type: ignore[no-untyped-def]
+    from homepi_pruefdienst import katalog
+    from homepi_pruefdienst.regelwerk import vorlagen_ausrollen
+
+    ordner = tmp_path / "regeln"
+    vorlagen_ausrollen(ordner)
+    katalog.zuruecksetzen()
+    yield ordner
+    katalog.zuruecksetzen()
+
+
+def test_ein_gesperrter_ersatzspieler_im_entwurf_wird_gemeldet(regelordner) -> None:  # type: ignore[no-untyped-def]
+    """So kam es am 09.12.2026: Aufstellung nicht freigegeben, ein Spieler
+    auf der Bank mit `suspensionLineUpError: true`. Vorher: Absturz."""
+    from homepi_pruefdienst.trainer_lauf import beispiel_abholung, beispiel_spiele
+
+    spiel = beispiel_spiele(HEUTE, "FV Hafen")[0]
+    abholung = beispiel_abholung(spiel, "FV Hafen", HEUTE)
+    bank = abholung.aufstellung["reservePlayers"]
+    bank[0] = {**bank[0], "suspensionLineUpError": True}
+    mannschaft = {"name": "FV Hafen", "altersklasse": "maenner", "spieltage": 26, "hoehere": None}
+
+    ergebnis = trainer.pruefen(abholung, mannschaft, regelordner)
+
+    sperren = [b for b in ergebnis["befunde"] if b["regel"] == "sperrvermerk_dfbnet"]
+    assert len(sperren) == 1
+    assert sperren[0]["schwere"] == "kritisch"
+    assert "gesperrt" in sperren[0]["text"]
