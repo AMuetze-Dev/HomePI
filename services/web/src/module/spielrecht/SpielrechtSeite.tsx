@@ -8,6 +8,7 @@ import {
   Hinweis,
   Karte,
   Knopf,
+  KnopfVerweis,
   Leerzustand,
   Platzhalter,
   Reihe,
@@ -38,6 +39,7 @@ import {
 } from "./api";
 import { Ergebnis } from "./Ergebnis";
 import stil from "./SpielrechtSeite.module.css";
+import { istVorbei } from "./zeit";
 
 type Zustand =
   | { phase: "laedt" }
@@ -191,17 +193,7 @@ export function SpielrechtSeite() {
   }
 
   return (
-    <Tafel
-      titel="Spielrechtsprüfung"
-      beiwort={mannschaft ? mannschaft.name : undefined}
-      aktionen={
-        !anlegen && ueberblick.mannschaften.length > 0 ? (
-          <Knopf groesse="sm" onClick={() => setAnlegen(true)}>
-            Mannschaft anlegen
-          </Knopf>
-        ) : undefined
-      }
-    >
+    <Tafel titel="Spielrechtsprüfung" beiwort={mannschaft ? mannschaft.name : undefined}>
       <div className={stil.stapel}>
         {aktionsfehler && (
           <Hinweis ton="fehler" dringend>
@@ -209,7 +201,7 @@ export function SpielrechtSeite() {
           </Hinweis>
         )}
 
-        {anlegen && (
+        {anlegen && !mannschaft && (
           <MannschaftAnlegen
             altersklassen={ueberblick.altersklassen}
             onAngelegt={(neu) => {
@@ -252,6 +244,26 @@ export function SpielrechtSeite() {
             onSpieleHolen={() => void auftragStarten(() => holeSpiele(mannschaft.id))}
             onPruefen={(s) => void auftragStarten(() => pruefeSpiel(s.id))}
           />
+        )}
+
+        {anlegen && mannschaft && (
+          <MannschaftAnlegen
+            altersklassen={ueberblick.altersklassen}
+            onAngelegt={(neu) => {
+              setAnlegen(false);
+              setGewaehlt(neu.id);
+              void laden();
+            }}
+            onAbbrechen={() => setAnlegen(false)}
+          />
+        )}
+
+        {mannschaft && !anlegen && (
+          <div className={stil.knoepfe}>
+            <Knopf groesse="sm" auspraegung="leise" onClick={() => setAnlegen(true)}>
+              Weitere Mannschaft anlegen
+            </Knopf>
+          </div>
         )}
 
         <p className={stil.fuss}>
@@ -816,10 +828,32 @@ const STAND: Record<
   { wort: string; ton: "gut" | "warnung" | "fehler" | "neutral" }
 > = {
   zulaessig: { wort: "alle spielberechtigt", ton: "gut" },
-  pruefen: { wort: "prüfen", ton: "warnung" },
+  pruefen: { wort: "selbst prüfen", ton: "warnung" },
   nicht_zulaessig: { wort: "Verstoß", ton: "fehler" },
   keine_aufstellung: { wort: "keine Aufstellung", ton: "neutral" },
 };
+
+/** „3 nicht spielberechtigt“ sagt mehr als „Verstoß“ - wenn es Spieler trifft. */
+function stand(pruefung: NonNullable<Spiel["pruefung"]>): {
+  wort: string;
+  ton: (typeof STAND)[Gesamt]["ton"];
+} {
+  const gesperrt = pruefung.spieler.filter(
+    (s) => s.urteil === "nicht_spielberechtigt",
+  ).length;
+  if (gesperrt > 0) return { wort: `${gesperrt} nicht spielberechtigt`, ton: "fehler" };
+  return STAND[pruefung.gesamt];
+}
+
+/** Der Spielbericht in der Spielbericht-App - dort ändert der Trainer die Aufstellung. */
+function dfbnetAdresse(kennung: string): string {
+  return `https://www.dfbnet.org/sbo-mobile/v2/#/match-report/report/${encodeURIComponent(kennung)}`;
+}
+
+function nachDatum(a: Spiel, b: Spiel): number {
+  // Ohne Datum ist das Spiel gerade erst hinzugekommen: nach vorn.
+  return (a.datum ?? "").localeCompare(b.datum ?? "");
+}
 
 function paarung(spiel: Spiel): string {
   if (spiel.heim || spiel.gast) return `${spiel.heim || "?"} – ${spiel.gast || "?"}`;
@@ -849,6 +883,64 @@ function MannschaftFlaeche({
   );
   const [linkOffen, setLinkOffen] = useState(false);
 
+  // Kommende Spiele zuerst, das früheste oben; gespielte eingeklappt dahinter.
+  const vorbei = (s: Spiel) => s.id !== naechstes && istVorbei(s.datum);
+  const kommende = spiele.filter((s) => !vorbei(s)).sort(nachDatum);
+  const fruehere = spiele.filter(vorbei).sort((a, b) => nachDatum(b, a));
+
+  function zeile(s: Spiel) {
+    const istOffen = aufgeklappt === s.id;
+    const pruefauftrag = auftraege.find(
+      (a) => a.art === "pruefung" && a.spiel_id === s.id,
+    );
+    const etikett = s.pruefung ? stand(s.pruefung) : null;
+    return (
+      <Reihe
+        key={s.id}
+        betont={s.id === naechstes}
+        onKlick={() => setAufgeklappt(istOffen ? null : s.id)}
+        offen={istOffen}
+        ausklappung={
+          <SpielDetail
+            spiel={s}
+            auftrag={pruefauftrag}
+            pruefdienst={ueberblick.pruefdienst}
+            onPruefen={() => onPruefen(s)}
+            onEntfernen={() => {
+              if (window.confirm(`${paarung(s)} aus der Liste entfernen?`)) {
+                void onHandeln(() => loescheSpiel(s.id));
+              }
+            }}
+          />
+        }
+      >
+        <Zelle>
+          <span className={stil.spielZelle}>
+            <span className={stil.paarung}>{paarung(s)}</span>
+            <span className={stil.leise}>
+              {s.datum
+                ? `${wochentag(s.datum)} ${datumDeutsch(s.datum)}${s.uhrzeit ? `, ${s.uhrzeit} Uhr` : ""}`
+                : "Datum folgt mit der Prüfung"}
+              {s.spieltag ? ` · ${s.spieltag}. Spieltag` : ""}
+            </span>
+          </span>
+        </Zelle>
+        <Zelle rechts>
+          <span className={stil.etiketten}>
+            {s.id === naechstes && <Etikett ton="akzent">Nächstes Spiel</Etikett>}
+            {offen(pruefauftrag) ? (
+              <Etikett ton="akzent">wird geprüft</Etikett>
+            ) : etikett ? (
+              <Etikett ton={etikett.ton}>{etikett.wort}</Etikett>
+            ) : (
+              <Etikett>nicht geprüft</Etikett>
+            )}
+          </span>
+        </Zelle>
+      </Reihe>
+    );
+  }
+
   return (
     <div className={stil.stapel}>
       <HoehereMannschaften
@@ -863,32 +955,6 @@ function MannschaftFlaeche({
         beiwort={spiele.length > 0 ? `${spiele.length}` : undefined}
       >
         <div className={stil.stapel}>
-          <div className={stil.knoepfe}>
-            <Knopf groesse="sm" onClick={() => setLinkOffen(true)} disabled={linkOffen}>
-              Spiel per Link hinzufügen
-            </Knopf>
-            <Knopf
-              groesse="sm"
-              auspraegung="leise"
-              onClick={onSpieleHolen}
-              disabled={!!laufend}
-            >
-              Spiele aus DFBnet holen
-            </Knopf>
-          </div>
-
-          {linkOffen && (
-            <SpielHinzufuegen
-              mannschaft={mannschaft}
-              onFertig={(neu) => {
-                setLinkOffen(false);
-                setAufgeklappt(neu.id);
-                void onHandeln(() => Promise.resolve());
-              }}
-              onAbbrechen={() => setLinkOffen(false)}
-            />
-          )}
-
           {abruf && offen(abruf) && (
             <Karte>
               <Ablauf auftrag={abruf} pruefdienst={ueberblick.pruefdienst} />
@@ -906,63 +972,50 @@ function MannschaftFlaeche({
               Adresszeile und füg ihn hier mit „Spiel per Link hinzufügen“ ein.
             </Leerzustand>
           ) : (
-            <Tabelle beschriftung="Spiele" raster="minmax(0, 1fr) auto" rechtsBuendig>
-              {spiele.map((s) => {
-                const istOffen = aufgeklappt === s.id;
-                const pruefauftrag = auftraege.find(
-                  (a) => a.art === "pruefung" && a.spiel_id === s.id,
-                );
-                return (
-                  <Reihe
-                    key={s.id}
-                    betont={s.id === naechstes}
-                    onKlick={() => setAufgeklappt(istOffen ? null : s.id)}
-                    offen={istOffen}
-                    ausklappung={
-                      <SpielDetail
-                        spiel={s}
-                        auftrag={pruefauftrag}
-                        pruefdienst={ueberblick.pruefdienst}
-                        onPruefen={() => onPruefen(s)}
-                        onEntfernen={() => {
-                          if (window.confirm(`${paarung(s)} aus der Liste entfernen?`)) {
-                            void onHandeln(() => loescheSpiel(s.id));
-                          }
-                        }}
-                      />
-                    }
-                  >
-                    <Zelle>
-                      <span className={stil.spielZelle}>
-                        <span className={stil.paarung}>{paarung(s)}</span>
-                        <span className={stil.leise}>
-                          {s.datum
-                            ? `${wochentag(s.datum)} ${datumDeutsch(s.datum)}${s.uhrzeit ? `, ${s.uhrzeit} Uhr` : ""}`
-                            : "Datum folgt mit der Prüfung"}
-                          {s.spieltag ? ` · ${s.spieltag}. Spieltag` : ""}
-                        </span>
-                      </span>
-                    </Zelle>
-                    <Zelle rechts>
-                      <span className={stil.etiketten}>
-                        {s.id === naechstes && (
-                          <Etikett ton="akzent">Nächstes Spiel</Etikett>
-                        )}
-                        {offen(pruefauftrag) ? (
-                          <Etikett ton="akzent">wird geprüft</Etikett>
-                        ) : s.pruefung ? (
-                          <Etikett ton={STAND[s.pruefung.gesamt].ton}>
-                            {STAND[s.pruefung.gesamt].wort}
-                          </Etikett>
-                        ) : (
-                          <Etikett>nicht geprüft</Etikett>
-                        )}
-                      </span>
-                    </Zelle>
-                  </Reihe>
-                );
-              })}
-            </Tabelle>
+            kommende.length > 0 && (
+              <Tabelle beschriftung="Spiele" raster="minmax(0, 1fr) auto" rechtsBuendig>
+                {kommende.map(zeile)}
+              </Tabelle>
+            )
+          )}
+
+          {linkOffen && (
+            <SpielHinzufuegen
+              mannschaft={mannschaft}
+              onFertig={(neu) => {
+                setLinkOffen(false);
+                setAufgeklappt(neu.id);
+                void onHandeln(() => Promise.resolve());
+              }}
+              onAbbrechen={() => setLinkOffen(false)}
+            />
+          )}
+
+          <div className={stil.knoepfe}>
+            <Knopf groesse="sm" onClick={() => setLinkOffen(true)} disabled={linkOffen}>
+              Spiel per Link hinzufügen
+            </Knopf>
+            <Knopf
+              groesse="sm"
+              auspraegung="leise"
+              onClick={onSpieleHolen}
+              disabled={!!laufend}
+            >
+              Spiele aus DFBnet holen
+            </Knopf>
+          </div>
+
+          {fruehere.length > 0 && (
+            <details className={stil.aufklapp}>
+              <summary>Frühere Spiele ({fruehere.length})</summary>
+              <Tabelle
+                beschriftung="Frühere Spiele"
+                raster="minmax(0, 1fr) auto"
+                rechtsBuendig
+              >
+                {fruehere.map(zeile)}
+              </Tabelle>
+            </details>
           )}
         </div>
       </Abschnitt>
@@ -1001,6 +1054,13 @@ function SpielDetail({
               ? "Neu prüfen"
               : "Aufstellung prüfen"}
         </Knopf>
+        <KnopfVerweis
+          href={dfbnetAdresse(spiel.kennung)}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          In DFBnet öffnen<span aria-hidden="true"> ↗</span>
+        </KnopfVerweis>
         <Knopf auspraegung="leise" onClick={onEntfernen} disabled={laeuft}>
           Spiel entfernen
         </Knopf>
@@ -1010,6 +1070,9 @@ function SpielDetail({
           Erst die Aufstellung in DFBnet anlegen - geprüft wird, was dort auf dem
           Spielberichtsbogen steht, Bank eingeschlossen.
         </p>
+      )}
+      {spiel.pruefung?.gesamt === "nicht_zulaessig" && !laeuft && (
+        <p className={stil.leise}>Aufstellung in DFBnet ändern, dann neu prüfen.</p>
       )}
       {laeuft && <Ablauf auftrag={auftrag} pruefdienst={pruefdienst} />}
       {auftrag?.zustand === "gescheitert" && (

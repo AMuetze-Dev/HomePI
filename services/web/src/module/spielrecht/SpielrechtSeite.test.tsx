@@ -1,13 +1,20 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ApiError } from "../../api/client";
 import * as api from "./api";
 import { SpielrechtSeite } from "./SpielrechtSeite";
 import { ERGEBNIS, auftrag, mannschaft, spiel, ueberblick } from "./testdaten";
 
+// Fester Tag, sonst wandert das Beispielspiel mit dem Kalender zu den früheren.
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date(2026, 11, 9, 12, 0));
+});
+
 afterEach(() => {
+  vi.useRealTimers();
   vi.restoreAllMocks();
 });
 
@@ -317,5 +324,58 @@ describe("Spielrechtsprüfung", () => {
     expect(api.loescheZugang).not.toHaveBeenCalled();
     await userEvent.click(screen.getByRole("button", { name: "Zugang entfernen" }));
     expect(api.loescheZugang).toHaveBeenCalledTimes(1);
+  });
+
+  it("nennt in der Spielliste, wie viele nicht spielen dürfen", async () => {
+    vi.spyOn(api, "ladeUeberblick").mockResolvedValue(
+      ueberblick({ spiele: [spiel({ pruefung: ERGEBNIS })] }),
+    );
+    render(<SpielrechtSeite />);
+    expect(await screen.findByText("1 nicht spielberechtigt")).toBeInTheDocument();
+  });
+
+  it("führt nach einem Verstoß zurück zum Spielbericht in DFBnet", async () => {
+    vi.spyOn(api, "ladeUeberblick").mockResolvedValue(
+      ueberblick({ spiele: [spiel({ pruefung: ERGEBNIS })] }),
+    );
+    render(<SpielrechtSeite />);
+    const link = await screen.findByRole("link", { name: /In DFBnet öffnen/ });
+    expect(link).toHaveAttribute(
+      "href",
+      "https://www.dfbnet.org/sbo-mobile/v2/#/match-report/report/02ABCDEFGH000000VS5489B3VUJG7ER9",
+    );
+    expect(link).toHaveAttribute("target", "_blank");
+    expect(link).toHaveAttribute("rel", expect.stringContaining("noopener"));
+    expect(
+      screen.getByText("Aufstellung in DFBnet ändern, dann neu prüfen."),
+    ).toBeInTheDocument();
+  });
+
+  it("legt vergangene Spiele zusammen und eingeklappt ans Ende", async () => {
+    vi.spyOn(api, "ladeUeberblick").mockResolvedValue(
+      ueberblick({
+        spiele: [spiel({ id: "s0", datum: "2026-12-02", gast: "TSV Alt" }), spiel()],
+      }),
+    );
+    render(<SpielrechtSeite />);
+    const frueher = await screen.findByText("Frühere Spiele (1)");
+    expect(screen.getByText(/FC Beispiel/)).toBeVisible();
+    expect(screen.getByText(/TSV Alt/)).not.toBeVisible();
+    await userEvent.click(frueher);
+    expect(screen.getByText(/TSV Alt/)).toBeVisible();
+  });
+
+  it("legt eine weitere Mannschaft von unten an, nicht aus dem Kopf", async () => {
+    vi.spyOn(api, "ladeUeberblick").mockResolvedValue(ueberblick());
+    render(<SpielrechtSeite />);
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Weitere Mannschaft anlegen" }),
+    );
+    expect(
+      screen.getByRole("heading", { name: "Mannschaft anlegen" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Weitere Mannschaft anlegen" }),
+    ).not.toBeInTheDocument();
   });
 });
