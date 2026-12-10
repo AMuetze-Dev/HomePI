@@ -30,13 +30,15 @@ from homepi_core.auth.dienst import darf
 from homepi_core.deps import DbSitzung
 
 from . import dienst, speicher
-from .modelle import SpielrechtAuftrag, SpielrechtMannschaft, SpielrechtSpiel
+from .modelle import SpielrechtAuftrag, SpielrechtGegner, SpielrechtMannschaft, SpielrechtSpiel
 from .schemas import (
     Abschluss,
     AltersklasseAusgabe,
     AuftragAusgabe,
     ErgebnisEinspielen,
     Fortschritt,
+    GegnerAusgabe,
+    GegnerEinspielen,
     MannschaftAendern,
     MannschaftAnlegen,
     MannschaftAusgabe,
@@ -120,7 +122,15 @@ def _pruefung(spiel: SpielrechtSpiel) -> PruefungAusgabe | None:
     )
 
 
-def _spiel(s: SpielrechtSpiel) -> SpielAusgabe:
+def _gegner(g: SpielrechtGegner | None) -> GegnerAusgabe | None:
+    if g is None:
+        return None
+    return GegnerAusgabe.model_validate(
+        {**dienst.auswerten_gegner(g.ergebnis), "geprueft": g.geprueft}
+    )
+
+
+def _spiel(s: SpielrechtSpiel, gegner: SpielrechtGegner | None = None) -> SpielAusgabe:
     return SpielAusgabe.model_validate(
         {
             **s.daten,
@@ -128,6 +138,7 @@ def _spiel(s: SpielrechtSpiel) -> SpielAusgabe:
             "id": s.id,
             "mannschaft_id": s.mannschaft_id,
             "pruefung": _pruefung(s),
+            "gegner": _gegner(gegner),
         }
     )
 
@@ -135,7 +146,8 @@ def _spiel(s: SpielrechtSpiel) -> SpielAusgabe:
 async def _ueberblick(sitzung: DbSitzung, konto: uuid.UUID) -> Ueberblick:
     zugang = await speicher.zugang(sitzung, konto)
     mannschaften = await speicher.mannschaften(sitzung, konto)
-    spiele = [_spiel(s) for s in await speicher.spiele(sitzung, konto)]
+    gegner = await speicher.gegner(sitzung, konto)
+    spiele = [_spiel(s, gegner.get(s.id)) for s in await speicher.spiele(sitzung, konto)]
     heute = dt.date.today()
     reihenfolge = dienst.sortiert([s.model_dump(mode="json") for s in spiele], heute)
     nach_id = {str(s.id): s for s in spiele}
@@ -318,6 +330,23 @@ async def pruefen(spiel_id: uuid.UUID, sitzung: DbSitzung, sicht: HierSicht) -> 
     )
 
 
+@router.post(
+    "/spiele/{spiel_id}/gegner",
+    status_code=status.HTTP_201_CREATED,
+    summary="Aufstellung des Gegners nach dem Spiel prüfen",
+)
+async def gegner_pruefen(
+    spiel_id: uuid.UUID, sitzung: DbSitzung, sicht: HierSicht
+) -> AuftragAusgabe:
+    konto = _konto(sicht)
+    spiel = await speicher.spiel(sitzung, konto, spiel_id)
+    dienst.gegner_pruefbar(spiel.daten, dt.date.today())
+    mannschaft = await speicher.mannschaft(sitzung, konto, spiel.mannschaft_id)
+    return AuftragAusgabe.model_validate(
+        await _anfordern(sitzung, konto, "gegner", mannschaft, spiel)
+    )
+
+
 @router.delete(
     "/spiele/{spiel_id}", status_code=status.HTTP_204_NO_CONTENT, summary="Spiel entfernen"
 )
@@ -479,3 +508,22 @@ async def ergebnis_einspielen(
             mannschaft,
             {"vorschlag": dienst.hoehere_bereinigen(daten.vorschlag_hoehere, mannschaft.name)},
         )
+
+
+@router.put(
+    "/auftraege/{auftrag_id}/gegner",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Ergebnis einer Gegenprüfung einspielen",
+    dependencies=NUR_PRUEFDIENST,
+)
+async def gegner_einspielen(
+    auftrag_id: uuid.UUID, daten: GegnerEinspielen, sitzung: DbSitzung
+) -> None:
+    gefunden = await _offener_fuer_dienst(sitzung, auftrag_id)
+    if gefunden.art != "gegner" or gefunden.spiel_id is None:
+        raise dienst.AuftragAbgeschlossen("Dieser Auftrag prüft keinen Gegner.")
+    spiel = await speicher.spiel(sitzung, gefunden.konto, gefunden.spiel_id)
+    roh = daten.model_dump()
+    for befund in roh["befunde"]:
+        del befund["pass_nr"]
+    await speicher.gegner_speichern(sitzung, spiel, roh)

@@ -37,3 +37,16 @@ export function istVorbei(datum: string | null, jetzt: Date = new Date()): boole
   if (!jahr || !monat || !tag) return false;
   return new Date(jahr, monat - 1, tag).getTime() < tagesbeginn(jetzt);
 }
+
+/** Angepfiffen? Ohne Anstoßzeit zählt der ganze Spieltag. */
+export function hatBegonnen(
+  datum: string | null,
+  uhrzeit: string,
+  jetzt: Date = new Date(),
+): boolean {
+  if (!datum) return false;
+  if (istVorbei(datum, jetzt)) return true;
+  const heute = `${jetzt.getFullYear()}-${zweistellig(jetzt.getMonth() + 1)}-${zweistellig(jetzt.getDate())}`;
+  if (datum !== heute) return false;
+  return uhrzeit <= `${zweistellig(jetzt.getHours())}:${zweistellig(jetzt.getMinutes())}`;
+}

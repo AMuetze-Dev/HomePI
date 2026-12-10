@@ -2,6 +2,7 @@
 import type {
   Altersklasse,
   Auftrag,
+  Gegner,
   Mannschaft,
   Pruefung,
   Spiel,
@@ -128,6 +129,26 @@ export const ERGEBNIS: Pruefung = {
   geprueft: "2026-12-07T18:30:00+01:00",
 };
 
+export const GEGNER: Gegner = {
+  gegner: "FC Beispiel 2",
+  gesamt: "verstoss",
+  zusammenfassung: "15 Spieler geprüft, 1 möglicher Verstoß.",
+  befunde: [
+    {
+      regel: "wartefrist",
+      regelname: "Wartefrist nach Einsatz oben",
+      schwere: "kritisch",
+      paragraf: "§ 68 Abs. 4",
+      text: "Spielte vor 2 Tagen in FC Beispiel.",
+      person: "Uwe Fremd",
+      erklaerung: "",
+    },
+  ],
+  hoehere: ["FC Beispiel"],
+  luecken: [],
+  geprueft: "2026-12-07T18:30:00+01:00",
+};
+
 export function spiel(mehr: Partial<Spiel> = {}): Spiel {
   return {
     id: "s1",
@@ -141,6 +162,7 @@ export function spiel(mehr: Partial<Spiel> = {}): Spiel {
     spielklasse: "Kreisliga A",
     wettbewerb: "Meisterschaft",
     pruefung: null,
+    gegner: null,
     ...mehr,
   };
 }

@@ -134,7 +134,7 @@ function SpielerZeile({ spieler }: { spieler: Spieler }) {
   );
 }
 
-function BefundZeile({ befund }: { befund: Befund }) {
+export function BefundZeile({ befund }: { befund: Befund }) {
   const kopf = [befund.paragraf, befund.regelname].filter(Boolean).join(" · ");
   return (
     <div

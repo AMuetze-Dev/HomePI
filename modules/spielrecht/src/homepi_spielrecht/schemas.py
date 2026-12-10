@@ -155,10 +155,25 @@ class PruefungAusgabe(BaseModel):
     geprueft: dt.datetime
 
 
+class GegnerAusgabe(BaseModel):
+    """Die Gegenpruefung nach dem Spiel - nur Befunde, keine Aufstellung."""
+
+    gegner: str
+    gesamt: Literal["sauber", "pruefen", "verstoss", "keine_aufstellung"]
+    zusammenfassung: str
+    befunde: list[BefundAusgabe]
+    #: Aus den Namen abgeleitet - bestaetigen kann sie hier niemand.
+    hoehere: list[str]
+    #: Was sich nicht pruefen liess.
+    luecken: list[str]
+    geprueft: dt.datetime
+
+
 class SpielAusgabe(SpielDaten):
     id: uuid.UUID
     mannschaft_id: uuid.UUID
     pruefung: PruefungAusgabe | None = None
+    gegner: GegnerAusgabe | None = None
 
 
 # ── Auftraege ─────────────────────────────────────────────────────────────
@@ -223,6 +238,16 @@ class ErgebnisEinspielen(BaseModel):
     vorschlag_hoehere: list[Kurz] = Field(default_factory=list, max_length=20)
     #: Die Aufstellung ist in DFBnet noch nicht freigegeben.
     entwurf: bool = False
+
+
+class GegnerEinspielen(BaseModel):
+    """Was der Pruefdienst nach einer Gegenpruefung schickt."""
+
+    gegner: Kurz = ""
+    anzahl: Annotated[int, Field(ge=0, le=40)] = 0
+    befunde: list[BefundRoh] = Field(max_length=200)
+    hoehere: list[Kurz] = Field(default_factory=list, max_length=20)
+    luecken: list[Text] = Field(default_factory=list, max_length=50)
 
 
 # ── Ueberblick ────────────────────────────────────────────────────────────

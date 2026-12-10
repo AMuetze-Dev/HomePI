@@ -187,8 +187,9 @@ class TrainerBrowser:
         )
 
     def aufstellung(
-        self, spiel: dict[str, Any], mannschaft: str, melden: Melden
+        self, spiel: dict[str, Any], mannschaft: str, melden: Melden, gegner: bool = False
     ) -> trainer.Abholung:
+        """Die eigene Aufstellung - oder, mit `gegner`, die der anderen."""
         sitzung = self._sitzung
         kennung = str(spiel.get("kennung") or "")
 
@@ -218,14 +219,18 @@ class TrainerBrowser:
                 "DFBnet hat zu diesem Spiel keine Mannschaften geliefert. Stimmt der Link, "
                 "und darf diese Kennung den Spielbericht öffnen?"
             )
-        eigene = trainer.eigene_mannschaft(mannschaften, mannschaft)
-        eigene_id = str(eigene.get("id") or "")
+        gesucht = trainer.eigene_mannschaft(mannschaften, mannschaft)
+        if gegner:
+            gesucht = trainer.gegner_mannschaft(mannschaften, gesucht)
+        eigene_id = str(gesucht.get("id") or "")
 
         melden("Aufstellung lesen", 40)
         bogen = sitzung.json(aufstellung.ADRESSE_AUFSTELLUNG.format(mannschaft=eigene_id))
         if not isinstance(bogen, dict):
             raise trainer.TrainerFehler(
-                "Die Aufstellung kam nicht. Ist sie in DFBnet schon angelegt?"
+                "DFBnet hat die Aufstellung des Gegners nicht geliefert."
+                if gegner
+                else "Die Aufstellung kam nicht. Ist sie in DFBnet schon angelegt?"
             )
 
         spieler = [*bogen.get("lineUpPlayers", []), *bogen.get("reservePlayers", [])]

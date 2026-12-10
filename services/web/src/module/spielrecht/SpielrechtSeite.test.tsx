@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "../../api/client";
 import * as api from "./api";
 import { SpielrechtSeite } from "./SpielrechtSeite";
-import { ERGEBNIS, auftrag, mannschaft, spiel, ueberblick } from "./testdaten";
+import { ERGEBNIS, GEGNER, auftrag, mannschaft, spiel, ueberblick } from "./testdaten";
 
 // Fester Tag, sonst wandert das Beispielspiel mit dem Kalender zu den früheren.
 beforeEach(() => {
@@ -376,6 +376,70 @@ describe("Spielrechtsprüfung", () => {
     expect(screen.getByText(/TSV Alt/)).not.toBeVisible();
     await userEvent.click(frueher);
     expect(screen.getByText(/TSV Alt/)).toBeVisible();
+  });
+
+  describe("Gegenprüfung", () => {
+    const GESPIELT = spiel({ datum: "2026-12-06" });
+
+    async function oeffneGespieltes(mehr: Parameters<typeof ueberblick>[0] = {}) {
+      vi.spyOn(api, "ladeUeberblick").mockResolvedValue(
+        ueberblick({ spiele: [GESPIELT], naechste: {}, ...mehr }),
+      );
+      render(<SpielrechtSeite />);
+      await userEvent.click(await screen.findByText("Frühere Spiele (1)"));
+      await userEvent.click(screen.getByText(/FC Beispiel/));
+    }
+
+    it("gibt es nicht vor dem Spiel", async () => {
+      vi.spyOn(api, "ladeUeberblick").mockResolvedValue(ueberblick());
+      render(<SpielrechtSeite />);
+      expect(
+        await screen.findByRole("button", { name: "Aufstellung prüfen" }),
+      ).toBeInTheDocument();
+      expect(
+        screen.queryByRole("button", { name: "Gegner prüfen" }),
+      ).not.toBeInTheDocument();
+    });
+
+    it("startet nach dem Spiel auf Knopfdruck und zeigt den Fortschritt", async () => {
+      vi.spyOn(api, "pruefeGegner").mockResolvedValue(
+        auftrag({ art: "gegner", schritt: "Einsätze der Saison lesen" }),
+      );
+      await oeffneGespieltes();
+      await userEvent.click(screen.getByRole("button", { name: "Gegner prüfen" }));
+
+      expect(api.pruefeGegner).toHaveBeenCalledWith("s1");
+      expect(await screen.findByText("Einsätze der Saison lesen")).toBeInTheDocument();
+      // Die eigene Prüfung läuft nicht.
+      expect(screen.getByRole("button", { name: "Aufstellung prüfen" })).toBeEnabled();
+    });
+
+    it("zeigt das Ergebnis getrennt von der eigenen Prüfung", async () => {
+      await oeffneGespieltes({
+        spiele: [{ ...GESPIELT, pruefung: ERGEBNIS, gegner: GEGNER }],
+      });
+      const gegner = screen.getByRole("region", { name: "Gegner" });
+      expect(within(gegner).getByText("Uwe Fremd")).toBeInTheDocument();
+      expect(within(gegner).queryByText("Tom Krüger")).not.toBeInTheDocument();
+      expect(
+        within(gegner).getByRole("button", { name: "Gegner neu prüfen" }),
+      ).toBeInTheDocument();
+    });
+
+    it("zeigt den Grund wörtlich, wenn sie scheitert", async () => {
+      await oeffneGespieltes({
+        auftraege: [
+          auftrag({
+            art: "gegner",
+            zustand: "gescheitert",
+            meldung: "DFBnet gibt die Aufstellung des Gegners nicht frei.",
+          }),
+        ],
+      });
+      expect(
+        screen.getByText(/DFBnet gibt die Aufstellung des Gegners nicht frei\./),
+      ).toBeInTheDocument();
+    });
   });
 
   it("legt eine weitere Mannschaft von unten an, nicht aus dem Kopf", async () => {

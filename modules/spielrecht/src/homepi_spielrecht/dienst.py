@@ -82,6 +82,11 @@ class SchluesselPasstNicht(ServiceError):
     title = "Schlüssel passt nicht"
 
 
+class GegnerNochNicht(ServiceError):
+    status = 409
+    title = "Gegner noch nicht prüfbar"
+
+
 class NurPruefdienst(ServiceError):
     status = 403
     title = "Nicht erlaubt"
@@ -379,6 +384,46 @@ def auswerten(roh: Mapping[str, Any]) -> dict[str, Any]:
     }
 
 
+GegnerGesamt = Literal["sauber", "pruefen", "verstoss", "keine_aufstellung"]
+
+
+def auswerten_gegner(roh: Mapping[str, Any]) -> dict[str, Any]:
+    """Die Gegenpruefung, wie der Trainer sie liest: nur Befunde.
+
+    Ohne `erklaerung` - die Saetze sind fuer *vor* dem Spiel geschrieben.
+    """
+    befunde = _nach_schwere(
+        [{**_befund_aus(b), "erklaerung": ""} for b in roh.get("befunde") or []]
+    )
+    luecken = [str(text) for text in roh.get("luecken") or []]
+    anzahl = int(roh.get("anzahl") or 0)
+    kritisch = sum(_gewicht(b["schwere"]) == 2 for b in befunde)
+    warnung = sum(_gewicht(b["schwere"]) == 1 for b in befunde)
+
+    gesamt: GegnerGesamt
+    if not anzahl:
+        gesamt, satz = "keine_aufstellung", "DFBnet hat keine Aufstellung geliefert."
+    elif kritisch:
+        gesamt = "verstoss"
+        satz = f"{kritisch} {'möglicher Verstoß' if kritisch == 1 else 'mögliche Verstöße'}."
+    elif warnung:
+        gesamt = "pruefen"
+        satz = f"{warnung} {'Punkt' if warnung == 1 else 'Punkte'} bitte selbst prüfen."
+    elif luecken:
+        gesamt, satz = "sauber", "kein Verstoß gefunden, aber nicht alles ließ sich prüfen."
+    else:
+        gesamt, satz = "sauber", "kein Verstoß gefunden."
+
+    return {
+        "gegner": str(roh.get("gegner") or ""),
+        "gesamt": gesamt,
+        "zusammenfassung": f"{anzahl} Spieler geprüft, {satz}" if anzahl else satz,
+        "befunde": befunde,
+        "hoehere": list(roh.get("hoehere") or []),
+        "luecken": luecken,
+    }
+
+
 # ── Spiele ────────────────────────────────────────────────────────────────
 
 
@@ -387,6 +432,14 @@ def _datum(spiel: Mapping[str, Any]) -> dt.date | None:
         return dt.date.fromisoformat(str(spiel.get("datum") or ""))
     except ValueError:
         return None
+
+
+def gegner_pruefbar(spiel: Mapping[str, Any], heute: dt.date) -> None:
+    """Vorher zeigt DFBnet die Aufstellung des Gegners nicht. Am Spieltag
+    selbst entscheidet DFBnet - es sagt beim Lesen, ob sie frei ist."""
+    datum = _datum(spiel)
+    if datum is None or datum > heute:
+        raise GegnerNochNicht("Der Gegner lässt sich erst ab dem Spieltag prüfen.")
 
 
 def sortiert(spiele: Sequence[Mapping[str, Any]], heute: dt.date) -> list[Mapping[str, Any]]:

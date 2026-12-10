@@ -45,6 +45,20 @@ Vor dem Spiel ist dreierlei anders als danach (siehe
 - Befunde ohne Bezug zur eigenen Mannschaft (Ergebnis, Karten, Gegner)
   fallen weg.
 
+## Gegenprüfung
+
+Ab dem Anpfiff gibt es am Spiel „Gegner prüfen": dieselben Regeln auf die
+Aufstellung des Gegners. DFBnet zeigt sie einer Vereinskennung erst später -
+vorher sagt `teams` beim Gegner `authorizedToViewLineUp: false`, und der
+Auftrag `gegner` endet mit diesem Grund.
+
+- **Nur wer gespielt hat**, zählt als eingesetzt. Die Minuten stehen in der
+  Einsatzstatistik; fehlen sie noch, zählt die Bank mit und das steht dabei.
+- **Höhere Mannschaften** kommen aus den Namen - immer vorläufig.
+- **Gespeichert werden nur Befunde** (`spielrecht_gegner`), nicht die
+  Aufstellung: es sind Spieler eines fremden Vereins.
+- Nicht geprüft wird der Spielverlauf (Karten, Zahl der Wechsel).
+
 ## Höhere Mannschaften
 
 Die Stammspielerregel (§ 68) braucht die höheren Mannschaften des Vereins.
