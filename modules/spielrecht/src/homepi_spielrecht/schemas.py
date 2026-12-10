@@ -146,6 +146,8 @@ class PruefungAusgabe(BaseModel):
     mannschaft: list[BefundAusgabe]
     unvollstaendig: bool
     vorlaeufig: bool
+    #: Geprueft wurde eine noch nicht freigegebene Aufstellung.
+    entwurf: bool = False
     #: Welche hoeheren Mannschaften gezaehlt wurden - bestaetigt oder geraten.
     hoehere: list[str]
     #: Die Regeln, nach denen geprueft wurde. Dieselben wie beim Staffelleiter.
@@ -219,6 +221,8 @@ class ErgebnisEinspielen(BaseModel):
     regeln: list[RegelAusgabe] = Field(default_factory=list, max_length=200)
     hoehere: list[Kurz] = Field(default_factory=list, max_length=20)
     vorschlag_hoehere: list[Kurz] = Field(default_factory=list, max_length=20)
+    #: Die Aufstellung ist in DFBnet noch nicht freigegeben.
+    entwurf: bool = False
 
 
 # ── Ueberblick ────────────────────────────────────────────────────────────

@@ -400,4 +400,6 @@ def pruefen(
         "hoehere": _hoehere(report, eigene, staffel),
         # Was aus den Namen folgt - der Vorschlag, den der Trainer bestaetigt.
         "vorschlag_hoehere": _hoehere(report, eigene, katalog.Staffelangabe()),
+        # Vor der Freigabe ist der Normalfall; DFBnet sagt es mit `confirmed`.
+        "entwurf": abholung.aufstellung.get("confirmed") is False,
     }

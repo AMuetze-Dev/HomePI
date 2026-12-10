@@ -343,6 +343,15 @@ def test_nicht_vorlaeufig_wenn_bestaetigt() -> None:
     assert not ergebnis["vorlaeufig"]
 
 
+def test_entwurf_kommt_mit_und_fehlt_als_nein() -> None:
+    """Geprueft wird meist vor der Freigabe. Aeltere Ergebnisse kennen das
+    Feld nicht - dann ist nichts bekannt, und es steht nichts da."""
+    roh = _roh([_spieler("A", "1")], [])
+
+    assert dienst.auswerten({**roh, "entwurf": True})["entwurf"] is True
+    assert dienst.auswerten(roh)["entwurf"] is False
+
+
 def test_unbekannte_schwere_gilt_als_warnung() -> None:
     """Lieber einmal zu oft hinsehen als einen Verstoss durchwinken."""
     ergebnis = dienst.auswerten(

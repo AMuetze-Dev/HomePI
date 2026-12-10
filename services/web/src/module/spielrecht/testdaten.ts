@@ -105,6 +105,7 @@ export const ERGEBNIS: Pruefung = {
   ],
   unvollstaendig: false,
   vorlaeufig: false,
+  entwurf: false,
   hoehere: ["SV Musterstadt"],
   regeln: [
     {

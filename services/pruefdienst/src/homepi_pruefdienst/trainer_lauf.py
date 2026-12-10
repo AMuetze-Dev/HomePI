@@ -275,6 +275,8 @@ def beispiel_abholung(spiel: dict[str, Any], eigene: str, heute: dt.date) -> tra
         ],
         eigene_id="T-EIGEN",
         aufstellung={
+            # Vor der Freigabe, wie meistens beim Pruefen.
+            "confirmed": False,
             "lineUpPlayers": elf,
             "reservePlayers": bank,
             "teamOfficials": [{"firstName": "Erika", "lastName": "Trainer", "types": []}],

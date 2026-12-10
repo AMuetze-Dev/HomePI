@@ -469,6 +469,7 @@ async def ergebnis_einspielen(
         "regeln": [r.model_dump() for r in daten.regeln],
         "hoehere": list(daten.hoehere),
         "hoehere_bestaetigt": bestaetigt,
+        "entwurf": daten.entwurf,
     }
     spieldaten = daten.spiel.model_dump(mode="json", exclude={"kennung"})
     await speicher.ergebnis_speichern(sitzung, spiel, spieldaten, roh)

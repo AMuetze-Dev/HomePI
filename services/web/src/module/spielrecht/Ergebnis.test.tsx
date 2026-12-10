@@ -91,6 +91,18 @@ describe("Ergebnis einer Prüfung", () => {
     expect(screen.getByText(/Geprüft am 07\.12\.2026 um 18:30\./)).toBeInTheDocument();
   });
 
+  it("nennt den Entwurf knapp in der Zeile mit dem Prüfzeitpunkt", () => {
+    zeige({ ...ERGEBNIS, entwurf: true });
+    expect(
+      screen.getByText(/Geprüft am 07\.12\.2026 um 18:30 \(Entwurf\)\./),
+    ).toBeInTheDocument();
+  });
+
+  it("schweigt zum Entwurf, wenn die Aufstellung freigegeben ist", () => {
+    zeige({ ...ERGEBNIS, entwurf: false });
+    expect(screen.queryByText(/Entwurf/)).not.toBeInTheDocument();
+  });
+
   it("sagt, wenn das Ergebnis nur vorläufig ist", () => {
     zeige({ ...ERGEBNIS, vorlaeufig: true, hoehere: ["SV Musterstadt"] });
     expect(screen.getByText(/Vorläufig/)).toHaveTextContent("SV Musterstadt");
