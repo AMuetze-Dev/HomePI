@@ -49,7 +49,13 @@ export function Ergebnis({
     <div className={stil.stapel}>
       <Hinweis ton={GESAMT_TON[pruefung.gesamt]} beschriftung="Ergebnis">
         <strong>{pruefung.zusammenfassung}</strong>
-        {wann && <span className={stil.leise}> Geprüft {wann}.</span>}
+        {wann && (
+          <span className={stil.leise}>
+            {" "}
+            Geprüft {wann}
+            {pruefung.entwurf && " (Entwurf)"}.
+          </span>
+        )}
       </Hinweis>
 
       {pruefung.vorlaeufig && (

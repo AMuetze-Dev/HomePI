@@ -69,6 +69,8 @@ export interface Pruefung {
   mannschaft: Befund[];
   unvollstaendig: boolean;
   vorlaeufig: boolean;
+  /** Geprüft wurde eine in DFBnet noch nicht freigegebene Aufstellung. */
+  entwurf: boolean;
   hoehere: string[];
   regeln: Regel[];
   geprueft: string;

@@ -277,7 +277,7 @@ async def test_pruefung_von_anfang_bis_ende(client: AsyncClient, pruefdienst: As
     assert stand["schritt"] == "Aufstellung lesen"
 
     eingespielt = await pruefdienst.put(
-        f"/spielrecht/auftraege/{auftrag['id']}/ergebnis", json=ERGEBNIS
+        f"/spielrecht/auftraege/{auftrag['id']}/ergebnis", json={**ERGEBNIS, "entwurf": True}
     )
     assert eingespielt.status_code == 204, eingespielt.text
     await pruefdienst.post(
@@ -285,6 +285,7 @@ async def test_pruefung_von_anfang_bis_ende(client: AsyncClient, pruefdienst: As
     )
 
     daten = (await client.get("/spielrecht/")).json()
+    assert daten["spiele"][0]["pruefung"]["entwurf"] is True
     gelesen = daten["spiele"][0]
     assert gelesen["heim"] == "SV Muster 2"
     assert gelesen["spieltag"] == 15

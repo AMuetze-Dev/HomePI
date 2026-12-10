@@ -123,6 +123,16 @@ class TestBeispiel:
 
         assert ("stammspieler_wartefrist", "Krüger, Jonas") in _gefunden(ergebnis)
 
+    def test_entwurf_heisst_noch_nicht_freigegeben(self, regelordner) -> None:
+        """DFBnet sagt es an der Aufstellung: `confirmed`."""
+        spiel = beispiel_spiele(HEUTE, EIGENE)[0]
+        abholung = beispiel_abholung(spiel, EIGENE, HEUTE)
+
+        abholung.aufstellung["confirmed"] = False
+        assert trainer.pruefen(abholung, _mannschaft(), regelordner)["entwurf"] is True
+        abholung.aufstellung["confirmed"] = True
+        assert trainer.pruefen(abholung, _mannschaft(), regelordner)["entwurf"] is False
+
     def test_spiel_kommt_mit(self, regelordner) -> None:
         spiel = _beispiel(regelordner)["spiel"]
 

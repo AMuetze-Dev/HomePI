@@ -375,6 +375,7 @@ def auswerten(roh: Mapping[str, Any]) -> dict[str, Any]:
         "mannschaft": mannschaft,
         "unvollstaendig": any(b["regel"] == "regel_fehlerhaft" for b in mannschaft),
         "vorlaeufig": not bool(roh.get("hoehere_bestaetigt")),
+        "entwurf": bool(roh.get("entwurf")),
     }
 
 
