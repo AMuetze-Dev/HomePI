@@ -38,7 +38,7 @@ dev = [
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-pythonpath = ["src"]
+pythonpath = ["src", "tests"]
 # Die Browsertests bleiben draussen, solange niemand sie ausdruecklich holt:
 # sie starten Chromium, brauchen `playwright install chromium` und dauern
 # Sekunden statt Millisekunden. Die rot-gruen-Schleife soll schnell bleiben.
@@ -66,7 +66,7 @@ branch = true
 # pruefen und nicht DFBnet. Die Zahl steht hier, damit sie kein Versteck wird.
 #
 # Die Schwelle von 90 % gilt damit fuer das, was wir selbst geschrieben haben.
-omit = ["*/dfbnet.py", "*/schiri_browser.py", "*/__main__.py", "*/bericht.py", "*/regelwerk/vorlagen/*"]
+omit = ["*/dfbnet.py", "*/druck.py", "*/schiri_browser.py", "*/__main__.py", "*/bericht.py", "*/regelwerk/vorlagen/*"]
 
 [tool.ruff]
 line-length = 100
@@ -108,6 +108,10 @@ select = ["E", "F", "W", "I", "UP", "B", "SIM", "RUF"]
 # Die uebernommenen Tests dazu halten die nachgebaute Seite -- dieselben
 # Zeichen, dieselben Formen.
 "tests/unit/test_fallanlage.py" = ["E501", "RUF001", "RUF002", "RUF003"]
+# Die Einsatzuebersicht ist ein gedrucktes Blatt: Gedankenstriche in "16.–22.11."
+# und "SV Neustadt – SG Weixdorf" sind Satz und kein Versehen.
+"src/homepi_pruefdienst/einsatz*.py" = ["RUF001", "RUF002", "RUF003"]
+"tests/**/*einsatz*.py" = ["E501", "RUF001", "RUF002", "RUF003"]
 
 [tool.mypy]
 python_version = "3.12"

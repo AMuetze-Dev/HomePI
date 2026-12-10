@@ -1,4 +1,4 @@
-import { createContext, useContext, type ReactNode } from "react";
+import { createContext, useContext, type MouseEvent, type ReactNode } from "react";
 
 import { Regel } from "./Regel";
 import stil from "./Tabelle.module.css";
@@ -89,6 +89,9 @@ interface ReiheProps {
   leise?: boolean;
   /** Macht die Reihe anklickbar. Ohne das ist sie nur Anzeige. */
   onKlick?: () => void;
+  /** Nur mit `onKlick`: Rechtsklick oder Menütaste auf der Reihe selbst. In
+   *  der Ausklappung bleibt das Menü des Browsers. */
+  onKontext?: (e: MouseEvent<HTMLButtonElement>) => void;
   /** Nur mit `onKlick`: Sagt an, ob die Ausklappung offen ist. */
   offen?: boolean;
   /** Was unter der Reihe aufgeht, wenn sie offen ist. */
@@ -106,6 +109,7 @@ export function Reihe({
   betont = false,
   leise = false,
   onKlick,
+  onKontext,
   offen,
   ausklappung,
   children,
@@ -127,6 +131,7 @@ export function Reihe({
           className={klassen}
           style={{ gridTemplateColumns: raster }}
           onClick={onKlick}
+          onContextMenu={onKontext}
           aria-expanded={ausklappung === undefined ? undefined : !!offen}
         >
           {children}

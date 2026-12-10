@@ -92,6 +92,21 @@ class RegeldateiUnbekannt(ServiceError):
     title = "Regeldatei unbekannt"
 
 
+class KeineEinsatzuebersicht(ServiceError):
+    status = 404
+    title = "Keine Einsatzübersicht vorhanden"
+
+
+class KeinBlatt(ServiceError):
+    status = 422
+    title = "Das ist kein PDF"
+
+
+class BlattZuGross(ServiceError):
+    status = 413
+    title = "Das PDF ist zu groß"
+
+
 class AnsichtUnbekannt(ServiceError):
     status = 404
     title = "Keine Ansicht vorhanden"
@@ -783,6 +798,20 @@ def ansicht_pruefen(art: str, bild: bytes) -> None:
         )
 
 
+#: Ein Blatt mit sieben Seiten wiegt rund 200 KiB.
+BLATT_GRENZE = 8 * 1024 * 1024
+
+
+def blatt_pruefen(pdf: bytes) -> None:
+    """Wirft, wenn das hier keine Einsatzübersicht sein kann."""
+    if len(pdf) > BLATT_GRENZE:
+        raise BlattZuGross(
+            f"Das PDF ist {len(pdf) // 1024} KiB groß; erlaubt sind {BLATT_GRENZE // 1024} KiB"
+        )
+    if not pdf.startswith(b"%PDF-"):
+        raise KeinBlatt("Die Einsatzübersicht muss ein PDF sein")
+
+
 #: Wo vermerkt steht, dass die mitgelieferten Regeln uebergeben wurden.
 #:
 #: Ein eigener Schluessel in derselben Tabelle wie die Einstellungen, aber
@@ -1248,6 +1277,11 @@ def mahnung_dateiname(heim: str, gast: str, datum: date) -> str:
     """Nach dem Spiel: daran findet man sie unter zwanzig im Ordner wieder, und
     der Tag vorn sortiert sie."""
     return f"Mahnung_{datum.isoformat()}_{_als_dateiname(heim)}_{_als_dateiname(gast)}.pdf"
+
+
+def einsatzuebersicht_dateiname(mannschaft: str, datum: date) -> str:
+    """Nach der Mannschaft: daran sucht, wer sie weitergeben soll."""
+    return f"Einsatzuebersicht_{_als_dateiname(mannschaft)}_{datum.isoformat()}.pdf"
 
 
 # ── Regelsatz je Staffelleiter ────────────────────────────────────────────

@@ -25,6 +25,7 @@ from typing import Any
 from . import aufstellung, auswahl, dienst, fallanlage, freigabe, meldung
 from .bericht import MatchReport, MatchReportExtractor
 from .dienst import Spielzeile, Staffelkennung, StaffelNichtGefunden
+from .einsatzbild import Kader
 
 logger = logging.getLogger(__name__)
 
@@ -474,6 +475,61 @@ class DfbnetLeser:
                 popup.close()
             except Exception:
                 logger.exception("Das Berichtsfenster liess sich nicht schliessen")
+
+    def einsaetze(
+        self,
+        kennung: str,
+        mannschaft: str,
+        heim: bool,
+        melde: Callable[[int, int], None] | None = None,
+    ) -> Kader | None:
+        """Aufstellung und Saisoneinsaetze einer Mannschaft dieses Berichts.
+
+        Ungedeutet: die Einsatzuebersicht braucht mehr Felder, als die Regeln
+        lesen (`teamId`, Anstoss, Wettbewerb), und rechnet selbst.
+        """
+        popup = self._bericht_fenster(kennung)
+        if popup is None:
+            return None
+        try:
+            popup.set_default_timeout(ZEIT_MS)
+            popup.wait_for_load_state("domcontentloaded")
+            if not _warten_auf(popup, ["mr-report-info"]):
+                logger.warning("Bericht %s: die Infoseite kam nicht", kennung)
+                return None
+            api_kennung = dienst.kennung_aus_href(popup.url) or kennung
+            # Erst der Reiter, dann die Schnittstelle -- siehe `_aufstellungen`.
+            try:
+                popup.locator(".nav-tab").nth(1).click(timeout=10_000)
+                popup.wait_for_timeout(1500)
+            except Exception:
+                logger.info("Der Reiter Mannschaften liess sich nicht antippen")
+
+            roh = self._holen(popup, aufstellung.ADRESSE_MANNSCHAFTEN.format(kennung=api_kennung))
+            mannschaften = aufstellung.json_lesen(roh) if roh is not None else []
+            gewaehlt = aufstellung.mannschaft_waehlen(mannschaften, mannschaft, heim)
+            if gewaehlt is None:
+                logger.warning("Bericht %s: %s steht nicht darin", kennung, mannschaft)
+                return None
+            nummer = str(gewaehlt["id"])
+            roh = self._holen(popup, aufstellung.ADRESSE_AUFSTELLUNG.format(mannschaft=nummer))
+            if roh is None:
+                return None
+            lineup = aufstellung.json_lesen(roh)
+
+            statistik: dict[str, dict[str, Any] | None] = {}
+            spieler = Kader(lineup, {}).spieler
+            for i, person in enumerate(spieler):
+                roh = self._holen(
+                    popup,
+                    aufstellung.ADRESSE_EINSAETZE.format(mannschaft=nummer, spieler=person),
+                )
+                statistik[person] = aufstellung.json_lesen(roh) if roh is not None else None
+                if melde is not None:
+                    melde(i + 1, len(spieler))
+            return Kader(lineup, statistik)
+        finally:
+            popup.close()
 
     def _bericht_fenster(self, kennung: str) -> Any:
         """Den Bericht als eigenes Fenster oeffnen, ueber die Trefferliste.

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type MouseEvent } from "react";
 import { useNavigate } from "react-router-dom";
 
 import {
@@ -40,12 +40,14 @@ import {
 } from "./api";
 import { alsDatum } from "./datum";
 import { Einrichtung } from "./Einrichtung";
+import { EinsatzuebersichtMenue, EinsatzuebersichtStand } from "./Einsatzuebersicht";
 import { EinstellungenTafel } from "./EinstellungenTafel";
 import { ErgebnisseTafel } from "./ErgebnisseTafel";
 import { LeitfadenTafel } from "./LeitfadenTafel";
 import { PrueflaufTafel } from "./PrueflaufTafel";
 import { StaffelnTafel } from "./StaffelnTafel";
 import { UebersichtTafel } from "./UebersichtTafel";
+import { useEinsatzuebersicht } from "./useEinsatzuebersicht";
 import { ZugangKarte } from "./ZugangKarte";
 import { RegeldateienTafel } from "./RegeldateienTafel";
 import { RegelnTafel } from "./RegelnTafel";
@@ -109,6 +111,11 @@ export function StaffelpilotSeite({ unterseite = "uebersicht" }: ModulProps) {
   // Getrennt vom Ladezustand: ein Fehler beim Abhaken darf die Liste nicht
   // gegen eine Fehlerseite austauschen.
   const [aktionsfehler, setAktionsfehler] = useState<string>("");
+  // Der Rechtsklick auf ein Spiel: wo er war, und was er angestossen hat.
+  const [menue, setMenue] = useState<{ zeile: SpielZeile; x: number; y: number } | null>(
+    null,
+  );
+  const einsaetze = useEinsatzuebersicht();
 
   const laden = useCallback(
     async (staffelId: string, faellig: boolean, signal?: AbortSignal) => {
@@ -372,6 +379,13 @@ export function StaffelpilotSeite({ unterseite = "uebersicht" }: ModulProps) {
               zeile={zeile}
               offen={offenesSpiel?.id === zeile.id ? offenesSpiel : null}
               onOeffnen={() => void oeffnen(zeile)}
+              onKontext={(e) => {
+                e.preventDefault();
+                // Nicht jeder Browser gibt einem Knopf beim Rechtsklick den
+                // Fokus - und dorthin geht er nach dem Menü zurück.
+                e.currentTarget.focus();
+                setMenue({ zeile, x: e.clientX, y: e.clientY });
+              }}
               onEntscheiden={(befundId, art, grund) =>
                 nachAktion(zeile.id, () => entscheide(befundId, art, grund))
               }
@@ -389,6 +403,31 @@ export function StaffelpilotSeite({ unterseite = "uebersicht" }: ModulProps) {
             />
           ))}
         </Tabelle>
+      )}
+
+      {menue !== null && (
+        <EinsatzuebersichtMenue
+          key={menue.zeile.id}
+          spiel={menue.zeile}
+          x={menue.x}
+          y={menue.y}
+          onWahl={(seite) => {
+            setMenue(null);
+            void einsaetze.starte(menue.zeile, seite);
+          }}
+          onZu={() => setMenue(null)}
+        />
+      )}
+
+      {einsaetze.lauf !== null && (
+        <EinsatzuebersichtStand
+          lauf={einsaetze.lauf}
+          onNochmal={() =>
+            einsaetze.lauf &&
+            void einsaetze.starte(einsaetze.lauf.spiel, einsaetze.lauf.seite)
+          }
+          onAusblenden={einsaetze.ausblenden}
+        />
       )}
     </Tafel>
   );
@@ -439,6 +478,7 @@ function SpielReihe({
   zeile,
   offen,
   onOeffnen,
+  onKontext,
   onEntscheiden,
   onAbhaken,
   onEntwurf,
@@ -447,6 +487,7 @@ function SpielReihe({
   zeile: SpielZeile;
   offen: Spiel | null;
   onOeffnen: () => void;
+  onKontext: (e: MouseEvent<HTMLButtonElement>) => void;
   onEntscheiden: (
     befundId: string,
     art: "kenntnis" | "verworfen",
@@ -461,6 +502,7 @@ function SpielReihe({
       betont={zeile.faellig && !zeile.abgehakt}
       leise={zeile.abgehakt || !zeile.faellig}
       onKlick={onOeffnen}
+      onKontext={onKontext}
       offen={!!offen}
       ausklappung={
         <div className={stil.detail}>

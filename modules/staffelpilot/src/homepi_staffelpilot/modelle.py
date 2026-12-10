@@ -606,6 +606,31 @@ class Ansicht(Base, ZeitstempelMixin):
     schritt: Mapped[str] = mapped_column(String(200), nullable=False, default="")
 
 
+class Einsatzuebersicht(Base, ZeitstempelMixin):
+    """Das gedruckte Blatt mit den Einsätzen einer Mannschaft zu einem Spiel.
+
+    Erstellt vom Prüfdienst, angesehen vom Staffelleiter — und von ihm
+    weitergegeben, wenn das Sportgericht oder eine Mannschaft danach fragt.
+
+    **Höchstens zwei je Spiel**, je Mannschaft eines; ein neues ersetzt das
+    alte. Das Blatt trägt Geburtsdaten: es hängt am Spiel und geht mit ihm.
+    """
+
+    __tablename__ = "staffelpilot_einsatzuebersichten"
+    __table_args__ = (UniqueConstraint("spiel_id", "seite", name="uq_einsatzuebersicht"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    spiel_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("staffelpilot_spielberichte.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    #: "heim" oder "gast".
+    seite: Mapped[str] = mapped_column(String(4), nullable=False)
+    pdf: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
+
+
 class Uebertragung(Base, ZeitstempelMixin):
     """Was nach DFBnet hinaus soll - eine Zeile je Vorgang.
 

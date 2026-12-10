@@ -12,11 +12,13 @@ from __future__ import annotations
 
 import datetime as dt
 import hashlib
+from collections.abc import Callable
 from typing import Protocol
 
-from . import fallanlage
+from . import einsatz_beispiel, fallanlage
 from .bericht import MatchReport
 from .dienst import Spielzeile, Staffelkennung
+from .einsatzbild import Kader
 
 
 class Leser(Protocol):
@@ -27,6 +29,20 @@ class Leser(Protocol):
     def spiele(self, staffel: Staffelkennung, von: dt.date, bis: dt.date) -> list[Spielzeile]: ...
 
     def bericht(self, kennung: str) -> MatchReport | None: ...
+
+    def einsaetze(
+        self,
+        kennung: str,
+        mannschaft: str,
+        heim: bool,
+        melde: Callable[[int, int], None] | None = None,
+    ) -> Kader | None:
+        """Aufstellung und Saisoneinsaetze **einer** Mannschaft eines Berichts.
+
+        `None`: der Bericht ging nicht auf. `melde(wievielter, von wievielen)`
+        je Spieler -- ein Abruf je Person, das dauert.
+        """
+        ...
 
     def mannschaften(
         self, staffel: Staffelkennung, verband: str = ""
@@ -86,6 +102,8 @@ class DemoLeser:
         self._spiele = spiele_je_staffel or {}
         self._mannschaften = mannschaften_je_staffel or {}
         self._berichte = berichte_je_spiel or {}
+        #: (Kennung des Berichts, Mannschaft) -> ihr Kader.
+        self.kader: dict[tuple[str, str], Kader] = {}
         self.angemeldet_als = ""
         self.geschlossen = False
         self.spieltage = 0
@@ -119,6 +137,15 @@ class DemoLeser:
         wuerden ihn pruefen und sauber nennen.
         """
         return self._berichte.get(kennung)
+
+    def einsaetze(
+        self,
+        kennung: str,
+        mannschaft: str,
+        heim: bool,
+        melde: Callable[[int, int], None] | None = None,
+    ) -> Kader | None:
+        return self.kader.get((kennung, mannschaft))
 
     def mannschaften(self, staffel: Staffelkennung, verband: str = "") -> list[dict[str, object]]:
         return self._mannschaften.get(staffel.name, [])
@@ -229,7 +256,9 @@ class BeispielLeser(DemoLeser):
     def spiele(self, staffel: Staffelkennung, von: dt.date, bis: dt.date) -> list[Spielzeile]:
         gefunden: list[Spielzeile] = []
         for nummer in range(self.SPIELTAGE):
-            tag = bis - dt.timedelta(days=7 * nummer)
+            # Ein einzelner Tag: jemand sucht ein Spiel wieder (Freigabe,
+            # Einsatzuebersicht). Dann stehen dort alle.
+            tag = bis if von == bis else bis - dt.timedelta(days=7 * nummer)
             if tag < von:
                 break
             heim, gast = _VEREINE[nummer % 2][0], _VEREINE[(nummer % 2) + 2][0]
@@ -244,6 +273,19 @@ class BeispielLeser(DemoLeser):
                 )
             )
         return gefunden
+
+    def einsaetze(
+        self,
+        kennung: str,
+        mannschaft: str,
+        heim: bool,
+        melde: Callable[[int, int], None] | None = None,
+    ) -> Kader | None:
+        kader = einsatz_beispiel.kader(mannschaft, dt.date.today())
+        if melde is not None:
+            for i in range(len(kader.spieler)):
+                melde(i + 1, len(kader.spieler))
+        return kader
 
     def mannschaften(self, staffel: Staffelkennung, verband: str = "") -> list[dict[str, object]]:
         return [{"name": name, "ist_sg": ist_sg} for name, ist_sg in _VEREINE]

@@ -372,6 +372,18 @@ class Zusammenfassung(BaseModel):
 # ── Einstellungen ─────────────────────────────────────────────────────────
 
 
+#: Um welche der beiden Mannschaften eines Spiels es geht.
+Seite = Literal["heim", "gast"]
+
+
+class EinsatzuebersichtAusgabe(BaseModel):
+    """Dass es ein Blatt gibt, und von wann. Das PDF selbst hat seine Adresse."""
+
+    seite: Seite
+    mannschaft: str
+    erstellt: dt.datetime
+
+
 class Ansichten(BaseModel):
     """Welche Abbilder es zu einem Auftrag gibt.
 
@@ -898,6 +910,9 @@ AuftragArt = Literal[
     # Nur die Karten der Saison nachlesen, auch aus freigegebenen Berichten.
     # Keine Befunde, kein Haken -- siehe `ImportAuftrag.nur_karten`.
     "karten",
+    # Das Blatt mit den Einsätzen einer Mannschaft. `referenz` sagt, welcher:
+    # "<Spiel>:heim" oder "<Spiel>:gast".
+    "einsaetze",
 ]
 
 #: Wo er steht. Nur vorwärts — ein beendeter Lauf wird neu angefordert, nicht
@@ -932,7 +947,8 @@ class AuftragAusgabe(BaseModel):
     id: uuid.UUID
     art: AuftragArt
     staffel_id: uuid.UUID | None
-    #: Bei der Fallprobe die Kennung des Vorgangs, sonst leer.
+    #: Bei der Fallprobe die Kennung des Vorgangs, bei der Einsatzübersicht
+    #: Spiel und Seite, sonst leer.
     referenz: str = ""
     zustand: AuftragZustand
     schritt: str

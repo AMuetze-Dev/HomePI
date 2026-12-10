@@ -267,3 +267,15 @@ class TestDarfSchreiben:
     def test_ohne_angabe_sagt_sie_nichts(self) -> None:
         with Gateway("http://x", "b", "p") as offen:
             assert "X-Pruefdienst-Darf-Schreiben" not in offen._client.headers
+
+
+def test_die_einsatzuebersicht_geht_als_pdf_hinaus() -> None:
+    dienst, gesehen = gateway(httpx.Response(204))
+
+    dienst.fuer("k1").einsatzuebersicht_ablegen("sp1", "gast", b"%PDF-1.7")
+
+    assert gesehen[-1].method == "PUT"
+    assert gesehen[-1].url.path == "/staffelpilot/spiele/sp1/einsatzuebersicht/gast"
+    assert gesehen[-1].url.params["konto"] == "k1"
+    assert gesehen[-1].headers["content-type"] == "application/pdf"
+    assert gesehen[-1].content == b"%PDF-1.7"

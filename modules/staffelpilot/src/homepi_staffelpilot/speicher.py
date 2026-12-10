@@ -31,6 +31,7 @@ from .modelle import (
     Auftrag,
     Auftraggeber,
     Befund,
+    Einsatzuebersicht,
     Einstellung,
     Karte,
     Kontoeinstellung,
@@ -263,6 +264,57 @@ async def ansicht(sitzung: AsyncSession, konto: Konto, auftrag_id: uuid.UUID, ar
     if ziel is None:
         raise dienst.AnsichtUnbekannt(f"Zu diesem Auftrag gibt es keine Ansicht '{art}'")
     return ziel
+
+
+async def einsatzuebersicht_ablegen(
+    sitzung: AsyncSession, konto: Konto, spiel_id: uuid.UUID, seite: str, pdf: bytes
+) -> None:
+    """Das Blatt zu dieser Mannschaft ablegen. Ein neues ersetzt das alte."""
+    await spiel(sitzung, konto, spiel_id)
+    vorhanden = await sitzung.execute(
+        select(Einsatzuebersicht).where(
+            Einsatzuebersicht.spiel_id == spiel_id, Einsatzuebersicht.seite == seite
+        )
+    )
+    ziel = vorhanden.scalars().first()
+    if ziel is None:
+        sitzung.add(Einsatzuebersicht(spiel_id=spiel_id, seite=seite, pdf=pdf))
+    else:
+        # Den Zeitpunkt ausdruecklich: ein gleiches PDF waere sonst keine
+        # Aenderung, und in der Oberflaeche stuende der alte Stand.
+        ziel.pdf, ziel.geaendert = pdf, dt.datetime.now(dt.UTC)
+    await sitzung.flush()
+
+
+async def einsatzuebersicht(
+    sitzung: AsyncSession, konto: Konto, spiel_id: uuid.UUID, seite: str
+) -> tuple[Spielbericht, bytes]:
+    """Das Spiel und sein Blatt, oder 404."""
+    bericht = await spiel(sitzung, konto, spiel_id)
+    gefunden = await sitzung.execute(
+        select(Einsatzuebersicht.pdf).where(
+            Einsatzuebersicht.spiel_id == spiel_id, Einsatzuebersicht.seite == seite
+        )
+    )
+    pdf = gefunden.scalar_one_or_none()
+    if pdf is None:
+        raise dienst.KeineEinsatzuebersicht(
+            "Zu dieser Mannschaft gibt es noch keine Einsatzübersicht"
+        )
+    return bericht, pdf
+
+
+async def einsatzuebersichten(
+    sitzung: AsyncSession, konto: Konto, spiel_id: uuid.UUID
+) -> tuple[Spielbericht, list[tuple[str, dt.datetime]]]:
+    """Das Spiel, und welche Blätter es dazu gibt. Ohne die PDFs selbst."""
+    bericht = await spiel(sitzung, konto, spiel_id)
+    zeilen = await sitzung.execute(
+        select(Einsatzuebersicht.seite, Einsatzuebersicht.geaendert).where(
+            Einsatzuebersicht.spiel_id == spiel_id
+        )
+    )
+    return bericht, sorted(((z.seite, z.geaendert) for z in zeilen), reverse=True)
 
 
 async def ansicht_arten(

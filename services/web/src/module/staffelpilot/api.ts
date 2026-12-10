@@ -157,7 +157,9 @@ export type AuftragArt =
   | "fallprobe"
   /** Nur die Karten der Saison, auch aus freigegebenen Berichten. Keine
       Befunde, kein Haken. */
-  | "karten";
+  | "karten"
+  /** Die Einsatzübersicht einer Mannschaft zu einem Spiel, als PDF. */
+  | "einsaetze";
 export type AuftragZustand =
   "angefordert" | "laeuft" | "fertig" | "abgebrochen" | "gescheitert";
 
@@ -165,7 +167,8 @@ export interface AuftragZeile {
   id: string;
   art: AuftragArt;
   staffel_id: string | null;
-  /** Bei der Fallprobe die Kennung des Vorgangs, sonst leer. */
+  /** Bei der Fallprobe der Vorgang, bei der Einsatzübersicht Spiel und
+      Seite, sonst leer. */
   referenz: string;
   zustand: AuftragZustand;
   schritt: string;
@@ -721,6 +724,46 @@ export function merkeFallAn(vorgangId: string): Promise<Uebertragung> {
  */
 export function probeFallanlage(vorgangId: string): Promise<Auftrag> {
   return anfrage<Auftrag>(`/vorgaenge/${vorgangId}/fallprobe`, { method: "POST" });
+}
+
+// ── Die Einsatzübersicht ─────────────────────────────────────────────────
+//
+// Wer aus einer Mannschaft wo wie oft gespielt hat — für das Sportgericht
+// oder eine Mannschaft, die nachfragt. Selten gebraucht.
+
+/** Um welche der beiden Mannschaften eines Spiels es geht. */
+export type Seite = "heim" | "gast";
+
+/** Dass es zu einer Mannschaft ein PDF gibt, und von wann. */
+export interface Einsatzuebersicht {
+  seite: Seite;
+  mannschaft: string;
+  erstellt: string;
+}
+
+export function ladeEinsatzuebersichten(
+  spielId: string,
+  signal?: AbortSignal,
+): Promise<Einsatzuebersicht[]> {
+  return anfrage<Einsatzuebersicht[]>(
+    `/spiele/${spielId}/einsatzuebersichten`,
+    {},
+    signal,
+  );
+}
+
+/** Fordert an. Gelesen und gedruckt wird im Prüfdienst. */
+export function fordereEinsatzuebersichtAn(
+  spielId: string,
+  seite: Seite,
+): Promise<Auftrag> {
+  return anfrage<Auftrag>(`/spiele/${spielId}/einsatzuebersicht/${seite}`, {
+    method: "POST",
+  });
+}
+
+export function einsatzuebersichtAdresse(spielId: string, seite: Seite): string {
+  return API.adresse(`/spiele/${spielId}/einsatzuebersicht/${seite}.pdf`);
 }
 
 // ── Das Vorschaufenster ──────────────────────────────────────────────────

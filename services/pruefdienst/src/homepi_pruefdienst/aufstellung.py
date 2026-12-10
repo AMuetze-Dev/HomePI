@@ -234,6 +234,25 @@ def mannschaft_aus_api(mannschaft: dict[str, Any], lineup: dict[str, Any]) -> di
     }
 
 
+def mannschaft_waehlen(
+    mannschaften: list[dict[str, Any]], name: str, heim: bool
+) -> dict[str, Any] | None:
+    """Die eine Mannschaft eines Berichts: ueber ihren Namen, sonst ueber die
+    Seite (DFBnet nennt die Heimmannschaft zuerst).
+
+    Der Name zuerst: ein Kader der falschen Seite waere auf einem Blatt fuers
+    Sportgericht nicht zu bemerken.
+    """
+    mit_kennung = [m for m in mannschaften if m.get("id")]
+    gesucht = " ".join(name.split()).casefold()
+    for m in mit_kennung:
+        if " ".join(str(m.get("teamName") or "").split()).casefold() == gesucht:
+            return m
+    if len(mit_kennung) != 2:
+        return None
+    return mit_kennung[0 if heim else 1]
+
+
 #: Die Einsaetze eines Spielers in dieser Saison.
 ADRESSE_EINSAETZE = (
     "https://www.dfbnet.org/sbo-mobile/v2/oauth/team/{mannschaft}"

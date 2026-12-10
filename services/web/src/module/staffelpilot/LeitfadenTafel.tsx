@@ -90,6 +90,12 @@ const FRAGEN = [
       "Zwei Schalter müssen an sein: „Übertragung freigeben“ unter „Prüflauf“ und beim Betreiber die Erlaubnis, in DFBnet einzutragen. Was fehlt, steht unter „Prüflauf“ über den Zahlen. Scheitert eine Freigabe, steht sie dort mit dem Grund und lässt sich wiederholen.",
   },
   {
+    frage:
+      "Das Sportgericht oder eine Mannschaft will wissen, wer wo gespielt hat. Geht das?",
+    antwort:
+      "Ja. In der Spielprüfung mit der rechten Maustaste auf das Spiel klicken und die Mannschaft wählen. StaffelPilot liest die Einsätze aus DFBnet und macht daraus ein PDF. Verglichen wird mit den höheren Mannschaften, die du unter „Staffeln“ hinterlegt hast. Im PDF stehen Geburtsdaten, also achte darauf, wem du es gibst.",
+  },
+  {
     frage: "Was passiert mit den Befunden, wenn ich noch einmal prüfe?",
     antwort:
       "Sie werden neu geschrieben. Deine Entscheidungen bleiben dabei stehen, solange Regel und Person dieselben sind.",

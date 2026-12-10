@@ -57,6 +57,7 @@ const ART_WORT: Record<AuftragArt, string> = {
   anmeldeprobe: "Anmeldeprobe",
   fallprobe: "Fallprobe",
   karten: "Karten nachholen",
+  einsaetze: "Einsatzübersicht",
 };
 
 /** Wie oft nachgesehen wird, solange etwas unterwegs ist. */

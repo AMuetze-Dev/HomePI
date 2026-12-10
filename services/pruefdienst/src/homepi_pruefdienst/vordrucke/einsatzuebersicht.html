@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>{{TITEL}}</title>
+<link href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  @page {
+    size: A4 landscape;
+    margin: 16mm 18mm 20mm 18mm;
+    @bottom-left { content: "{{FUSSZEILE}}"; font-family: Jost, "Segoe UI", "Liberation Sans", Arial, sans-serif; font-size: 8pt; color: #6b6b6b; }
+    @bottom-right { content: "Seite " counter(page) " von " counter(pages); font-family: Jost, "Segoe UI", "Liberation Sans", Arial, sans-serif; font-size: 8pt; color: #6b6b6b; }
+  }
+  :root {
+    --gruen: #45912f;
+    --gruen-dunkel: #2f6a1f;
+    --nacht: #141827;
+    --text: #1d1d1d;
+    --leise: #5f5f5f;
+    --grau: #f4f4f4;
+    --linie: #d9d9d9;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body { font-family: Jost, "Segoe UI", "Liberation Sans", Arial, sans-serif; color: var(--text); background: #fff; font-size: 10.5pt; line-height: 1.45; margin: 0; }
+  .seite { break-after: page; }
+  .seite:last-child { break-after: auto; }
+
+  /* Kopf der ersten Seite */
+  .titelband { border-top: 6px solid var(--gruen); padding-top: 14px; }
+  .oberzeile { font-size: 9pt; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--gruen-dunkel); margin: 0 0 6px; }
+  h1 { font-size: 24pt; font-weight: 600; line-height: 1.15; margin: 0 0 4px; color: var(--nacht); }
+  .unterzeile { font-size: 12pt; color: var(--leise); margin: 0; }
+
+  .spielkarte { display: flex; margin: 22px 0 18px; background: var(--grau); border-left: 6px solid var(--gruen); }
+  .spielkarte div { flex: 1 1 auto; padding: 12px 16px; border-right: 1px solid #fff; }
+  .spielkarte div:last-child { border-right: 0; }
+  .spielkarte dt { font-size: 8.5pt; text-transform: uppercase; letter-spacing: .06em; color: var(--leise); margin: 0 0 2px; }
+  .spielkarte dd { margin: 0; font-size: 12pt; font-weight: 600; color: var(--nacht); white-space: nowrap; }
+  .spielkarte .paarung { flex: 3 1 0; }
+  .spielkarte .paarung dd { font-size: 13pt; white-space: normal; }
+
+  .hinweis { border: 1px solid var(--linie); border-left: 6px solid var(--nacht); padding: 10px 14px; font-size: 10pt; margin: 0 0 16px; }
+
+  /* Abschnittstitel wie auf svf-dresden.de: grünes Band mit schrägem Ende */
+  .band { display: inline-block; background: var(--gruen); color: #fff; font-weight: 600; font-size: 12.5pt; padding: 5px 30px 5px 12px; margin: 4px 0 4px; clip-path: polygon(0 0, 100% 0, calc(100% - 16px) 100%, 0 100%); }
+  .bandlinie { border-bottom: 2px solid var(--gruen); margin-bottom: 14px; }
+  .erklaerung { color: var(--leise); font-size: 9.5pt; margin: 0 0 12px; max-width: 220mm; }
+
+  .zwei { display: grid; grid-template-columns: 1.1fr 1fr; gap: 28px; margin-top: 6px; align-items: start; }
+  h3.zwischen { font-size: 11pt; font-weight: 600; color: var(--nacht); margin: 0 0 8px; }
+
+  table { border-collapse: collapse; width: 100%; }
+  th { background: var(--nacht); color: #fff; font-weight: 500; font-size: 9pt; text-align: left; padding: 7px 8px; vertical-align: bottom; }
+  th .klein { color: #c9ccd6; }
+  td { padding: 6px 8px; border-bottom: 1px solid var(--linie); vertical-align: top; }
+  tr { break-inside: avoid; }
+  tbody tr:nth-child(even) td { background: #fafafa; }
+  td.z, th.z { text-align: center; white-space: nowrap; }
+  td.name { white-space: nowrap; }
+  table.eng { font-size: 9.5pt; }
+  table.eng th { font-size: 8.5pt; padding: 6px 5px; }
+  table.eng td { padding: 5px; }
+  .klein { font-size: 8.5pt; }
+  .leise { color: var(--leise); }
+
+  .legende { display: flex; gap: 22px; font-size: 9.5pt; margin: 0 0 10px; flex-wrap: wrap; align-items: center; }
+  .legende i { display: inline-block; width: 14px; height: 14px; border-radius: 2px; vertical-align: -2px; margin-right: 6px; }
+  figure { margin: 6px 0 0; text-align: center; }
+  figure svg { width: 100%; max-height: 138mm; }
+
+  ul.punkte { margin: 6px 0 0; padding: 0; list-style: none; }
+  ul.punkte li { position: relative; padding-left: 16px; margin: 6px 0; font-size: 10pt; }
+  ul.punkte li::before { content: ""; position: absolute; left: 0; top: .55em; width: 7px; height: 7px; background: var(--gruen); }
+  .kasten { background: var(--grau); padding: 14px 18px; margin-top: 18px; break-inside: avoid; }
+  .kasten.oben { margin-top: 0; }
+  .kasten h3 { margin: 0 0 4px; font-size: 11pt; font-weight: 600; color: var(--nacht); }
+</style>
+</head>
+<body>
+{{SEITEN}}
+</body>
+</html>

@@ -1,0 +1,80 @@
+/* Nur Tokens. Sobald hier ein fester Wert steht, beginnt das
+   Erscheinungsbild auseinanderzulaufen (docs/08-design.md). */
+
+/* Das Menue am Mauszeiger. Dieselbe Flaeche wie das Kontomenue. */
+.menue {
+  position: fixed;
+  z-index: var(--ebene-schleier);
+  display: flex;
+  flex-direction: column;
+  min-width: 14rem;
+  max-width: calc(100vw - 2 * var(--raum-2));
+  padding: var(--raum-2);
+  border: 1px solid var(--farbe-rand);
+  border-radius: var(--rundung-md);
+  background: var(--farbe-flaeche-erhoben);
+  box-shadow: var(--schatten-md);
+}
+
+.titel {
+  margin: 0;
+  padding: var(--raum-2) var(--raum-3);
+  font-size: var(--text-xs);
+  color: var(--farbe-text-leise);
+}
+
+.gruppe {
+  display: flex;
+  flex-direction: column;
+}
+
+.gruppe + .gruppe {
+  border-top: 1px solid var(--farbe-linie);
+}
+
+.eintrag {
+  display: flex;
+  align-items: center;
+  min-height: 2.75rem;
+  padding-inline: var(--raum-3);
+  border: 0;
+  border-radius: var(--rundung-sm);
+  background: none;
+  color: var(--farbe-text);
+  font: inherit;
+  font-size: var(--text-sm);
+  text-align: left;
+  cursor: pointer;
+}
+
+.eintrag:hover {
+  background: var(--farbe-flaeche-gedaempft);
+}
+
+.eintrag:focus-visible {
+  outline: 2px solid var(--farbe-fokus);
+  outline-offset: -2px;
+}
+
+/* Unten am Fenster und nicht ueber der Liste: wer unten in der Liste
+   rechtsklickt, sieht sonst nicht, dass etwas begonnen hat. */
+.stand {
+  position: sticky;
+  bottom: var(--raum-4);
+  z-index: var(--ebene-klebend);
+  border-radius: var(--rundung-md);
+  background: var(--farbe-flaeche-erhoben);
+  box-shadow: var(--schatten-md);
+}
+
+.zeile {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--raum-2) var(--raum-3);
+}
+
+.text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}

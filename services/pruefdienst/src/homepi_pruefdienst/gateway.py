@@ -203,6 +203,16 @@ class Gateway:
         except Exception:
             logger.warning("Das Abbild liess sich nicht ablegen", exc_info=True)
 
+    def einsatzuebersicht_ablegen(self, spiel_id: str, seite: str, pdf: bytes) -> None:
+        """Das gedruckte Blatt ans Spiel. Ein Fehler hier ist einer: anders als
+        beim Zusehen ist dieses PDF das ganze Ergebnis."""
+        self._json(
+            "PUT",
+            f"/staffelpilot/spiele/{spiel_id}/einsatzuebersicht/{seite}",
+            content=pdf,
+            headers={"Content-Type": "application/pdf"},
+        )
+
     def staffeln_aus_dfbnet(self, staffeln: list[dict[str, Any]]) -> dict[str, Any]:
         """Die Liste "Eigene Staffeln" ins Artefakt.
 

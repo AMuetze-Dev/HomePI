@@ -12,10 +12,12 @@ import datetime as dt
 import json
 import logging
 import time
+from collections.abc import Callable
 from typing import Any, cast
 
-from . import dienst, fallanlage, katalog, regeln
+from . import dienst, druck, einsatzblatt, fallanlage, katalog, regeln
 from .auskunft import GatewayAuskunft
+from .einsatzbild import KeineAufstellung, Spielangabe, uebersicht_aus
 from .gateway import Gateway, GatewayFehler
 from .leser import BeispielLeser, Leser
 from .regelwerk import lader
@@ -27,7 +29,13 @@ logger = logging.getLogger(__name__)
 class Prueflauf:
     """Ein Durchgang durch die Aufträge und die Übertragungen."""
 
-    def __init__(self, gateway: Gateway, leser: Leser, darf_schreiben: bool = False) -> None:
+    def __init__(
+        self,
+        gateway: Gateway,
+        leser: Leser,
+        darf_schreiben: bool = False,
+        drucken: Callable[[str], bytes] = druck.als_pdf,
+    ) -> None:
         # Das eigene Konto: es sieht alle Auftraege und alle Uebertragungen.
         self._alle = gateway
         # Fuer wen gerade gearbeitet wird. Waehrend eines Auftrags das Gateway
@@ -35,6 +43,8 @@ class Prueflauf:
         self._gateway = gateway
         self._leser = leser
         self._darf_schreiben = darf_schreiben
+        # HTML hinein, PDF heraus. In den Tests ohne Browser.
+        self._drucken = drucken
         # Ob jemand zusieht. Steht in den Einstellungen und wird je Lauf neu
         # gelesen -- vor dem Anmelden ist es aus, denn ohne Seite gibt es auch
         # nichts zu fotografieren.
@@ -94,6 +104,8 @@ class Prueflauf:
                 self._initialisieren(kennung, auftrag.get("staffel_id"))
             elif art == "karten":
                 self._karten_nachholen(kennung, auftrag.get("staffel_id"))
+            elif art == "einsaetze":
+                self._einsatzuebersicht(kennung, str(auftrag.get("referenz") or ""))
             else:
                 self._pruefen(kennung, auftrag.get("staffel_id"))
         except Exception as fehler:
@@ -514,6 +526,88 @@ class Prueflauf:
         if not ergebnis.erfolg:
             raise RuntimeError(ergebnis.meldung)
         self._gateway.abschluss(kennung, "fertig", ergebnis.meldung)
+
+    def _einsatzuebersicht(self, kennung: str, referenz: str) -> None:
+        """Ein Blatt mit den Einsaetzen einer Mannschaft, zu einem Spiel.
+
+        `referenz`: "<Spiel>:heim" oder "<Spiel>:gast". Gelesen wird nur der
+        Bericht und die Einsatzstatistik; eingetragen wird nichts.
+        """
+        spiel_id, _, seite = referenz.partition(":")
+        if not spiel_id or seite not in ("heim", "gast"):
+            raise RuntimeError("Zu dieser Übersicht steht nicht, um welche Mannschaft es geht")
+
+        spiel = self._gateway.spiel(spiel_id)
+        staffel = next(
+            (s for s in self._gateway.staffeln() if str(s["id"]) == str(spiel.get("staffel_id"))),
+            None,
+        )
+        if staffel is None:
+            raise RuntimeError("Zu diesem Spiel gibt es keine Staffel mehr")
+        mannschaft = str(spiel[seite])
+        hoehere = next(
+            (
+                [str(h) for h in m.get("hoehere") or []]
+                for m in self._mannschaften_von(staffel)
+                if str(m.get("name") or "") == mannschaft
+            ),
+            [],
+        )
+
+        self._anmelden(kennung)
+        self._fortschritt(
+            kennung,
+            schritt="Suche den Spielbericht",
+            fortschritt=15,
+            zeile=f"Einsatzübersicht {mannschaft}",
+        )
+        if not self._trefferliste_fuer(spiel):
+            raise RuntimeError("Das Spiel steht an seinem Spieltag nicht in DFBnet")
+
+        def melde(nummer: int, gesamt: int) -> None:
+            self._fortschritt(
+                kennung,
+                schritt=f"Lese die Einsätze: {nummer} von {gesamt} Spielern",
+                fortschritt=20 + 65 * nummer // max(gesamt, 1),
+            )
+
+        kader = self._leser.einsaetze(str(spiel["dfbnet_id"]), mannschaft, seite == "heim", melde)
+        if kader is None:
+            raise RuntimeError("Der Spielbericht ließ sich nicht öffnen")
+        if not kader.spieler:
+            raise KeineAufstellung(f"Im Spielbericht steht noch keine Aufstellung von {mannschaft}")
+        ohne = sum(1 for k in kader.spieler if kader.statistik.get(k) is None)
+        if ohne == len(kader.spieler):
+            raise RuntimeError("DFBnet hat zu keinem Spieler Einsatzdaten geliefert")
+
+        self._fortschritt(kennung, schritt="Erstelle das PDF", fortschritt=90)
+        blatt = uebersicht_aus(
+            Spielangabe(
+                heim=str(spiel["heim"]),
+                gast=str(spiel["gast"]),
+                datum=dt.date.fromisoformat(str(spiel["datum"])),
+                anstoss=str(spiel.get("anstoss") or ""),
+                spieltag=str(spiel.get("spieltag") or ""),
+                spielnummer=str(spiel.get("spielnummer") or ""),
+                ergebnis=str(spiel.get("ergebnis") or ""),
+                staffel=str(staffel.get("name") or ""),
+                saison=str(staffel.get("saison") or ""),
+                spieltage=int(staffel.get("spieltage") or 0),
+            ),
+            mannschaft,
+            hoehere,
+            kader.lineup,
+            kader.statistik,
+        )
+        # Zuerst DFBnet zu: zwei Playwright in einem Faden vertragen sich nicht.
+        self._leser.schliessen()
+        pdf = self._drucken(einsatzblatt.als_html(blatt))
+        self._gateway.einsatzuebersicht_ablegen(spiel_id, seite, pdf)
+
+        meldung = f"Einsatzübersicht {mannschaft} erstellt"
+        if ohne:
+            meldung += f" — zu {ohne} Spieler(n) kamen keine Einsatzdaten"
+        self._gateway.abschluss(kennung, "fertig", meldung)
 
     def _anlage_fuer(self, vorgang_id: str) -> fallanlage.Anlage:
         """Die Angaben eines Falls, jede aus der Quelle, in der sie lebt.

@@ -68,6 +68,7 @@ from .schemas import (
     BefundZeile,
     Beispieldatenstand,
     Einrichtungsstand,
+    EinsatzuebersichtAusgabe,
     EinstellungenAusgabe,
     EinstellungenSetzen,
     EntscheidungSetzen,
@@ -90,6 +91,7 @@ from .schemas import (
     RegeldateiSetzen,
     RegelkatalogSetzen,
     RegelsatzAusgabe,
+    Seite,
     SpielAusgabe,
     SpielZeile,
     StaffelAendern,
@@ -454,6 +456,101 @@ async def spiel(spiel_id: uuid.UUID, sitzung: DbSitzung, blick: HierBlick) -> Sp
                 _befund(b := nach_schluessel[s.schluessel], zu_vorgang.get(b.id)) for s in geordnet
             ]
         }
+    )
+
+
+# ── Die Einsatzübersicht ──────────────────────────────────────────────────
+#
+# Selten gebraucht: ein Blatt für das Sportgericht oder eine Mannschaft, die
+# nachfragt. In der Oberfläche liegt es deshalb hinter einem Rechtsklick.
+
+
+@router.post(
+    "/spiele/{spiel_id}/einsatzuebersicht/{seite}",
+    summary="Eine Einsatzübersicht anfordern",
+    status_code=status.HTTP_201_CREATED,
+    dependencies=NUTZER,
+)
+async def einsatzuebersicht_anfordern(
+    spiel_id: uuid.UUID, seite: Seite, sitzung: DbSitzung, blick: HierBlick
+) -> AuftragAusgabe:
+    """Wer aus dieser Mannschaft wo wie oft gespielt hat, als PDF.
+
+    Der Prüfdienst liest dafür Aufstellung und Einsätze aus DFBnet und
+    vergleicht mit den höherklassigen Mannschaften, die in der
+    Staffelverwaltung stehen. Eingetragen wird in DFBnet nichts.
+    """
+    await speicher.spiel(sitzung, blick.konto, spiel_id)
+    darf_angefordert_werden(1 if await speicher.offener_auftrag(sitzung, blick.konto) else 0)
+    return await _auftrag(
+        sitzung,
+        await speicher.auftrag_anfordern(
+            sitzung,
+            konto_von(blick),
+            art="einsaetze",
+            staffel_id=None,
+            referenz=f"{spiel_id}:{seite}",
+        ),
+    )
+
+
+@router.put(
+    "/spiele/{spiel_id}/einsatzuebersicht/{seite}",
+    summary="Eine fertige Einsatzübersicht ablegen",
+    status_code=status.HTTP_204_NO_CONTENT,
+    response_class=Response,
+    dependencies=NUR_PRUEFDIENST,
+)
+async def einsatzuebersicht_ablegen(
+    spiel_id: uuid.UUID, seite: Seite, sitzung: DbSitzung, blick: HierBlick, anfrage: Request
+) -> Response:
+    """Vom Prüfdienst aufgerufen. Der Rumpf ist das PDF selbst.
+
+    Nur von ihm: ein selbst hochgeladenes Blatt sähe aus wie eine Auskunft aus
+    DFBnet.
+    """
+    pdf = await anfrage.body()
+    dienst.blatt_pruefen(pdf)
+    await speicher.einsatzuebersicht_ablegen(sitzung, blick.konto, spiel_id, seite, pdf)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.get("/spiele/{spiel_id}/einsatzuebersichten", summary="Welche Einsatzübersichten es gibt")
+async def einsatzuebersichten(
+    spiel_id: uuid.UUID, sitzung: DbSitzung, blick: HierBlick
+) -> list[EinsatzuebersichtAusgabe]:
+    bericht, vorhanden = await speicher.einsatzuebersichten(sitzung, blick.konto, spiel_id)
+    return [
+        EinsatzuebersichtAusgabe(
+            seite="heim" if seite == "heim" else "gast",
+            mannschaft=bericht.heim if seite == "heim" else bericht.gast,
+            erstellt=erstellt,
+        )
+        for seite, erstellt in vorhanden
+    ]
+
+
+@router.get(
+    "/spiele/{spiel_id}/einsatzuebersicht/{seite}.pdf",
+    summary="Die Einsatzübersicht als PDF",
+    response_class=Response,
+    responses={200: {"content": {"application/pdf": {}}}},
+)
+async def einsatzuebersicht(
+    spiel_id: uuid.UUID, seite: Seite, sitzung: DbSitzung, blick: HierBlick
+) -> Response:
+    bericht, pdf = await speicher.einsatzuebersicht(sitzung, blick.konto, spiel_id, seite)
+    name = dienst.einsatzuebersicht_dateiname(
+        bericht.heim if seite == "heim" else bericht.gast, bericht.datum
+    )
+    return Response(
+        content=pdf,
+        media_type="application/pdf",
+        headers={
+            "Content-Disposition": f'inline; filename="{name}"',
+            # Geburtsdaten: das bleibt in keinem Zwischenspeicher liegen.
+            "Cache-Control": "no-store",
+        },
     )
 
 

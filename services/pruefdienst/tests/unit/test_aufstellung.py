@@ -9,6 +9,8 @@ nichts los.
 
 from __future__ import annotations
 
+from typing import Any, ClassVar
+
 import pytest
 
 from homepi_pruefdienst import aufstellung
@@ -412,3 +414,21 @@ class TestEinsaetze:
         """Nicht `count: 0`: das hieße „hat diese Saison nicht gespielt", und
         die Stammspielerregel schwiege, als hätte sie geprüft."""
         assert aufstellung.OHNE_EINSAETZE == {}
+
+
+class TestMannschaftWaehlen:
+    HEIM: ClassVar[dict[str, Any]] = {"id": "h", "teamName": "SV Dresden-Neustadt"}
+    GAST: ClassVar[dict[str, Any]] = {"id": "g", "teamName": "SG Weixdorf 3"}
+
+    def test_der_name_entscheidet(self) -> None:
+        beide = [self.GAST, self.HEIM]
+        assert aufstellung.mannschaft_waehlen(beide, "sg  weixdorf 3", True) is self.GAST
+
+    def test_sonst_die_seite(self) -> None:
+        beide = [self.HEIM, self.GAST]
+        assert aufstellung.mannschaft_waehlen(beide, "Anders", True) is self.HEIM
+        assert aufstellung.mannschaft_waehlen(beide, "Anders", False) is self.GAST
+
+    def test_bei_nur_einer_wird_nicht_geraten(self) -> None:
+        assert aufstellung.mannschaft_waehlen([self.HEIM], "Anders", False) is None
+        assert aufstellung.mannschaft_waehlen([], "Anders", True) is None

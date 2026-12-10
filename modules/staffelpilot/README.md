@@ -292,6 +292,26 @@ Ein Kreuz wird nur gesetzt, wo der Verband einen Tatbestand vorsieht
 Zuordnung bekommt keins. Ein geratenes Kreuz behauptete etwas, das niemand
 geprueft hat.
 
+### Die Einsatzübersicht
+
+Wer aus einer Mannschaft wo wie oft gespielt hat, als PDF: für das
+Sportgericht oder eine Mannschaft, die nachfragt. Gewünscht am 10.12.2026,
+und ausdrücklich nebensächlich: sie liegt in der Spielprüfung hinter einem
+Rechtsklick auf das Spiel und bekommt keinen Knopf.
+
+`POST /spiele/{id}/einsatzuebersicht/{heim|gast}` fordert einen Auftrag
+`einsaetze` an. Der Prüfdienst liest Aufstellung und Einsätze aus DFBnet,
+vergleicht mit den hinterlegten höheren Mannschaften und legt das PDF am Spiel
+ab. Je Mannschaft gibt es eines; ein neues ersetzt das alte.
+
+Drei Dinge, die man beim Ändern wissen muss:
+
+- **Mannschaften werden über DFBnets `teamId` getrennt**, nicht über den
+  Namen: Herren, Ü35 und Ü50 heißen gleich, und im Pokal verrät auch die
+  Spielklasse nichts.
+- **Das Blatt bewertet nicht.** Es nennt Zahlen und den Maßstab des § 68.
+- **Es trägt Geburtsdaten.** Deshalb `no-store`, und es geht mit dem Spiel.
+
 ### Die Fallprobe
 
 **Ein Aktenzeichen ist dauerhaft.** Wer die Fallanlage ausprobieren will, legt
