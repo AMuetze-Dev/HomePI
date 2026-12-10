@@ -10,6 +10,8 @@ from __future__ import annotations
 import pytest
 from httpx import AsyncClient
 
+from homepi_staffelpilot import dienst
+
 from .hilfen import UNBEKANNT, einspielen, konto_von, spiel, staffel_anlegen
 
 pytestmark = pytest.mark.integration
@@ -146,8 +148,8 @@ class TestAblegenUndHolen:
 
     @pytest.mark.parametrize(
         ("pdf", "erwartet"),
-        [(b"", 422), (b"<html>kein PDF</html>", 422), (b"%PDF-" + b"x" * (8 * 1024 * 1024), 413)],
-        ids=["leer", "html", "zu gross"],
+        [(b"", 422), (b"<html>kein PDF</html>", 422)],
+        ids=["leer", "html"],
     )
     async def test_was_kein_pdf_ist_wird_abgewiesen(
         self, client: AsyncClient, pruefdienst: AsyncClient, pdf: bytes, erwartet: int
@@ -155,6 +157,14 @@ class TestAblegenUndHolen:
         spiel_id = await _spiel(client)
 
         assert await _ablegen(pruefdienst, client, spiel_id, "heim", pdf) == erwartet
+
+    async def test_ein_zu_grosses_blatt_wird_abgewiesen(
+        self, client: AsyncClient, pruefdienst: AsyncClient, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setattr(dienst, "BLATT_GRENZE", 10)
+        spiel_id = await _spiel(client)
+
+        assert await _ablegen(pruefdienst, client, spiel_id, "heim", b"%PDF-123456") == 413
 
     async def test_ablegen_darf_nur_der_pruefdienst(self, client: AsyncClient) -> None:
         """Ein selbst hochgeladenes Blatt sähe aus wie eine Auskunft aus DFBnet."""
