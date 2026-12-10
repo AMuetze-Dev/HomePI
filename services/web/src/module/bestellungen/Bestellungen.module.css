@@ -1,0 +1,633 @@
+/* Nur Tokens aus src/styles/tokens.css.
+
+   Bewusst größer als der Rest von HomePI: Bedient wird auf einem Tablet, von
+   jemandem, dessen Hand unsicher ist. Kein Text unter --text-xl, kein Ziel
+   unter --raum-16, viel Luft zwischen zwei Zielen. */
+
+.seite,
+.erstes,
+.einfuehrung,
+.fensterinhalt {
+  font-size: var(--text-2xl);
+  line-height: 1.3;
+}
+
+.seite {
+  display: flex;
+  flex-direction: column;
+  gap: var(--raum-5);
+  /* Füllt den Schirm, damit die Fußleiste immer unten sitzt - und zieht den
+     unteren Rand der Hülle ab, der sonst darunter stünde. */
+  min-height: calc(100dvh - var(--hoehe-kopf) - var(--raum-6));
+  margin-block: calc(-1 * var(--raum-4)) calc(-1 * var(--raum-16));
+}
+
+/* Dort steht noch das Banner darüber: zusammen füllen sie den Schirm. */
+.einfuehrung {
+  min-height: calc(100dvh - var(--hoehe-kopf) - var(--raum-10) - var(--raum-16));
+}
+
+.einfuehrung .seite {
+  flex: 1;
+  min-height: 0;
+  margin-top: 0;
+}
+
+.leise {
+  color: var(--farbe-text-gedaempft);
+}
+
+.warnung {
+  color: var(--signal-warnung);
+  font-size: var(--text-xl);
+}
+
+/* ── Tasten ─────────────────────────────────────────────────────────── */
+
+.taste {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--raum-2);
+  min-width: var(--raum-16);
+  min-height: var(--raum-16);
+  padding: var(--raum-2) var(--raum-5);
+  border: 2px solid var(--farbe-rand-stark);
+  border-radius: var(--rundung-lg);
+  background: var(--farbe-flaeche-erhoben);
+  color: var(--farbe-text);
+  font-size: var(--text-2xl);
+  font-weight: var(--gewicht-mittel);
+  line-height: 1.2;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+  user-select: none;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.taste:active {
+  background: var(--farbe-flaeche-gedaempft);
+}
+
+.taste:focus-visible {
+  outline: 4px solid var(--farbe-fokus);
+  outline-offset: 2px;
+}
+
+.taste[data-art="haupt"] {
+  border-color: var(--farbe-akzent);
+  border-width: 3px;
+  background: color-mix(in srgb, var(--farbe-akzent) 16%, var(--farbe-flaeche-erhoben));
+  color: var(--farbe-akzent-schrift);
+  font-weight: var(--gewicht-halbfett);
+}
+
+.taste[data-art="haupt"]:active {
+  background: color-mix(in srgb, var(--farbe-akzent) 30%, var(--farbe-flaeche-erhoben));
+}
+
+.taste[data-art="gefahr"] {
+  border-color: var(--signal-fehler);
+  color: var(--signal-fehler);
+}
+
+.taste:disabled {
+  border-color: var(--farbe-rand);
+  background: var(--farbe-flaeche-gedaempft);
+  color: var(--farbe-text-leise);
+  cursor: default;
+}
+
+/* Wohin die Einführung zeigt. */
+/* Beim Hinscrollen nicht unter Banner oder Fußleiste. */
+.taste[data-ziel] {
+  scroll-margin-block: 10rem 14rem;
+  outline: 6px solid var(--signal-gut);
+  outline-offset: 3px;
+  animation: pochen 1.2s ease-in-out infinite alternate;
+}
+
+@keyframes pochen {
+  to {
+    outline-offset: 8px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .taste[data-ziel] {
+    animation: none;
+  }
+}
+
+/* ── Kopf ───────────────────────────────────────────────────────────── */
+
+.kopf {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--raum-4);
+}
+
+.kopftext {
+  flex: 1 1 14rem;
+  min-width: 0;
+}
+
+.titel {
+  flex: 1 1 14rem;
+  min-width: 0;
+  font-size: var(--text-3xl);
+}
+
+.meldung {
+  position: sticky;
+  top: var(--hoehe-kopf);
+  z-index: var(--ebene-klebend);
+}
+
+.rueckgaengig {
+  position: sticky;
+  top: var(--hoehe-kopf);
+  z-index: var(--ebene-klebend);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--raum-4);
+  padding: var(--raum-3) var(--raum-3) var(--raum-3) var(--raum-5);
+  border-radius: var(--rundung-lg);
+  background: var(--farbe-text);
+  color: var(--farbe-grund);
+}
+
+.rueckgaengig > span {
+  flex: 1 1 10rem;
+}
+
+/* ── Start ──────────────────────────────────────────────────────────── */
+
+.kacheln {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
+  gap: var(--raum-5);
+}
+
+.kachel {
+  flex-direction: column;
+  align-items: flex-start;
+  width: 100%;
+  height: 100%;
+  min-height: 7rem;
+  padding: var(--raum-4) var(--raum-6);
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.kachel strong {
+  font-size: 1.75rem;
+  font-weight: var(--gewicht-mittel);
+}
+
+.kachel .leise {
+  font-size: var(--text-xl);
+  font-weight: var(--gewicht-normal);
+}
+
+.kachel[data-drin],
+.reihe[data-drin] {
+  border-color: var(--farbe-akzent);
+  background: color-mix(in srgb, var(--farbe-akzent) 10%, var(--farbe-flaeche-erhoben));
+}
+
+.werkzeuge {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--raum-4);
+  margin-top: var(--raum-4);
+  padding-bottom: var(--raum-6);
+}
+
+.erstes {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--raum-5);
+  max-width: 44rem;
+}
+
+/* ── Produkte ───────────────────────────────────────────────────────── */
+
+.produkte {
+  display: grid;
+  gap: var(--raum-3) var(--raum-5);
+}
+
+.reihe {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--raum-3) var(--raum-4);
+  padding: var(--raum-3) var(--raum-4) var(--raum-3) var(--raum-5);
+  border: 2px solid var(--farbe-rand);
+  border-radius: var(--rundung-lg);
+  background: var(--farbe-flaeche-erhoben);
+}
+
+.produkt {
+  flex: 1 1 11rem;
+  min-width: 0;
+  display: grid;
+  overflow-wrap: anywhere;
+}
+
+.produkt strong {
+  font-weight: var(--gewicht-mittel);
+}
+
+.menge {
+  display: flex;
+  gap: var(--raum-4);
+}
+
+/* Auf diesen beiden scrollt ein abgerutschter Finger nicht - er zählt. */
+.schritt {
+  width: var(--raum-20);
+  height: var(--raum-20);
+  padding: 0;
+  font-size: 2.5rem;
+  line-height: 1;
+  touch-action: none;
+}
+
+.zahl {
+  width: 6.5rem;
+  height: var(--raum-20);
+  padding: 0;
+  font-size: 2.25rem;
+  font-weight: var(--gewicht-halbfett);
+}
+
+.zahl[data-null] {
+  color: var(--farbe-text-leise);
+  font-weight: var(--gewicht-normal);
+}
+
+@media (width >= 68rem) {
+  .produkte[data-spalten="zwei"] {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .produkte[data-spalten="zwei"] .reihe {
+    flex-wrap: nowrap;
+  }
+
+  .produkte[data-spalten="zwei"] .produkt {
+    flex-basis: 0;
+  }
+
+  .produkte[data-spalten="zwei"] .menge {
+    gap: var(--raum-3);
+  }
+
+  .produkte[data-spalten="zwei"] .schritt,
+  .produkte[data-spalten="zwei"] .zahl {
+    width: 4.5rem;
+    height: 4.5rem;
+  }
+
+  .produkte[data-spalten="zwei"] .zahl {
+    width: 5.5rem;
+  }
+}
+
+/* ── Fußleiste ──────────────────────────────────────────────────────── */
+
+.fuss {
+  position: sticky;
+  bottom: 0;
+  z-index: var(--ebene-klebend);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--raum-3) var(--raum-10);
+  margin-top: auto;
+  margin-inline: calc(-1 * var(--raum-rand));
+  padding: var(--raum-4) var(--raum-rand);
+  border-top: 2px solid var(--farbe-rand);
+  background: var(--farbe-flaeche-erhoben);
+}
+
+.fuss .taste {
+  min-height: 4.5rem;
+  scroll-margin-block: 0;
+}
+
+.fuss > :last-child {
+  margin-left: auto;
+}
+
+.stand {
+  color: var(--farbe-text-gedaempft);
+}
+
+@media (width < 60rem) {
+  .stand {
+    display: none;
+  }
+}
+
+@media (width < 40rem) {
+  .fuss .taste {
+    flex: 1 1 100%;
+  }
+
+  .reihe .menge {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .menge .taste {
+    flex: 1 1 auto;
+    padding-inline: var(--raum-3);
+  }
+}
+
+/* ── Fenster ────────────────────────────────────────────────────────── */
+
+.fenster {
+  width: min(38rem, 100% - 2 * var(--raum-4));
+  max-height: calc(100dvh - 2 * var(--raum-3));
+  /* Der globale Reset nimmt dem <dialog> sein margin: auto. */
+  margin: auto;
+  padding: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 2px solid var(--farbe-rand);
+  border-radius: var(--rundung-lg);
+  background: var(--farbe-flaeche-erhoben);
+  color: var(--farbe-text);
+  box-shadow: var(--schatten-lg);
+}
+
+.fenster::backdrop {
+  background: color-mix(in srgb, var(--ton-950) 60%, transparent);
+}
+
+.fensterinhalt {
+  display: flex;
+  flex-direction: column;
+  gap: var(--raum-4);
+  padding: var(--raum-5);
+}
+
+.fenstertitel {
+  font-size: 1.75rem;
+  overflow-wrap: anywhere;
+}
+
+.antworten {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--raum-4) var(--raum-6);
+  margin-top: var(--raum-2);
+}
+
+.antworten .taste {
+  flex: 1 1 11rem;
+}
+
+.ziffernfeld {
+  display: grid;
+  gap: var(--raum-4);
+}
+
+.anzeige {
+  display: block;
+  min-height: 4rem;
+  border: 2px solid var(--farbe-rand);
+  border-radius: var(--rundung-lg);
+  font-size: 2.75rem;
+  font-weight: var(--gewicht-halbfett);
+  text-align: center;
+}
+
+.ziffern {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--raum-3);
+}
+
+.ziffern .taste {
+  min-height: 4.5rem;
+  font-size: 2.25rem;
+}
+
+/* Tablet im Querformat: Zum Scrollen soll hier nichts sein. */
+@media (height < 48rem) and (width >= 48rem) {
+  .fenster:has(.ziffernfeld) {
+    width: min(54rem, 100% - 2 * var(--raum-4));
+  }
+
+  .ziffernfeld {
+    grid-template: auto 1fr / 2fr 3fr;
+    gap: var(--raum-4) var(--raum-8);
+  }
+
+  .ziffern {
+    grid-area: 1 / 2 / 3;
+  }
+
+  .ziffern .taste {
+    min-height: var(--raum-16);
+  }
+
+  .ziffernfeld .antworten {
+    flex-direction: column;
+    align-self: end;
+  }
+
+  .ziffernfeld .antworten .taste {
+    flex: none;
+  }
+}
+
+/* ── Formulare ──────────────────────────────────────────────────────── */
+
+.formular,
+.angabe {
+  display: flex;
+  flex-direction: column;
+  gap: var(--raum-4);
+}
+
+.angabe {
+  gap: var(--raum-2);
+}
+
+.eingabe {
+  width: 100%;
+  min-height: 4.5rem;
+  padding: var(--raum-3) var(--raum-5);
+  border: 2px solid var(--farbe-rand-stark);
+  border-radius: var(--rundung-lg);
+  background: var(--farbe-flaeche);
+  color: var(--farbe-text);
+  font-size: var(--text-2xl);
+}
+
+.eingabe:focus-visible {
+  outline: 4px solid var(--farbe-fokus);
+  outline-offset: 1px;
+}
+
+.vorschlaege {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--raum-3);
+}
+
+/* ── Zugangsdaten ───────────────────────────────────────────────────── */
+
+.angaben {
+  display: grid;
+  gap: var(--raum-3);
+}
+
+.angabezeile {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--raum-2) var(--raum-4);
+  padding: var(--raum-4) var(--raum-5);
+  border: 2px solid var(--farbe-rand);
+  border-radius: var(--rundung-lg);
+  background: var(--farbe-flaeche-erhoben);
+}
+
+.angabezeile dt {
+  flex: 0 0 11rem;
+}
+
+.angabezeile dd {
+  flex: 1 1 12rem;
+  min-width: 0;
+  font-size: 1.75rem;
+  font-weight: var(--gewicht-mittel);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* ── Zettel ─────────────────────────────────────────────────────────── */
+
+.blatt {
+  display: block;
+  width: 100%;
+  max-width: 50rem;
+  margin-inline: auto;
+  aspect-ratio: 210 / 297;
+  box-shadow: var(--schatten-md);
+}
+
+/* ── Einlesen ───────────────────────────────────────────────────────── */
+
+.dateiwahl {
+  position: relative;
+}
+
+/* Unsichtbar, aber erreichbar: der Knopf daneben ist sein <label>. */
+.versteckt {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+.versteckt:focus-visible + label {
+  outline: 4px solid var(--farbe-fokus);
+  outline-offset: 2px;
+}
+
+.haken {
+  display: grid;
+  place-items: center;
+  width: var(--raum-16);
+  height: var(--raum-16);
+  cursor: pointer;
+}
+
+.haken input {
+  width: 2.5rem;
+  height: 2.5rem;
+}
+
+.vorschau {
+  font-size: var(--text-xl);
+}
+
+.vorschau summary {
+  padding-block: var(--raum-4);
+  color: var(--farbe-akzent-schrift);
+  cursor: pointer;
+}
+
+/* ── Einführung ─────────────────────────────────────────────────────── */
+
+.einfuehrung {
+  display: flex;
+  flex-direction: column;
+  gap: var(--raum-5);
+}
+
+.banner {
+  position: sticky;
+  top: var(--hoehe-kopf);
+  z-index: var(--ebene-klebend);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--raum-4);
+}
+
+.banner p {
+  flex: 1 1 14rem;
+}
+
+.banner p,
+.anweisung {
+  padding: var(--raum-4) var(--raum-5);
+  border-left: 8px solid var(--signal-gut);
+  border-radius: var(--rundung-lg);
+  background: var(--signal-gut-flaeche);
+  color: var(--farbe-text);
+  font-weight: var(--gewicht-mittel);
+}
+
+.banner p:empty {
+  visibility: hidden;
+}
+
+.schrittzahl {
+  display: block;
+  font-size: var(--text-xl);
+  font-weight: var(--gewicht-normal);
+  color: var(--farbe-text-gedaempft);
+}
+
+.aufzaehlung {
+  display: grid;
+  gap: var(--raum-3);
+  padding-left: var(--raum-6);
+  list-style: disc;
+}
+
+.aufzaehlung strong {
+  font-weight: var(--gewicht-halbfett);
+}
+
+/* Untereinander ist die Grundbreite der Überschrift sonst ihre Höhe. */
+.erstes .titel {
+  flex: none;
+}

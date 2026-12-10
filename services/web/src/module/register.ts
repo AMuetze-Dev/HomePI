@@ -8,6 +8,7 @@ import { IhkSeite } from "./ihk/IhkSeite";
 import { QuizSeite } from "./quiz/QuizSeite";
 import { SchiedsrichterSeite } from "./schiedsrichter/SchiedsrichterSeite";
 import { SpielrechtSeite } from "./spielrecht/SpielrechtSeite";
+import { BestellungenSeite } from "./bestellungen/BestellungenSeite";
 
 /**
  * Eigene Oberflächen der Artefakte.
@@ -27,6 +28,14 @@ import { SpielrechtSeite } from "./spielrecht/SpielrechtSeite";
  * Artefakte zueinander verhalten, statt verteilt auf drei Dateien.
  */
 export const OBERFLAECHEN: readonly ModulOberflaeche[] = [
+  {
+    id: "bestellungen",
+    Komponente: BestellungenSeite,
+    // Jede Ansicht baut ihren Kopf selbst: daneben stehen Verkaeufer und
+    // Kundennummer.
+    breite: "normal",
+    eigenerTitel: true,
+  },
   {
     id: "spielrecht",
     Komponente: SpielrechtSeite,
