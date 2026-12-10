@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { istVorbei, wannGeprueft } from "./zeit";
+import { hatBegonnen, istVorbei, wannGeprueft } from "./zeit";
 
 // Ortszeit bauen, damit der Test in jeder Zeitzone dasselbe meint.
 const JETZT = new Date(2026, 11, 9, 12, 0);
@@ -48,5 +48,22 @@ describe("ob ein Spiel vorbei ist", () => {
 
   it("ohne Datum nicht", () => {
     expect(istVorbei(null, JETZT)).toBe(false);
+  });
+});
+
+describe("ob ein Spiel begonnen hat", () => {
+  it("an anderen Tagen entscheidet das Datum", () => {
+    expect(hatBegonnen("2026-12-08", "20:00", JETZT)).toBe(true);
+    expect(hatBegonnen("2026-12-10", "08:00", JETZT)).toBe(false);
+  });
+
+  it("heute die Anstoßzeit", () => {
+    expect(hatBegonnen("2026-12-09", "11:59", JETZT)).toBe(true);
+    expect(hatBegonnen("2026-12-09", "12:01", JETZT)).toBe(false);
+  });
+
+  it("heute ohne Anstoßzeit ja, ohne Datum nein", () => {
+    expect(hatBegonnen("2026-12-09", "", JETZT)).toBe(true);
+    expect(hatBegonnen(null, "", JETZT)).toBe(false);
   });
 });

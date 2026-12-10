@@ -17,7 +17,13 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from . import dienst
-from .modelle import SpielrechtAuftrag, SpielrechtMannschaft, SpielrechtSpiel, SpielrechtZugang
+from .modelle import (
+    SpielrechtAuftrag,
+    SpielrechtGegner,
+    SpielrechtMannschaft,
+    SpielrechtSpiel,
+    SpielrechtZugang,
+)
 
 # ── Zugang ────────────────────────────────────────────────────────────────
 
@@ -165,6 +171,25 @@ async def ergebnis_speichern(
     gefunden.daten = {**gefunden.daten, **daten}
     gefunden.ergebnis = roh
     gefunden.geprueft = dt.datetime.now(dt.UTC)
+    await sitzung.flush()
+
+
+async def gegner(sitzung: AsyncSession, konto: uuid.UUID) -> dict[uuid.UUID, SpielrechtGegner]:
+    """Die Gegenpruefungen eines Kontos, je Spiel."""
+    ergebnis = await sitzung.execute(
+        select(SpielrechtGegner).where(SpielrechtGegner.konto == konto)
+    )
+    return {g.spiel_id: g for g in ergebnis.scalars()}
+
+
+async def gegner_speichern(
+    sitzung: AsyncSession, spiel: SpielrechtSpiel, roh: dict[str, Any]
+) -> None:
+    await sitzung.merge(
+        SpielrechtGegner(
+            spiel_id=spiel.id, konto=spiel.konto, ergebnis=roh, geprueft=dt.datetime.now(dt.UTC)
+        )
+    )
     await sitzung.flush()
 
 

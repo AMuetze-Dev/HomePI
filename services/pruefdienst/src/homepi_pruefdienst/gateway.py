@@ -417,3 +417,6 @@ class TrainerGateway(Gateway):
 
     def ergebnis_einspielen(self, auftrag_id: str, ergebnis: dict[str, Any]) -> None:
         self._json("PUT", f"/spielrecht/auftraege/{auftrag_id}/ergebnis", json=ergebnis)
+
+    def gegner_einspielen(self, auftrag_id: str, ergebnis: dict[str, Any]) -> None:
+        self._json("PUT", f"/spielrecht/auftraege/{auftrag_id}/gegner", json=ergebnis)

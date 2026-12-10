@@ -435,3 +435,71 @@ def test_verschluesseln_hin_und_zurueck() -> None:
     assert dienst.entschluesseln(geheim, schluessel) == "geheim"
     with pytest.raises(dienst.SchluesselPasstNicht):
         dienst.entschluesseln(geheim, Fernet.generate_key())
+
+
+# ── Gegenpruefung ─────────────────────────────────────────────────────────
+
+
+def _gegner(*schweren: str, anzahl: int = 15, luecken: tuple[str, ...] = ()) -> dict:
+    return {
+        "gegner": "SG Probe 2",
+        "anzahl": anzahl,
+        "befunde": [
+            {"regel": f"r{i}", "schwere": s, "text": "…", "person": "Muster, Max"}
+            for i, s in enumerate(schweren)
+        ],
+        "hoehere": ["SG Probe"],
+        "luecken": list(luecken),
+    }
+
+
+@pytest.mark.parametrize("datum", ["2026-12-09", "2026-12-10"])
+def test_den_gegner_prueft_man_ab_dem_spieltag(datum: str) -> None:
+    dienst.gegner_pruefbar({"datum": datum}, dt.date(2026, 12, 10))
+
+
+@pytest.mark.parametrize("datum", ["2026-12-11", "", None])
+def test_vorher_oder_ohne_datum_nicht(datum: str | None) -> None:
+    with pytest.raises(dienst.GegnerNochNicht, match="Spieltag"):
+        dienst.gegner_pruefbar({"datum": datum}, dt.date(2026, 12, 10))
+
+
+@pytest.mark.parametrize(
+    ("schweren", "gesamt", "text"),
+    [
+        ((), "sauber", "15 Spieler geprüft, kein Verstoß gefunden."),
+        (("hinweis",), "sauber", "15 Spieler geprüft, kein Verstoß gefunden."),
+        (("warnung",), "pruefen", "15 Spieler geprüft, 1 Punkt bitte selbst prüfen."),
+        (("warnung", "kritisch"), "verstoss", "15 Spieler geprüft, 1 möglicher Verstoß."),
+        (("kritisch", "kritisch"), "verstoss", "15 Spieler geprüft, 2 mögliche Verstöße."),
+    ],
+)
+def test_gegner_auswerten(schweren: tuple[str, ...], gesamt: str, text: str) -> None:
+    ergebnis = dienst.auswerten_gegner(_gegner(*schweren))
+
+    assert ergebnis["gesamt"] == gesamt
+    assert ergebnis["zusammenfassung"] == text
+    assert len(ergebnis["befunde"]) == len(schweren)
+
+
+def test_gegner_ohne_aufstellung_ist_nicht_sauber() -> None:
+    assert dienst.auswerten_gegner(_gegner(anzahl=0))["gesamt"] == "keine_aufstellung"
+
+
+def test_luecken_beim_gegner_stehen_in_der_antwort() -> None:
+    """ "Kein Verstoss" ist eine Behauptung, wenn nicht alles pruefbar war."""
+    ergebnis = dienst.auswerten_gegner(_gegner(luecken=("Es fehlen Minuten.",)))
+
+    assert "nicht alles" in ergebnis["zusammenfassung"]
+    assert ergebnis["luecken"] == ["Es fehlen Minuten."]
+
+
+def test_schwerste_befunde_des_gegners_zuerst_und_ohne_vorabhinweis() -> None:
+    """ "Vor dem Spiel zaehlt jeder mit" ist hinterher falsch."""
+    roh = _gegner("warnung", "kritisch")
+    roh["befunde"][1]["regel"] = "stammspieler_limit"
+
+    befunde = dienst.auswerten_gegner(roh)["befunde"]
+
+    assert befunde[0]["regel"] == "stammspieler_limit"
+    assert befunde[0]["erklaerung"] == ""

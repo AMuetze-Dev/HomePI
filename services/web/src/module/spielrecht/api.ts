@@ -76,6 +76,21 @@ export interface Pruefung {
   geprueft: string;
 }
 
+export type GegnerGesamt = "sauber" | "pruefen" | "verstoss" | "keine_aufstellung";
+
+/** Die Gegenprüfung nach dem Spiel: nur Befunde, keine Aufstellung. */
+export interface Gegner {
+  gegner: string;
+  gesamt: GegnerGesamt;
+  zusammenfassung: string;
+  befunde: Befund[];
+  /** Aus den Namen abgeleitet - bestätigen kann sie hier niemand. */
+  hoehere: string[];
+  /** Was sich nicht prüfen ließ. */
+  luecken: string[];
+  geprueft: string;
+}
+
 export interface Spiel {
   id: string;
   mannschaft_id: string;
@@ -88,11 +103,12 @@ export interface Spiel {
   spielklasse: string;
   wettbewerb: string;
   pruefung: Pruefung | null;
+  gegner: Gegner | null;
 }
 
 export interface Auftrag {
   id: string;
-  art: "spiele" | "pruefung";
+  art: "spiele" | "pruefung" | "gegner";
   mannschaft_id: string;
   spiel_id: string | null;
   zustand: AuftragZustand;
@@ -172,6 +188,10 @@ export function holeSpiele(mannschaftId: string): Promise<Auftrag> {
 
 export function pruefeSpiel(spielId: string): Promise<Auftrag> {
   return API.sende<Auftrag>("POST", `/spiele/${encodeURIComponent(spielId)}/pruefen`);
+}
+
+export function pruefeGegner(spielId: string): Promise<Auftrag> {
+  return API.sende<Auftrag>("POST", `/spiele/${encodeURIComponent(spielId)}/gegner`);
 }
 
 export function loescheSpiel(spielId: string): Promise<void> {

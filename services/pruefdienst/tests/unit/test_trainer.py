@@ -374,12 +374,14 @@ class TestTrainerGateway:
         g.fortschritt("A1", schritt="s", fortschritt=5)
         g.spiele_einspielen("A1", [])
         g.ergebnis_einspielen("A1", {"spieler": []})
+        g.gegner_einspielen("A1", {"befunde": []})
         g.abschluss("A1", "fertig", "ok")
 
         assert [(r.method, r.url.path) for r in gesehen] == [
             ("POST", "/spielrecht/auftraege/A1/fortschritt"),
             ("PUT", "/spielrecht/auftraege/A1/spiele"),
             ("PUT", "/spielrecht/auftraege/A1/ergebnis"),
+            ("PUT", "/spielrecht/auftraege/A1/gegner"),
             ("POST", "/spielrecht/auftraege/A1/abschluss"),
         ]
 

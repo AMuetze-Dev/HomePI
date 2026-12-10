@@ -28,6 +28,7 @@ import {
   loescheMannschaft,
   loescheSpiel,
   loescheZugang,
+  pruefeGegner,
   pruefeSpiel,
   setzeZugang,
   type Altersklasse,
@@ -38,8 +39,9 @@ import {
   type Ueberblick,
 } from "./api";
 import { Ergebnis } from "./Ergebnis";
+import { GegnerErgebnis } from "./Gegner";
 import stil from "./SpielrechtSeite.module.css";
-import { istVorbei } from "./zeit";
+import { hatBegonnen, istVorbei } from "./zeit";
 
 type Zustand =
   | { phase: "laedt" }
@@ -243,6 +245,7 @@ export function SpielrechtSeite() {
             onHandeln={handeln}
             onSpieleHolen={() => void auftragStarten(() => holeSpiele(mannschaft.id))}
             onPruefen={(s) => void auftragStarten(() => pruefeSpiel(s.id))}
+            onGegnerPruefen={(s) => void auftragStarten(() => pruefeGegner(s.id))}
           />
         )}
 
@@ -759,6 +762,12 @@ const SCHRITTE: Record<Auftrag["art"], { bis: number; wort: string }[]> = {
     { bis: 95, wort: "Regeln anwenden" },
     { bis: 100, wort: "Fertig" },
   ],
+  gegner: [
+    { bis: 15, wort: "Bei DFBnet anmelden" },
+    { bis: 85, wort: "Aufstellung des Gegners holen" },
+    { bis: 95, wort: "Regeln anwenden" },
+    { bis: 100, wort: "Fertig" },
+  ],
   spiele: [
     { bis: 15, wort: "Bei DFBnet anmelden" },
     { bis: 90, wort: "Spiele suchen" },
@@ -866,12 +875,14 @@ function MannschaftFlaeche({
   onHandeln,
   onSpieleHolen,
   onPruefen,
+  onGegnerPruefen,
 }: {
   mannschaft: Mannschaft;
   ueberblick: Ueberblick;
   onHandeln: (aktion: () => Promise<unknown>) => Promise<boolean>;
   onSpieleHolen: () => void;
   onPruefen: (s: Spiel) => void;
+  onGegnerPruefen: (s: Spiel) => void;
 }) {
   const spiele = ueberblick.spiele.filter((s) => s.mannschaft_id === mannschaft.id);
   const auftraege = ueberblick.auftraege.filter((a) => a.mannschaft_id === mannschaft.id);
@@ -893,6 +904,9 @@ function MannschaftFlaeche({
     const pruefauftrag = auftraege.find(
       (a) => a.art === "pruefung" && a.spiel_id === s.id,
     );
+    const gegnerauftrag = auftraege.find(
+      (a) => a.art === "gegner" && a.spiel_id === s.id,
+    );
     const etikett = s.pruefung ? stand(s.pruefung) : null;
     return (
       <Reihe
@@ -904,8 +918,10 @@ function MannschaftFlaeche({
           <SpielDetail
             spiel={s}
             auftrag={pruefauftrag}
+            gegnerauftrag={gegnerauftrag}
             pruefdienst={ueberblick.pruefdienst}
             onPruefen={() => onPruefen(s)}
+            onGegnerPruefen={() => onGegnerPruefen(s)}
             onEntfernen={() => {
               if (window.confirm(`${paarung(s)} aus der Liste entfernen?`)) {
                 void onHandeln(() => loescheSpiel(s.id));
@@ -928,7 +944,7 @@ function MannschaftFlaeche({
         <Zelle rechts>
           <span className={stil.etiketten}>
             {s.id === naechstes && <Etikett ton="akzent">Nächstes Spiel</Etikett>}
-            {offen(pruefauftrag) ? (
+            {offen(pruefauftrag) || offen(gegnerauftrag) ? (
               <Etikett ton="akzent">wird geprüft</Etikett>
             ) : etikett ? (
               <Etikett ton={etikett.ton}>{etikett.wort}</Etikett>
@@ -1043,14 +1059,18 @@ function MannschaftFlaeche({
 function SpielDetail({
   spiel,
   auftrag,
+  gegnerauftrag,
   pruefdienst,
   onPruefen,
+  onGegnerPruefen,
   onEntfernen,
 }: {
   spiel: Spiel;
   auftrag: Auftrag | undefined;
+  gegnerauftrag: Auftrag | undefined;
   pruefdienst: Ueberblick["pruefdienst"];
   onPruefen: () => void;
+  onGegnerPruefen: () => void;
   onEntfernen: () => void;
 }) {
   const laeuft = offen(auftrag);
@@ -1071,7 +1091,11 @@ function SpielDetail({
         >
           In DFBnet öffnen<span aria-hidden="true"> ↗</span>
         </KnopfVerweis>
-        <Knopf auspraegung="leise" onClick={onEntfernen} disabled={laeuft}>
+        <Knopf
+          auspraegung="leise"
+          onClick={onEntfernen}
+          disabled={laeuft || offen(gegnerauftrag)}
+        >
           Spiel entfernen
         </Knopf>
       </div>
@@ -1091,7 +1115,51 @@ function SpielDetail({
         </Hinweis>
       )}
       {spiel.pruefung && <Ergebnis pruefung={spiel.pruefung} />}
+      {hatBegonnen(spiel.datum, spiel.uhrzeit) && (
+        <Gegenpruefung
+          spiel={spiel}
+          auftrag={gegnerauftrag}
+          pruefdienst={pruefdienst}
+          onPruefen={onGegnerPruefen}
+        />
+      )}
     </div>
+  );
+}
+
+/** Nach dem Anpfiff: dieselben Regeln, auf die Aufstellung des Gegners. */
+function Gegenpruefung({
+  spiel,
+  auftrag,
+  pruefdienst,
+  onPruefen,
+}: {
+  spiel: Spiel;
+  auftrag: Auftrag | undefined;
+  pruefdienst: Ueberblick["pruefdienst"];
+  onPruefen: () => void;
+}) {
+  const laeuft = offen(auftrag);
+  return (
+    <section className={stil.stapel} aria-label="Gegner">
+      <h3 className={stil.untertitel}>Gegner</h3>
+      <div className={stil.knoepfe}>
+        <Knopf onClick={onPruefen} disabled={laeuft}>
+          {laeuft
+            ? "Prüfung läuft …"
+            : spiel.gegner
+              ? "Gegner neu prüfen"
+              : "Gegner prüfen"}
+        </Knopf>
+      </div>
+      {laeuft && <Ablauf auftrag={auftrag} pruefdienst={pruefdienst} />}
+      {auftrag?.zustand === "gescheitert" && (
+        <Hinweis ton="fehler" dringend>
+          Gegenprüfung gescheitert: {auftrag.meldung || "ohne Angabe von Gründen"}
+        </Hinweis>
+      )}
+      {spiel.gegner && <GegnerErgebnis gegner={spiel.gegner} />}
+    </section>
   );
 }
 

@@ -28,7 +28,7 @@ class TrainerLeser(Protocol):
     ) -> list[dict[str, Any]]: ...
 
     def aufstellung(
-        self, spiel: dict[str, Any], mannschaft: str, melden: Melden
+        self, spiel: dict[str, Any], mannschaft: str, melden: Melden, gegner: bool = False
     ) -> trainer.Abholung: ...
 
     def schliessen(self) -> None: ...
@@ -47,6 +47,12 @@ def _zusammenfassung(ergebnis: dict[str, Any]) -> str:
         return "Keine Aufstellung gefunden"
     wort = "Befund" if befunde == 1 else "Befunde"
     return f"{spieler} Spieler geprüft, {befunde} {wort}"
+
+
+def _zusammenfassung_gegner(ergebnis: dict[str, Any]) -> str:
+    befunde = sum(1 for b in ergebnis["befunde"] if b["schwere"] != "hinweis")
+    wort = "Befund" if befunde == 1 else "Befunde"
+    return f"Gegner: {ergebnis['anzahl']} Spieler geprüft, {befunde} {wort}"
 
 
 class TrainerLauf:
@@ -91,6 +97,16 @@ class TrainerLauf:
                     gateway.spiele_einspielen(auftrag_id, spiele)
                     wort = "Spiel" if len(spiele) == 1 else "Spiele"
                     meldung = f"{len(spiele)} {wort} geholt"
+                elif auftrag.get("art") == "gegner":
+                    melden("Spielbericht öffnen", 15)
+                    abholung = leser.aufstellung(
+                        angaben.get("spiel") or {}, name, melden, gegner=True
+                    )
+                    melden("Regeln anwenden", 85)
+                    ergebnis = trainer.pruefen_gegner(abholung, mannschaft)
+                    melden("Ergebnis übernehmen", 95)
+                    gateway.gegner_einspielen(auftrag_id, ergebnis)
+                    meldung = _zusammenfassung_gegner(ergebnis)
                 else:
                     melden("Spielbericht öffnen", 15)
                     abholung = leser.aufstellung(angaben.get("spiel") or {}, name, melden)
@@ -286,6 +302,28 @@ def beispiel_abholung(spiel: dict[str, Any], eigene: str, heute: dt.date) -> tra
     )
 
 
+def beispiel_gegner(spiel: dict[str, Any], eigene: str, heute: dt.date) -> trainer.Abholung:
+    """Dieselben Faelle beim Gegner, nach dem Spiel: freigegeben, mit Minuten.
+    Von der Bank kam nur Richter."""
+    gegner = str(spiel.get("gast") if spiel.get("heim") == eigene else spiel.get("heim"))
+    abholung = beispiel_abholung(spiel, gegner, heute)
+    abholung.aufstellung["confirmed"] = True
+    for wo in ("lineUpPlayers", "reservePlayers"):
+        for s in abholung.aufstellung[wo]:
+            spieler = s["playerId"]
+            minuten = 90 if wo == "lineUpPlayers" else 20 if spieler == "P15" else 0
+            alt = abholung.einsaetze.get(spieler, {}).get("appearances", [])
+            hier = {
+                "kickoff": f"{abholung.spiel['datum']}T14:00:00+01:00",
+                "homeTeamName": abholung.spiel["heim"],
+                "awayTeamName": abholung.spiel["gast"],
+                "competitionTypeName": "Meisterschaft",
+                "playedMinutesNormalized": minuten,
+            }
+            abholung.einsaetze[spieler] = {"appearances": [*alt, hier]}
+    return abholung
+
+
 class BeispielTrainerLeser:
     """Erfundene Spiele und eine Aufstellung - es wird nichts von DFBnet geholt."""
 
@@ -302,7 +340,7 @@ class BeispielTrainerLeser:
         return beispiel_spiele(self._heute(), mannschaft)
 
     def aufstellung(
-        self, spiel: dict[str, Any], mannschaft: str, melden: Melden
+        self, spiel: dict[str, Any], mannschaft: str, melden: Melden, gegner: bool = False
     ) -> trainer.Abholung:
         melden("Aufstellung lesen", 40)
         melden("Einsätze der Saison lesen", 60)
@@ -311,7 +349,8 @@ class BeispielTrainerLeser:
             # damit die Fristen ein Datum haben.
             vorlage = beispiel_spiele(self._heute(), mannschaft)[0]
             spiel = {**vorlage, "kennung": spiel.get("kennung") or vorlage["kennung"]}
-        return beispiel_abholung(spiel, mannschaft, self._heute())
+        holen = beispiel_gegner if gegner else beispiel_abholung
+        return holen(spiel, mannschaft, self._heute())
 
     def schliessen(self) -> None:
         pass

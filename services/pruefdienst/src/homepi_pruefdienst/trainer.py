@@ -6,6 +6,8 @@ dann laufen **dieselben Regeldateien wie beim StaffelPilot** darueber. Ein
 Trainer sieht vor dem Spiel, was der Staffelleiter danach sieht; eine zweite
 Fassung der Spielordnung wuerde auseinanderlaufen.
 
+Danach laesst sich mit `pruefen_gegner` auch der Gegner pruefen - siehe dort.
+
 Drei Dinge sind vor dem Spiel anders als danach:
 
 * **Nur die eigene Mannschaft.** Die Aufstellung des Gegners geht den Trainer
@@ -44,7 +46,8 @@ class Abholung:
     spiel: dict[str, Any]
     #: Die Antwort von `report/{kennung}/teams`.
     mannschaften: list[dict[str, Any]]
-    #: Kennung der eigenen Mannschaft und ihre Aufstellung (`team/{id}/line-up`).
+    #: Kennung der geprueften Mannschaft (der eigenen, bei der Gegenpruefung
+    #: der des Gegners) und ihre Aufstellung (`team/{id}/line-up`).
     eigene_id: str
     aufstellung: dict[str, Any]
     #: Spieler-ID -> Antwort von `.../appearance-statistic`. Fehlt einer, ist
@@ -113,6 +116,18 @@ def eigene_mannschaft(mannschaften: Sequence[Mapping[str, Any]], name: str) -> M
         f"„{name}“ spielt laut DFBnet nicht in diesem Spiel (dort stehen {namen}). "
         "Stimmt der Name der Mannschaft genau so, wie DFBnet ihn schreibt?"
     )
+
+
+def gegner_mannschaft(
+    mannschaften: Sequence[Mapping[str, Any]], eigene: Mapping[str, Any]
+) -> Mapping[str, Any]:
+    """Die andere der beiden - sofern DFBnet ihre Aufstellung zeigt."""
+    andere = [m for m in mannschaften if m is not eigene]
+    if len(andere) != 1:
+        raise TrainerFehler("DFBnet nennt zu diesem Spiel keinen eindeutigen Gegner.")
+    if andere[0].get("authorizedToViewLineUp") is False:
+        raise TrainerFehler("DFBnet gibt die Aufstellung des Gegners nicht frei.")
+    return andere[0]
 
 
 # ── Trefferliste der Spielberichte (Vereinskennung) ─────────────────────
@@ -214,8 +229,31 @@ def verweis_zu(zeilen: Iterable[Mapping[str, Any]], kennung: str) -> str:
     return ""
 
 
-def _kader(abholung: Abholung, name: str) -> TeamSquad:
-    """Die eigene Mannschaft als `TeamSquad`, mit Einsaetzen je Spieler."""
+def spielminuten(abholung: Abholung) -> dict[str, int] | None:
+    """Spieler-ID -> Minuten in genau diesem Spiel, aus der Einsatzstatistik.
+
+    Gefunden ueber Tag und Paarung: die Kennungen von Spielbericht und
+    Statistik sind verschiedene. `None`, wenn bei niemandem Minuten stehen -
+    dann sind sie noch nicht da, und 0 waere eine Behauptung.
+    """
+    spiel = abholung.spiel
+    minuten: dict[str, int] = {}
+    for spieler, roh in abholung.einsaetze.items():
+        minuten[spieler] = sum(
+            int(e.get("playedMinutesNormalized") or 0)
+            for e in roh.get("appearances") or []
+            if str(e.get("kickoff") or "")[:10] == str(spiel.get("datum") or "")
+            and _norm(e.get("homeTeamName")) == _norm(spiel.get("heim"))
+            and _norm(e.get("awayTeamName")) == _norm(spiel.get("gast"))
+        )
+    return minuten if any(minuten.values()) else None
+
+
+def _kader(abholung: Abholung, name: str, minuten: Mapping[str, int] | None = None) -> TeamSquad:
+    """Die gepruefte Mannschaft als `TeamSquad`, mit Einsaetzen je Spieler.
+
+    Mit `minuten` gilt die Bank nur als eingesetzt, wer gespielt hat.
+    """
     eintrag = aufstellung.mannschaft_aus_api(
         {"id": abholung.eigene_id, "teamName": name, **_mannschaft_nach_id(abholung)},
         abholung.aufstellung,
@@ -229,9 +267,11 @@ def _kader(abholung: Abholung, name: str) -> TeamSquad:
                 spieler["season_appearances"] = aufstellung.einsaetze_aus_api(roh)
     kader = MatchReportExtractor()._parse_raw_team(eintrag)
     # Vor dem Spiel ist niemand "auf der Bank geblieben". Leer heisst im
-    # Regelwerk: eingesetzt - jeder auf dem Bogen kann kommen.
+    # Regelwerk: eingesetzt - jeder auf dem Bogen kann kommen. Ebenso, wenn zu
+    # einem Spieler die Einsaetze fehlen: unbekannt ist nicht null Minuten.
     for spieler in kader.bench:
-        spieler.match_status = ""
+        gespielt = (minuten or {}).get(spieler.player_id)
+        spieler.match_status = "" if gespielt is None else "substituted_in" if gespielt else "bench"
     return kader
 
 
@@ -242,12 +282,14 @@ def _mannschaft_nach_id(abholung: Abholung) -> dict[str, Any]:
     return {}
 
 
-def bericht_aus(abholung: Abholung, eigene: str) -> MatchReport:
-    """Ein Spielbericht vor dem Spiel: Kopfdaten und die eigene Aufstellung."""
+def bericht_aus(
+    abholung: Abholung, eigene: str, minuten: Mapping[str, int] | None = None
+) -> MatchReport:
+    """Ein Spielbericht mit Kopfdaten und der Aufstellung *einer* Mannschaft."""
     spiel = abholung.spiel
     heim = str(spiel.get("heim") or "")
     gast = str(spiel.get("gast") or "")
-    kader = _kader(abholung, eigene)
+    kader = _kader(abholung, eigene, minuten)
     ist_heim = _norm(eigene) == _norm(heim) or not heim
     kader.team = "Heim" if ist_heim else "Gast"
     gegner = TeamSquad(team="Gast" if ist_heim else "Heim", team_name=gast if ist_heim else heim)
@@ -402,4 +444,83 @@ def pruefen(
         "vorschlag_hoehere": _hoehere(report, eigene, katalog.Staffelangabe()),
         # Vor der Freigabe ist der Normalfall; DFBnet sagt es mit `confirmed`.
         "entwurf": abholung.aufstellung.get("confirmed") is False,
+    }
+
+
+# ── Gegenpruefung ────────────────────────────────────────────────────────
+
+
+def _wort(anzahl: int, eins: str, viele: str) -> str:
+    return f"{anzahl} {eins if anzahl == 1 else viele}"
+
+
+def pruefen_gegner(
+    abholung: Abholung, mannschaft: Mapping[str, Any], ordner: Path | None = None
+) -> dict[str, Any]:
+    """Verstoesst der Gegner gegen eine Regel? Nach dem Spiel, dieselben Regeln.
+
+    Anders als bei der eigenen Mannschaft:
+
+    * **Nur wer gespielt hat**, ist eingesetzt - die Minuten stehen in den
+      Einsaetzen. Fehlen sie, zaehlt die Bank mit, und das steht dabei.
+    * **Hoehere Mannschaften aus den Namen.** Was der Trainer bestaetigt hat,
+      gilt fuer seinen Verein, nicht fuer den anderen.
+    * **Zurueck gehen nur Befunde**, nicht die Aufstellung: es sind Spieler
+      eines fremden Vereins.
+    * **Was nicht pruefbar war, ist eine Luecke**, kein Befund gegen ihn.
+    """
+    name = next(
+        (
+            str(m.get("teamName") or "")
+            for m in abholung.mannschaften
+            if str(m.get("id")) == abholung.eigene_id
+        ),
+        "",
+    )
+    minuten = spielminuten(abholung)
+    report = bericht_aus(abholung, name, minuten)
+    staffel = staffelangabe({**mannschaft, "hoehere": None})
+
+    luecken: list[str] = []
+    befunde: list[dict[str, Any]] = []
+    for verstoss in katalog.pruefen(report, staffel, ordner):
+        if not _gehoert_dazu(verstoss, name):
+            continue
+        if verstoss.rule == "spieltage_unbekannt":
+            luecken.append(
+                "Bei deiner Mannschaft fehlt die Zahl der Spieltage. Ob die "
+                "U23-Ausnahme noch gilt, ist ungeprüft."
+            )
+        elif verstoss.rule in _OHNE_MANNSCHAFT:
+            luecken.append(verstoss.message[:2000])
+        else:
+            befund = _befund(verstoss, name)
+            del befund["pass_nr"]
+            befunde.append(befund)
+
+    personen = [
+        s
+        for schluessel in ("lineUpPlayers", "reservePlayers")
+        for s in abholung.aufstellung.get(schluessel) or []
+    ]
+    ohne = sum(1 for s in personen if str(s.get("playerId") or "") not in abholung.einsaetze)
+    if not abholung.spiel.get("datum"):
+        luecken.append("DFBnet hat kein Spieldatum geliefert. Fristen ließen sich nicht prüfen.")
+    elif personen and minuten is None:
+        luecken.append(
+            "DFBnet hat zu diesem Spiel noch keine Spielminuten. Ersatzspieler "
+            "zählen deshalb als eingesetzt."
+        )
+    if ohne:
+        luecken.append(
+            f"Zu {_wort(ohne, 'Spieler', 'Spielern')} kamen keine Einsätze. "
+            "Wartefrist und Stammspieler sind dort ungeprüft."
+        )
+
+    return {
+        "gegner": name,
+        "anzahl": len(personen),
+        "befunde": befunde,
+        "hoehere": _hoehere(report, name, staffel),
+        "luecken": luecken,
     }

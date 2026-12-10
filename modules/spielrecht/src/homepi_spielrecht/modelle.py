@@ -6,7 +6,8 @@ die Trennlinie darunter: wer zwei betreut, hat zwei Saetze hoeherer
 Mannschaften, zwei Spiellisten, zwei Ergebnislisten.
 
 Gespeichert wird von einer Aufstellung nur, was die Antwort braucht: Name,
-Passnummer, Trikot, Startelf oder Bank. Kein Geburtsdatum, keine Fotos.
+Passnummer, Trikot, Startelf oder Bank. Kein Geburtsdatum, keine Fotos. Vom
+Gegner nur, was ein Befund nennt.
 """
 
 from __future__ import annotations
@@ -75,14 +76,31 @@ class SpielrechtSpiel(Base, ZeitstempelMixin):
     geprueft: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))
 
 
+class SpielrechtGegner(Base, ZeitstempelMixin):
+    """Die letzte Gegenpruefung zu einem Spiel: nur Befunde, keine Aufstellung.
+    Es sind Spieler eines fremden Vereins - mit dem Spiel verschwinden sie."""
+
+    __tablename__ = "spielrecht_gegner"
+
+    spiel_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("spielrecht_spiele.id", ondelete="CASCADE"),
+        primary_key=True,
+    )
+    konto: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False, index=True)
+    ergebnis: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
+    geprueft: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
 class SpielrechtAuftrag(Base, ZeitstempelMixin):
-    """Was der Pruefdienst tun soll: Spiele holen oder eine Aufstellung pruefen."""
+    """Was der Pruefdienst tun soll: Spiele holen, eine Aufstellung oder den
+    Gegner pruefen."""
 
     __tablename__ = "spielrecht_auftraege"
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     konto: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False, index=True)
-    #: "spiele" oder "pruefung"
+    #: "spiele", "pruefung" oder "gegner"
     art: Mapped[str] = mapped_column(String(20), nullable=False)
     mannschaft_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
     spiel_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
