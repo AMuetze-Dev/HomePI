@@ -116,6 +116,8 @@ services:
       # Produktion gehoert er in ein Secret. Fehlt er, weigert sich das
       # Artefakt, ein Passwort abzulegen - und sagt das.
       STAFFELPILOT_SCHLUESSEL: ${STAFFELPILOT_SCHLUESSEL:-1WuoSsS9q2oVVI5snLycfEnX63URJyb38kZJNo6vQ04=}
+      # Ebenso fuer Kundennummern und Zugangsdaten in den Bestellungen.
+      BESTELLUNGEN_SCHLUESSEL: ${BESTELLUNGEN_SCHLUESSEL:-tPrDrinSFawAmi0VdxUrdc4faZmkMznjX71bkkwYtNg=}
       # Welches Konto der Pruefdienst ist. Nur dieses eine sieht die Staffeln
       # aller Staffelleiter; leer heisst: keines. Derselbe Name wie oben beim
       # Pruefdienst.

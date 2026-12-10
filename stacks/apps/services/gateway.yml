@@ -34,6 +34,9 @@ services:
       # Und fuer die Spielrechtspruefung der Trainer - ebenso.
       SPIELRECHT_SCHLUESSEL: ${SPIELRECHT_SCHLUESSEL:-}
       SPIELRECHT_DIENSTKONTO: ${SPIELRECHT_DIENSTKONTO:-}
+      # Verschluesselt Kundennummern und Zugangsdaten in den Bestellungen. Ein
+      # EIGENER Schluessel; leer heisst: bestellen ja, Zugangsdaten nein.
+      BESTELLUNGEN_SCHLUESSEL: ${BESTELLUNGEN_SCHLUESSEL:-}
       # In Produktion aus: ein Schema aendert man mit einer Migration, nicht
       # beim Start. Siehe docs/04-runbook.md.
       DB_SCHEMA_ANLEGEN: "false"
