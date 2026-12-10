@@ -252,7 +252,7 @@ def spielminuten(abholung: Abholung) -> dict[str, int] | None:
 def _kader(abholung: Abholung, name: str, minuten: Mapping[str, int] | None = None) -> TeamSquad:
     """Die gepruefte Mannschaft als `TeamSquad`, mit Einsaetzen je Spieler.
 
-    Mit `minuten` gilt die Bank nur als eingesetzt, wer gespielt hat.
+    Mit `minuten` bleibt auf der Bank nur, wer eingewechselt wurde.
     """
     eintrag = aufstellung.mannschaft_aus_api(
         {"id": abholung.eigene_id, "teamName": name, **_mannschaft_nach_id(abholung)},
@@ -270,8 +270,14 @@ def _kader(abholung: Abholung, name: str, minuten: Mapping[str, int] | None = No
     # Regelwerk: eingesetzt - jeder auf dem Bogen kann kommen. Ebenso, wenn zu
     # einem Spieler die Einsaetze fehlen: unbekannt ist nicht null Minuten.
     for spieler in kader.bench:
-        gespielt = (minuten or {}).get(spieler.player_id)
-        spieler.match_status = "" if gespielt is None else "substituted_in" if gespielt else "bench"
+        spieler.match_status = ""
+    if minuten is not None:
+        # Wer nur draussen sass, spielte nicht: kein Befund, auch kein
+        # fehlendes Spielrecht. Seine Einsaetze bleiben im Kader - an ihnen
+        # zaehlt das Regelwerk, wie viele Spiele die hoehere Mannschaft hatte.
+        sassen = [s for s in kader.bench if minuten.get(s.player_id) == 0]
+        kader.bench = [s for s in kader.bench if s not in sassen]
+        kader.not_in_squad = [*kader.not_in_squad, *sassen]
     return kader
 
 
@@ -519,7 +525,7 @@ def pruefen_gegner(
 
     return {
         "gegner": name,
-        "anzahl": len(personen),
+        "anzahl": len(_spieler(report, name)),
         "befunde": befunde,
         "hoehere": _hoehere(report, name, staffel),
         "luecken": luecken,

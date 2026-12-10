@@ -112,6 +112,17 @@ def test_ersatzspieler_ohne_minuten_zaehlen_nicht(regelordner) -> None:  # type:
     assert ergebnis["luecken"] == []
 
 
+def test_wer_nur_draussen_sass_bekommt_keinen_befund(regelordner) -> None:  # type: ignore[no-untyped-def]
+    """Wolf (Bank) hat kein Spielrecht, kam aber nicht: kein Einsatz, kein
+    Vorwurf. In der Vorschau stand er als moeglicher Verstoss da."""
+    ohne = trainer.pruefen_gegner(_abholung(bank=0), MANNSCHAFT, regelordner)
+    mit = trainer.pruefen_gegner(_abholung(bank=20), MANNSCHAFT, regelordner)
+
+    assert "Wolf, Erik" not in str(ohne["befunde"])
+    assert "Wolf, Erik" in str(mit["befunde"])
+    assert (ohne["anzahl"], mit["anzahl"]) == (11, 15)
+
+
 def test_eingewechselte_zaehlen(regelordner) -> None:  # type: ignore[no-untyped-def]
     ergebnis = trainer.pruefen_gegner(_abholung(bank=20), MANNSCHAFT, regelordner)
 
@@ -150,7 +161,7 @@ def test_nur_befunde_keine_aufstellung(regelordner) -> None:  # type: ignore[no-
 
     assert set(ergebnis) == {"gegner", "anzahl", "befunde", "hoehere", "luecken"}
     assert ergebnis["gegner"] == GEGNER
-    assert ergebnis["anzahl"] == 15
+    assert ergebnis["anzahl"] == 11
     assert ergebnis["hoehere"] == ["TSV Probe"]
     assert "pflichtspielrecht_spaeter" in _regeln(ergebnis)
     assert "Keller" not in str(ergebnis), "ohne Befund kein Name"
