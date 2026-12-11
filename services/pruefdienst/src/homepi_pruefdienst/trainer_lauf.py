@@ -354,7 +354,8 @@ def beispiel_kader(spiel: dict[str, Any], eigene: str, heute: dt.date) -> dict[s
     """Derselbe Kader fuer jede Mannschaft des Vereins - wie in DFBnet, wo die
     Spielberechtigungsliste die der ganzen Altersklasse ist."""
     verein, _ = club_name_and_suffix(eigene)
-    abholung = beispiel_abholung({}, f"{verein} II", heute)
+    # Die Einsaetze liegen vor dem Spieltag - hier also vor heute.
+    abholung = beispiel_abholung({"datum": heute.isoformat()}, f"{verein} II", heute)
     liste = [
         *abholung.aufstellung["lineUpPlayers"],
         *abholung.aufstellung["reservePlayers"],

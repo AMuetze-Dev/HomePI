@@ -228,3 +228,10 @@ def test_eine_verworfene_simulation_haelt_niemanden_auf() -> None:
             raise GatewayFehler("Diesen Auftrag gibt es nicht.")
 
     assert TrainerLauf(Weg("simulation"), _leser).runde()
+
+
+def test_im_beispielkader_hat_niemand_in_der_zukunft_gespielt() -> None:
+    kader = _leser().kader(dict(SPIEL), "SV Musterstadt II", lambda *_: None)
+
+    tage = [e["kickoff"][:10] for s in kader["spieler"] for e in s["einsaetze"] or []]
+    assert tage and max(tage) < HEUTE.isoformat()
