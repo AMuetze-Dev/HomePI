@@ -430,3 +430,12 @@ class TrainerGateway(Gateway):
 
     def gegner_einspielen(self, auftrag_id: str, ergebnis: dict[str, Any]) -> None:
         self._json("PUT", f"/spielrecht/auftraege/{auftrag_id}/gegner", json=ergebnis)
+
+    def kader_einspielen(self, auftrag_id: str, kader: dict[str, Any]) -> None:
+        self._json("PUT", f"/spielrecht/auftraege/{auftrag_id}/kader", json=kader)
+
+    def simulation_holen(self, auftrag_id: str) -> dict[str, Any]:
+        return dict(self._json("GET", f"/spielrecht/auftraege/{auftrag_id}/simulation"))
+
+    def simulation_einspielen(self, auftrag_id: str, ergebnis: dict[str, Any]) -> None:
+        self._json("PUT", f"/spielrecht/auftraege/{auftrag_id}/simulation", json=ergebnis)

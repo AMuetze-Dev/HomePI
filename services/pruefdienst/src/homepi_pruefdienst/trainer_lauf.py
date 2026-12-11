@@ -12,7 +12,7 @@ import logging
 from collections.abc import Callable
 from typing import Any, Protocol
 
-from . import schiri, trainer
+from . import planer, schiri, trainer
 from .regelwerk.mannschaftsnamen import club_name_and_suffix
 
 logger = logging.getLogger(__name__)
@@ -30,6 +30,8 @@ class TrainerLeser(Protocol):
     def aufstellung(
         self, spiel: dict[str, Any], mannschaft: str, melden: Melden, gegner: bool = False
     ) -> trainer.Abholung: ...
+
+    def kader(self, spiel: dict[str, Any], mannschaft: str, melden: Melden) -> dict[str, Any]: ...
 
     def schliessen(self) -> None: ...
 
@@ -83,6 +85,12 @@ class TrainerLauf:
             gateway.fortschritt(auftrag_id, schritt=schritt, fortschritt=fortschritt)
 
         try:
+            if auftrag.get("art") == "simulation":
+                # Ohne DFBnet: alles Noetige hat die Spielerliste schon gebracht.
+                ergebnis = planer.simulieren(gateway.simulation_holen(auftrag_id))
+                gateway.simulation_einspielen(auftrag_id, ergebnis)
+                gateway.abschluss(auftrag_id, "fertig", "")
+                return True
             melden("Bei DFBnet anmelden", 5)
             benutzer, passwort = gateway.zugang()
             leser = self._leser()
@@ -97,6 +105,12 @@ class TrainerLauf:
                     gateway.spiele_einspielen(auftrag_id, spiele)
                     wort = "Spiel" if len(spiele) == 1 else "Spiele"
                     meldung = f"{len(spiele)} {wort} geholt"
+                elif auftrag.get("art") == "kader":
+                    melden("Spielbericht öffnen", 15)
+                    kader = leser.kader(angaben.get("spiel") or {}, name, melden)
+                    melden("Spielerliste übernehmen", 95)
+                    gateway.kader_einspielen(auftrag_id, kader)
+                    meldung = f"{len(kader['spieler'])} Spieler geholt"
                 elif auftrag.get("art") == "gegner":
                     melden("Spielbericht öffnen", 15)
                     abholung = leser.aufstellung(
@@ -138,6 +152,7 @@ BEISPIEL = "BEISPIEL"
 _GEGNER = "FC Beispielstadt"
 _SPIELTAG = 14
 _SPIELTAGE = 26
+_SPIELTAG_DER_ERSTEN = 8
 
 
 def _hoehere_beispiel(eigene: str) -> str:
@@ -199,7 +214,11 @@ def beispiel_spiele(heute: dt.date, eigene: str) -> list[dict[str, Any]]:
     Uebermorgen, damit das Spiel der Ersten von gestern in die Wartefrist
     faellt - so pruefen Trainer wirklich, kurz vor dem Spiel.
     """
-    naechstes = heute + dt.timedelta(days=2)
+    # Die Erste spielt einen Tag frueher und ist noch nicht so weit in der
+    # Saison - sonst gaebe es im Kaderplaner nichts zu sehen.
+    erste = club_name_and_suffix(eigene)[1] is None
+    naechstes = heute + dt.timedelta(days=1 if erste else 2)
+    runde = _SPIELTAG_DER_ERSTEN if erste else _SPIELTAG
     return [
         {
             "kennung": f"{BEISPIEL}{i:010d}",
@@ -213,9 +232,9 @@ def beispiel_spiele(heute: dt.date, eigene: str) -> list[dict[str, Any]]:
         }
         for i, (tag, heim, gast, spieltag) in enumerate(
             [
-                (naechstes, eigene, _GEGNER, _SPIELTAG),
-                (naechstes + dt.timedelta(days=7), "SG Musterdorf", eigene, _SPIELTAG + 1),
-                (naechstes - dt.timedelta(days=7), "TSV Probe", eigene, _SPIELTAG - 1),
+                (naechstes, eigene, _GEGNER, runde),
+                (naechstes + dt.timedelta(days=7), "SG Musterdorf", eigene, runde + 1),
+                (naechstes - dt.timedelta(days=7), "TSV Probe", eigene, runde - 1),
             ],
             start=1,
         )
@@ -324,6 +343,26 @@ def beispiel_gegner(spiel: dict[str, Any], eigene: str, heute: dt.date) -> train
     return abholung
 
 
+def beispiel_kader(spiel: dict[str, Any], eigene: str, heute: dt.date) -> dict[str, Any]:
+    """Derselbe Kader fuer jede Mannschaft des Vereins - wie in DFBnet, wo die
+    Spielberechtigungsliste die der ganzen Altersklasse ist."""
+    verein, _ = club_name_and_suffix(eigene)
+    abholung = beispiel_abholung({}, f"{verein} II", heute)
+    liste = [
+        *abholung.aufstellung["lineUpPlayers"],
+        *abholung.aufstellung["reservePlayers"],
+    ]
+    einsaetze = {
+        s["playerId"]: abholung.einsaetze.get(s["playerId"], {"appearances": []}) for s in liste
+    }
+    return {
+        "kennung": str(spiel.get("kennung") or ""),
+        "datum": str(spiel.get("datum") or heute.isoformat()),
+        "wappen": "",
+        **planer.kader_aus(liste, einsaetze),
+    }
+
+
 class BeispielTrainerLeser:
     """Erfundene Spiele und eine Aufstellung - es wird nichts von DFBnet geholt."""
 
@@ -351,6 +390,10 @@ class BeispielTrainerLeser:
             spiel = {**vorlage, "kennung": spiel.get("kennung") or vorlage["kennung"]}
         holen = beispiel_gegner if gegner else beispiel_abholung
         return holen(spiel, mannschaft, self._heute())
+
+    def kader(self, spiel: dict[str, Any], mannschaft: str, melden: Melden) -> dict[str, Any]:
+        melden("Spielerliste lesen", 40)
+        return beispiel_kader(spiel, mannschaft, self._heute())
 
     def schliessen(self) -> None:
         pass

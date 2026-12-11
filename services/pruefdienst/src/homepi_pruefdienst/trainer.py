@@ -339,14 +339,14 @@ _SCHWERE = {Severity.INFO: "hinweis", Severity.WARNING: "warnung", Severity.CRIT
 _OHNE_MANNSCHAFT = {"regel_fehlerhaft", "spieltage_unbekannt"}
 
 
-def _gehoert_dazu(verstoss: Violation, eigene: str) -> bool:
+def gehoert_dazu(verstoss: Violation, eigene: str) -> bool:
     team = verstoss.details.get("team")
     if team:
         return _norm(team) == _norm(eigene)
     return verstoss.rule in _OHNE_MANNSCHAFT
 
 
-def _befund(verstoss: Violation, eigene: str) -> dict[str, Any]:
+def befund_aus(verstoss: Violation, eigene: str) -> dict[str, Any]:
     d = verstoss.details
     text = verstoss.message
     # Der Katalog stellt die Mannschaft voran - fuer den Staffelleiter, der
@@ -420,9 +420,9 @@ def pruefen(
     staffel = staffelangabe(mannschaft)
 
     befunde = [
-        _befund(v, eigene)
+        befund_aus(v, eigene)
         for v in katalog.pruefen(report, staffel, ordner)
-        if _gehoert_dazu(v, eigene)
+        if gehoert_dazu(v, eigene)
     ]
     if not abholung.spiel.get("datum"):
         befunde.append(
@@ -490,7 +490,7 @@ def pruefen_gegner(
     luecken: list[str] = []
     befunde: list[dict[str, Any]] = []
     for verstoss in katalog.pruefen(report, staffel, ordner):
-        if not _gehoert_dazu(verstoss, name):
+        if not gehoert_dazu(verstoss, name):
             continue
         if verstoss.rule == "spieltage_unbekannt":
             luecken.append(
@@ -500,7 +500,7 @@ def pruefen_gegner(
         elif verstoss.rule in _OHNE_MANNSCHAFT:
             luecken.append(verstoss.message[:2000])
         else:
-            befund = _befund(verstoss, name)
+            befund = befund_aus(verstoss, name)
             del befund["pass_nr"]
             befunde.append(befund)
 

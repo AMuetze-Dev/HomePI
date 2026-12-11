@@ -28,7 +28,7 @@ import time
 from collections.abc import Callable
 from typing import Any
 
-from . import aufstellung, auswahl, dienst, trainer
+from . import aufstellung, auswahl, dienst, planer, trainer
 from .dfbnet import ZEIT_MS, DfbnetLeser, _warten_auf
 from .schiri import AnmeldungAbgelehnt
 from .trainer_lauf import Melden
@@ -191,6 +191,56 @@ class TrainerBrowser:
     ) -> trainer.Abholung:
         """Die eigene Aufstellung - oder, mit `gegner`, die der anderen."""
         sitzung = self._sitzung
+        mannschaften, kopf = self._bericht(spiel, melden)
+        gesucht = trainer.eigene_mannschaft(mannschaften, mannschaft)
+        if gegner:
+            gesucht = trainer.gegner_mannschaft(mannschaften, gesucht)
+        eigene_id = str(gesucht.get("id") or "")
+
+        melden("Aufstellung lesen", 40)
+        bogen = sitzung.json(aufstellung.ADRESSE_AUFSTELLUNG.format(mannschaft=eigene_id))
+        if not isinstance(bogen, dict):
+            raise trainer.TrainerFehler(
+                "DFBnet hat die Aufstellung des Gegners nicht geliefert."
+                if gegner
+                else "Die Aufstellung kam nicht. Ist sie in DFBnet schon angelegt?"
+            )
+
+        spieler = [*bogen.get("lineUpPlayers", []), *bogen.get("reservePlayers", [])]
+        return trainer.Abholung(
+            spiel={**spiel, **trainer.spiel_aus_api(kopf), "kennung": str(spiel["kennung"])},
+            mannschaften=mannschaften,
+            eigene_id=eigene_id,
+            aufstellung=bogen,
+            einsaetze=self._einsaetze(eigene_id, spieler, melden),
+        )
+
+    def kader(self, spiel: dict[str, Any], mannschaft: str, melden: Melden) -> dict[str, Any]:
+        """Die Spielerliste der eigenen Mannschaft samt Einsaetzen, fuer den
+        Kaderplaner. DFBnet zeigt sie an einem Spiel - welches, ist gleich."""
+        mannschaften, kopf = self._bericht(spiel, melden)
+        eigene = trainer.eigene_mannschaft(mannschaften, mannschaft)
+        eigene_id = str(eigene.get("id") or "")
+
+        melden("Spielerliste lesen", 40)
+        liste = self._sitzung.json(aufstellung.ADRESSE_SPIELERLISTE.format(mannschaft=eigene_id))
+        if not isinstance(liste, list) or not liste:
+            raise trainer.TrainerFehler(
+                f"DFBnet hat für „{mannschaft}“ keine Spielerliste geliefert. Darf diese "
+                "Kennung die Aufstellung bearbeiten?"
+            )
+        wappen = aufstellung.vereinswappen_aus_url(str(eigene.get("clubLogoUrl") or ""))
+        tag = trainer.spiel_aus_api(kopf).get("datum") or spiel.get("datum")
+        return {
+            "kennung": str(spiel["kennung"]),
+            "datum": str(tag or ""),
+            "wappen": f"id={wappen}" if wappen else "",
+            **planer.kader_aus(liste, self._einsaetze(eigene_id, liste, melden)),
+        }
+
+    def _bericht(self, spiel: dict[str, Any], melden: Melden) -> tuple[list[dict[str, Any]], Any]:
+        """Den Spielbericht oeffnen: seine Mannschaften und seine Kopfdaten."""
+        sitzung = self._sitzung
         kennung = str(spiel.get("kennung") or "")
 
         # Erst die Suche, wie ein Mensch: ohne sie gab es 401. Mit Datum eng,
@@ -219,39 +269,22 @@ class TrainerBrowser:
                 "DFBnet hat zu diesem Spiel keine Mannschaften geliefert. Stimmt der Link, "
                 "und darf diese Kennung den Spielbericht öffnen?"
             )
-        gesucht = trainer.eigene_mannschaft(mannschaften, mannschaft)
-        if gegner:
-            gesucht = trainer.gegner_mannschaft(mannschaften, gesucht)
-        eigene_id = str(gesucht.get("id") or "")
+        return mannschaften, kopf
 
-        melden("Aufstellung lesen", 40)
-        bogen = sitzung.json(aufstellung.ADRESSE_AUFSTELLUNG.format(mannschaft=eigene_id))
-        if not isinstance(bogen, dict):
-            raise trainer.TrainerFehler(
-                "DFBnet hat die Aufstellung des Gegners nicht geliefert."
-                if gegner
-                else "Die Aufstellung kam nicht. Ist sie in DFBnet schon angelegt?"
-            )
-
-        spieler = [*bogen.get("lineUpPlayers", []), *bogen.get("reservePlayers", [])]
+    def _einsaetze(
+        self, eigene_id: str, spieler: list[dict[str, Any]], melden: Melden
+    ) -> dict[str, dict[str, Any]]:
         einsaetze: dict[str, dict[str, Any]] = {}
         for i, s in enumerate(spieler):
             melden("Einsätze der Saison lesen", 45 + int(35 * i / max(1, len(spieler))))
             spieler_id = str(s.get("playerId") or "")
             if not spieler_id:
                 continue
-            roh = sitzung.json(
+            roh = self._sitzung.json(
                 aufstellung.ADRESSE_EINSAETZE.format(mannschaft=eigene_id, spieler=spieler_id),
                 versuche=2,
             )
             # Fehlt einer, ist seine Historie unbekannt - nicht leer.
             if isinstance(roh, dict):
                 einsaetze[spieler_id] = roh
-
-        return trainer.Abholung(
-            spiel={**spiel, **trainer.spiel_aus_api(kopf), "kennung": kennung},
-            mannschaften=mannschaften,
-            eigene_id=eigene_id,
-            aufstellung=bogen,
-            einsaetze=einsaetze,
-        )
+        return einsaetze

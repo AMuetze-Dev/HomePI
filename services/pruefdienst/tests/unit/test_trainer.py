@@ -193,7 +193,7 @@ class TestVorDemSpiel:
             rule="x", severity=katalog.Severity.CRITICAL, message="m", details={"team": "FC Fremd"}
         )
 
-        assert not trainer._gehoert_dazu(verstoss, EIGENE)
+        assert not trainer.gehoert_dazu(verstoss, EIGENE)
 
     def test_ohne_mannschaft_nur_was_den_trainer_angeht(self) -> None:
         def v(regel: str) -> Any:
@@ -201,9 +201,9 @@ class TestVorDemSpiel:
                 rule=regel, severity=katalog.Severity.WARNING, message="m", details={}
             )
 
-        assert trainer._gehoert_dazu(v("spieltage_unbekannt"), EIGENE)
-        assert trainer._gehoert_dazu(v("regel_fehlerhaft"), EIGENE)
-        assert not trainer._gehoert_dazu(v("ergebnis_fehlt"), EIGENE)
+        assert trainer.gehoert_dazu(v("spieltage_unbekannt"), EIGENE)
+        assert trainer.gehoert_dazu(v("regel_fehlerhaft"), EIGENE)
+        assert not trainer.gehoert_dazu(v("ergebnis_fehlt"), EIGENE)
 
     def test_einsaetze_fehlen_heisst_unbekannt(self, regelordner) -> None:
         """Ohne Einsatzstatistik keine Wartefrist - aber auch kein Absturz."""

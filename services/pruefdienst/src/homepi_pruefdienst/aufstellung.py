@@ -136,6 +136,12 @@ ADRESSE_MANNSCHAFTEN = "https://www.dfbnet.org/sbo-mobile/v2/oauth/report/{kennu
 #: Die Aufstellung einer dieser Mannschaften.
 ADRESSE_AUFSTELLUNG = "https://www.dfbnet.org/sbo-mobile/v2/oauth/team/{mannschaft}/line-up"
 
+#: Wer fuer diese Mannschaft spielberechtigt ist - auch, wer noch nie
+#: aufgestellt war. In der Form der Aufstellung, belegt am 11.12.2026.
+ADRESSE_SPIELERLISTE = (
+    "https://www.dfbnet.org/sbo-mobile/v2/oauth/team/{mannschaft}/eligible-squad-players"
+)
+
 
 def json_lesen(rumpf: bytes) -> Any:
     """Die Antwort lesen -- notfalls in der Kodierung, die wirklich drinsteht.
