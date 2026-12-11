@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 
 import { meldung } from "../../api/client";
+import type { ModulProps } from "../typen";
 import {
   Abschnitt,
   Etikett,
@@ -13,7 +14,6 @@ import {
   Platzhalter,
   Reihe,
   Segmentwahl,
-  Statuspunkt,
   Tabelle,
   Tafel,
   Zelle,
@@ -38,8 +38,11 @@ import {
   type Spiel,
   type Ueberblick,
 } from "./api";
+import { Ablauf } from "./Ablauf";
+import { datumDeutsch, offen, paarung, wochentag } from "./anzeige";
 import { Ergebnis } from "./Ergebnis";
 import { GegnerErgebnis } from "./Gegner";
+import { Kaderplaner } from "./Kaderplaner";
 import stil from "./SpielrechtSeite.module.css";
 import { hatBegonnen, istVorbei } from "./zeit";
 
@@ -48,21 +51,6 @@ type Zustand =
   | { phase: "fertig"; ueberblick: Ueberblick }
   | { phase: "fehler"; nachricht: string };
 
-function offen(auftrag: Auftrag | undefined | null): auftrag is Auftrag {
-  return !!auftrag && (auftrag.zustand === "angefordert" || auftrag.zustand === "laeuft");
-}
-
-function datumDeutsch(iso: string): string {
-  const [jahr, monat, tag] = iso.split("-");
-  return `${tag}.${monat}.${jahr}`;
-}
-
-const WOCHENTAG = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"];
-
-function wochentag(iso: string): string {
-  return WOCHENTAG[new Date(`${iso}T12:00:00`).getDay()] ?? "";
-}
-
 function mitAuftrag(ueberblick: Ueberblick, auftrag: Auftrag): Ueberblick {
   return {
     ...ueberblick,
@@ -70,7 +58,11 @@ function mitAuftrag(ueberblick: Ueberblick, auftrag: Auftrag): Ueberblick {
   };
 }
 
-export function SpielrechtSeite() {
+export function SpielrechtSeite({ unterseite }: ModulProps) {
+  return unterseite === "kaderplaner" ? <Kaderplaner /> : <Pruefung />;
+}
+
+function Pruefung() {
   const [zustand, setZustand] = useState<Zustand>({ phase: "laedt" });
   const [gewaehlt, setGewaehlt] = useState<string | null>(null);
   const [zugangAendern, setZugangAendern] = useState(false);
@@ -755,83 +747,6 @@ function HoehereMannschaften({
 
 // ── Spiele ────────────────────────────────────────────────────────────────
 
-const SCHRITTE: Record<Auftrag["art"], { bis: number; wort: string }[]> = {
-  pruefung: [
-    { bis: 15, wort: "Bei DFBnet anmelden" },
-    { bis: 85, wort: "Aufstellung aus DFBnet holen" },
-    { bis: 95, wort: "Regeln anwenden" },
-    { bis: 100, wort: "Fertig" },
-  ],
-  gegner: [
-    { bis: 15, wort: "Bei DFBnet anmelden" },
-    { bis: 85, wort: "Aufstellung des Gegners holen" },
-    { bis: 95, wort: "Regeln anwenden" },
-    { bis: 100, wort: "Fertig" },
-  ],
-  spiele: [
-    { bis: 15, wort: "Bei DFBnet anmelden" },
-    { bis: 90, wort: "Spiele suchen" },
-    { bis: 100, wort: "Fertig" },
-  ],
-};
-
-function Ablauf({
-  auftrag,
-  pruefdienst,
-}: {
-  auftrag: Auftrag;
-  pruefdienst: Ueberblick["pruefdienst"];
-}) {
-  const schritte = SCHRITTE[auftrag.art];
-  return (
-    <div className={stil.stapelEng}>
-      <div
-        className={stil.balken}
-        role="progressbar"
-        aria-label="Fortschritt"
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-valuenow={auftrag.fortschritt}
-      >
-        <div
-          className={stil.balkenFuellung}
-          style={{
-            transform: `scaleX(${Math.min(100, Math.max(0, auftrag.fortschritt)) / 100})`,
-          }}
-        />
-      </div>
-      <ol className={stil.schritte} aria-label="Ablauf">
-        {schritte.map((s, i) => {
-          const vorher = i === 0 ? 0 : (schritte[i - 1]?.bis ?? 0);
-          const erledigt = auftrag.fortschritt >= s.bis;
-          const aktiv = !erledigt && auftrag.fortschritt >= vorher;
-          return (
-            <li key={s.wort} className={aktiv ? stil.schrittAktiv : stil.schritt}>
-              <Statuspunkt
-                ton={erledigt ? "gut" : aktiv ? "akzent" : "neutral"}
-                laedt={aktiv}
-              />
-              <span>{s.wort}</span>
-            </li>
-          );
-        })}
-      </ol>
-      {auftrag.schritt && (
-        <p className={stil.leise} aria-live="polite">
-          {auftrag.schritt}
-        </p>
-      )}
-      {auftrag.zustand === "angefordert" && pruefdienst !== "bereit" && (
-        <Hinweis ton="warnung">
-          {pruefdienst === "fehlt"
-            ? "Auf diesem HomePI ist kein Prüfdienst eingerichtet - der Auftrag wird nicht abgeholt."
-            : "Der Prüfdienst hat sich seit über einer Minute nicht gemeldet. Läuft sein Container?"}
-        </Hinweis>
-      )}
-    </div>
-  );
-}
-
 const STAND: Record<
   Gesamt,
   { wort: string; ton: "gut" | "warnung" | "fehler" | "neutral" }
@@ -862,11 +777,6 @@ function dfbnetAdresse(kennung: string): string {
 function nachDatum(a: Spiel, b: Spiel): number {
   // Ohne Datum ist das Spiel gerade erst hinzugekommen: nach vorn.
   return (a.datum ?? "").localeCompare(b.datum ?? "");
-}
-
-function paarung(spiel: Spiel): string {
-  if (spiel.heim || spiel.gast) return `${spiel.heim || "?"} – ${spiel.gast || "?"}`;
-  return `Spiel ${spiel.kennung.slice(-8)}`;
 }
 
 function MannschaftFlaeche({

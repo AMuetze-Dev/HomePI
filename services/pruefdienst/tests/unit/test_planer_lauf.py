@@ -12,7 +12,7 @@ import httpx
 import pytest
 
 from homepi_pruefdienst import katalog, planer, trainer
-from homepi_pruefdienst.gateway import TrainerGateway
+from homepi_pruefdienst.gateway import GatewayFehler, TrainerGateway
 from homepi_pruefdienst.regelwerk import vorlagen_ausrollen
 from homepi_pruefdienst.trainer_browser import TrainerBrowser
 from homepi_pruefdienst.trainer_lauf import BeispielTrainerLeser, TrainerLauf
@@ -214,3 +214,17 @@ def test_das_ergebnis_nennt_den_ersten_planbaren_tag(tmp_path) -> None:  # type:
     katalog.zuruecksetzen()
 
     assert planer.simulieren(_angaben(), ordner)["ab"] == "2026-12-13"
+
+
+def test_eine_verworfene_simulation_haelt_niemanden_auf() -> None:
+    """Der Trainer hakt schneller an, als gerechnet wird: die alte Simulation
+    ist dann weg, und der Pruefdienst soll gleich die naechste nehmen."""
+
+    class Weg(_Gateway):
+        def simulation_holen(self, auftrag_id: str) -> dict[str, Any]:
+            raise GatewayFehler("Diesen Auftrag gibt es nicht.")
+
+        def abschluss(self, auftrag_id: str, zustand: str, meldung: str = "") -> None:
+            raise GatewayFehler("Diesen Auftrag gibt es nicht.")
+
+    assert TrainerLauf(Weg("simulation"), _leser).runde()

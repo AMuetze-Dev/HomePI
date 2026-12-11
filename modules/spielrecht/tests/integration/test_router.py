@@ -564,3 +564,245 @@ async def test_spiel_loeschen(client: AsyncClient) -> None:
 
     assert (await client.delete(f"/spielrecht/spiele/{spiel['id']}")).status_code == 204
     assert (await client.get("/spielrecht/")).json()["spiele"] == []
+
+
+# ── Kaderplaner ───────────────────────────────────────────────────────────
+
+
+def _kader(*spieler: tuple[str, str]) -> dict[str, Any]:
+    return {
+        "kennung": KENNUNG,
+        "datum": "2099-12-13",
+        "wappen": "id=W",
+        "spieler": [
+            {
+                "playerIdCardNumber": p,
+                "firstName": "Max",
+                "lastName": n,
+                "dateOfBirth": "2000-01-01",
+                "einsaetze": [],
+            }
+            for p, n in spieler
+        ],
+        "spiele": [{"matchId": "M1"}],
+    }
+
+
+async def _geplant(c: AsyncClient, dienst: AsyncClient) -> tuple[dict, dict]:
+    """Eine Mannschaft mit einem kommenden Spiel und ihrer Spielerliste."""
+    mannschaft, spiel = await _gespielt(c, dienst, datum="2099-12-13")
+    planer = (await c.post("/spielrecht/planer/kader")).json()
+    auftrag = planer["mannschaften"][0]["auftrag"]
+    assert auftrag["art"] == "kader"
+    eingespielt = await dienst.put(
+        f"/spielrecht/auftraege/{auftrag['id']}/kader",
+        json=_kader(("0001-0001", "Muster"), ("0002-0002", "Probe")),
+    )
+    assert eingespielt.status_code == 204, eingespielt.text
+    await dienst.post(
+        f"/spielrecht/auftraege/{auftrag['id']}/abschluss", json={"zustand": "fertig"}
+    )
+    return mannschaft, spiel
+
+
+async def test_planer_erstzustand(client: AsyncClient) -> None:
+    daten = (await client.get("/spielrecht/planer")).json()
+
+    assert daten["mannschaften"] == []
+    assert daten["spieler"] == []
+    assert daten["spiele"] == []
+
+
+async def test_spielerliste_holen(client: AsyncClient, pruefdienst: AsyncClient) -> None:
+    mannschaft, spiel = await _geplant(client, pruefdienst)
+
+    daten = (await client.get("/spielrecht/planer")).json()
+
+    assert [s["name"] for s in daten["spieler"]] == ["Muster, Max", "Probe, Max"]
+    assert daten["spieler"][0]["mannschaften"] == [mannschaft["id"]]
+    assert daten["spiele"][0]["id"] == spiel["id"]
+    assert daten["mannschaften"][0]["kader"]["anzahl"] == 2
+    # Das Geburtsdatum braucht nur die Regel.
+    assert "2000-01-01" not in str(daten)
+
+
+async def test_nochmal_holen_ersetzt_die_liste(
+    client: AsyncClient, pruefdienst: AsyncClient
+) -> None:
+    await _geplant(client, pruefdienst)
+    auftrag = (await client.post("/spielrecht/planer/kader")).json()["mannschaften"][0]["auftrag"]
+    await pruefdienst.put(
+        f"/spielrecht/auftraege/{auftrag['id']}/kader", json=_kader(("0003-0003", "Neu"))
+    )
+
+    daten = (await client.get("/spielrecht/planer")).json()
+    assert [s["name"] for s in daten["spieler"]] == ["Neu, Max"]
+
+
+async def test_laeuft_das_holen_schon_gibt_es_keinen_zweiten(
+    client: AsyncClient, pruefdienst: AsyncClient
+) -> None:
+    await _gespielt(client, pruefdienst, datum="2099-12-13")
+    eins = (await client.post("/spielrecht/planer/kader")).json()
+    zwei = (await client.post("/spielrecht/planer/kader")).json()
+
+    assert eins["mannschaften"][0]["auftrag"]["id"] == zwei["mannschaften"][0]["auftrag"]["id"]
+
+
+async def test_ohne_spiele_keine_spielerliste(client: AsyncClient) -> None:
+    await _zugang(client)
+    await _mannschaft(client)
+
+    antwort = await client.post("/spielrecht/planer/kader")
+
+    assert antwort.status_code == 409
+    assert "Spiele" in antwort.json()["detail"]
+
+
+async def test_jede_mannschaft_bekommt_ihre_liste(
+    client: AsyncClient, pruefdienst: AsyncClient
+) -> None:
+    eine, _ = await _gespielt(client, pruefdienst, datum="2099-12-13")
+    andere = await _mannschaft(client, "SV Muster")
+    ohne = await _mannschaft(client, "SV Muster 4")
+    await _spiel(client, andere["id"])
+
+    daten = (await client.post("/spielrecht/planer/kader")).json()
+
+    je = {m["id"]: m for m in daten["mannschaften"]}
+    assert je[eine["id"]]["auftrag"] and je[andere["id"]]["auftrag"]
+    assert je[ohne["id"]]["auftrag"] is None
+
+
+SIMULIERT = {
+    "name": "Muster, Max",
+    "u23": True,
+    "ab": "2099-12-14",
+    "mannschaften": [],
+    "spiele": [],
+}
+
+
+async def _simulation(c: AsyncClient, spiel: dict, pass_nr: str = "0001-0001") -> Any:
+    return await c.post(
+        "/spielrecht/planer/simulation", json={"pass_nr": pass_nr, "spiele": [spiel["id"]]}
+    )
+
+
+async def test_simulation_von_anfang_bis_ende(
+    client: AsyncClient, pruefdienst: AsyncClient
+) -> None:
+    mannschaft, spiel = await _geplant(client, pruefdienst)
+
+    antwort = await _simulation(client, spiel)
+    assert antwort.status_code == 201, antwort.text
+    auftrag = antwort.json()
+    assert auftrag["art"] == "simulation"
+    # Im Ueberblick der Pruefung hat sie nichts zu suchen.
+    ueberblick = (await client.get("/spielrecht/")).json()
+    assert all(a["art"] != "simulation" for a in ueberblick["auftraege"])
+
+    pfad = f"/spielrecht/auftraege/{auftrag['id']}/simulation"
+    angaben = (await pruefdienst.get(pfad)).json()
+    assert angaben["pass_nr"] == "0001-0001"
+    assert angaben["gewaehlt"] == [spiel["id"]]
+    (m,) = angaben["mannschaften"]
+    assert (m["id"], m["altersklasse"], m["hoehere"]) == (mannschaft["id"], "maenner", None)
+    assert m["kader"]["spieler"]["lastName"] == "Muster"
+    assert "Probe" not in str(m["kader"]), "nur der eine Spieler geht hinaus"
+    assert angaben["spiele"][0]["mannschaft_id"] == mannschaft["id"]
+
+    ergebnis = {
+        **SIMULIERT,
+        "spiele": [
+            {
+                "id": spiel["id"],
+                "befunde": [{"regel": "r", "schwere": "kritisch", "text": "Wartefrist"}],
+                "liste": "ja",
+                "stammspieler": None,
+                "befreit": False,
+                "frei_ab": "2099-12-19",
+            }
+        ],
+        "mannschaften": [{"id": mannschaft["id"], "liste": "ja", "frei_ab": "2099-12-19"}],
+    }
+    assert (await pruefdienst.put(pfad, json=ergebnis)).status_code == 204
+    await pruefdienst.post(
+        f"/spielrecht/auftraege/{auftrag['id']}/abschluss", json={"zustand": "fertig"}
+    )
+
+    ausgabe = (await client.get(f"/spielrecht/planer/simulation/{auftrag['id']}")).json()
+    assert ausgabe["u23"] is True
+    assert ausgabe["spiele"][0]["urteil"] == "nicht_spielberechtigt"
+    assert ausgabe["spiele"][0]["frei_ab"] == "2099-12-19"
+    assert ausgabe["mannschaften"][0]["mannschaft_id"] == mannschaft["id"]
+
+
+async def test_abgeholt_ist_die_simulation_weg(
+    client: AsyncClient, pruefdienst: AsyncClient
+) -> None:
+    _, spiel = await _geplant(client, pruefdienst)
+    auftrag = (await _simulation(client, spiel)).json()
+    pfad = f"/spielrecht/planer/simulation/{auftrag['id']}"
+    await pruefdienst.put(f"/spielrecht/auftraege/{auftrag['id']}/simulation", json=SIMULIERT)
+    await pruefdienst.post(
+        f"/spielrecht/auftraege/{auftrag['id']}/abschluss", json={"zustand": "fertig"}
+    )
+
+    assert (await client.delete(pfad)).status_code == 204
+    assert (await client.get(pfad)).status_code == 404
+    assert (await client.get(f"/spielrecht/auftraege/{auftrag['id']}")).status_code == 404
+
+
+async def test_eine_neue_simulation_raeumt_die_alte_weg(
+    client: AsyncClient, pruefdienst: AsyncClient
+) -> None:
+    _, spiel = await _geplant(client, pruefdienst)
+    alt = (await _simulation(client, spiel)).json()
+    neu = (await _simulation(client, spiel)).json()
+
+    assert (await client.get(f"/spielrecht/auftraege/{alt['id']}")).status_code == 404
+    assert (await client.get(f"/spielrecht/auftraege/{neu['id']}")).status_code == 200
+
+
+async def test_simulation_noch_ohne_ergebnis(client: AsyncClient, pruefdienst: AsyncClient) -> None:
+    _, spiel = await _geplant(client, pruefdienst)
+    auftrag = (await _simulation(client, spiel)).json()
+
+    antwort = await client.get(f"/spielrecht/planer/simulation/{auftrag['id']}")
+
+    assert antwort.status_code == 404
+
+
+async def test_unbekannter_spieler_im_planer(client: AsyncClient, pruefdienst: AsyncClient) -> None:
+    _, spiel = await _geplant(client, pruefdienst)
+
+    antwort = await _simulation(client, spiel, "9999-9999")
+
+    assert antwort.status_code == 404
+    assert "Spielerliste" in antwort.json()["detail"]
+
+
+async def test_fremde_sehen_weder_liste_noch_simulation(
+    client: AsyncClient, anderer: AsyncClient, pruefdienst: AsyncClient
+) -> None:
+    _, spiel = await _geplant(client, pruefdienst)
+    auftrag = (await _simulation(client, spiel)).json()
+
+    assert (await anderer.get("/spielrecht/planer")).json()["spieler"] == []
+    assert (await _simulation(anderer, spiel)).status_code == 404
+    pfad = f"/spielrecht/planer/simulation/{auftrag['id']}"
+    assert (await anderer.get(pfad)).status_code == 404
+    assert (await anderer.delete(pfad)).status_code == 404
+    intern = f"/spielrecht/auftraege/{auftrag['id']}/simulation"
+    assert (await client.get(intern)).status_code == 403
+
+
+async def test_mit_der_mannschaft_verschwindet_die_spielerliste(
+    client: AsyncClient, pruefdienst: AsyncClient
+) -> None:
+    mannschaft, _ = await _geplant(client, pruefdienst)
+
+    await client.delete(f"/spielrecht/mannschaften/{mannschaft['id']}")
+
+    assert (await client.get("/spielrecht/planer")).json()["spieler"] == []

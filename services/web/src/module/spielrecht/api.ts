@@ -108,7 +108,7 @@ export interface Spiel {
 
 export interface Auftrag {
   id: string;
-  art: "spiele" | "pruefung" | "gegner";
+  art: "spiele" | "pruefung" | "gegner" | "kader" | "simulation";
   mannschaft_id: string;
   spiel_id: string | null;
   zustand: AuftragZustand;
@@ -119,6 +119,8 @@ export interface Auftrag {
   geaendert: string;
 }
 
+export type Pruefdienst = "bereit" | "still" | "fehlt";
+
 export interface Ueberblick {
   zugang: string | null;
   mannschaften: Mannschaft[];
@@ -126,7 +128,7 @@ export interface Ueberblick {
   /** Mannschaft -> ihr nächstes Spiel. */
   naechste: Record<string, string>;
   auftraege: Auftrag[];
-  pruefdienst: "bereit" | "still" | "fehlt";
+  pruefdienst: Pruefdienst;
   altersklassen: Altersklasse[];
 }
 
@@ -200,4 +202,84 @@ export function loescheSpiel(spielId: string): Promise<void> {
 
 export function ladeAuftrag(id: string, signal?: AbortSignal): Promise<Auftrag> {
   return API.anfrage<Auftrag>(`/auftraege/${encodeURIComponent(id)}`, {}, signal);
+}
+
+// ── Kaderplaner ───────────────────────────────────────────────────────────
+
+export interface PlanerMannschaft {
+  id: string;
+  name: string;
+  /** Die geholte Spielerliste. `veraltet`: seitdem wurde gespielt. */
+  kader: { anzahl: number; geholt: string; veraltet: boolean } | null;
+  /** Der letzte Abruf der Spielerliste. */
+  auftrag: Auftrag | null;
+}
+
+export interface PlanerSpieler {
+  pass_nr: string;
+  name: string;
+  mannschaften: string[];
+}
+
+export interface PlanerSpiel {
+  id: string;
+  mannschaft_id: string;
+  kennung: string;
+  heim: string;
+  gast: string;
+  datum: string;
+  uhrzeit: string;
+  spieltag: number | null;
+}
+
+export interface Planer {
+  zugang: boolean;
+  mannschaften: PlanerMannschaft[];
+  spieler: PlanerSpieler[];
+  /** Die kommenden Spiele aller Mannschaften, das nächste zuerst. */
+  spiele: PlanerSpiel[];
+  hinweise: string[];
+  pruefdienst: Pruefdienst;
+}
+
+export interface SimulationSpiel {
+  spiel_id: string;
+  urteil: Urteil;
+  befunde: Befund[];
+  hinweise: string[];
+  /** Ab wann er hier wieder darf. Fehlt es, ist es nicht absehbar. */
+  frei_ab: string | null;
+}
+
+export interface Simulation {
+  name: string;
+  u23: boolean;
+  /** Ab diesem Tag gelten die Angaben je Mannschaft. */
+  ab: string;
+  spiele: SimulationSpiel[];
+  mannschaften: { mannschaft_id: string; frei_ab: string | null }[];
+}
+
+export function ladePlaner(signal?: AbortSignal): Promise<Planer> {
+  return API.anfrage<Planer>("/planer", {}, signal);
+}
+
+export function holeSpielerlisten(): Promise<Planer> {
+  return API.sende<Planer>("POST", "/planer/kader");
+}
+
+export function starteSimulation(passNr: string, spiele: string[]): Promise<Auftrag> {
+  return API.sende<Auftrag>("POST", "/planer/simulation", { pass_nr: passNr, spiele });
+}
+
+export function ladeSimulation(id: string, signal?: AbortSignal): Promise<Simulation> {
+  return API.anfrage<Simulation>(
+    `/planer/simulation/${encodeURIComponent(id)}`,
+    {},
+    signal,
+  );
+}
+
+export function verwerfeSimulation(id: string): Promise<void> {
+  return API.sende<void>("DELETE", `/planer/simulation/${encodeURIComponent(id)}`);
 }

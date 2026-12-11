@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import datetime as dt
 import re
+import unicodedata
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Literal
@@ -85,6 +86,21 @@ class SchluesselPasstNicht(ServiceError):
 class GegnerNochNicht(ServiceError):
     status = 409
     title = "Gegner noch nicht prüfbar"
+
+
+class SpieleFehlen(ServiceError):
+    status = 409
+    title = "Noch keine Spiele"
+
+
+class SpielerUnbekannt(ServiceError):
+    status = 404
+    title = "Spieler unbekannt"
+
+
+class SimulationFehlt(ServiceError):
+    status = 404
+    title = "Noch kein Ergebnis"
 
 
 class NurPruefdienst(ServiceError):
@@ -466,7 +482,162 @@ def naechstes(spiele: Sequence[Mapping[str, Any]], heute: dt.date) -> str | None
     return None
 
 
+# ── Kaderplaner ───────────────────────────────────────────────────────────
+
+
+def _anpfiff(spiel: Mapping[str, Any]) -> dt.datetime | None:
+    datum = _datum(spiel)
+    if datum is None:
+        return None
+    try:
+        uhr = dt.time.fromisoformat(str(spiel.get("uhrzeit") or ""))
+    except ValueError:
+        uhr = dt.time(23, 59)
+    return dt.datetime.combine(datum, uhr)
+
+
+def kommende(spiele: Sequence[Mapping[str, Any]], jetzt: dt.datetime) -> list[Mapping[str, Any]]:
+    """Was noch nicht angepfiffen ist, das naechste zuerst."""
+    offen = [s for s in spiele if (a := _anpfiff(s)) is not None and a >= jetzt]
+    return sorted(offen, key=lambda s: (str(s["datum"]), str(s.get("uhrzeit") or "")))
+
+
+def spiel_fuer_kader(spiele: Sequence[Mapping[str, Any]], heute: dt.date) -> str | None:
+    """Ueber welches Spiel die Spielerliste geholt wird. DFBnet zeigt sie nur
+    an einem Spiel; fuer das naechste sind auch die Sperren die richtigen."""
+    reihe = sortiert(spiele, heute)
+    if not reihe:
+        return None
+    mit_datum = [s for s in reihe if _datum(s) is not None]
+    return str((mit_datum or reihe)[0]["id"])
+
+
+def kader_veraltet(
+    geholt: dt.datetime, spiele: Sequence[Mapping[str, Any]], jetzt: dt.datetime
+) -> bool:
+    """Seitdem wurde gespielt - die Einsaetze fehlen in der Liste."""
+    return any((a := _anpfiff(s)) is not None and geholt < a <= jetzt for s in spiele)
+
+
+def _sortiername(name: str) -> str:
+    """Özil steht bei O, nicht hinter Z."""
+    zerlegt = unicodedata.normalize("NFKD", name.casefold())
+    return "".join(z for z in zerlegt if not unicodedata.combining(z))
+
+
+def _pass_nr(spieler: Mapping[str, Any]) -> str:
+    return str(spieler.get("playerIdCardNumber") or "")
+
+
+def spielerliste(kader: Mapping[Any, Mapping[str, Any]]) -> list[dict[str, Any]]:
+    """Alle Spieler aller Listen, jeder einmal, mit seinen Mannschaften."""
+    je_pass: dict[str, dict[str, Any]] = {}
+    for mannschaft_id, daten in kader.items():
+        for s in daten.get("spieler") or []:
+            nummer = _pass_nr(s)
+            if not nummer:
+                continue
+            nach, vor = str(s.get("lastName") or "").strip(), str(s.get("firstName") or "").strip()
+            eintrag = je_pass.setdefault(
+                nummer,
+                {
+                    "pass_nr": nummer,
+                    "name": ", ".join(teil for teil in (nach, vor) if teil),
+                    "mannschaften": [],
+                },
+            )
+            eintrag["mannschaften"].append(mannschaft_id)
+    return sorted(je_pass.values(), key=lambda s: (_sortiername(s["name"]), s["pass_nr"]))
+
+
+def kader_eines(daten: Mapping[str, Any], pass_nr: str) -> dict[str, Any]:
+    """Eine Spielerliste, auf den einen Spieler verkuerzt. `spieler` ist
+    `None`, wenn er nicht darauf steht."""
+    gefunden = next((s for s in daten.get("spieler") or [] if _pass_nr(s) == pass_nr), None)
+    return {**daten, "spieler": gefunden}
+
+
+def planer_hinweise(mannschaften: Sequence[Mapping[str, Any]]) -> list[str]:
+    """Was der Trainer noch eintragen muss, damit die Antwort stimmt."""
+    hinweise = [
+        f"{m['name']}: Die höheren Mannschaften sind noch nicht bestätigt. Bis dahin "
+        "wird aus den Namen geschlossen."
+        for m in mannschaften
+        if not m["hoehere_bestaetigt"]
+    ]
+
+    def fuehrt(unten: Mapping[str, Any], oben: Mapping[str, Any]) -> bool:
+        return _name(oben["name"]).casefold() in {_name(h).casefold() for h in unten["hoehere"]}
+
+    for i, a in enumerate(mannschaften):
+        for b in mannschaften[i + 1 :]:
+            if a["altersklasse"] != b["altersklasse"]:
+                continue
+            if not (a["hoehere_bestaetigt"] and b["hoehere_bestaetigt"]):
+                continue
+            if not fuehrt(a, b) and not fuehrt(b, a):
+                hinweise.append(
+                    f"{a['name']} und {b['name']} wirken nicht aufeinander: Keine ist bei "
+                    "der anderen als höhere Mannschaft eingetragen."
+                )
+    return hinweise
+
+
+_LISTE = {
+    "nein": "Der Spieler steht nicht auf der Spielerliste dieser Mannschaft.",
+    "unbekannt": "Die Spielerliste dieser Mannschaft ist noch nicht geholt.",
+}
+
+
+def _stammspieler_hinweis(stamm: Mapping[str, Any], befreit: bool) -> str:
+    satz = (
+        f"Stammspieler bei {stamm['mannschaft']} ({stamm['eigene']} von {stamm['spiele']} Spielen)"
+    )
+    if befreit:
+        return f"{satz}, zählt als U23 aber nicht mit."
+    return f"{satz}. Höchstens zwei davon dürfen eingesetzt werden."
+
+
+def auswerten_simulation(roh: Mapping[str, Any]) -> dict[str, Any]:
+    """Was die Seite zeigt: je Spiel ein Urteil, dazu ab wann er frei ist.
+
+    Stammspieler zu sein ist fuer sich kein Verbot - ob es eines wird,
+    entscheidet die ganze Aufstellung, und die kennt der Planer nicht.
+    """
+    spiele = []
+    for s in roh["spiele"]:
+        befunde = _nach_schwere([{**_befund_aus(b), "erklaerung": ""} for b in s["befunde"]])
+        schwerstes = max((_gewicht(b["schwere"]) for b in befunde), default=0)
+        hinweise = []
+        if s["liste"] in _LISTE:
+            hinweise.append(_LISTE[s["liste"]])
+            schwerstes = max(schwerstes, 1)
+        if s["stammspieler"]:
+            hinweise.append(_stammspieler_hinweis(s["stammspieler"], bool(s["befreit"])))
+        spiele.append(
+            {
+                "spiel_id": s["id"],
+                "urteil": _URTEIL[schwerstes],
+                "befunde": befunde,
+                "hinweise": hinweise,
+                "frei_ab": s["frei_ab"],
+            }
+        )
+    return {
+        "name": roh["name"],
+        "u23": roh["u23"],
+        "ab": roh["ab"],
+        "spiele": spiele,
+        "mannschaften": [
+            {"mannschaft_id": m["id"], "frei_ab": m["frei_ab"]} for m in roh["mannschaften"]
+        ],
+    }
+
+
 # ── Auftraege ─────────────────────────────────────────────────────────────
+
+#: Was der Kaderplaner beauftragt. In der Pruefung erscheint es nicht.
+ARTEN_DES_PLANERS = ("kader", "simulation")
 
 AuftragZustand = Literal["angefordert", "laeuft", "fertig", "gescheitert"]
 OFFEN: tuple[str, ...] = ("angefordert", "laeuft")

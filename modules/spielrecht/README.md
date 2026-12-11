@@ -59,6 +59,29 @@ Auftrag `gegner` endet mit diesem Grund.
   Aufstellung: es sind Spieler eines fremden Vereins.
 - Nicht geprüft wird der Spielverlauf (Karten, Zahl der Wechsel).
 
+## Kaderplaner
+
+Eigener Menüpunkt: einen Spieler wählen, anhaken, in welchen kommenden
+Spielen er aufläuft, und sofort sehen, was das für die anderen heißt. Je
+Spiel: darf er, warum nicht, ab wann wieder; dazu Stammspieler und U23.
+
+- **Alle eigenen Mannschaften zusammen, jede für sich beurteilt.** Ein
+  Einsatz in der Ersten wirkt auf die Dritte, wenn die Erste dort als
+  **höhere Mannschaft** eingetragen ist.
+- **Dieselben Regeldateien.** Gerechnet wird im Prüfdienst (`planer.py`):
+  angehakte Spiele werden zu erdachten Einsätzen. Kommende Spiele ohne Haken
+  gehen mit null Minuten ein - Stammspieler hängt auch daran, wie oft die
+  höhere Mannschaft spielt.
+- **Spielerliste** ist die Spielberechtigungsliste aus DFBnet samt Einsätzen
+  (`spielrecht_kader`). Sie enthält das Geburtsdatum (U23), geht nie an die
+  Oberfläche und verschwindet mit der Mannschaft.
+- **Simulationen werden nicht gespeichert**, ihr Ergebnis liegt nur im
+  Speicher des Gateways, bis die Seite es abgeholt hat.
+- **Nicht geprüft** wird die ganze Aufstellung: dass höchstens zwei
+  Stammspieler auflaufen dürfen, steht nur als Hinweis da.
+- Eine **Sperre** nennt DFBnet nur zu dem Spiel, über das die Liste geholt
+  wurde. Bei anderen Spielen wird daraus „bitte prüfen".
+
 ## Höhere Mannschaften
 
 Die Stammspielerregel (§ 68) braucht die höheren Mannschaften des Vereins.

@@ -250,6 +250,125 @@ class GegnerEinspielen(BaseModel):
     luecken: list[Text] = Field(default_factory=list, max_length=50)
 
 
+# ── Kaderplaner ───────────────────────────────────────────────────────────
+
+
+class KaderEinspielen(BaseModel):
+    """Die Spielerliste einer Mannschaft. Was darin steht, lesen nur die
+    Regeln - hier geht sie durch, wie sie kommt."""
+
+    kennung: Annotated[str, Field(max_length=60)] = ""
+    datum: Annotated[str, Field(max_length=10)] = ""
+    wappen: Kurz = ""
+    spieler: list[dict[str, Any]] = Field(max_length=400)
+    spiele: list[dict[str, Any]] = Field(default_factory=list, max_length=5000)
+
+
+class KaderAusgabe(BaseModel):
+    anzahl: int
+    geholt: dt.datetime
+    #: Seitdem wurde gespielt.
+    veraltet: bool
+
+
+class PlanerMannschaft(BaseModel):
+    id: uuid.UUID
+    name: str
+    kader: KaderAusgabe | None
+    #: Der letzte Abruf der Spielerliste - er traegt den Grund, wenn er scheiterte.
+    auftrag: AuftragAusgabe | None
+
+
+class PlanerSpieler(BaseModel):
+    pass_nr: str
+    name: str
+    mannschaften: list[uuid.UUID]
+
+
+class PlanerSpiel(SpielDaten):
+    id: uuid.UUID
+    mannschaft_id: uuid.UUID
+
+
+class Planer(BaseModel):
+    zugang: bool
+    mannschaften: list[PlanerMannschaft]
+    spieler: list[PlanerSpieler]
+    #: Die kommenden Spiele aller Mannschaften, das naechste zuerst.
+    spiele: list[PlanerSpiel]
+    hinweise: list[str]
+    pruefdienst: Literal["bereit", "still", "fehlt"]
+
+
+class SimulationStarten(BaseModel):
+    pass_nr: Annotated[str, Field(min_length=1, max_length=50)]
+    #: Die Spiele, in denen der Spieler auflaufen soll.
+    spiele: list[uuid.UUID] = Field(default_factory=list, max_length=100)
+
+
+class SimulationAngaben(BaseModel):
+    """Was der Pruefdienst zum Vorausrechnen braucht."""
+
+    heute: dt.date
+    pass_nr: str
+    gewaehlt: list[str]
+    mannschaften: list[dict[str, Any]]
+    spiele: list[dict[str, Any]]
+
+
+class StammspielerRoh(BaseModel):
+    mannschaft: Kurz
+    eigene: int
+    spiele: int
+
+
+class SimulationSpielRoh(BaseModel):
+    id: uuid.UUID
+    befunde: list[BefundRoh] = Field(max_length=100)
+    liste: Literal["ja", "nein", "unbekannt"]
+    stammspieler: StammspielerRoh | None = None
+    befreit: bool = False
+    frei_ab: dt.date | None = None
+
+
+class SimulationMannschaftRoh(BaseModel):
+    id: uuid.UUID
+    liste: Literal["ja", "nein", "unbekannt"]
+    frei_ab: dt.date | None = None
+
+
+class SimulationEinspielen(BaseModel):
+    """Was der Pruefdienst ausgerechnet hat."""
+
+    name: Kurz
+    u23: bool
+    #: Ab diesem Tag gelten die Angaben je Mannschaft.
+    ab: dt.date
+    spiele: list[SimulationSpielRoh] = Field(max_length=200)
+    mannschaften: list[SimulationMannschaftRoh] = Field(max_length=50)
+
+
+class SimulationSpiel(BaseModel):
+    spiel_id: uuid.UUID
+    urteil: Literal["spielberechtigt", "pruefen", "nicht_spielberechtigt"]
+    befunde: list[BefundAusgabe]
+    hinweise: list[str]
+    frei_ab: dt.date | None
+
+
+class SimulationMannschaft(BaseModel):
+    mannschaft_id: uuid.UUID
+    frei_ab: dt.date | None
+
+
+class SimulationAusgabe(BaseModel):
+    name: str
+    u23: bool
+    ab: dt.date
+    spiele: list[SimulationSpiel]
+    mannschaften: list[SimulationMannschaft]
+
+
 # ── Ueberblick ────────────────────────────────────────────────────────────
 
 

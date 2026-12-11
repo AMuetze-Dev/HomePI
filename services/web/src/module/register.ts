@@ -43,7 +43,10 @@ export const OBERFLAECHEN: readonly ModulOberflaeche[] = [
     // Zeilen laenger. Die Tafel bringt ihren Kopf selbst: daneben steht die
     // gewaehlte Mannschaft.
     breite: "normal",
-    eigenerTitel: true,
+    unterseiten: [
+      { id: "pruefung", wort: "Prüfung", eigenerTitel: true },
+      { id: "kaderplaner", wort: "Kaderplaner", eigenerTitel: true },
+    ],
   },
   { id: "schiedsrichter", Komponente: SchiedsrichterSeite },
   {

@@ -30,7 +30,13 @@ from homepi_core.auth.dienst import darf
 from homepi_core.deps import DbSitzung
 
 from . import dienst, speicher
-from .modelle import SpielrechtAuftrag, SpielrechtGegner, SpielrechtMannschaft, SpielrechtSpiel
+from .modelle import (
+    SpielrechtAuftrag,
+    SpielrechtGegner,
+    SpielrechtKader,
+    SpielrechtMannschaft,
+    SpielrechtSpiel,
+)
 from .schemas import (
     Abschluss,
     AltersklasseAusgabe,
@@ -39,10 +45,20 @@ from .schemas import (
     Fortschritt,
     GegnerAusgabe,
     GegnerEinspielen,
+    KaderAusgabe,
+    KaderEinspielen,
     MannschaftAendern,
     MannschaftAnlegen,
     MannschaftAusgabe,
+    Planer,
+    PlanerMannschaft,
+    PlanerSpiel,
+    PlanerSpieler,
     PruefungAusgabe,
+    SimulationAngaben,
+    SimulationAusgabe,
+    SimulationEinspielen,
+    SimulationStarten,
     SpielAusgabe,
     SpieleEinspielen,
     SpielHinzufuegen,
@@ -214,7 +230,17 @@ async def _anfordern(
         and offen.spiel_id == (spiel.id if spiel else None)
     ):
         return offen
-    spieldaten = {**(spiel.daten if spiel else {}), "kennung": spiel.kennung} if spiel else {}
+    return await _auftrag_anlegen(sitzung, konto, art, mannschaft, spiel)
+
+
+async def _auftrag_anlegen(
+    sitzung: DbSitzung,
+    konto: uuid.UUID,
+    art: str,
+    mannschaft: SpielrechtMannschaft,
+    spiel: SpielrechtSpiel | None,
+) -> SpielrechtAuftrag:
+    spieldaten = {**spiel.daten, "kennung": spiel.kennung} if spiel else {}
     angaben = dienst.angaben_fuer_pruefung(_mannschaft_als_dict(mannschaft), spieldaten)
     auftrag = await speicher.auftrag_anlegen(
         sitzung, konto, art, mannschaft.id, spiel.id if spiel else None, angaben
@@ -352,6 +378,145 @@ async def gegner_pruefen(
 )
 async def spiel_loeschen(spiel_id: uuid.UUID, sitzung: DbSitzung, sicht: HierSicht) -> None:
     await speicher.spiel_loeschen(sitzung, await speicher.spiel(sitzung, _konto(sicht), spiel_id))
+
+
+# ── Kaderplaner ───────────────────────────────────────────────────────────
+
+
+def _planspiel(s: SpielrechtSpiel) -> dict[str, Any]:
+    return {
+        **s.daten,
+        "kennung": s.kennung,
+        "id": str(s.id),
+        "mannschaft_id": str(s.mannschaft_id),
+    }
+
+
+def _kader(
+    k: SpielrechtKader | None, spiele: list[dict[str, Any]], jetzt: dt.datetime
+) -> KaderAusgabe | None:
+    if k is None:
+        return None
+    ortszeit = k.geholt.astimezone().replace(tzinfo=None)
+    return KaderAusgabe(
+        anzahl=len(k.daten.get("spieler") or []),
+        geholt=k.geholt,
+        veraltet=dienst.kader_veraltet(ortszeit, spiele, jetzt),
+    )
+
+
+async def _planer(sitzung: DbSitzung, konto: uuid.UUID) -> Planer:
+    jetzt = dt.datetime.now()
+    mannschaften = await speicher.mannschaften(sitzung, konto)
+    kader = await speicher.kader(sitzung, konto)
+    auftraege = await speicher.kader_auftraege(sitzung, konto)
+    spiele = [_planspiel(s) for s in await speicher.spiele(sitzung, konto)]
+    return Planer(
+        zugang=await speicher.zugang(sitzung, konto) is not None,
+        mannschaften=[
+            PlanerMannschaft(
+                id=m.id,
+                name=m.name,
+                kader=_kader(
+                    kader.get(m.id), [s for s in spiele if s["mannschaft_id"] == str(m.id)], jetzt
+                ),
+                auftrag=(
+                    AuftragAusgabe.model_validate(auftraege[m.id]) if m.id in auftraege else None
+                ),
+            )
+            for m in mannschaften
+        ],
+        spieler=[
+            PlanerSpieler.model_validate(s)
+            for s in dienst.spielerliste({i: k.daten for i, k in kader.items()})
+        ],
+        spiele=[PlanerSpiel.model_validate(s) for s in dienst.kommende(spiele, jetzt)],
+        hinweise=dienst.planer_hinweise([_mannschaft_als_dict(m) for m in mannschaften]),
+        pruefdienst=_pruefdienst(),  # type: ignore[arg-type]
+    )
+
+
+@router.get("/planer", summary="Spieler, kommende Spiele und Stand der Spielerlisten")
+async def planer(sitzung: DbSitzung, sicht: HierSicht) -> Planer:
+    return await _planer(sitzung, _konto(sicht))
+
+
+@router.post(
+    "/planer/kader",
+    status_code=status.HTTP_201_CREATED,
+    summary="Spielerlisten aller Mannschaften aus DFBnet holen",
+)
+async def planer_kader(sitzung: DbSitzung, sicht: HierSicht) -> Planer:
+    konto = _konto(sicht)
+    if await speicher.zugang(sitzung, konto) is None:
+        raise dienst.ZugangFehlt("Zuerst den DFBnet-Zugang hinterlegen.")
+    spiele = await speicher.spiele(sitzung, konto)
+    auftraege = await speicher.kader_auftraege(sitzung, konto)
+    geholt = False
+    for m in await speicher.mannschaften(sitzung, konto):
+        eigene = {str(s.id): s for s in spiele if s.mannschaft_id == m.id}
+        ueber = dienst.spiel_fuer_kader([_planspiel(s) for s in eigene.values()], dt.date.today())
+        if ueber is None:
+            continue
+        geholt = True
+        laufend = auftraege.get(m.id)
+        if laufend is None or not dienst.ist_offen(laufend.zustand):
+            await _auftrag_anlegen(sitzung, konto, "kader", m, eigene[ueber])
+    if not geholt:
+        raise dienst.SpieleFehlen(
+            "Die Spielerliste kommt über ein Spiel. Bitte zuerst die Spiele holen."
+        )
+    return await _planer(sitzung, konto)
+
+
+@router.post(
+    "/planer/simulation",
+    status_code=status.HTTP_201_CREATED,
+    summary="Vorausrechnen, was geplante Einsätze auslösen",
+)
+async def simulation_starten(
+    daten: SimulationStarten, sitzung: DbSitzung, sicht: HierSicht
+) -> AuftragAusgabe:
+    konto = _konto(sicht)
+    kader = await speicher.kader(sitzung, konto)
+    spieler = dienst.spielerliste({i: k.daten for i, k in kader.items()})
+    gefunden = next((s for s in spieler if s["pass_nr"] == daten.pass_nr), None)
+    if gefunden is None:
+        raise dienst.SpielerUnbekannt("Diesen Spieler gibt es in keiner Spielerliste.")
+    # Gezeigt wird immer nur die letzte.
+    await speicher.simulationen_loeschen(sitzung, konto)
+    auftrag = await speicher.auftrag_anlegen(
+        sitzung,
+        konto,
+        "simulation",
+        gefunden["mannschaften"][0],
+        None,
+        {"pass_nr": daten.pass_nr, "spiele": [str(s) for s in daten.spiele]},
+    )
+    speicher.arbeit_da()
+    return AuftragAusgabe.model_validate(auftrag)
+
+
+@router.get("/planer/simulation/{auftrag_id}", summary="Was beim Vorausrechnen herauskam")
+async def simulation(
+    auftrag_id: uuid.UUID, sitzung: DbSitzung, sicht: HierSicht
+) -> SimulationAusgabe:
+    gefunden = await speicher.auftrag(sitzung, _konto(sicht), auftrag_id)
+    roh = speicher.SIMULATIONEN.get(gefunden.id)
+    if roh is None:
+        raise dienst.SimulationFehlt("Das Ergebnis ist noch nicht da.")
+    return SimulationAusgabe.model_validate(dienst.auswerten_simulation(roh))
+
+
+@router.delete(
+    "/planer/simulation/{auftrag_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Simulation verwerfen",
+)
+async def simulation_loeschen(auftrag_id: uuid.UUID, sitzung: DbSitzung, sicht: HierSicht) -> None:
+    konto = _konto(sicht)
+    await speicher.auftrag(sitzung, konto, auftrag_id)
+    await speicher.simulationen_loeschen(sitzung, konto, auftrag_id)
 
 
 # ── Fuer den Pruefdienst (feste Pfade vor /{auftrag_id}) ──────────────────
@@ -527,3 +692,66 @@ async def gegner_einspielen(
     for befund in roh["befunde"]:
         del befund["pass_nr"]
     await speicher.gegner_speichern(sitzung, spiel, roh)
+
+
+@router.put(
+    "/auftraege/{auftrag_id}/kader",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Spielerliste einer Mannschaft einspielen",
+    dependencies=NUR_PRUEFDIENST,
+)
+async def kader_einspielen(
+    auftrag_id: uuid.UUID, daten: KaderEinspielen, sitzung: DbSitzung
+) -> None:
+    gefunden = await _offener_fuer_dienst(sitzung, auftrag_id)
+    if gefunden.art != "kader":
+        raise dienst.AuftragAbgeschlossen("Dieser Auftrag holt keine Spielerliste.")
+    mannschaft = await speicher.mannschaft(sitzung, gefunden.konto, gefunden.mannschaft_id)
+    await speicher.kader_speichern(sitzung, mannschaft, daten.model_dump(mode="json"))
+
+
+async def _simulation_fuer_dienst(sitzung: DbSitzung, auftrag_id: uuid.UUID) -> SpielrechtAuftrag:
+    gefunden = await _offener_fuer_dienst(sitzung, auftrag_id)
+    if gefunden.art != "simulation":
+        raise dienst.AuftragAbgeschlossen("Dieser Auftrag rechnet nichts voraus.")
+    return gefunden
+
+
+@router.get(
+    "/auftraege/{auftrag_id}/simulation",
+    summary="Angaben zum Vorausrechnen",
+    dependencies=NUR_PRUEFDIENST,
+)
+async def simulation_angaben(auftrag_id: uuid.UUID, sitzung: DbSitzung) -> SimulationAngaben:
+    gefunden = await _simulation_fuer_dienst(sitzung, auftrag_id)
+    jetzt = dt.datetime.now()
+    pass_nr = str(gefunden.angaben["pass_nr"])
+    kader = await speicher.kader(sitzung, gefunden.konto)
+    spiele = [_planspiel(s) for s in await speicher.spiele(sitzung, gefunden.konto)]
+    return SimulationAngaben(
+        heute=jetzt.date(),
+        pass_nr=pass_nr,
+        gewaehlt=list(gefunden.angaben["spiele"]),
+        mannschaften=[
+            {
+                **dienst.angaben_fuer_pruefung(_mannschaft_als_dict(m), {})["mannschaft"],
+                "id": str(m.id),
+                "kader": dienst.kader_eines(kader[m.id].daten, pass_nr) if m.id in kader else None,
+            }
+            for m in await speicher.mannschaften(sitzung, gefunden.konto)
+        ],
+        spiele=[dict(s) for s in dienst.kommende(spiele, jetzt)],
+    )
+
+
+@router.put(
+    "/auftraege/{auftrag_id}/simulation",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Ergebnis des Vorausrechnens einspielen",
+    dependencies=NUR_PRUEFDIENST,
+)
+async def simulation_einspielen(
+    auftrag_id: uuid.UUID, daten: SimulationEinspielen, sitzung: DbSitzung
+) -> None:
+    gefunden = await _simulation_fuer_dienst(sitzung, auftrag_id)
+    speicher.SIMULATIONEN[gefunden.id] = daten.model_dump(mode="json")

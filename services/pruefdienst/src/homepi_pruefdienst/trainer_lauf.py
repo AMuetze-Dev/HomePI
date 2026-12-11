@@ -13,6 +13,7 @@ from collections.abc import Callable
 from typing import Any, Protocol
 
 from . import planer, schiri, trainer
+from .gateway import GatewayFehler
 from .regelwerk.mannschaftsnamen import club_name_and_suffix
 
 logger = logging.getLogger(__name__)
@@ -133,7 +134,13 @@ class TrainerLauf:
                 leser.schliessen()
         except Exception as fehler:
             logger.warning("Spielrechtsauftrag %s gescheitert", auftrag_id, exc_info=True)
-            gateway.abschluss(auftrag_id, "gescheitert", schiri.grund(fehler))
+            try:
+                gateway.abschluss(auftrag_id, "gescheitert", schiri.grund(fehler))
+            except GatewayFehler:
+                # Eine Simulation, die der Trainer schon verworfen hat, gibt es
+                # nicht mehr. Alles andere soll auffallen.
+                if auftrag.get("art") != "simulation":
+                    raise
             return True
 
         gateway.abschluss(auftrag_id, "fertig", meldung)

@@ -503,3 +503,191 @@ def test_schwerste_befunde_des_gegners_zuerst_und_ohne_vorabhinweis() -> None:
 
     assert befunde[0]["regel"] == "stammspieler_limit"
     assert befunde[0]["erklaerung"] == ""
+
+
+# ── Kaderplaner ───────────────────────────────────────────────────────────
+
+JETZT = dt.datetime(2026, 12, 10, 12, 0)
+
+
+def _termin(id_: str, datum: str | None, uhrzeit: str = "14:00") -> dict[str, object]:
+    return {"id": id_, "datum": datum, "uhrzeit": uhrzeit}
+
+
+def test_geplant_wird_nur_was_noch_kommt() -> None:
+    spiele = [
+        _termin("spaeter", "2026-12-20"),
+        _termin("vorbei", "2026-12-09"),
+        _termin("ohne", None),
+        _termin("heute vorbei", "2026-12-10", "11:00"),
+        _termin("heute", "2026-12-10", "19:00"),
+        _termin("heute ohne uhr", "2026-12-10", ""),
+    ]
+
+    assert [s["id"] for s in dienst.kommende(spiele, JETZT)] == [
+        "heute ohne uhr",
+        "heute",
+        "spaeter",
+    ]
+
+
+def test_die_spielerliste_kommt_ueber_das_naechste_spiel() -> None:
+    spiele = [_termin("spaeter", "2026-12-20"), _termin("bald", "2026-12-12")]
+
+    assert dienst.spiel_fuer_kader(spiele, JETZT.date()) == "bald"
+
+
+def test_sonst_ueber_das_letzte() -> None:
+    spiele = [_termin("alt", "2026-11-01"), _termin("neuer", "2026-12-01")]
+
+    assert dienst.spiel_fuer_kader(spiele, JETZT.date()) == "neuer"
+
+
+def test_ueber_ein_spiel_ohne_datum_geht_es_auch() -> None:
+    assert dienst.spiel_fuer_kader([_termin("link", None)], JETZT.date()) == "link"
+
+
+def test_ohne_spiel_keine_spielerliste() -> None:
+    assert dienst.spiel_fuer_kader([], JETZT.date()) is None
+
+
+def _kader(*spieler: tuple[str, str]) -> dict[str, object]:
+    return {
+        "spieler": [
+            {"playerIdCardNumber": p, "firstName": n.split()[0], "lastName": n.split()[1]}
+            for p, n in spieler
+        ],
+        "spiele": [],
+    }
+
+
+def test_wer_auf_zwei_listen_steht_ist_einer() -> None:
+    liste = dienst.spielerliste(
+        {"m1": _kader(("2", "Max Zorn"), ("1", "Ali Öz")), "m3": _kader(("2", "Max Zorn"))}
+    )
+
+    assert liste == [
+        {"pass_nr": "1", "name": "Öz, Ali", "mannschaften": ["m1"]},
+        {"pass_nr": "2", "name": "Zorn, Max", "mannschaften": ["m1", "m3"]},
+    ]
+
+
+def test_umlaute_stehen_bei_ihrem_buchstaben() -> None:
+    liste = dienst.spielerliste(
+        {"m": _kader(("1", "A Zorn"), ("2", "B Özil"), ("3", "C Adam"), ("4", "D Pohl"))}
+    )
+
+    assert [s["name"] for s in liste] == ["Adam, C", "Özil, B", "Pohl, D", "Zorn, A"]
+
+
+@pytest.mark.parametrize(
+    ("datum", "veraltet"),
+    [("2026-12-08", False), ("2026-12-09", True), ("2026-12-12", False)],
+)
+def test_nach_einem_spiel_ist_die_liste_veraltet(datum: str, veraltet: bool) -> None:
+    geholt = dt.datetime(2026, 12, 9, 8, 0)
+
+    assert dienst.kader_veraltet(geholt, [_termin("s", datum)], JETZT) is veraltet
+
+
+def _team(id_: str, name: str, *hoehere: str, **mehr: object) -> dict[str, object]:
+    return {
+        "id": id_,
+        "name": name,
+        "altersklasse": "herren",
+        "hoehere": list(hoehere),
+        "hoehere_bestaetigt": True,
+        **mehr,
+    }
+
+
+def test_stehen_die_mannschaften_uebereinander_kein_hinweis() -> None:
+    assert dienst.planer_hinweise([_team("1", "SV A"), _team("3", "SV A 3", "sv  a")]) == []
+
+
+def test_ohne_eintrag_wirkt_nichts_hinueber_und_das_steht_da() -> None:
+    (hinweis,) = dienst.planer_hinweise([_team("1", "SV A"), _team("3", "SV A 3")])
+
+    assert "SV A" in hinweis and "SV A 3" in hinweis and "höhere Mannschaft" in hinweis
+
+
+def test_unbestaetigt_ist_vorlaeufig() -> None:
+    (hinweis,) = dienst.planer_hinweise(
+        [_team("1", "SV A"), _team("3", "SV A 3", hoehere_bestaetigt=False)]
+    )
+
+    assert "SV A 3" in hinweis and "bestätigt" in hinweis
+
+
+def test_andere_altersklassen_stehen_nebeneinander() -> None:
+    assert (
+        dienst.planer_hinweise([_team("1", "SV A"), _team("2", "SV A", altersklasse="ue35")]) == []
+    )
+
+
+def _simuliert(*schweren: str, **mehr: object) -> dict[str, object]:
+    return {
+        "name": "Zorn, Max",
+        "u23": False,
+        "ab": "2026-12-13",
+        "spiele": [
+            {
+                "id": "s1",
+                "befunde": [{"regel": "r", "schwere": s, "text": "…"} for s in schweren],
+                "liste": "ja",
+                "stammspieler": None,
+                "befreit": False,
+                "frei_ab": None,
+                **mehr,
+            }
+        ],
+        "mannschaften": [{"id": "m3", "liste": "ja", "frei_ab": "2026-12-18"}],
+    }
+
+
+@pytest.mark.parametrize(
+    ("schweren", "urteil"),
+    [
+        ((), "spielberechtigt"),
+        (("hinweis",), "spielberechtigt"),
+        (("warnung",), "pruefen"),
+        (("warnung", "kritisch"), "nicht_spielberechtigt"),
+    ],
+)
+def test_simulation_auswerten(schweren: tuple[str, ...], urteil: str) -> None:
+    ergebnis = dienst.auswerten_simulation(_simuliert(*schweren, frei_ab="2026-12-18"))
+
+    assert ergebnis["spiele"][0]["urteil"] == urteil
+    assert ergebnis["spiele"][0]["spiel_id"] == "s1"
+    assert ergebnis["mannschaften"] == [{"mannschaft_id": "m3", "frei_ab": "2026-12-18"}]
+
+
+def test_stammspieler_ist_kein_verbot_aber_ein_hinweis() -> None:
+    stamm = {"mannschaft": "SV A", "eigene": 4, "spiele": 8}
+
+    spiel = dienst.auswerten_simulation(_simuliert(stammspieler=stamm))["spiele"][0]
+
+    assert spiel["urteil"] == "spielberechtigt"
+    assert spiel["hinweise"] == [
+        "Stammspieler bei SV A (4 von 8 Spielen). Höchstens zwei davon dürfen eingesetzt werden."
+    ]
+
+
+def test_u23_stammspieler_zaehlen_nicht_mit() -> None:
+    stamm = {"mannschaft": "SV A", "eigene": 4, "spiele": 8}
+
+    spiel = dienst.auswerten_simulation(_simuliert(stammspieler=stamm, befreit=True))["spiele"][0]
+
+    assert spiel["hinweise"] == [
+        "Stammspieler bei SV A (4 von 8 Spielen), zählt als U23 aber nicht mit."
+    ]
+
+
+@pytest.mark.parametrize(
+    ("liste", "text"), [("nein", "steht nicht"), ("unbekannt", "noch nicht geholt")]
+)
+def test_ohne_spielerliste_bleibt_es_offen(liste: str, text: str) -> None:
+    spiel = dienst.auswerten_simulation(_simuliert(liste=liste))["spiele"][0]
+
+    assert spiel["urteil"] == "pruefen"
+    assert text in spiel["hinweise"][0]

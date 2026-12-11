@@ -20,6 +20,7 @@ from . import dienst
 from .modelle import (
     SpielrechtAuftrag,
     SpielrechtGegner,
+    SpielrechtKader,
     SpielrechtMannschaft,
     SpielrechtSpiel,
     SpielrechtZugang,
@@ -204,11 +205,14 @@ async def spiel_loeschen(sitzung: AsyncSession, gefunden: SpielrechtSpiel) -> No
 async def offener_auftrag(
     sitzung: AsyncSession, konto: uuid.UUID | None
 ) -> SpielrechtAuftrag | None:
-    """Der aelteste offene Auftrag - eines Kontos oder, fuer den
-    Pruefdienst, aller."""
+    """Der aelteste offene Auftrag der Pruefung eines Kontos - oder, fuer den
+    Pruefdienst, jeder."""
     abfrage = select(SpielrechtAuftrag).where(SpielrechtAuftrag.zustand.in_(dienst.OFFEN))
     if konto is not None:
-        abfrage = abfrage.where(SpielrechtAuftrag.konto == konto)
+        abfrage = abfrage.where(
+            SpielrechtAuftrag.konto == konto,
+            SpielrechtAuftrag.art.not_in(dienst.ARTEN_DES_PLANERS),
+        )
     ergebnis = await sitzung.execute(abfrage.order_by(SpielrechtAuftrag.angelegt).limit(1))
     return ergebnis.scalar_one_or_none()
 
@@ -216,7 +220,10 @@ async def offener_auftrag(
 async def letzter_auftrag(sitzung: AsyncSession, konto: uuid.UUID) -> SpielrechtAuftrag | None:
     ergebnis = await sitzung.execute(
         select(SpielrechtAuftrag)
-        .where(SpielrechtAuftrag.konto == konto)
+        .where(
+            SpielrechtAuftrag.konto == konto,
+            SpielrechtAuftrag.art.not_in(dienst.ARTEN_DES_PLANERS),
+        )
         .order_by(SpielrechtAuftrag.angelegt.desc())
         .limit(1)
     )
@@ -255,9 +262,62 @@ async def auftrag(
     return gefunden
 
 
+async def kader_auftraege(
+    sitzung: AsyncSession, konto: uuid.UUID
+) -> dict[uuid.UUID, SpielrechtAuftrag]:
+    """Je Mannschaft der letzte Abruf ihrer Spielerliste."""
+    ergebnis = await sitzung.execute(
+        select(SpielrechtAuftrag)
+        .where(SpielrechtAuftrag.konto == konto, SpielrechtAuftrag.art == "kader")
+        .order_by(SpielrechtAuftrag.angelegt)
+    )
+    return {a.mannschaft_id: a for a in ergebnis.scalars()}
+
+
+async def simulationen_loeschen(
+    sitzung: AsyncSession, konto: uuid.UUID, auftrag_id: uuid.UUID | None = None
+) -> None:
+    """Eine - oder alle eines Kontos."""
+    abfrage = delete(SpielrechtAuftrag).where(
+        SpielrechtAuftrag.konto == konto, SpielrechtAuftrag.art == "simulation"
+    )
+    if auftrag_id is not None:
+        abfrage = abfrage.where(SpielrechtAuftrag.id == auftrag_id)
+    geloescht = await sitzung.execute(abfrage.returning(SpielrechtAuftrag.id))
+    for id_ in geloescht.scalars():
+        SIMULATIONEN.pop(id_, None)
+
+
 async def speichern(sitzung: AsyncSession, objekt: Any) -> None:
     await sitzung.flush()
     await sitzung.refresh(objekt)
+
+
+# ── Kaderplaner ───────────────────────────────────────────────────────────
+
+#: Was beim Vorausrechnen herauskam, bis die Seite es abgeholt hat. Nur im
+#: Speicher des Prozesses: gespeichert wird eine Simulation nicht.
+SIMULATIONEN: dict[uuid.UUID, dict[str, Any]] = {}
+
+
+async def kader(sitzung: AsyncSession, konto: uuid.UUID) -> dict[uuid.UUID, SpielrechtKader]:
+    """Die Spielerlisten eines Kontos, je Mannschaft."""
+    ergebnis = await sitzung.execute(select(SpielrechtKader).where(SpielrechtKader.konto == konto))
+    return {k.mannschaft_id: k for k in ergebnis.scalars()}
+
+
+async def kader_speichern(
+    sitzung: AsyncSession, gefunden: SpielrechtMannschaft, daten: dict[str, Any]
+) -> None:
+    await sitzung.merge(
+        SpielrechtKader(
+            mannschaft_id=gefunden.id,
+            konto=gefunden.konto,
+            daten=daten,
+            geholt=dt.datetime.now(dt.UTC),
+        )
+    )
+    await sitzung.flush()
 
 
 # ── Umgebung und Pruefdienst ──────────────────────────────────────────────

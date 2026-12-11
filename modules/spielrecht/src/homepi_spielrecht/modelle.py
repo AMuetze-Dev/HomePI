@@ -6,8 +6,9 @@ die Trennlinie darunter: wer zwei betreut, hat zwei Saetze hoeherer
 Mannschaften, zwei Spiellisten, zwei Ergebnislisten.
 
 Gespeichert wird von einer Aufstellung nur, was die Antwort braucht: Name,
-Passnummer, Trikot, Startelf oder Bank. Kein Geburtsdatum, keine Fotos. Vom
-Gegner nur, was ein Befund nennt.
+Passnummer, Trikot, Startelf oder Bank. Vom Gegner nur, was ein Befund nennt.
+Von der eigenen Spielerliste (Kaderplaner) auch das Geburtsdatum - ohne das
+gibt es keine U23. Keine Fotos.
 """
 
 from __future__ import annotations
@@ -92,15 +93,32 @@ class SpielrechtGegner(Base, ZeitstempelMixin):
     geprueft: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), nullable=False)
 
 
+class SpielrechtKader(Base, ZeitstempelMixin):
+    """Die Spielberechtigungsliste einer Mannschaft samt Einsaetzen, fuer den
+    Kaderplaner. Verschwindet mit der Mannschaft."""
+
+    __tablename__ = "spielrecht_kader"
+
+    mannschaft_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("spielrecht_mannschaften.id", ondelete="CASCADE"),
+        primary_key=True,
+    )
+    konto: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False, index=True)
+    #: Wie vom Pruefdienst: kennung, datum, wappen, spieler, spiele.
+    daten: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
+    geholt: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
 class SpielrechtAuftrag(Base, ZeitstempelMixin):
-    """Was der Pruefdienst tun soll: Spiele holen, eine Aufstellung oder den
-    Gegner pruefen."""
+    """Was der Pruefdienst tun soll: Spiele oder die Spielerliste holen, eine
+    Aufstellung oder den Gegner pruefen, Einsaetze vorausrechnen."""
 
     __tablename__ = "spielrecht_auftraege"
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     konto: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False, index=True)
-    #: "spiele", "pruefung" oder "gegner"
+    #: "spiele", "pruefung", "gegner", "kader" oder "simulation"
     art: Mapped[str] = mapped_column(String(20), nullable=False)
     mannschaft_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
     spiel_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))

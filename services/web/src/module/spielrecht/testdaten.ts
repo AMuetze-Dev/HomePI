@@ -4,7 +4,9 @@ import type {
   Auftrag,
   Gegner,
   Mannschaft,
+  Planer,
   Pruefung,
+  Simulation,
   Spiel,
   Ueberblick,
 } from "./api";
@@ -192,6 +194,95 @@ export function ueberblick(mehr: Partial<Ueberblick> = {}): Ueberblick {
     auftraege: [],
     pruefdienst: "bereit",
     altersklassen: ALTERSKLASSEN,
+    ...mehr,
+  };
+}
+
+export function planer(mehr: Partial<Planer> = {}): Planer {
+  return {
+    zugang: true,
+    mannschaften: [
+      {
+        id: "m0",
+        name: "SV Musterstadt",
+        kader: { anzahl: 2, geholt: "2026-12-09T09:00:00", veraltet: false },
+        auftrag: null,
+      },
+      {
+        id: "m1",
+        name: "SV Musterstadt II",
+        kader: { anzahl: 2, geholt: "2026-12-09T09:00:00", veraltet: false },
+        auftrag: null,
+      },
+    ],
+    spieler: [
+      { pass_nr: "0101", name: "Krüger, Tom", mannschaften: ["m0", "m1"] },
+      { pass_nr: "0102", name: "Wolf, Jan", mannschaften: ["m1"] },
+    ],
+    spiele: [
+      {
+        id: "s0",
+        mannschaft_id: "m0",
+        kennung: "02ABCDEFGH0",
+        heim: "SV Musterstadt",
+        gast: "TSV Probe",
+        datum: "2026-12-12",
+        uhrzeit: "14:00",
+        spieltag: 8,
+      },
+      {
+        id: "s1",
+        mannschaft_id: "m1",
+        kennung: "02ABCDEFGH1",
+        heim: "SV Musterstadt II",
+        gast: "FC Beispiel",
+        datum: "2026-12-13",
+        uhrzeit: "14:30",
+        spieltag: 14,
+      },
+    ],
+    hinweise: [],
+    pruefdienst: "bereit",
+    ...mehr,
+  };
+}
+
+/** Samstag oben - Sonntag unten nicht. */
+export function simulation(mehr: Partial<Simulation> = {}): Simulation {
+  return {
+    name: "Krüger, Tom",
+    u23: false,
+    ab: "2026-12-13",
+    spiele: [
+      {
+        spiel_id: "s0",
+        urteil: "spielberechtigt",
+        befunde: [],
+        hinweise: [],
+        frei_ab: null,
+      },
+      {
+        spiel_id: "s1",
+        urteil: "nicht_spielberechtigt",
+        befunde: [
+          {
+            regel: "stammspieler_wartefrist",
+            regelname: "Einsatz vor Ablauf der Wartefrist",
+            schwere: "kritisch",
+            paragraf: "§ 68 (2) a)",
+            text: "Spielte am 12.12.2026 in SV Musterstadt.",
+            person: "Krüger, Tom",
+            erklaerung: "",
+          },
+        ],
+        hinweise: ["Stammspieler bei SV Musterstadt (4 von 8 Spielen)."],
+        frei_ab: "2026-12-18",
+      },
+    ],
+    mannschaften: [
+      { mannschaft_id: "m0", frei_ab: "2026-12-13" },
+      { mannschaft_id: "m1", frei_ab: "2026-12-18" },
+    ],
     ...mehr,
   };
 }
