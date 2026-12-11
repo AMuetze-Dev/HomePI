@@ -456,9 +456,24 @@ class Bewertung:
     praesi_skala: dict[str, float] = field(default_factory=dict)
     praesi_punkte: dict[str, int] = field(default_factory=dict)
     praesi_bemerkungen: dict[str, str] = field(default_factory=dict)
+    #: was der andere Prüfer vergeben hat - zählt für sich allein nie
+    doku_andere: dict[str, int] = field(default_factory=dict)
+    praesi_andere: dict[str, int] = field(default_factory=dict)
+    #: worauf man sich geeinigt hat; ohne Eintrag gilt die eigene Punktzahl
+    doku_endgueltig: dict[str, int] = field(default_factory=dict)
+    praesi_endgueltig: dict[str, int] = field(default_factory=dict)
     fg_fragen: tuple[FgFrage, ...] = ()
     #: wird nie gedruckt
     notizen: str = ""
+
+    @property
+    def doku_gilt(self) -> dict[str, int]:
+        """Was auf den Bogen kommt: die Einigung, sonst die eigene Punktzahl."""
+        return {**self.doku, **self.doku_endgueltig}
+
+    @property
+    def praesi_gilt(self) -> dict[str, int]:
+        return {**self.praesi_punkte, **self.praesi_endgueltig}
 
     def als_dict(self) -> dict[str, Any]:
         return {
@@ -467,6 +482,10 @@ class Bewertung:
             "praesi_skala": dict(self.praesi_skala),
             "praesi_punkte": dict(self.praesi_punkte),
             "praesi_bemerkungen": dict(self.praesi_bemerkungen),
+            "doku_andere": dict(self.doku_andere),
+            "praesi_andere": dict(self.praesi_andere),
+            "doku_endgueltig": dict(self.doku_endgueltig),
+            "praesi_endgueltig": dict(self.praesi_endgueltig),
             "fg_fragen": [
                 {"id": f.id, "text": f.text, "wert": f.wert, "quelle": f.quelle}
                 for f in self.fg_fragen
@@ -486,6 +505,10 @@ class Bewertung:
             },
             praesi_punkte={k: int(v) for k, v in roh.get("praesi_punkte", {}).items()},
             praesi_bemerkungen=dict(roh.get("praesi_bemerkungen", {})),
+            doku_andere={k: int(v) for k, v in roh.get("doku_andere", {}).items()},
+            praesi_andere={k: int(v) for k, v in roh.get("praesi_andere", {}).items()},
+            doku_endgueltig={k: int(v) for k, v in roh.get("doku_endgueltig", {}).items()},
+            praesi_endgueltig={k: int(v) for k, v in roh.get("praesi_endgueltig", {}).items()},
             fg_fragen=(
                 tuple(
                     FgFrage(
@@ -604,6 +627,10 @@ def aendere_bewertung(
     praesi_skala: Mapping[str, float | None] | None = None,
     praesi_punkte: Mapping[str, int | None] | None = None,
     praesi_bemerkungen: Mapping[str, str | None] | None = None,
+    doku_andere: Mapping[str, int | None] | None = None,
+    praesi_andere: Mapping[str, int | None] | None = None,
+    doku_endgueltig: Mapping[str, int | None] | None = None,
+    praesi_endgueltig: Mapping[str, int | None] | None = None,
     fg_fragen: Sequence[FgFrage] | None = None,
     notizen: str | None = None,
     neue_id: Callable[[], str] = _neue_id,
@@ -621,16 +648,71 @@ def aendere_bewertung(
         praesi_bemerkungen=_texte(
             bewertung.praesi_bemerkungen, praesi_bemerkungen, PRAESI_SEKTIONEN
         ),
+        doku_andere=_zahlen(bewertung.doku_andere, doku_andere, _pruefe_doku),
+        praesi_andere=_zahlen(bewertung.praesi_andere, praesi_andere, _pruefe_sektion),
+        doku_endgueltig=_zahlen(bewertung.doku_endgueltig, doku_endgueltig, _pruefe_doku),
+        praesi_endgueltig=_zahlen(bewertung.praesi_endgueltig, praesi_endgueltig, _pruefe_sektion),
         fg_fragen=bewertung.fg_fragen if fg_fragen is None else _fg_fragen(fg_fragen, neue_id),
         notizen=bewertung.notizen if notizen is None else notizen,
     )
 
 
-def praesentation_von(bewertung: Bewertung) -> TeilErgebnis:
+def doku_von(bewertung: Bewertung) -> TeilErgebnis:
+    """Die Dokumentation, wie sie zählt."""
+    return berechne_doku(bewertung.doku_gilt)
+
+
+def _praesentation_mit(bewertung: Bewertung, punkte: Mapping[str, int | None]) -> TeilErgebnis:
     return berechne_praesentation(
-        bewertung.praesi_skala,
-        bewertung.praesi_punkte,
-        [f.wert for f in bewertung.fg_fragen],
+        bewertung.praesi_skala, punkte, [f.wert for f in bewertung.fg_fragen]
+    )
+
+
+def praesentation_von(bewertung: Bewertung) -> TeilErgebnis:
+    """Präsentation und Fachgespräch, wie sie zählen."""
+    return _praesentation_mit(bewertung, bewertung.praesi_gilt)
+
+
+# ── Abgleich mit dem anderen Prüfer ──────────────────────────────────────────
+
+
+@dataclass(frozen=True, slots=True)
+class Abgleich:
+    """Eigene und fremde Bewertung nebeneinander."""
+
+    eigene: TeilErgebnis
+    andere: TeilErgebnis
+    #: wo beide eine Punktzahl haben und sie sich unterscheidet
+    abweichend: list[str]
+    #: davon die, zu denen noch keine endgültige Punktzahl steht
+    offen: list[str]
+
+
+def _abweichungen(
+    kennungen: Iterable[str],
+    eigene: Mapping[str, int],
+    andere: Mapping[str, int],
+    endgueltig: Mapping[str, int],
+) -> tuple[list[str], list[str]]:
+    abweichend = [k for k in kennungen if k in eigene and k in andere and eigene[k] != andere[k]]
+    return abweichend, [k for k in abweichend if k not in endgueltig]
+
+
+def abgleich_doku(b: Bewertung) -> Abgleich:
+    abweichend, offen = _abweichungen(DOKU_BLAETTER, b.doku, b.doku_andere, b.doku_endgueltig)
+    return Abgleich(berechne_doku(b.doku), berechne_doku(b.doku_andere), abweichend, offen)
+
+
+def abgleich_praesentation(b: Bewertung) -> Abgleich:
+    """Je Sektion: Die Skala und die Fragen führen nur zum eigenen Vorschlag."""
+    abweichend, offen = _abweichungen(
+        PRAESI_SEKTIONEN, b.praesi_punkte, b.praesi_andere, b.praesi_endgueltig
+    )
+    return Abgleich(
+        _praesentation_mit(b, b.praesi_punkte),
+        _praesentation_mit(b, b.praesi_andere),
+        abweichend,
+        offen,
     )
 
 
@@ -645,7 +727,7 @@ class Fortschritt:
 
 
 def fortschritt(bewertung: Bewertung) -> Fortschritt:
-    doku = berechne_doku(bewertung.doku)
+    doku = doku_von(bewertung)
     praesi = praesentation_von(bewertung)
     return Fortschritt(
         doku_bewertet=len(DOKU_BLAETTER) - len(doku.fehlend),
@@ -809,11 +891,12 @@ def _zahl(wert: int | None) -> str:
 def korrekturbogen(name: str, ident: str, korrektor: str, bewertung: Bewertung) -> Bogen:
     """Druckbereich A1:L80 der Vorlage. Notizen und die Note stehen nicht darauf -
     die Vorlage hält beide ebenfalls aus dem Druckbereich heraus."""
-    ergebnis = berechne_doku(bewertung.doku)
+    ergebnis = doku_von(bewertung)
+    gilt = bewertung.doku_gilt
     zeilen: list[BogenZeile] = []
 
     def summe_von(knoten: Knoten) -> int | None:
-        werte = [bewertung.doku[b.id] for b in blaetter(knoten) if b.id in bewertung.doku]
+        werte = [gilt[b.id] for b in blaetter(knoten) if b.id in gilt]
         return _summe(werte)
 
     for sektion, s_erg in zip(KATALOG.doku, ergebnis.sektionen, strict=True):
@@ -840,7 +923,7 @@ def korrekturbogen(name: str, ident: str, korrektor: str, bewertung: Bewertung) 
                         art="gruppe" if gruppe else "kriterium",
                         text=knoten.label,
                         max=_zahl(knoten.max),
-                        ist=_zahl(summe_von(knoten) if gruppe else bewertung.doku.get(knoten.id)),
+                        ist=_zahl(summe_von(knoten) if gruppe else gilt.get(knoten.id)),
                         bemerkung=bemerkung if index == 0 else None,
                         spanne=len(block.knoten) if index == 0 else 1,
                         einzug=2 if verschachtelt and not gruppe else 1,

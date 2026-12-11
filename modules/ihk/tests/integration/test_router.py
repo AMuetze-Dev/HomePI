@@ -603,3 +603,47 @@ async def test_frage_ziehen(client: AsyncClient) -> None:
     )
     assert leer.status_code == 404
     assert "Datenbanken" in leer.json()["detail"]
+
+
+async def test_abgleich_mit_dem_anderen_pruefer(client: AsyncClient) -> None:
+    pruefling = await _pruefling(client)
+    adresse = f"/ihk/prueflinge/{pruefling['id']}/bewertung"
+    leer = pruefling["auswertung"]["abgleich_doku"]
+    assert (leer["abweichend"], leer["offen"]) == ([], [])
+
+    antwort = await client.patch(
+        adresse,
+        json={
+            "doku": {"doku.1.1": 1},
+            "doku_andere": {"doku.1.1": 0},
+            "praesi_punkte": {"praesi.1": 8},
+            "praesi_andere": {"praesi.1": 6},
+        },
+    )
+    assert antwort.status_code == 200, antwort.text
+    daten = antwort.json()
+    assert daten["bewertung"]["doku_andere"] == {"doku.1.1": 0}
+    assert daten["auswertung"]["abgleich_doku"]["offen"] == ["doku.1.1"]
+    assert daten["auswertung"]["abgleich_praesentation"]["abweichend"] == ["praesi.1"]
+    # Noch nicht geeinigt: Es zählt weiter die eigene Bewertung.
+    assert daten["auswertung"]["doku"]["sektionen"][0]["wert"] == 1
+
+    daten = (
+        await client.patch(
+            adresse,
+            json={"doku_endgueltig": {"doku.1.1": 0}, "praesi_endgueltig": {"praesi.1": 7}},
+        )
+    ).json()
+    assert daten["auswertung"]["abgleich_doku"]["offen"] == []
+    assert daten["auswertung"]["doku"]["sektionen"][0]["wert"] == 0
+    assert daten["auswertung"]["praesentation"]["sektionen"][0]["wert"] == 7
+    assert daten["auswertung"]["abgleich_doku"]["eigene"]["sektionen"][0]["wert"] == 1
+
+
+async def test_abgleich_ausserhalb_der_grenzen(client: AsyncClient) -> None:
+    pruefling = await _pruefling(client)
+    antwort = await client.patch(
+        f"/ihk/prueflinge/{pruefling['id']}/bewertung", json={"doku_andere": {"doku.1.1": 99}}
+    )
+    assert antwort.status_code == 422
+    assert "problem+json" in antwort.headers["content-type"]

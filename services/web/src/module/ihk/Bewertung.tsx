@@ -1,6 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { Etikett, Karte, Knopf } from "../../ui";
+import {
+  AbgleichKarte,
+  AbgleichKopf,
+  AbgleichZellen,
+  Abweichung,
+  SektionsAbgleich,
+  type AbgleichSicht,
+} from "./Abgleich";
 import * as api from "./api";
 import stil from "./IhkSeite.module.css";
 import type { Aendern } from "./PrueflingTafel";
@@ -13,6 +21,7 @@ interface Props {
   katalog: api.Katalog;
   pruefling: api.Pruefling;
   aendern: Aendern;
+  sicht: AbgleichSicht;
 }
 
 function blaetter(knoten: api.Knoten | api.Sektion): api.Knoten[] {
@@ -227,19 +236,27 @@ function Punktwahl({
   wert,
   onWahl,
   eingerueckt,
+  marke,
+  abgleich,
 }: {
   knoten: api.Knoten;
   wert: number | undefined;
   onWahl: (wert: number | null) => void;
   eingerueckt: boolean;
+  marke?: React.ReactNode;
+  /** Die Spalten des anderen Prüfers - dann steht der Text darüber. */
+  abgleich?: React.ReactNode;
 }) {
+  const klassen = [
+    stil.kriterium,
+    eingerueckt ? stil.eingerueckt : "",
+    abgleich ? stil.mitabgleich : "",
+  ];
   return (
-    <div
-      className={eingerueckt ? `${stil.kriterium} ${stil.eingerueckt}` : stil.kriterium}
-    >
+    <div className={klassen.filter(Boolean).join(" ")}>
       <div className={stil.kriteriumtext}>
         <span>{knoten.label}</span>
-        <span className={stil.leise}> ({knoten.max} P)</span>
+        <span className={stil.leise}> ({knoten.max} P)</span> {marke}
         {knoten.hinweis && <span className={stil.hinweistext}>{knoten.hinweis}</span>}
       </div>
       <div
@@ -259,18 +276,29 @@ function Punktwahl({
           </button>
         ))}
       </div>
+      {abgleich}
     </div>
   );
 }
 
-export function DokuFormular({ katalog, pruefling: p, aendern }: Props) {
+function wertIn(teil: api.TeilErgebnis, sektion: string): number | null {
+  return teil.sektionen.find((s) => s.id === sektion)?.wert ?? null;
+}
+
+export function DokuFormular({ katalog, pruefling: p, aendern, sicht }: Props) {
   const ergebnis = p.auswertung.doku;
+  const abgleich = p.auswertung.abgleich_doku;
+  const b = p.bewertung;
   const anzahl = katalog.doku.flatMap(blaetter).length;
-  const setze = (doku: Record<string, number | null>) =>
-    void aendern(() => api.aendereBewertung(p.id, { doku }));
+  const schicke = (aenderung: api.BewertungAenderung) =>
+    aendern(() => api.aendereBewertung(p.id, aenderung));
+  const setze = (doku: Record<string, number | null>) => void schicke({ doku });
   const bemerke = (id: string, text: string) =>
     void aendern(() => api.aendereBewertung(p.id, { doku_bemerkungen: { [id]: text } }));
   const klappen = useEinklappen(katalog.doku.map((s) => s.id));
+  const zeige = (k: api.Knoten): boolean =>
+    !sicht.nurAbweichungen ||
+    blaetter(k).some((blatt) => abgleich.abweichend.includes(blatt.id));
 
   return (
     <>
@@ -280,9 +308,26 @@ export function DokuFormular({ katalog, pruefling: p, aendern }: Props) {
         aktion={klappen.knopf}
         anzahl={`${ergebnis.fehlend.length} von ${anzahl} Kriterien offen - noch keine Gesamtpunktzahl.`}
       />
+      <AbgleichKarte
+        titel="Dokumentation"
+        anzahl={anzahl}
+        gilt={ergebnis}
+        abgleich={abgleich}
+        sicht={sicht}
+      />
       {katalog.doku.map((sektion) => {
         const s = ergebnis.sektionen.find((e) => e.id === sektion.id);
         const knoten = knotenIn(sektion);
+        const bloecke = sektion.bloecke
+          .map((block) => ({
+            ...block,
+            sichtbar: block.knoten.flatMap((kid) => {
+              const k = knoten.get(kid);
+              return k && zeige(k) ? [k] : [];
+            }),
+          }))
+          .filter((block) => !sicht.nurAbweichungen || block.sichtbar.length > 0);
+        if (bloecke.length === 0) return null;
         return (
           <SektionKarte
             key={sektion.id}
@@ -292,15 +337,20 @@ export function DokuFormular({ katalog, pruefling: p, aendern }: Props) {
             offen={klappen.offen(sektion.id)}
             onUmschalten={() => klappen.umschalten(sektion.id)}
           >
+            {sicht.spalten && (
+              <AbgleichKopf
+                eigene={wertIn(abgleich.eigene, sektion.id)}
+                andere={wertIn(abgleich.andere, sektion.id)}
+                endgueltig={s?.wert ?? null}
+              />
+            )}
             {/* Ein Bemerkungsfeld je Block - dieselbe Aufteilung wie der Bogen. */}
-            {sektion.bloecke.map((block) => {
+            {bloecke.map((block) => {
               const erster = block.knoten[0] ? knoten.get(block.knoten[0]) : undefined;
               const verschachtelt = erster?.art === "group";
               return (
                 <div key={block.id} className={stil.block}>
-                  {block.knoten.map((kid) => {
-                    const k = knoten.get(kid);
-                    if (!k) return null;
+                  {block.sichtbar.map((k) => {
                     if (k.art === "group") {
                       return (
                         <p key={k.id} className={stil.gruppe}>
@@ -312,14 +362,38 @@ export function DokuFormular({ katalog, pruefling: p, aendern }: Props) {
                       <Punktwahl
                         key={k.id}
                         knoten={k}
-                        wert={p.bewertung.doku[k.id]}
+                        wert={b.doku[k.id]}
                         eingerueckt={verschachtelt}
                         onWahl={(w) => setze({ [k.id]: w })}
+                        marke={
+                          sicht.spalten && (
+                            <Abweichung
+                              eigene={b.doku[k.id]}
+                              andere={b.doku_andere[k.id]}
+                              geklaert={b.doku_endgueltig[k.id] !== undefined}
+                            />
+                          )
+                        }
+                        abgleich={
+                          sicht.spalten && (
+                            <AbgleichZellen
+                              label={k.label}
+                              optionen={optionen(k)}
+                              eigene={b.doku[k.id]}
+                              andere={b.doku_andere[k.id]}
+                              endgueltig={b.doku_endgueltig[k.id]}
+                              onAndere={(w) => schicke({ doku_andere: { [k.id]: w } })}
+                              onEndgueltig={(w) =>
+                                schicke({ doku_endgueltig: { [k.id]: w } })
+                              }
+                            />
+                          )
+                        }
                       />
                     );
                   })}
                   <Bemerkung
-                    wert={p.bewertung.doku_bemerkungen[block.id] ?? ""}
+                    wert={b.doku_bemerkungen[block.id] ?? ""}
                     beschriftung={`Bemerkung zu ${erster ? erster.label : sektion.label}`}
                     onSpeichern={(text) => bemerke(block.id, text)}
                   />
@@ -385,11 +459,16 @@ function SektionsPunkte({
   );
 }
 
-export function PraesiFormular({ katalog, pruefling: p, aendern }: Props) {
+export function PraesiFormular({ katalog, pruefling: p, aendern, sicht }: Props) {
   const ergebnis = p.auswertung.praesentation;
+  const abgleich = p.auswertung.abgleich_praesentation;
   const b = p.bewertung;
-  const setze = (aenderung: api.BewertungAenderung) =>
-    void aendern(() => api.aendereBewertung(p.id, aenderung));
+  const schicke = (aenderung: api.BewertungAenderung) =>
+    aendern(() => api.aendereBewertung(p.id, aenderung));
+  const setze = (aenderung: api.BewertungAenderung) => void schicke(aenderung);
+  const sektionen = katalog.praesentation.filter(
+    (s) => !sicht.nurAbweichungen || abgleich.abweichend.includes(s.id),
+  );
   const klappen = useEinklappen(katalog.praesentation.map((s) => s.id));
 
   return (
@@ -401,7 +480,14 @@ export function PraesiFormular({ katalog, pruefling: p, aendern }: Props) {
         aktion={klappen.knopf}
         anzahl={`${ergebnis.fehlend.length} von ${katalog.praesentation.length} Sektionen ohne Punktzahl - noch keine Gesamtpunktzahl.`}
       />
-      {katalog.praesentation.map((sektion) => {
+      <AbgleichKarte
+        titel="Präsentation und Fachgespräch"
+        anzahl={katalog.praesentation.length}
+        gilt={ergebnis}
+        abgleich={abgleich}
+        sicht={sicht}
+      />
+      {sektionen.map((sektion) => {
         const s = ergebnis.sektionen.find((e) => e.id === sektion.id);
         return (
           <SektionKarte
@@ -448,6 +534,16 @@ export function PraesiFormular({ katalog, pruefling: p, aendern }: Props) {
               vorschlag={s?.vorschlag ?? null}
               onSetzen={(w) => setze({ praesi_punkte: { [sektion.id]: w } })}
             />
+            {sicht.spalten && (
+              <SektionsAbgleich
+                sektion={sektion}
+                eigene={b.praesi_punkte[sektion.id]}
+                andere={b.praesi_andere[sektion.id]}
+                endgueltig={b.praesi_endgueltig[sektion.id]}
+                onAndere={(w) => schicke({ praesi_andere: { [sektion.id]: w } })}
+                onEndgueltig={(w) => schicke({ praesi_endgueltig: { [sektion.id]: w } })}
+              />
+            )}
             <Bemerkung
               wert={b.praesi_bemerkungen[sektion.id] ?? ""}
               beschriftung={`Bemerkung zu ${sektion.label}`}

@@ -1,4 +1,11 @@
-import type { Katalog, Pruefling, PrueflingKurz, Tag, TeilErgebnis } from "./api";
+import type {
+  Abgleich,
+  Katalog,
+  Pruefling,
+  PrueflingKurz,
+  Tag,
+  TeilErgebnis,
+} from "./api";
 
 /** Ein verkleinerter Katalog: genug Struktur für jede Art von Zeile. */
 export const KATALOG: Katalog = {
@@ -181,6 +188,10 @@ function teil(rest: Partial<TeilErgebnis> = {}): TeilErgebnis {
   };
 }
 
+function abgleich(): Abgleich {
+  return { eigene: teil(), andere: teil(), abweichend: [], offen: [] };
+}
+
 const GESAMT = {
   projekt: null,
   bereiche: [],
@@ -207,6 +218,10 @@ export function pruefling(rest: Partial<Pruefling> = {}): Pruefling {
       praesi_skala: {},
       praesi_punkte: {},
       praesi_bemerkungen: {},
+      doku_andere: {},
+      praesi_andere: {},
+      doku_endgueltig: {},
+      praesi_endgueltig: {},
       fg_fragen: [],
       notizen: "",
     },
@@ -266,6 +281,8 @@ export function pruefling(rest: Partial<Pruefling> = {}): Pruefling {
         ],
         fehlend: ["praesi.1", "praesi.5"],
       }),
+      abgleich_doku: abgleich(),
+      abgleich_praesentation: abgleich(),
       gesamt_ohne_mep: GESAMT,
       gesamt_mit_mep: null,
     },

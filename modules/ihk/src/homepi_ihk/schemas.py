@@ -145,6 +145,11 @@ class BewertungAendern(BaseModel):
     praesi_skala: dict[str, float | None] | None = None
     praesi_punkte: dict[str, int | None] | None = None
     praesi_bemerkungen: dict[str, Bemerkung | None] | None = None
+    #: Was der andere Prüfer vergeben hat, und worauf man sich geeinigt hat.
+    doku_andere: dict[str, int | None] | None = None
+    praesi_andere: dict[str, int | None] | None = None
+    doku_endgueltig: dict[str, int | None] | None = None
+    praesi_endgueltig: dict[str, int | None] | None = None
     #: Die ganze Liste in ihrer Reihenfolge; eine Frage ohne ``id`` ist neu.
     fg_fragen: Annotated[list[FgFrageEingabe], Field(max_length=40)] | None = None
     notizen: Annotated[str, Field(max_length=20000)] | None = None
@@ -158,6 +163,10 @@ class BewertungAusgabe(BaseModel):
     praesi_skala: dict[str, float]
     praesi_punkte: dict[str, int]
     praesi_bemerkungen: dict[str, str]
+    doku_andere: dict[str, int]
+    praesi_andere: dict[str, int]
+    doku_endgueltig: dict[str, int]
+    praesi_endgueltig: dict[str, int]
     fg_fragen: list[FgFrageAusgabe]
     notizen: str
 
@@ -279,9 +288,22 @@ class GesamtErgebnisAusgabe(BaseModel):
     fehlend: list[str]
 
 
+class AbgleichAusgabe(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    eigene: TeilErgebnisAusgabe
+    andere: TeilErgebnisAusgabe
+    abweichend: list[str]
+    offen: list[str]
+
+
 class Auswertung(BaseModel):
+    #: ``doku`` und ``praesentation`` sind, was zählt: die endgültige
+    #: Punktzahl, und wo keine steht, die eigene.
     doku: TeilErgebnisAusgabe
     praesentation: TeilErgebnisAusgabe
+    abgleich_doku: AbgleichAusgabe
+    abgleich_praesentation: AbgleichAusgabe
     gesamt_ohne_mep: GesamtErgebnisAusgabe
     gesamt_mit_mep: GesamtErgebnisAusgabe | None
 
