@@ -411,6 +411,11 @@ def test_ankunft_vor_dem_anstoss() -> None:
     assert dienst.ankunft_spaetestens("2026-12-06", "11:00") == "2026-12-06T10:15:00"
 
 
+def test_ankunft_auch_ohne_fuehrende_null() -> None:
+    """DFBnet-Uhrzeiten kommen als "8:45" - das darf die Strecke nicht kippen."""
+    assert dienst.ankunft_spaetestens("2026-12-13", "8:45") == "2026-12-13T08:00:00"
+
+
 # ── Kleinigkeiten fuer Vorgaben und Datei ─────────────────────────────────
 
 

@@ -584,8 +584,10 @@ VORLAUF_MIN = 45
 
 
 def ankunft_spaetestens(datum: str, uhrzeit: str) -> str:
+    # DFBnet schreibt "8:45", fromisoformat will "08:45".
+    stunde, _, minute = (uhrzeit or "12:00").strip().partition(":")
     anstoss = dt.datetime.combine(
-        dt.date.fromisoformat(datum), dt.time.fromisoformat(uhrzeit or "12:00")
+        dt.date.fromisoformat(datum), dt.time(int(stunde), int(minute or 0))
     )
     return (anstoss - dt.timedelta(minutes=VORLAUF_MIN)).isoformat()
 

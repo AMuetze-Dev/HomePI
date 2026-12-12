@@ -52,6 +52,15 @@ describe("Quittung", () => {
     expect(within(sr).getByText("37,20 €")).toBeInTheDocument();
   });
 
+  it("sagt, wenn die Strecken nicht gerechnet werden konnten", async () => {
+    vi.spyOn(api, "ladeStrecken").mockRejectedValue(new ApiError("Interner Fehler", 500));
+    render(<Quittung spiel={SPIEL} onZurueck={() => {}} />);
+    expect(
+      await screen.findByText(/Fahrtkosten konnten nicht gerechnet werden/),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/Interner Fehler/)).toBeInTheDocument();
+  });
+
   it("nimmt Spesen aus der Tabelle", async () => {
     render(<Quittung spiel={SPIEL} onZurueck={() => {}} />);
     await screen.findByRole("region", { name: /Assistent 1/ });

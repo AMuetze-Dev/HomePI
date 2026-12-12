@@ -111,15 +111,40 @@ def _ist_landesebene(text: str) -> bool:
     return "landes" in text or "sachsenliga" in text
 
 
-def spielklasse(staffel: str, heim: Daten | None) -> str:
+#: Stufen auf Landesebene, hoechste zuerst. Unbekannte zaehlen als niedrigste.
+_LAND = (r"regionalliga", r"oberliga", r"sachsenliga|landesliga", r"landesklasse")
+
+
+def _rang(mannschaft: Daten | None) -> int:
+    """Wie hoch eine Mannschaft spielt; groesser ist hoeher, 0 unbekannt."""
+    stufe = (mannschaft or {}).get("level") or {}
+    name = str(stufe.get("name") or "").casefold()
+    if not name:
+        return 0
+    if str(stufe.get("areaType") or "COUNTRY") != "COUNTRY":
+        treffer = [i for i, muster in enumerate(_LAND) if re.search(muster, name)]
+        return 100 + len(_LAND) - (treffer[0] if treffer else len(_LAND))
+    stadt = _stadtstufe(name)
+    namen = [n for _, n in _STADT]
+    return 1 + len(namen) - namen.index(stadt) if stadt else 1
+
+
+def spielklasse(staffel: str, heim: Daten | None, gast: Daten | None = None) -> str:
     """Die Klasse so, dass das Artefakt Spesen und Abrechnungsart findet.
 
     Das Artefakt sucht "landes" fuer die Abrechnung nach Kilometern und die
     Namen der SVFD-Tabelle fuer die Spesen. DFBnet nennt die Staffel aber
-    beim Sponsor ("Sparkassenoberliga") und Freundschaftsspiele nur mit einem
-    Kuerzel ("FS/H/K-FS/DD/1") -- dazu kommt die Stufe der Heimmannschaft.
+    beim Sponsor ("Sparkassenoberliga"), Pokalrunden ohne Klasse
+    ("Qualifikationsrunde (+3)") und Freundschaftsspiele nur mit einem
+    Kuerzel ("FS/H/K-FS/DD/1") -- dazu kommt die Stufe einer Mannschaft.
+
+    Welche: im Pokal richtet sich die Entschaedigung nach der hoeher-
+    klassigen. Im Punktspiel spielen beide in derselben Klasse, dort aendert
+    das nichts. Freundschaftsspiele bleiben bei der Heimmannschaft.
     """
     staffel = staffel.strip()
+    if not staffel.upper().startswith("FS/") and _rang(gast) > _rang(heim):
+        heim = gast
     stufe = (heim or {}).get("level") or {}
     stufenname = str(stufe.get("name") or "").strip()
     kreis = str(stufe.get("areaType") or "COUNTRY") == "COUNTRY"
@@ -206,7 +231,7 @@ def spiele_aus(funde: Funde) -> list[Daten]:
                     "uhrzeit": f"{anstoss.hour}:{anstoss.minute:02d}",
                     "heim": _text((heim or {}).get("name")),
                     "gast": _text((gast or {}).get("name")),
-                    "spielklasse": spielklasse(_text(spiel.get("divisionName")), heim),
+                    "spielklasse": spielklasse(_text(spiel.get("divisionName")), heim, gast),
                     "mannschaftsart": _text(((heim or {}).get("type") or {}).get("name")),
                     "spielstaette": _spielstaette(funde.orte.get(str(spiel.get("venueId")))),
                     "gespann": _gespann(termin),
