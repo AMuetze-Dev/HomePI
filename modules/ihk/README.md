@@ -39,6 +39,19 @@ Was sich gegenüber dem ExamManager ändert:
 
 Gerundet wird wie Excel (halb weg von null), nicht wie Python.
 
+## Abgleich mit dem anderen Prüfer
+
+Neben der eigenen Punktzahl stehen zwei Spalten: was der **andere Prüfer**
+vergeben hat und was **endgültig** gilt - in der Dokumentation je Kriterium, in
+Präsentation und Fachgespräch je Sektion. Eine Karte darüber zeigt alle drei
+Ergebnisse mit Note und auf Wunsch nur die Zeilen, in denen sie abweichen.
+
+- Auf den Bogen und ins Gesamtergebnis kommt die endgültige Punktzahl. Wo keine
+  steht, zählt die eigene; die des anderen zählt für sich allein nie.
+- Die eigene Punktzahl bleibt stehen, auch wenn man sich anders einigt - sonst
+  ließe sich nicht nachvollziehen, wo nachjustiert wurde.
+- Gespeichert wird im selben JSON wie die Bewertung; keine Migration nötig.
+
 ## Katalog
 
 `src/homepi_ihk/katalog/kriterien.json` und `noten.json` werden nicht von Hand

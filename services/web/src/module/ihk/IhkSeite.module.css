@@ -574,6 +574,96 @@
   }
 }
 
+/* ── Abgleich mit dem anderen Prüfer ────────────────────────────────────── */
+
+/* Mit den zwei Spalten steht der Text über den Punkten: Nebeneinander bliebe
+   ihm neben dem Dokument keine Breite mehr. */
+@media (width >= 34rem) {
+  .kriterium.mitabgleich {
+    flex-flow: row wrap;
+    gap: var(--raum-2) var(--raum-4);
+  }
+}
+
+.mitabgleich > .kriteriumtext {
+  flex: 1 0 100%;
+}
+
+/* Rechtsbündig, auch umgebrochen - so stehen die Spalten aller Zeilen und
+   der Kopf darüber in einer Flucht. */
+.abgleichzellen {
+  display: flex;
+  gap: var(--raum-2);
+  margin-left: auto;
+}
+
+.abgleichfeld,
+.abgleichkopf .abgleichzellen > span {
+  width: 5.5rem;
+}
+
+.abgleichfeld {
+  height: 2.25rem;
+  padding-inline: var(--raum-2);
+  background: var(--farbe-flaeche);
+  border: 1px solid var(--farbe-rand-stark);
+  border-radius: var(--rundung-md);
+  color: var(--farbe-text);
+  font: inherit;
+  font-size: var(--text-md);
+  font-variant-numeric: tabular-nums;
+}
+
+.abgleichfeld:focus-visible {
+  outline: none;
+  border-color: var(--farbe-fokus);
+  box-shadow: 0 0 0 3px var(--farbe-auswahl);
+}
+
+@media (pointer: coarse) {
+  .abgleichfeld {
+    height: 2.75rem;
+  }
+}
+
+.abgleichkopf {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--raum-4);
+  color: var(--farbe-text-gedaempft);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.abgleichtabelle {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.abgleichtabelle th,
+.abgleichtabelle td {
+  padding: var(--raum-1) var(--raum-2);
+  text-align: right;
+  font-weight: var(--gewicht-normal);
+}
+
+.abgleichtabelle thead th {
+  color: var(--farbe-text-leise);
+  font-size: var(--text-sm);
+}
+
+.abgleichtabelle tbody th {
+  padding-left: 0;
+  text-align: left;
+}
+
+.abgleichtabelle tbody tr:last-child > * {
+  border-top: 1px solid var(--farbe-rand);
+  font-weight: var(--gewicht-halbfett);
+}
+
 /* ── Zeitmessung ────────────────────────────────────────────────────────── */
 
 .zeitleiste {

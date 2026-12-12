@@ -24,6 +24,7 @@ from .dienst import Bewertung, FgFrage, Mep, Teilnoten, Zeiten
 from .katalog import KATALOG, NOTEN, Knoten, Sektion
 from .modelle import Pruefling, Pruefungstag
 from .schemas import (
+    AbgleichAusgabe,
     Auswertung,
     BereichAusgabe,
     BewertungAendern,
@@ -91,12 +92,16 @@ def _tag(tag: Pruefungstag, anzahl: int = 0) -> TagAusgabe:
 
 
 def _auswertung(bewertung: Bewertung, teilnoten: Teilnoten) -> Auswertung:
-    doku = dienst.berechne_doku(bewertung.doku)
+    doku = dienst.doku_von(bewertung)
     praesi = dienst.praesentation_von(bewertung)
     ohne, mit = dienst.berechne_gesamt(teilnoten, doku.gesamt, praesi.gesamt)
     return Auswertung(
         doku=TeilErgebnisAusgabe.model_validate(doku),
         praesentation=TeilErgebnisAusgabe.model_validate(praesi),
+        abgleich_doku=AbgleichAusgabe.model_validate(dienst.abgleich_doku(bewertung)),
+        abgleich_praesentation=AbgleichAusgabe.model_validate(
+            dienst.abgleich_praesentation(bewertung)
+        ),
         gesamt_ohne_mep=GesamtErgebnisAusgabe.model_validate(ohne),
         gesamt_mit_mep=GesamtErgebnisAusgabe.model_validate(mit) if mit else None,
     )
@@ -128,7 +133,7 @@ async def _detail(sitzung: AsyncSession, p: Pruefling) -> PrueflingDetail:
 
 def _kurz(p: Pruefling, dokumente: int) -> PrueflingKurz:
     bewertung = Bewertung.aus_dict(p.bewertung)
-    doku = dienst.berechne_doku(bewertung.doku)
+    doku = dienst.doku_von(bewertung)
     praesi = dienst.praesentation_von(bewertung)
     stand = dienst.fortschritt(bewertung)
     ohne, mit = dienst.berechne_gesamt(_teilnoten(p.teilnoten), doku.gesamt, praesi.gesamt)

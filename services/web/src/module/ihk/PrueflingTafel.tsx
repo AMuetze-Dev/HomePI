@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 
 import {
@@ -62,6 +62,9 @@ export function PrueflingTafel({ prueflingId }: { prueflingId: string }) {
   const [gespeichert, setGespeichert] = useState<"laeuft" | Date | null>(null);
   const [reiter, setReiter] = useState<Reiter>("doku");
   const [mitDokument, setMitDokument] = useState(dokumentAnfangsSichtbar);
+  const [abgleich, setzeAbgleich] = useState({ spalten: true, nurAbweichungen: false });
+  const sicht = { ...abgleich, setze: setzeAbgleich };
+  const kette = useRef<Promise<unknown>>(Promise.resolve());
 
   const laden = useCallback(
     async (signal?: AbortSignal) => {
@@ -86,18 +89,25 @@ export function PrueflingTafel({ prueflingId }: { prueflingId: string }) {
     return () => steuerung.abort();
   }, [laden]);
 
-  const aendern: Aendern = useCallback(async (aktion) => {
+  // Eine Änderung nach der anderen: Das Backend liest die Bewertung, ändert
+  // sie und schreibt sie zurück. Zwei zugleich - beim Abtippen der fremden
+  // Punkte leicht passiert - überschrieben einander.
+  const aendern: Aendern = useCallback((aktion) => {
     setFehler("");
     setGespeichert("laeuft");
-    try {
-      setPruefling(await aktion());
-      setGespeichert(new Date());
-      return true;
-    } catch (e) {
-      setFehler(meldung(e));
-      setGespeichert(null);
-      return false;
-    }
+    const lauf = kette.current.then(async () => {
+      try {
+        setPruefling(await aktion());
+        setGespeichert(new Date());
+        return true;
+      } catch (e) {
+        setFehler(meldung(e));
+        setGespeichert(null);
+        return false;
+      }
+    });
+    kette.current = lauf;
+    return lauf;
   }, []);
 
   if (ladefehler) {
@@ -182,10 +192,20 @@ export function PrueflingTafel({ prueflingId }: { prueflingId: string }) {
             </div>
 
             {reiter === "doku" && (
-              <DokuFormular katalog={katalog} pruefling={p} aendern={aendern} />
+              <DokuFormular
+                katalog={katalog}
+                pruefling={p}
+                aendern={aendern}
+                sicht={sicht}
+              />
             )}
             {reiter === "praesi" && (
-              <PraesiFormular katalog={katalog} pruefling={p} aendern={aendern} />
+              <PraesiFormular
+                katalog={katalog}
+                pruefling={p}
+                aendern={aendern}
+                sicht={sicht}
+              />
             )}
             {reiter === "gesamt" && (
               <GesamtFormular katalog={katalog} pruefling={p} aendern={aendern} />

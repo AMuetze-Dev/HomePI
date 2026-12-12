@@ -117,6 +117,12 @@ export interface Bewertung {
   praesi_skala: Record<string, number>;
   praesi_punkte: Record<string, number>;
   praesi_bemerkungen: Record<string, string>;
+  /** Was der andere Prüfer vergeben hat. */
+  doku_andere: Record<string, number>;
+  praesi_andere: Record<string, number>;
+  /** Worauf man sich geeinigt hat; ohne Eintrag gilt die eigene Punktzahl. */
+  doku_endgueltig: Record<string, number>;
+  praesi_endgueltig: Record<string, number>;
   fg_fragen: FgFrage[];
   notizen: string;
 }
@@ -139,6 +145,10 @@ export interface BewertungAenderung {
   praesi_skala?: Record<string, number | null>;
   praesi_punkte?: Record<string, number | null>;
   praesi_bemerkungen?: Record<string, string | null>;
+  doku_andere?: Record<string, number | null>;
+  praesi_andere?: Record<string, number | null>;
+  doku_endgueltig?: Record<string, number | null>;
+  praesi_endgueltig?: Record<string, number | null>;
   /** Immer die ganze Liste in ihrer Reihenfolge. */
   fg_fragen?: FgFrageEingabe[];
   notizen?: string;
@@ -190,6 +200,16 @@ export interface TeilErgebnis {
   fehlend: string[];
 }
 
+/** Eigene und fremde Bewertung nebeneinander. */
+export interface Abgleich {
+  eigene: TeilErgebnis;
+  andere: TeilErgebnis;
+  /** Wo beide eine Punktzahl haben und sie sich unterscheidet. */
+  abweichend: string[];
+  /** Davon die ohne endgültige Punktzahl. */
+  offen: string[];
+}
+
 export interface BereichErgebnis {
   id: MepBereich;
   label: string;
@@ -225,6 +245,8 @@ export interface Pruefling {
   auswertung: {
     doku: TeilErgebnis;
     praesentation: TeilErgebnis;
+    abgleich_doku: Abgleich;
+    abgleich_praesentation: Abgleich;
     gesamt_ohne_mep: GesamtErgebnis;
     gesamt_mit_mep: GesamtErgebnis | null;
   };

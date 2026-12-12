@@ -581,3 +581,85 @@ def test_nichts_mehr_zu_ziehen() -> None:
         dienst.ziehe_frage(SAMMLUNG, thema="Netzwerk", ohne={"3"}, zufall=random.Random(0))
     with pytest.raises(dienst.KeineFrageUebrig, match="noch keine"):
         dienst.ziehe_frage([], thema=None, ohne=set(), zufall=random.Random(0))
+
+
+# ── Abgleich mit dem anderen Prüfer ──────────────────────────────────────────
+
+
+def test_endgueltig_zaehlt_sonst_die_eigene_bewertung() -> None:
+    b = aendere_bewertung(
+        Bewertung(),
+        doku={"doku.1.1": 1, "doku.1.2": 1},
+        doku_andere={"doku.1.1": 0, "doku.1.2": 0},
+        doku_endgueltig={"doku.1.1": 0},
+        praesi_punkte={"praesi.1": 8, "praesi.2": 5},
+        praesi_endgueltig={"praesi.1": 9},
+    )
+    # Was der andere gibt, zählt für sich allein nie - erst die Einigung.
+    assert b.doku_gilt == {"doku.1.1": 0, "doku.1.2": 1}
+    assert b.praesi_gilt == {"praesi.1": 9, "praesi.2": 5}
+    assert b.doku == {"doku.1.1": 1, "doku.1.2": 1}
+
+
+def test_abgleich_nennt_abweichungen_und_was_noch_offen_ist() -> None:
+    b = aendere_bewertung(
+        Bewertung(),
+        doku={"doku.1.1": 1, "doku.1.2": 1, "doku.4.1.1": 3},
+        doku_andere={"doku.4.1.1": 2, "doku.1.1": 0, "doku.1.2": 1, "doku.2.1": 0},
+        doku_endgueltig={"doku.1.1": 1},
+    )
+    abgleich = dienst.abgleich_doku(b)
+    # In der Reihenfolge des Bogens; wo einer noch nichts hat, ist nichts abweichend.
+    assert abgleich.abweichend == ["doku.1.1", "doku.4.1.1"]
+    assert abgleich.offen == ["doku.4.1.1"]
+    assert abgleich.eigene.sektionen[0].wert == 2
+    assert abgleich.andere.sektionen[0].wert == 1
+
+
+def test_abgleich_der_praesentation_je_sektion() -> None:
+    b = aendere_bewertung(
+        Bewertung(),
+        praesi_punkte={"praesi.1": 8, "praesi.2": 5},
+        praesi_andere={"praesi.1": 6, "praesi.2": 5},
+    )
+    abgleich = dienst.abgleich_praesentation(b)
+    assert (abgleich.abweichend, abgleich.offen) == (["praesi.1"], ["praesi.1"])
+    assert [s.wert for s in abgleich.andere.sektionen][:2] == [6, 5]
+
+
+@pytest.mark.parametrize("spalte", ["doku_andere", "doku_endgueltig"])
+def test_abgleich_prueft_die_punkte_wie_die_eigenen(spalte: str) -> None:
+    with pytest.raises(dienst.PunkteUnzulaessig):
+        aendere_bewertung(Bewertung(), **{spalte: {"doku.1.1": 99}})  # type: ignore[arg-type]
+    with pytest.raises(dienst.KriteriumUnbekannt):
+        aendere_bewertung(Bewertung(), **{spalte: {"gibtsnicht": 1}})  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize("spalte", ["praesi_andere", "praesi_endgueltig"])
+def test_abgleich_prueft_auch_die_sektionen(spalte: str) -> None:
+    with pytest.raises(dienst.PunkteUnzulaessig):
+        aendere_bewertung(Bewertung(), **{spalte: {"praesi.1": 99}})  # type: ignore[arg-type]
+
+
+def test_abgleich_laesst_sich_zuruecknehmen_und_ueberlebt_json() -> None:
+    b = aendere_bewertung(
+        Bewertung(),
+        doku={"doku.1.1": 1},
+        doku_andere={"doku.1.1": 0},
+        doku_endgueltig={"doku.1.1": 0},
+        praesi_andere={"praesi.1": 6},
+        praesi_endgueltig={"praesi.1": 7},
+    )
+    assert Bewertung.aus_dict(json.loads(json.dumps(b.als_dict()))) == b
+    zurueck = aendere_bewertung(b, doku_endgueltig={"doku.1.1": None})
+    assert zurueck.doku_gilt == {"doku.1.1": 1}
+
+
+def test_bogen_und_fortschritt_nehmen_die_endgueltige_bewertung() -> None:
+    b = aendere_bewertung(
+        Bewertung(), doku={"doku.1.1": 1}, doku_endgueltig={"doku.1.1": 0, "doku.1.2": 1}
+    )
+    bogen = korrekturbogen("Muster, Max", "", "", b)
+    ist = {z.id: z.ist for z in bogen.zeilen}
+    assert (ist["doku.1.1"], ist["doku.1.2"], ist["doku.1"]) == ("0", "1", "1")
+    assert dienst.fortschritt(b).doku_bewertet == 2
