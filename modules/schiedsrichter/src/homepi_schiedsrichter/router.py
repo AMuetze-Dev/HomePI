@@ -324,7 +324,7 @@ async def strecken(
     bekannt: dict[str, strecke.Ergebnis] = {}
     for _, start in personen:
         gemerkt = None if neu else await speicher.strecke(sitzung, konto, start, ziel)
-        if gemerkt is not None:
+        if gemerkt is not None and strecke.gemerkt_gueltig(gemerkt):
             bekannt[start] = strecke.Ergebnis.aus_dict(gemerkt)
     fehlend = sorted({s for _, s in personen if s and ziel and s not in bekannt})
     if fehlend:
