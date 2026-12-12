@@ -54,6 +54,7 @@ export function Quittung({ spiel, onZurueck }: { spiel: Spiel; onZurueck: () => 
   const [stand, setStand] = useState<Stand | null>(null);
   const [ladefehler, setLadefehler] = useState("");
   const [strecken, setStrecken] = useState<Strecke[] | null>(null);
+  const [streckenfehler, setStreckenfehler] = useState("");
   const [abrechnung, setAbrechnung] = useState<Abrechnung | null>(null);
   const [rechenfehler, setRechenfehler] = useState("");
   const [pdfLaeuft, setPdfLaeuft] = useState(false);
@@ -79,8 +80,10 @@ export function Quittung({ spiel, onZurueck }: { spiel: Spiel; onZurueck: () => 
       });
     ladeStrecken(spiel.id, false, controller.signal)
       .then(setStrecken)
-      .catch(() => {
-        if (!controller.signal.aborted) setStrecken([]);
+      .catch((f: unknown) => {
+        if (controller.signal.aborted) return;
+        setStreckenfehler(meldung(f));
+        setStrecken([]);
       });
     return () => controller.abort();
   }, [spiel]);
@@ -193,6 +196,12 @@ export function Quittung({ spiel, onZurueck }: { spiel: Spiel; onZurueck: () => 
       ) : (
         <>
           <Vorgabehinweis vorgaben={stand.vorgaben} />
+          {streckenfehler && (
+            <Hinweis ton="warnung">
+              Fahrtkosten konnten nicht gerechnet werden ({streckenfehler}) - bitte je
+              Person von Hand eintragen.
+            </Hinweis>
+          )}
 
           {stand.personen.map((p) => (
             <PersonKarte

@@ -350,6 +350,29 @@ async def test_gescheiterte_strecke_wird_nicht_gemerkt(
     assert len(aufrufe) == 4
 
 
+async def test_strecke_nach_alter_rechenart_wird_neu_gerechnet(
+    client: AsyncClient, pruefdienst: AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Rechnet die Auskunft anders als frueher, gilt das Gedaechtnis nicht mehr."""
+    aufrufe: list[str] = []
+
+    async def gerechnet(starts: list[str], ziel: str, ankunft: str) -> list[strecke.Ergebnis]:
+        aufrufe.extend(starts)
+        return [
+            strecke.Ergebnis(km=Decimal(21), oepnv=dienst.oepnv_vorschlag(1, 29), hinweis="")
+            for _ in starts
+        ]
+
+    monkeypatch.setattr(strecke, "rechnen_alle", gerechnet)
+    await _mit_spielen(client, pruefdienst, [_spiel("a")])
+    spiel_id = (await client.get("/schiedsrichter/")).json()["spiele"][0]["id"]
+    await client.get(f"/schiedsrichter/spiele/{spiel_id}/strecken")
+    monkeypatch.setattr(strecke, "RECHENSTAND", strecke.RECHENSTAND + 1)
+    await client.get(f"/schiedsrichter/spiele/{spiel_id}/strecken")
+    await client.get(f"/schiedsrichter/spiele/{spiel_id}/strecken")
+    assert len(aufrufe) == 4
+
+
 # ── Quittung ──────────────────────────────────────────────────────────────
 
 QUITTUNG = {

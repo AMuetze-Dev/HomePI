@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import datetime as dt
 from decimal import Decimal as D
+from typing import Any
 
 import pytest
 
@@ -211,16 +212,17 @@ def test_zeile_fuer_einen_mitfahrer_der_auch_faehrt() -> None:
 
 
 def test_zeile_fuer_oepnv() -> None:
+    """Auf dem Vordruck: "Fahrtkosten mit: ÖPNV  2x 3,60 €  7,20 €"."""
     ergebnis = abrechnen(
         [Fahrt("SR", "oepnv", oepnv_betrag=D("7.20"), oepnv_text="2 × Einzelfahrt TZ Dresden")],
         SAETZE,
     )
-    assert _person(ergebnis, "SR").zeile == (
-        "ÖPNV",
-        "hin und zurück",
-        "",
-        "2 × Einzelfahrt TZ Dresden",
-    )
+    assert _person(ergebnis, "SR").zeile == ("ÖPNV", "2x 3,60 €", "7,20 €", "")
+
+
+def test_zeile_fuer_oepnv_mit_hoeherem_tarif() -> None:
+    ergebnis = abrechnen([Fahrt("SR", "oepnv", oepnv_betrag=D("12.60"))], SAETZE)
+    assert _person(ergebnis, "SR").zeile == ("ÖPNV", "2x 6,30 €", "12,60 €", "")
 
 
 def test_km_ohne_nachkommastellen_wenn_ganz() -> None:
@@ -393,6 +395,59 @@ def test_vvo_route_wird_zum_vorschlag() -> None:
     assert ergebnis.betrag == D("7.20")
 
 
+def _halt(ms: int) -> dict[str, str]:
+    return {"DepartureTime": f"/Date({ms}-0000)/", "ArrivalTime": f"/Date({ms}-0000)/"}
+
+
+def _abschnitt(art: str, dauer: int, ab_min: int | None, an_min: int | None) -> dict[str, Any]:
+    null = 1_797_139_920_000
+    halte = (
+        [_halt(null + ab_min * 60_000), _halt(null + an_min * 60_000)]
+        if ab_min is not None and an_min is not None
+        else []
+    )
+    return {"Mot": {"Type": art}, "Duration": dauer, "RegularStops": halte}
+
+
+def test_vvo_fahrzeit_von_der_ersten_abfahrt_bis_zur_letzten_ankunft() -> None:
+    """Wie die echte Route Steirische Str. -> Wittgensdorfer Str.: 88 Minuten
+    insgesamt, 17 und 10 davon zu Fuss, dazwischen Warten beim Umsteigen und
+    vor dem letzten Fussweg. Gefahren wird von 0:17 bis 1:15 - 58 Minuten,
+    also der einfache Fahrschein."""
+    route = {
+        "Duration": 88,
+        "NumberOfFareZones": "1 Tarifzone",
+        "PartialRoutes": [
+            _abschnitt("Footpath", 17, 0, 17),
+            _abschnitt("Tram", 6, 17, 23),
+            _abschnitt("Tram", 14, 37, 51),
+            _abschnitt("Bus", 17, 58, 75),
+            _abschnitt("Footpath", 10, 78, 88),
+        ],
+    }
+    ergebnis = dienst.oepnv_aus_route(route)
+    assert ergebnis is not None
+    assert ergebnis.minuten == 58
+    assert ergebnis.betrag == D("7.20")
+
+
+def test_vvo_fahrzeit_umsteigefussweg_ohne_zeiten_zaehlt_mit() -> None:
+    route = {
+        "Duration": 60,
+        "NumberOfFareZones": "1 Tarifzone",
+        "PartialRoutes": [
+            _abschnitt("Footpath", 5, 0, 5),
+            _abschnitt("Tram", 20, 5, 25),
+            _abschnitt("Footpath", 2, None, None),
+            _abschnitt("Bus", 20, 30, 50),
+            _abschnitt("Footpath", 10, None, None),
+        ],
+    }
+    ergebnis = dienst.oepnv_aus_route(route)
+    assert ergebnis is not None
+    assert ergebnis.minuten == 45
+
+
 def test_vvo_route_ohne_dauer_bei_abschnitten() -> None:
     route = {"Duration": 30, "NumberOfFareZones": "2 Tarifzonen", "PartialRoutes": [{"Mot": {}}]}
     ergebnis = dienst.oepnv_aus_route(route)
@@ -408,7 +463,13 @@ def test_vvo_kennung_aus_dem_pointfinder() -> None:
 
 
 def test_ankunft_vor_dem_anstoss() -> None:
-    assert dienst.ankunft_spaetestens("2026-12-06", "11:00") == "2026-12-06T10:15:00"
+    """Eine Stunde vor Anstoss steht das Gespann am Platz."""
+    assert dienst.ankunft_spaetestens("2026-12-06", "11:00") == "2026-12-06T10:00:00"
+
+
+def test_ankunft_auch_ohne_fuehrende_null() -> None:
+    """DFBnet-Uhrzeiten kommen als "8:45" - das darf die Strecke nicht kippen."""
+    assert dienst.ankunft_spaetestens("2026-12-13", "8:45") == "2026-12-13T07:45:00"
 
 
 # ── Kleinigkeiten fuer Vorgaben und Datei ─────────────────────────────────

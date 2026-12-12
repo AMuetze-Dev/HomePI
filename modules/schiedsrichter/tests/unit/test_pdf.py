@@ -66,7 +66,8 @@ def test_das_pdf_traegt_die_werte() -> None:
     inhalt = pdf.als_pdf(_werte())
     felder = PdfReader(io.BytesIO(inhalt)).get_fields() or {}
     assert felder[pdf.KOPF["gesamt"]]["/V"] == "136,70"
-    assert felder[pdf.ZWEITE_ZEILE["SRA2"][0]]["/V"] == "2 × Einzelfahrt TZ Dresden"
+    _, _, _, _, menge, satz, *_ = pdf.PERSON["SRA2"]
+    assert (felder[menge]["/V"], felder[satz]["/V"]) == ("2x 3,60 €", "7,20 €")
     assert felder[pdf.PERSON["SRA1"][3]]["/V"] == "Mitfahrer"
 
 

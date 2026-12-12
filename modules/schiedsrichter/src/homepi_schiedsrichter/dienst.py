@@ -208,7 +208,9 @@ def _faehrt_selbst(fahrt: Fahrt) -> bool:
 
 def _zeile(fahrt: Fahrt, saetze: Saetze, mitfahrer_km: Decimal) -> tuple[str, str, str, str]:
     if fahrt.verkehrsmittel == "oepnv":
-        return ("ÖPNV", "hin und zurück", "", fahrt.oepnv_text)
+        # Hin und zurueck: zwei Fahrscheine, der Betrag ist beider Summe.
+        einzeln = euro(fahrt.oepnv_betrag / 2)
+        return ("ÖPNV", f"2x {euro_text(einzeln)} €", f"{euro_text(fahrt.oepnv_betrag)} €", "")
     zweite = (
         f"+ {km_text(mitfahrer_km)} Mitf. {satz_text(saetze.mitfahrer_km)}" if mitfahrer_km else ""
     )
@@ -551,21 +553,61 @@ def zonen_aus(text: str) -> int:
     return int(treffer.group()) if treffer else 1
 
 
+def _vvo_zeit_ms(wert: object) -> int | None:
+    """'/Date(1797140940000-0000)/' -> 1797140940000."""
+    treffer = re.search(r"\((\d+)", str(wert or ""))
+    return int(treffer.group(1)) if treffer else None
+
+
+def _fahrt_von_bis(teile: Sequence[object]) -> tuple[int, int] | None:
+    """Abfahrt des ersten und Ankunft des letzten Fahrzeugs, in ms."""
+    zeiten: list[tuple[int, int]] = []
+    for teil in teile:
+        if not isinstance(teil, Mapping):
+            continue
+        mot = teil.get("Mot")
+        if not isinstance(mot, Mapping) or mot.get("Type") == FUSSWEG:
+            continue
+        halte = teil.get("RegularStops")
+        if not isinstance(halte, list) or not halte:
+            return None
+        erster, letzter = halte[0], halte[-1]
+        if not isinstance(erster, Mapping) or not isinstance(letzter, Mapping):
+            return None
+        ab = _vvo_zeit_ms(erster.get("DepartureTime"))
+        an = _vvo_zeit_ms(letzter.get("ArrivalTime"))
+        if ab is None or an is None:
+            return None
+        zeiten.append((ab, an))
+    if not zeiten:
+        return None
+    return zeiten[0][0], zeiten[-1][1]
+
+
 def oepnv_aus_route(route: Mapping[str, object]) -> OepnvVorschlag | None:
-    """Eine Route der VVO-Auskunft als Tarifvorschlag."""
+    """Eine Route der VVO-Auskunft als Tarifvorschlag.
+
+    Die Fahrzeit laeuft von der Abfahrt des ersten bis zur Ankunft des
+    letzten Fahrzeugs - so zaehlt kein Fussweg am Anfang oder Ende und auch
+    kein Warten vor dem letzten Fussweg. Fehlen die Zeiten, bleibt die
+    Gesamtdauer ohne die Fusswege an den Enden."""
     abschnitte: list[tuple[str, int]] = []
     teile = route.get("PartialRoutes")
-    if isinstance(teile, list):
-        for teil in teile:
-            if not isinstance(teil, Mapping):
-                continue
-            mot = teil.get("Mot")
-            art = str(mot.get("Type") or "") if isinstance(mot, Mapping) else ""
-            dauer = teil.get("Duration")
-            abschnitte.append((art, int(dauer) if isinstance(dauer, int | float) else 0))
-    gesamt = route.get("Duration")
-    dauer = int(gesamt) if isinstance(gesamt, int | float) else 0
-    minuten = fahrzeit_ohne_fusswege(dauer, abschnitte)
+    teile = teile if isinstance(teile, list) else []
+    for teil in teile:
+        if not isinstance(teil, Mapping):
+            continue
+        mot = teil.get("Mot")
+        art = str(mot.get("Type") or "") if isinstance(mot, Mapping) else ""
+        dauer = teil.get("Duration")
+        abschnitte.append((art, int(dauer) if isinstance(dauer, int | float) else 0))
+    von_bis = _fahrt_von_bis(teile)
+    if von_bis is not None:
+        minuten = max(0, round((von_bis[1] - von_bis[0]) / 60_000))
+    else:
+        gesamt = route.get("Duration")
+        dauer = int(gesamt) if isinstance(gesamt, int | float) else 0
+        minuten = fahrzeit_ohne_fusswege(dauer, abschnitte)
     return oepnv_vorschlag(zonen_aus(str(route.get("NumberOfFareZones") or "")), minuten)
 
 
@@ -578,14 +620,15 @@ def vvo_kennung(punkte: Sequence[str]) -> str | None:
     return None
 
 
-#: So frueh ist ein Schiedsrichter am Platz. Fuer den Tarif zaehlt nur, dass
-#: die Verbindung zur Anstosszeit passt, nicht die Minute.
-VORLAUF_MIN = 45
+#: So frueh muss das Gespann am Platz sein: eine Stunde vor Anstoss.
+VORLAUF_MIN = 60
 
 
 def ankunft_spaetestens(datum: str, uhrzeit: str) -> str:
+    # DFBnet schreibt "8:45", fromisoformat will "08:45".
+    stunde, _, minute = (uhrzeit or "12:00").strip().partition(":")
     anstoss = dt.datetime.combine(
-        dt.date.fromisoformat(datum), dt.time.fromisoformat(uhrzeit or "12:00")
+        dt.date.fromisoformat(datum), dt.time(int(stunde), int(minute or 0))
     )
     return (anstoss - dt.timedelta(minutes=VORLAUF_MIN)).isoformat()
 

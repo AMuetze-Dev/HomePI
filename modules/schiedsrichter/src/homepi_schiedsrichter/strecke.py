@@ -45,6 +45,15 @@ KOPF = {"User-Agent": "HomePI-Schiedsrichter/0.1"}
 ZEIT_S = 12.0
 
 
+#: Wie gerechnet wurde. Hochzaehlen, wenn sich die Rechnung aendert (Vorlauf,
+#: Fahrzeit) - gemerkte Strecken eines aelteren Stands gelten dann nicht mehr.
+RECHENSTAND = 2
+
+
+def gemerkt_gueltig(daten: dict[str, Any]) -> bool:
+    return daten.get("stand") == RECHENSTAND
+
+
 @dataclass(frozen=True, slots=True)
 class Ergebnis:
     km: Decimal | None
@@ -64,6 +73,7 @@ class Ergebnis:
                 else None
             ),
             "hinweis": self.hinweis,
+            "stand": RECHENSTAND,
         }
 
     @classmethod

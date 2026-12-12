@@ -213,6 +213,16 @@ class TestSpieleAus:
         (s,) = schiri.spiele_aus(f)
         assert [p["rolle"] for p in s["gespann"]] == ["SR"]
 
+    def test_spielklasse_kennt_auch_den_gast(self) -> None:
+        f = funde(
+            mannschaften=[
+                mannschaft("T-HEIM", "SG Heimverein 2", stufe="2.Kreisliga (B)"),
+                mannschaft("T-GAST", "FV Gastverein 2", stufe="1.Kreisliga (A)"),
+            ],
+            spiele=[spiel(staffel="Qualifikationsrunde (+3)")],
+        )
+        assert schiri.spiele_aus(f)[0]["spielklasse"] == "Qualifikationsrunde (+3) (Stadtliga A)"
+
     def test_uhrzeit_ohne_fuehrende_null(self) -> None:
         f = funde(spiele=[spiel(kickoff="2026-12-06T09:30:00+01:00")])
         assert schiri.spiele_aus(f)[0]["uhrzeit"] == "9:30"
@@ -278,6 +288,24 @@ class TestSpielklasse:
         """Abgerechnet wird nach dem Spiel, nicht nach der Mannschaft."""
         heim = mannschaft("T", "A", stufe="Landesklasse", ebene="STATE")
         assert schiri.spielklasse("FS/H/K-FS/DD/1", heim) == "Freundschaftsspiel"
+
+    def test_pokal_nach_der_hoeherklassigen_mannschaft(self) -> None:
+        """Im Pokal gilt die Klasse der hoeheren Mannschaft, egal wer Heim ist."""
+        heim = mannschaft("T", "A", stufe="2.Kreisliga (B)")
+        gast = mannschaft("U", "B", stufe="1.Kreisliga (A)")
+        assert schiri.spielklasse("Qualifikationsrunde (+3)", heim, gast) == (
+            "Qualifikationsrunde (+3) (Stadtliga A)"
+        )
+        assert schiri.spielklasse("Qualifikationsrunde (+3)", gast, heim) == (
+            "Qualifikationsrunde (+3) (Stadtliga A)"
+        )
+
+    def test_pokal_gegen_eine_landesmannschaft(self) -> None:
+        heim = mannschaft("T", "A", stufe="Kreisklasse")
+        gast = mannschaft("U", "B", stufe="Landesklasse", ebene="STATE")
+        assert schiri.spielklasse("Stadtpokal 1. Runde", heim, gast) == (
+            "Stadtpokal 1. Runde (Landesklasse)"
+        )
 
     def test_ohne_mannschaft_bleibt_der_name(self) -> None:
         assert schiri.spielklasse("Stadtoberliga Frauen", None) == "Stadtoberliga Frauen"
