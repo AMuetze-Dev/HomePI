@@ -128,7 +128,9 @@ export const ERGEBNIS: Pruefung = {
       quelle: "spielerpass.py",
     },
   ],
-  geprueft: "2026-12-07T18:30:00+01:00",
+  // Ohne Zeitzone: gemeint ist 18:30 dort, wo der Test laeuft - die CI
+  // laeuft in UTC, der Rechner daneben in Berlin.
+  geprueft: "2026-12-07T18:30:00",
 };
 
 export const GEGNER: Gegner = {
@@ -148,7 +150,9 @@ export const GEGNER: Gegner = {
   ],
   hoehere: ["FC Beispiel"],
   luecken: [],
-  geprueft: "2026-12-07T18:30:00+01:00",
+  // Ohne Zeitzone: gemeint ist 18:30 dort, wo der Test laeuft - die CI
+  // laeuft in UTC, der Rechner daneben in Berlin.
+  geprueft: "2026-12-07T18:30:00",
 };
 
 export function spiel(mehr: Partial<Spiel> = {}): Spiel {
