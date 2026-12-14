@@ -18,6 +18,7 @@ from __future__ import annotations
 from enum import StrEnum
 from functools import lru_cache
 from typing import Self
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -57,6 +58,12 @@ class ServiceSettings(BaseSettings):
     # solange der Service I/O-gebunden ist.
     web_concurrency: int = Field(default=1, ge=1, le=8)
     root_path: str = ""
+    #: Steht ohnehin in jeder Compose-Datei. Der Zeitplaner rechnet damit
+    #: "täglich um fünf" in Ortszeit, auch über die Zeitumstellung.
+    tz: str = "Europe/Berlin"
+    #: Aufgaben der Artefakte zu ihrer Uhrzeit ausführen. Abschalten, wenn
+    #: ein zweiter Prozess dieselbe Datenbank bedient und dort schon einer läuft.
+    zeitplaner: bool = True
 
     # --- Logging -------------------------------------------------------
     log_level: str = "info"
@@ -83,6 +90,21 @@ class ServiceSettings(BaseSettings):
                 "oeffnet ein Handy beim Scannen eine Suche statt der Seite"
             )
         return wert
+
+    @property
+    def zone(self) -> ZoneInfo:
+        """Erst beim Zugriff geprüft, nicht beim Lesen der Einstellungen.
+
+        Unter Windows gibt es keine Zeitzonendaten im System; sie kommen dort
+        aus dem Paket ``tzdata``. Eine Prüfung beim Start legte damit jeden
+        Dienst lahm, der gar keinen Zeitplan hat.
+        """
+        try:
+            return ZoneInfo(self.tz)
+        except (ZoneInfoNotFoundError, ValueError) as problem:
+            raise ValueError(
+                f"TZ='{self.tz}' ist keine bekannte Zeitzone, erwartet wird z. B. Europe/Berlin"
+            ) from problem
 
     @property
     def cors_origin_list(self) -> list[str]:

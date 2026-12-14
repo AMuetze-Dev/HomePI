@@ -19,6 +19,7 @@ von Datenbank und Cache beim Herunterfahren.
 
 from __future__ import annotations
 
+import asyncio
 import contextlib
 import logging
 from collections.abc import AsyncIterator, Callable
@@ -70,6 +71,8 @@ class ServiceContext:
     #: Fehlversuche bei der Anmeldung. Je App eines - zwei Apps im selben
     #: Prozess (in Tests ist das die Regel) teilen sich sonst eine Sperre.
     drossel: Anmeldedrossel = field(default_factory=Anmeldedrossel)
+    #: Der laufende Zeitplaner, solange der Dienst läuft und es Aufgaben gibt.
+    zeitplaner_aufgabe: asyncio.Task[None] | None = None
 
     def require_db(self) -> Database:
         if self.db is None:
@@ -138,10 +141,12 @@ def create_service(
                 # ohne sie liesse sich nicht nachsehen, ob es einen Verwalter
                 # gibt.
                 await _einrichtung_vorbereiten(kontext, anmeldung=anmeldung)
-                yield
+                async with _zeitplaner(kontext):
+                    yield
         else:
             await _einrichtung_vorbereiten(kontext, anmeldung=anmeldung)
-            yield
+            async with _zeitplaner(kontext):
+                yield
         log.info("%s fährt herunter", settings.service_name)
         if kontext.db is not None:
             await kontext.db.dispose()
@@ -274,6 +279,26 @@ async def _einrichtung_vorbereiten(kontext: ServiceContext, *, anmeldung: bool) 
         "  Das Token gilt bis zum nächsten Start und wird danach ersetzt.",
         token,
     )
+
+
+@asynccontextmanager
+async def _zeitplaner(kontext: ServiceContext) -> AsyncIterator[None]:
+    """Startet den Zeitplaner, wenn ein Artefakt Aufgaben hat - und beendet ihn."""
+    aufgaben = kontext.module.aufgaben if kontext.module is not None else []
+    if not aufgaben or not kontext.settings.zeitplaner:
+        yield
+        return
+
+    from .zeitplan import Zeitplaner
+
+    plan = Zeitplaner(aufgaben, kontext, zone=kontext.settings.zone)
+    kontext.zeitplaner_aufgabe = asyncio.create_task(plan.laufen(), name="zeitplaner")
+    try:
+        yield
+    finally:
+        kontext.zeitplaner_aufgabe.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await kontext.zeitplaner_aufgabe
 
 
 @asynccontextmanager

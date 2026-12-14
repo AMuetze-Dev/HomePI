@@ -118,6 +118,30 @@ eigene. Alles dazu in [12-testen.md](12-testen.md).
    wird daraus `problem+json` mit brauchbarem Text.
 4. Rückgabetypen annotieren, sonst fehlt das OpenAPI-Schema.
 
+### Täglich wiederkehrende Arbeit
+
+Muss etwas jeden Tag zu einer festen Uhrzeit laufen — Prospekte abrufen,
+Erinnerungen verschicken —, kein eigener Hintergrund-Task und kein Cron im
+Container. Das Artefakt meldet eine `Aufgabe` an, der Zeitplaner aus
+`homepi-core` führt sie aus:
+
+```python
+from datetime import time
+from homepi_core import Aufgabe, Modul
+
+async def _abrufen(kontext: ServiceContext) -> None:
+    async with kontext.db.session() as sitzung:
+        ...
+
+modul = Modul(..., aufgaben=(Aufgabe(name="angebote", uhrzeit=time(5, 0), ausfuehren=_abrufen),))
+```
+
+Die Uhrzeit ist Ortszeit (`TZ`, Voreinstellung Europe/Berlin). Eine
+Postgres-Sperre sorgt dafür, dass bei mehreren Gateway-Prozessen nur einer
+läuft; ein Fehler landet im Log und hält die übrigen Aufgaben nicht auf. In
+Tests ist der Zeitplaner mit `ServiceSettings(zeitplaner=False)` aus — die
+Aufgabe selbst ruft man dort direkt auf.
+
 ### Oberfläche
 
 `api.ts` erweitern, dann die Seite. `api.ts` benutzt `schnittstelle()` aus

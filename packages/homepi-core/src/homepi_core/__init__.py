@@ -36,10 +36,12 @@ if TYPE_CHECKING:
     )
     from .service import ServiceContext, create_service
     from .settings import LogFormat, ServiceSettings, Umgebung, get_settings
+    from .zeitplan import Aufgabe
 
 #: Name -> Untermodul. Eine Zeile je Export, damit ein Tippfehler beim
 #: Hinzufügen sofort auffällt statt erst beim ersten Zugriff.
 _HERKUNFT: dict[str, str] = {
+    "Aufgabe": "zeitplan",
     "Base": "modelle",
     "Cache": "cache",
     "CacheNichtVerfuegbar": "cache",
@@ -68,6 +70,7 @@ _HERKUNFT: dict[str, str] = {
 }
 
 __all__ = [
+    "Aufgabe",
     "Base",
     "Cache",
     "CacheNichtVerfuegbar",

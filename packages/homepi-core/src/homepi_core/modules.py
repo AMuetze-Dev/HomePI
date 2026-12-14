@@ -46,6 +46,7 @@ from typing import Any
 from fastapi import APIRouter
 
 from .auth.dienst import Rolle, darf
+from .zeitplan import Aufgabe
 
 log = logging.getLogger(__name__)
 
@@ -124,6 +125,9 @@ class Modul:
     #: Welche Rolle für dieses Artefakt mindestens nötig ist. Greift nur bei
     #: ``Zugang.GESCHUETZT``.
     mindestrolle: Rolle = Rolle.LESER
+
+    #: Was täglich zu einer festen Uhrzeit laufen soll - siehe ``zeitplan.py``.
+    aufgaben: tuple[Aufgabe, ...] = ()
 
     def __post_init__(self) -> None:
         if self.id in VERGEBEN:
@@ -220,6 +224,11 @@ class Modulregister:
     @property
     def braucht_anmeldung(self) -> bool:
         return any(m.zugang.braucht_anmeldung for m in self.module)
+
+    @property
+    def aufgaben(self) -> list[tuple[str, Aufgabe]]:
+        """Jede Aufgabe mit der Kennung ihres Moduls - die steht im Log davor."""
+        return [(m.id, a) for m in self.module for a in m.aufgaben]
 
     def manifest(self) -> list[dict[str, Any]]:
         """Alles, ungefiltert - für Dienste ohne Anmeldung."""

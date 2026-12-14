@@ -9,6 +9,7 @@ import { QuizSeite } from "./quiz/QuizSeite";
 import { SchiedsrichterSeite } from "./schiedsrichter/SchiedsrichterSeite";
 import { SpielrechtSeite } from "./spielrecht/SpielrechtSeite";
 import { BestellungenSeite } from "./bestellungen/BestellungenSeite";
+import { EinkaufslisteSeite } from "./einkaufsliste/EinkaufslisteSeite";
 
 /**
  * Eigene Oberflächen der Artefakte.
@@ -28,6 +29,19 @@ import { BestellungenSeite } from "./bestellungen/BestellungenSeite";
  * Artefakte zueinander verhalten, statt verteilt auf drei Dateien.
  */
 export const OBERFLAECHEN: readonly ModulOberflaeche[] = [
+  {
+    id: "einkaufsliste",
+    Komponente: EinkaufslisteSeite,
+    // Eine Liste und ihre Treffer - Zeilen zum Lesen, auch auf dem Handy im
+    // Laden. Jeder Bereich baut seinen Kopf selbst: daneben steht, wie viel
+    // offen ist.
+    breite: "normal",
+    unterseiten: [
+      { id: "liste", wort: "Liste", eigenerTitel: true },
+      { id: "meldungen", wort: "Meldungen", eigenerTitel: true },
+      { id: "begriffe", wort: "Begriffe", eigenerTitel: true },
+    ],
+  },
   {
     id: "bestellungen",
     Komponente: BestellungenSeite,
