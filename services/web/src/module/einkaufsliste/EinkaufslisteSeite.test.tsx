@@ -171,6 +171,21 @@ describe("Eintragen und aendern", () => {
     expect(screen.queryByRole("form", { name: "Eintragen" })).not.toBeInTheDocument();
   });
 
+  it("traegt sofort ein, bevor der Server antwortet", async () => {
+    vi.spyOn(api, "ladeStand").mockResolvedValue(stand());
+    vi.spyOn(api, "legeEintragAn").mockReturnValue(new Promise(() => {}));
+    zeige();
+    await geladen();
+
+    await userEvent.click(screen.getByRole("button", { name: "Eintragen" }));
+    const formular = screen.getByRole("form", { name: "Eintragen" });
+    await userEvent.type(within(formular).getByLabelText("Was?"), "Butter");
+    await userEvent.click(within(formular).getByRole("button", { name: "Eintragen" }));
+
+    expect(screen.getByRole("checkbox", { name: "Butter" })).toBeInTheDocument();
+    expect(within(formular).getByLabelText("Was?")).toHaveValue("");
+  });
+
   it("behaelt die Eingabe, wenn das Eintragen scheitert", async () => {
     vi.spyOn(api, "ladeStand").mockResolvedValue(stand());
     vi.spyOn(api, "legeEintragAn").mockRejectedValue(new TypeError("Failed to fetch"));
@@ -186,20 +201,68 @@ describe("Eintragen und aendern", () => {
     expect(within(formular).getByLabelText("Was?")).toHaveValue("Butter");
   });
 
-  it("aendert die Anzahl und entfernt in der Ausklappung", async () => {
+  it("zaehlt sofort und sendet nach einer Pause nur den letzten Wert", async () => {
     vi.spyOn(api, "ladeStand").mockResolvedValue(stand());
-    const anzahl = vi.spyOn(api, "aendereAnzahl").mockResolvedValue(eintrag("Milch"));
-    const entfernen = vi.spyOn(api, "entferneEintrag").mockResolvedValue();
+    // Der Server antwortet nie - die Anzeige wartet trotzdem nicht.
+    const anzahl = vi.spyOn(api, "aendereAnzahl").mockReturnValue(new Promise(() => {}));
+    zeige();
+    await geladen();
+
+    await userEvent.click(screen.getByRole("button", { name: "Milch ändern" }));
+    const mehr = screen.getByRole("button", { name: "Milch: eins mehr" });
+    await userEvent.click(mehr);
+    await userEvent.click(mehr);
+    await userEvent.click(mehr);
+    await userEvent.click(screen.getByRole("button", { name: "Milch: eins weniger" }));
+
+    expect(screen.getByText("4×")).toBeInTheDocument();
+    expect(anzahl).not.toHaveBeenCalled();
+    await waitFor(() => expect(anzahl).toHaveBeenCalledWith("id-Milch", 4));
+    expect(anzahl).toHaveBeenCalledTimes(1);
+  });
+
+  it("nimmt die Anzahl zurueck, wenn der Server ablehnt", async () => {
+    vi.spyOn(api, "ladeStand").mockResolvedValue(stand());
+    vi.spyOn(api, "aendereAnzahl").mockRejectedValue(
+      new ApiError("Diesen Eintrag gibt es nicht mehr.", 404),
+    );
     zeige();
     await geladen();
 
     await userEvent.click(screen.getByRole("button", { name: "Milch ändern" }));
     await userEvent.click(screen.getByRole("button", { name: "Milch: eins mehr" }));
-    expect(anzahl).toHaveBeenCalledWith("id-Milch", 3);
-    await userEvent.click(screen.getByRole("button", { name: "Milch: eins weniger" }));
-    expect(anzahl).toHaveBeenCalledWith("id-Milch", 1);
+    expect(screen.getByText("3×")).toBeInTheDocument();
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("gibt es nicht mehr");
+    expect(screen.getByText("2×")).toBeInTheDocument();
+  });
+
+  it("entfernt sofort, bevor der Server antwortet", async () => {
+    vi.spyOn(api, "ladeStand").mockResolvedValue(stand());
+    const entfernen = vi
+      .spyOn(api, "entferneEintrag")
+      .mockReturnValue(new Promise(() => {}));
+    zeige();
+    await geladen();
+
+    await userEvent.click(screen.getByRole("button", { name: "Milch ändern" }));
     await userEvent.click(screen.getByRole("button", { name: "Milch entfernen" }));
+
     expect(entfernen).toHaveBeenCalledWith("id-Milch");
+    expect(screen.queryByRole("checkbox", { name: "Milch" })).not.toBeInTheDocument();
+  });
+
+  it("holt einen Eintrag zurueck, den der Server nicht entfernt", async () => {
+    vi.spyOn(api, "ladeStand").mockResolvedValue(stand());
+    vi.spyOn(api, "entferneEintrag").mockRejectedValue(new TypeError("Failed to fetch"));
+    zeige();
+    await geladen();
+
+    await userEvent.click(screen.getByRole("button", { name: "Milch ändern" }));
+    await userEvent.click(screen.getByRole("button", { name: "Milch entfernen" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Keine Verbindung");
+    expect(screen.getByRole("checkbox", { name: "Milch" })).toBeInTheDocument();
   });
 
   it("entfernt die Erledigten", async () => {

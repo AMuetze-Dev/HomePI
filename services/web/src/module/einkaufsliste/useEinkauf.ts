@@ -12,10 +12,14 @@ import {
   type Aktion,
   type Fach,
 } from "./offline";
+import { keinVorhaben, mitVorhaben, type Vorhaben } from "./vorhaben";
 
 /** Ohne Netz versucht die Seite es alle 30 s wieder - und sofort, wenn der
  *  Browser meldet, dass er wieder online ist. */
 export const WIEDERHOLEN_MS = 30_000;
+
+/** Wer mehrmals "+" tippt, will eine Zahl schicken, nicht fünf. */
+export const ANZAHL_WARTEN_MS = 400;
 
 let ablage: Ablage | null = null;
 
@@ -85,19 +89,31 @@ export function useEinkauf(tag: string) {
   // Laden sofort erscheint, ist kein Zeichen dafuer - die Antwort kommt nur
   // noch.
   const zuletztOffline = useRef(false);
+  // Was schon zu sehen ist, aber noch nicht vom Server bestaetigt - siehe
+  // vorhaben.ts. Die Basis ist der letzte Stand ohne diese Vorhaben.
+  const vorhaben = useRef<Vorhaben>(keinVorhaben());
+  const basis = useRef<Extract<Zustand, { phase: "bereit" }> | null>(null);
+  const ladung = useRef(0);
+  const [aktionsfehler, setAktionsfehler] = useState("");
+
+  const zeichne = useCallback(() => {
+    const b = basis.current;
+    if (b) setZustand({ ...b, stand: mitVorhaben(b.stand, vorhaben.current) });
+  }, []);
 
   const zeige = useCallback(
     async (stand: api.Stand, offline: boolean, geholt_am: string) => {
       const schlange = await meinFach.warteschlange();
-      setZustand({
+      basis.current = {
         phase: "bereit",
         stand: mitWarteschlange(stand, schlange),
         offline,
         geholt_am,
         wartend: schlange.length,
-      });
+      };
+      zeichne();
     },
-    [meinFach],
+    [meinFach, zeichne],
   );
 
   /** Sendet die Schlange. false, wenn dabei die Verbindung fehlte. */
@@ -117,8 +133,12 @@ export function useEinkauf(tag: string) {
 
   const laden = useCallback(
     async (signal?: AbortSignal) => {
+      // Nur die zuletzt begonnene Ladung zeigt ihr Ergebnis - eine aeltere,
+      // die spaeter ankommt, haette einen ueberholten Stand.
+      const nr = ++ladung.current;
+      const veraltet = () => signal?.aborted === true || nr !== ladung.current;
       const abgelegt = await meinFach.ladeStand();
-      if (signal?.aborted) return;
+      if (veraltet()) return;
       // Der abgelegte Stand gilt nur für seinen Tag - für einen anderen
       // Einkaufstag wäre die Empfehlung falsch.
       if (abgelegt && abgelegt.stand.tag === tag) {
@@ -131,10 +151,10 @@ export function useEinkauf(tag: string) {
         const jetzt = new Date();
         await meinFach.merkeStand(stand, jetzt);
         zuletztOffline.current = false;
-        if (signal?.aborted) return;
+        if (veraltet()) return;
         await zeige(stand, false, jetzt.toISOString());
       } catch (fehler) {
-        if (signal?.aborted) return;
+        if (veraltet()) return;
         zuletztOffline.current = istVerbindungsfehler(fehler);
         if (istVerbindungsfehler(fehler) && abgelegt) {
           await zeige(abgelegt.stand, true, abgelegt.geholt_am);
@@ -211,5 +231,156 @@ export function useEinkauf(tag: string) {
     [einreihen],
   );
 
-  return { zustand, laden, abhaken, melden };
+  // --- Sofort zeigen, dann senden ------------------------------------------
+  //
+  // Anzahl, Entfernen und Eintragen erscheinen, bevor der Server antwortet.
+  // Danach wird neu geladen; lehnt er ab, faellt das Vorhaben weg und der
+  // alte Stand steht wieder da - samt Meldung.
+
+  const sofort = useCallback(
+    async (vorher: () => void, senden: () => Promise<unknown>, nachher: () => void) => {
+      setAktionsfehler("");
+      vorher();
+      zeichne();
+      let geklappt = true;
+      try {
+        await senden();
+      } catch (fehler) {
+        geklappt = false;
+        setAktionsfehler(
+          istVerbindungsfehler(fehler)
+            ? "Keine Verbindung. Abhaken und Melden gehen offline - das hier braucht Netz."
+            : meldung(fehler),
+        );
+      }
+      await laden();
+      nachher();
+      zeichne();
+      return geklappt;
+    },
+    [laden, zeichne],
+  );
+
+  const zeitgeber = useRef(new Map<string, number>());
+
+  const aendereAnzahl = useCallback(
+    (eintrag: api.Eintrag, anzahl: number) => {
+      const v = vorhaben.current;
+      v.anzahl = { ...v.anzahl, [eintrag.id]: anzahl };
+      setAktionsfehler("");
+      zeichne();
+      window.clearTimeout(zeitgeber.current.get(eintrag.id));
+      zeitgeber.current.set(
+        eintrag.id,
+        window.setTimeout(() => {
+          zeitgeber.current.delete(eintrag.id);
+          const wert = vorhaben.current.anzahl[eintrag.id];
+          if (wert === undefined) return;
+          void sofort(
+            () => {},
+            () => api.aendereAnzahl(eintrag.id, wert),
+            () => {
+              // Wurde inzwischen weitergezaehlt, gilt das Neuere.
+              const jetzt = vorhaben.current;
+              if (jetzt.anzahl[eintrag.id] === wert) {
+                const { [eintrag.id]: _, ...rest } = jetzt.anzahl;
+                jetzt.anzahl = rest;
+              }
+            },
+          );
+        }, ANZAHL_WARTEN_MS),
+      );
+    },
+    [sofort, zeichne],
+  );
+
+  // Wer die Seite verlaesst, bevor die Pause um ist, verliert nichts.
+  useEffect(() => {
+    const offen = zeitgeber.current;
+    // Der Ref selbst, nicht sein Inhalt: beim Verlassen zaehlt der neueste Wert.
+    const stets = vorhaben;
+    return () => {
+      for (const [id, zeit] of offen) {
+        window.clearTimeout(zeit);
+        const wert = stets.current.anzahl[id];
+        if (wert !== undefined) void api.aendereAnzahl(id, wert).catch(() => {});
+      }
+      offen.clear();
+    };
+  }, []);
+
+  const entferne = useCallback(
+    (eintrag: api.Eintrag) =>
+      sofort(
+        () => {
+          vorhaben.current.entfernt = [...vorhaben.current.entfernt, eintrag.id];
+        },
+        () => api.entferneEintrag(eintrag.id),
+        () => {
+          vorhaben.current.entfernt = vorhaben.current.entfernt.filter(
+            (i) => i !== eintrag.id,
+          );
+        },
+      ),
+    [sofort],
+  );
+
+  const entferneErledigte = useCallback(
+    () =>
+      sofort(
+        () => {
+          vorhaben.current.erledigteWeg = true;
+        },
+        api.entferneErledigte,
+        () => {
+          vorhaben.current.erledigteWeg = false;
+        },
+      ),
+    [sofort],
+  );
+
+  /** true, wenn der Server den Eintrag angenommen hat. */
+  const eintragen = useCallback(
+    (text: string, anzahl: number) => {
+      const vorlaeufig: api.Eintrag = {
+        id: `neu-${nummer()}`,
+        text,
+        anzahl,
+        erledigt: false,
+      };
+      let angelegt: api.Eintrag | null = null;
+      const ohne = (id: string) => {
+        vorhaben.current.neu = vorhaben.current.neu.filter((e) => e.id !== id);
+      };
+      return sofort(
+        () => {
+          vorhaben.current.neu = [...vorhaben.current.neu, vorlaeufig];
+        },
+        async () => {
+          angelegt = await api.legeEintragAn(text, anzahl);
+          // Gleich gegen den echten tauschen - sonst stuende er kurz doppelt
+          // da, sobald der frische Stand ihn mitbringt.
+          ohne(vorlaeufig.id);
+          vorhaben.current.neu = [...vorhaben.current.neu, angelegt];
+        },
+        () => {
+          ohne(vorlaeufig.id);
+          if (angelegt) ohne(angelegt.id);
+        },
+      );
+    },
+    [sofort],
+  );
+
+  return {
+    zustand,
+    laden,
+    abhaken,
+    melden,
+    aendereAnzahl,
+    entferne,
+    entferneErledigte,
+    eintragen,
+    aktionsfehler,
+  };
 }

@@ -42,7 +42,17 @@ export function EinkaufslisteSeite({ unterseite = "liste" }: ModulProps) {
 
 function ListenSeite() {
   const [tag, setTag] = useState(() => heute());
-  const { zustand, laden, abhaken, melden } = useEinkauf(tag);
+  const {
+    zustand,
+    laden,
+    abhaken,
+    melden,
+    aendereAnzahl,
+    entferne,
+    entferneErledigte,
+    eintragen,
+    aktionsfehler: listenfehler,
+  } = useEinkauf(tag);
   const darfSchreiben = useDarf(ID, "nutzer");
   const [formOffen, setFormOffen] = useState(false);
   const [aktionsfehler, setAktionsfehler] = useState("");
@@ -109,26 +119,23 @@ function ListenSeite() {
         wartend={zustand.wartend}
       />
 
-      {aktionsfehler && (
+      {(listenfehler || aktionsfehler) && (
         <Hinweis ton="fehler" dringend>
-          {aktionsfehler}
+          {listenfehler || aktionsfehler}
         </Hinweis>
       )}
 
       {formOffen && darfSchreiben && (
-        <Eintragen
-          onEintragen={(text, anzahl) => online(() => api.legeEintragAn(text, anzahl))}
-          onSchliessen={() => setFormOffen(false)}
-        />
+        <Eintragen onEintragen={eintragen} onSchliessen={() => setFormOffen(false)} />
       )}
 
       <Liste
         eintraege={stand.eintraege}
         darfSchreiben={darfSchreiben}
         onAbhaken={(e, erledigt) => void abhaken(e, erledigt)}
-        onAnzahl={(e, anzahl) => void online(() => api.aendereAnzahl(e.id, anzahl))}
-        onEntfernen={(e) => void online(() => api.entferneEintrag(e.id))}
-        onErledigteEntfernen={() => void online(api.entferneErledigte)}
+        onAnzahl={aendereAnzahl}
+        onEntfernen={(e) => void entferne(e)}
+        onErledigteEntfernen={() => void entferneErledigte()}
       />
 
       <Empfehlungen
@@ -193,7 +200,6 @@ function Eintragen({
 }) {
   const [text, setText] = useState("");
   const [anzahl, setAnzahl] = useState("1");
-  const [laeuft, setLaeuft] = useState(false);
   const formular = useRef<HTMLFormElement>(null);
 
   // Nach dem Eintragen gleich das nächste: der Blick bleibt im Textfeld.
@@ -206,15 +212,19 @@ function Eintragen({
 
   async function absenden(ereignis: FormEvent) {
     ereignis.preventDefault();
-    if (!gueltig || laeuft) return;
-    setLaeuft(true);
-    const geklappt = await onEintragen(text.trim(), zahl);
-    setLaeuft(false);
-    // Nur leeren, wenn es geklappt hat - sonst tippt man alles neu.
-    if (geklappt) {
-      setText("");
-      setAnzahl("1");
-      zumText();
+    if (!gueltig) return;
+    const eingabe = { text, anzahl };
+    // Sofort leeren: der Eintrag steht schon in der Liste, das nächste kann
+    // getippt werden.
+    setText("");
+    setAnzahl("1");
+    zumText();
+    const geklappt = await onEintragen(eingabe.text.trim(), zahl);
+    // Abgelehnt - dann kommt die Eingabe zurück, sofern das Feld noch leer
+    // ist. Wer schon das Nächste tippt, verliert es nicht.
+    if (!geklappt) {
+      setText((jetzt) => (jetzt === "" ? eingabe.text : jetzt));
+      setAnzahl((jetzt) => (jetzt === "1" ? eingabe.anzahl : jetzt));
     }
   }
 
@@ -245,8 +255,8 @@ function Eintragen({
         className={stil.anzahlfeld}
       />
       <div className={stil.formknoepfe}>
-        <Knopf type="submit" auspraegung="primaer" disabled={!gueltig || laeuft}>
-          {laeuft ? "Wird eingetragen …" : "Eintragen"}
+        <Knopf type="submit" auspraegung="primaer" disabled={!gueltig}>
+          Eintragen
         </Knopf>
         <Knopf type="button" auspraegung="leise" onClick={onSchliessen}>
           Fertig
