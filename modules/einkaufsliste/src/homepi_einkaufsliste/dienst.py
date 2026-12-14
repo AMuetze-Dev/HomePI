@@ -194,6 +194,9 @@ class Begriff:
     name: str
     unterbegriffe: tuple[str, ...] = ()
     ausschluesse: tuple[str, ...] = ()
+    #: Kein Begriff der Liste, sondern was jemand eingetippt hat - oft eine
+    #: Marke ("Nutella", "Radeberger"). Dann zaehlt der ganze Titel.
+    freitext: bool = False
 
 
 def passt(begriff: Begriff, produkt: str) -> bool:
@@ -217,7 +220,7 @@ def suchbegriff(text: str, begriffe: Iterable[Begriff]) -> Begriff:
             return begriff
         if any(schluessel(u) == gesucht for u in begriff.unterbegriffe):
             return Begriff(normalisiere(text), (), begriff.ausschluesse)
-    return Begriff(normalisiere(text))
+    return Begriff(normalisiere(text), freitext=True)
 
 
 # --- Empfehlung --------------------------------------------------------------
@@ -298,7 +301,10 @@ def empfehle(
         for angebot in gueltig:
             if (name, schluessel(angebot.titel)) in ausgeschlossen:
                 continue
-            if passt(begriff, angebot.produkt):
+            # Ein Begriff wie "Milch" sieht nur das Produkt - sonst waere
+            # "SALZBURGMILCH Bergkaese" Milch. Freitext sieht auch die Marke.
+            text = angebot.titel if begriff.freitext else angebot.produkt
+            if passt(begriff, text):
                 passende.setdefault(angebot.kette, []).append(angebot)
         if not passende:
             ohne_treffer.append(eintrag.text)

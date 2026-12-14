@@ -144,7 +144,7 @@ def test_suchbegriff_ueber_unterbegriff_wird_enger() -> None:
 def test_freitext_ohne_begriff() -> None:
     begriff = suchbegriff("Nutella", [MILCH])
 
-    assert begriff == Begriff("Nutella")
+    assert begriff == Begriff("Nutella", freitext=True)
     assert passt(begriff, "NUTELLA Nuss-Nougat-Creme")
 
 
@@ -361,6 +361,44 @@ def test_marke_zaehlt_nicht_mit() -> None:
 
     assert ergebnis.ohne_treffer == ("Milch",)
     assert kaese.produkt == "Bergkäse"
+
+
+def test_freitext_findet_auch_die_marke() -> None:
+    """Kaufland nennt "NUTELLA" als Marke und "Nuss-Nugat-Creme" als Produkt.
+    Wer "Nutella" eintraegt, meint die Marke - am 14.12.2026 fehlte der
+    Treffer deshalb."""
+    nutella = angebot("NUTELLA Nuss-Nugat-Creme", "3.33", "5.79", kette=Kette.KAUFLAND)
+    nutella = dataclasses.replace(nutella, marke="NUTELLA")
+
+    ergebnis = empfehle([posten("Nutella")], [nutella], GRUNDSTOCK, set(), TAG)
+
+    assert ergebnis.ohne_treffer == ()
+    assert ergebnis.rangliste[0].treffer[0].angebot is nutella
+
+
+def test_freitext_markenname_wie_bei_aldi() -> None:
+    radeberger = angebot("RADEBERGER Pilsner", "9.99", "17.49")
+    radeberger = dataclasses.replace(radeberger, marke="RADEBERGER")
+
+    ergebnis = empfehle([posten("Radeberger")], [radeberger], GRUNDSTOCK, set(), TAG)
+
+    assert ergebnis.ohne_treffer == ()
+
+
+def test_unterbegriff_bleibt_beim_produkt() -> None:
+    """Ein Unterbegriff ist ein Begriff, kein Freitext - die Marke zaehlt nicht."""
+    kaese = angebot("SALZBURGMILCH Bergkäse", "1.99", "2.99")
+    kaese = dataclasses.replace(kaese, marke="SALZBURGMILCH")
+
+    ergebnis = empfehle([posten("Vollmilch")], [kaese], [MILCH], set(), TAG)
+
+    assert ergebnis.ohne_treffer == ("Vollmilch",)
+
+
+def test_suchbegriff_kennzeichnet_freitext() -> None:
+    assert suchbegriff("Nutella", [MILCH]).freitext
+    assert not suchbegriff("Milch", [MILCH]).freitext
+    assert not suchbegriff("H-Milch", [MILCH]).freitext
 
 
 def test_bei_bindestrich_zaehlt_der_letzte_teil() -> None:
