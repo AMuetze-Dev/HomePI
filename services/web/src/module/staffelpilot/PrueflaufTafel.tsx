@@ -17,6 +17,7 @@ import {
   type AuftragZustand,
   type Staffel,
   type UebertragungStand,
+  bestaetigeSelbstGeprueft,
   brichAuftragAb,
   fordereAuftragAn,
   ladeAuftraege,
@@ -27,6 +28,7 @@ import {
   setzeUebertragungPause,
   wiederholeUebertragung,
 } from "./api";
+import { GescheiterteUebertragungen } from "./GescheiterteUebertragungen";
 import { ergebnisSatz, pruefdienstSatz, wartesatz } from "./ergebnis";
 import stil from "./StaffelpilotSeite.module.css";
 import { meldung } from "../../api/client";
@@ -234,6 +236,7 @@ export function PrueflaufTafel({
         stand={uebertragung}
         onPause={(p) => void handeln(() => setzeUebertragungPause(p))}
         onWiederholen={() => void handeln(() => wiederholeUebertragung())}
+        onSelbstGeprueft={(id) => handeln(() => bestaetigeSelbstGeprueft(id))}
       />
 
       <Abschnitt titel="Bisherige Läufe">
@@ -452,10 +455,12 @@ function Uebertragungsstreifen({
   stand,
   onPause,
   onWiederholen,
+  onSelbstGeprueft,
 }: {
   stand: UebertragungStand;
   onPause: (pausiert: boolean) => void;
   onWiederholen: () => void;
+  onSelbstGeprueft: (id: string) => Promise<void>;
 }) {
   return (
     <Karte className={stil.stapel}>
@@ -501,16 +506,19 @@ function Uebertragungsstreifen({
           </span>
           <span className={stil.zahlName}>gescheitert</span>
         </li>
+        {stand.selbst > 0 && (
+          <li className={stil.kennzahl}>
+            <span className={stil.zahl}>{stand.selbst}</span>
+            <span className={stil.zahlName}>selbst geprüft</span>
+          </li>
+        )}
       </ul>
 
       {stand.fehlerhafte.length > 0 && (
-        <ul className={stil.protokoll} aria-label="Gescheiterte Übertragungen">
-          {stand.fehlerhafte.map((u) => (
-            <li key={u.id}>
-              {u.referenz} — {u.letzter_fehler} ({u.versuche} Versuche)
-            </li>
-          ))}
-        </ul>
+        <GescheiterteUebertragungen
+          zeilen={stand.fehlerhafte}
+          onSelbstGeprueft={onSelbstGeprueft}
+        />
       )}
 
       <div className={stil.knoepfe}>

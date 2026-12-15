@@ -73,6 +73,7 @@ from .schemas import (
     EinstellungenSetzen,
     EntscheidungSetzen,
     Fortschritt,
+    GescheiterteUebertragung,
     ImportAuftrag,
     ImportErgebnis,
     KarteAusgabe,
@@ -1450,6 +1451,20 @@ async def _uebertragung(sitzung: DbSitzung, u: Uebertragung) -> UebertragungAusg
     )
 
 
+def _gescheitert(u: Uebertragung, s: Spielbericht, staffel: str) -> GescheiterteUebertragung:
+    grund, einzelheiten = dienst.fehler_teilen(u.letzter_fehler)
+    return GescheiterteUebertragung(
+        **UebertragungAusgabe.model_validate(u).model_dump(),
+        heim=s.heim,
+        gast=s.gast,
+        datum=s.datum,
+        staffel=staffel,
+        grund=grund,
+        einzelheiten=einzelheiten,
+        dfbnet_adresse=dienst.bericht_adresse(s.dfbnet_id),
+    )
+
+
 @router.get("/uebertragungen", summary="Was nach DFBnet hinaus soll")
 async def uebertragungen(sitzung: DbSitzung, blick: HierBlick) -> UebertragungStand:
     """Was man selbst vorgemerkt hat.
@@ -1464,14 +1479,16 @@ async def uebertragungen(sitzung: DbSitzung, blick: HierBlick) -> UebertragungSt
         pausiert = zahlen["offen"] == 0
     else:
         pausiert = (await speicher.einstellungen(sitzung, blick.konto)).uebertragung_pausiert
-    alle = await speicher.uebertragungen(sitzung, blick.konto)
     return UebertragungStand(
         pausiert=pausiert,
         darf_schreiben=speicher.pruefdienst_darf_schreiben(),
         **zahlen,
         # Nur die gescheiterten ausgeschrieben: sie sind das Einzige, wozu
         # jemand etwas tun muss.
-        fehlerhafte=[UebertragungAusgabe.model_validate(u) for u in alle if u.zustand == "fehler"],
+        fehlerhafte=[
+            _gescheitert(u, s, staffel)
+            for u, s, staffel in await speicher.gescheiterte(sitzung, blick.konto)
+        ],
     )
 
 
@@ -1539,6 +1556,24 @@ async def uebertragung_uebernehmen(
     """
     gefunden = await speicher.uebertragung_uebernehmen(sitzung, blick.konto)
     return await _uebertragung(sitzung, gefunden) if gefunden else None
+
+
+@router.post(
+    "/uebertragungen/{uebertragung_id}/selbst-geprueft",
+    summary="Eine gescheiterte Freigabe als selbst geprüft bestätigen",
+    dependencies=NUTZER,
+)
+async def uebertragung_selbst_geprueft(
+    uebertragung_id: uuid.UUID, sitzung: DbSitzung, blick: HierBlick
+) -> UebertragungStand:
+    """Der Staffelleiter hat den Bericht in DFBnet selbst geregelt — etwa bei
+    einem ausgefallenen Spiel, das sich dort nicht freigeben lässt.
+
+    In DFBnet passiert dadurch nichts. Hier gilt die Freigabe als erledigt und
+    wird nicht mehr versucht, bis jemand das Spiel neu abhakt.
+    """
+    await speicher.uebertragung_selbst_geprueft(sitzung, blick.konto, uebertragung_id)
+    return await uebertragungen(sitzung, blick)
 
 
 @router.post("/uebertragungen/{uebertragung_id}/abschluss", summary="Ergebnis melden")

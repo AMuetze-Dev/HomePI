@@ -26,6 +26,7 @@ function stand(rest: Partial<api.UebertragungStand> = {}): api.UebertragungStand
     laeuft: 0,
     fertig: 0,
     fehler: 0,
+    selbst: 0,
     fehlerhafte: [],
     ...rest,
   };

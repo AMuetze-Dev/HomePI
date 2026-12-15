@@ -447,6 +447,46 @@
   color: var(--farbe-text-gedaempft);
 }
 
+/* Je Spiel ein Block, getrennt durch eine Linie: in der Karte noch eine Karte
+   waere ein Rahmen im Rahmen. */
+.gescheiterte {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.gescheitert {
+  display: flex;
+  flex-direction: column;
+  gap: var(--raum-2);
+  padding: var(--raum-4) 0;
+  border-top: 1px solid var(--farbe-rand);
+}
+
+.gescheitertTitel {
+  margin: 0;
+  font-size: var(--text-md);
+  font-weight: var(--gewicht-mittel);
+}
+
+.gescheitertGrund {
+  margin: 0;
+  max-width: var(--breite-text);
+  line-height: var(--zeile-weit);
+  overflow-wrap: anywhere;
+}
+
+/* Adressen haben keine Leerzeichen und sprengten sonst das Telefon. */
+.einzelheiten {
+  margin: var(--raum-2) 0 0;
+  font-family: var(--schrift-mono);
+  font-size: var(--text-xs);
+  line-height: var(--zeile-weit);
+  color: var(--farbe-text-gedaempft);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
 /* Der Text links, der Knopf rechts - und auf dem Telefon untereinander. */
 .entschieden {
   display: flex;
@@ -573,6 +613,13 @@
   margin-top: var(--raum-3);
   border-top: 1px solid var(--farbe-rand);
   padding-top: var(--raum-2);
+}
+
+/* Innerhalb einer Liste mit eigenen Linien trennte sie an der falschen Stelle. */
+.ohneLinie {
+  margin-top: 0;
+  border-top: 0;
+  padding-top: 0;
 }
 
 .saetzeKopf {

@@ -190,7 +190,8 @@ export interface Auftrag extends AuftragZeile {
 }
 
 export type UebertragungAktion = "prueferfreigabe" | "fallanlage";
-export type UebertragungZustand = "offen" | "laeuft" | "fertig" | "fehler";
+/** `selbst`: gescheitert, und der Staffelleiter hat es in DFBnet selbst geregelt. */
+export type UebertragungZustand = "offen" | "laeuft" | "fertig" | "fehler" | "selbst";
 
 export interface Uebertragung {
   id: string;
@@ -204,13 +205,27 @@ export interface Uebertragung {
   angelegt: string;
 }
 
+/** Mit dem Spiel dazu — eine Kennung sagt niemandem, worum es geht. */
+export interface GescheiterteUebertragung extends Uebertragung {
+  heim: string;
+  gast: string;
+  datum: string;
+  staffel: string;
+  grund: string;
+  /** Knöpfe, Adressen, Wortlaut — für die Fehlersuche. Leer, wenn es nichts gibt. */
+  einzelheiten: string;
+  dfbnet_adresse: string;
+}
+
 export interface UebertragungStand {
   pausiert: boolean;
   offen: number;
   laeuft: number;
   fertig: number;
   fehler: number;
-  fehlerhafte: Uebertragung[];
+  /** Vom Staffelleiter in DFBnet selbst geregelt. */
+  selbst: number;
+  fehlerhafte: GescheiterteUebertragung[];
   /**
    * Ob der Prüfdienst in DFBnet eintragen darf (`PRUEFDIENST_DARF_SCHREIBEN`).
    * `null`: er hat es noch nicht gesagt.
@@ -637,6 +652,13 @@ export function setzeUebertragungPause(pausiert: boolean): Promise<UebertragungS
 export function wiederholeUebertragung(id?: string): Promise<UebertragungStand> {
   const frage = id ? `?uebertragung_id=${encodeURIComponent(id)}` : "";
   return anfrage<UebertragungStand>(`/uebertragungen/wiederholen${frage}`, {
+    method: "POST",
+  });
+}
+
+/** Der Staffelleiter hat den Bericht in DFBnet selbst geregelt. */
+export function bestaetigeSelbstGeprueft(id: string): Promise<UebertragungStand> {
+  return anfrage<UebertragungStand>(`/uebertragungen/${id}/selbst-geprueft`, {
     method: "POST",
   });
 }

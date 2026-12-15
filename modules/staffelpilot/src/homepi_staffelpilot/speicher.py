@@ -1411,9 +1411,18 @@ def _uebertragungen(konto: Konto) -> Select[tuple[Uebertragung]]:
     )
 
 
-async def uebertragungen(sitzung: AsyncSession, konto: Konto) -> list[Uebertragung]:
-    ergebnis = await sitzung.execute(_uebertragungen(konto).order_by(Uebertragung.angelegt.desc()))
-    return list(ergebnis.scalars())
+async def gescheiterte(
+    sitzung: AsyncSession, konto: Konto
+) -> list[tuple[Uebertragung, Spielbericht, str]]:
+    """Die gescheiterten, mit ihrem Spiel und dem Namen der Staffel."""
+    ergebnis = await sitzung.execute(
+        _uebertragungen(konto)
+        .join(Staffel, Staffel.id == Spielbericht.staffel_id)
+        .where(Uebertragung.zustand == "fehler")
+        .order_by(Uebertragung.angelegt.desc())
+        .add_columns(Spielbericht, Staffel.name)
+    )
+    return [(u, s, name) for u, s, name in ergebnis.all()]
 
 
 async def uebertragung(
@@ -1446,7 +1455,7 @@ async def uebertragung_stand(sitzung: AsyncSession, konto: Konto) -> dict[str, i
         select(meine.c.zustand, func.count()).group_by(meine.c.zustand)
     )
     gezaehlt = {zustand: int(anzahl) for zustand, anzahl in ergebnis.all()}
-    return {z: gezaehlt.get(z, 0) for z in ("offen", "laeuft", "fertig", "fehler")}
+    return {z: gezaehlt.get(z, 0) for z in ("offen", "laeuft", "fertig", "fehler", "selbst")}
 
 
 def _darf_hinaus(konto: Konto, freigegeben: set[uuid.UUID]) -> Select[tuple[Uebertragung]]:
@@ -1486,9 +1495,10 @@ async def uebertragung_einreihen(
     )
     vorhanden = ergebnis.scalar_one_or_none()
     if vorhanden is not None:
-        if vorhanden.zustand == "fehler":
+        if vorhanden.zustand in dienst.NEU_VORMERKBAR:
             vorhanden.zustand = "offen"
             vorhanden.letzter_fehler = ""
+            vorhanden.erledigt_am = None
         await sitzung.flush()
         return vorhanden
 
@@ -1523,6 +1533,16 @@ async def uebertragung_wiederholen(
         zeile.letzter_fehler = ""
     await sitzung.flush()
     return len(betroffen)
+
+
+async def uebertragung_selbst_geprueft(
+    sitzung: AsyncSession, konto: Konto, uebertragung_id: uuid.UUID
+) -> None:
+    """Der Fehler bleibt an der Zeile stehen: er sagt, warum es von Hand ging."""
+    gefunden = await uebertragung(sitzung, konto, uebertragung_id)
+    gefunden.zustand = dienst.selbst_pruefen(gefunden.aktion, gefunden.zustand)
+    gefunden.erledigt_am = dt.datetime.now(dt.UTC)
+    await sitzung.flush()
 
 
 async def uebertragung_uebernehmen(sitzung: AsyncSession, konto: Konto) -> Uebertragung | None:

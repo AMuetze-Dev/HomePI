@@ -102,6 +102,7 @@ EINZELN: list[tuple[str, str, Any]] = [
     ("POST", "/uebertragungen", {"aktion": "prueferfreigabe", "referenz": "{spiel}"}),
     ("POST", "/uebertragungen", {"aktion": "fallanlage", "referenz": "{vorgang}"}),
     ("POST", "/uebertragungen/wiederholen?uebertragung_id={uebertragung}", None),
+    ("POST", "/uebertragungen/{uebertragung}/selbst-geprueft", None),
     ("POST", "/uebertragungen/{uebertragung}/abschluss", {"zustand": "fertig"}),
 ]
 

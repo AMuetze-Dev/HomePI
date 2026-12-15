@@ -49,6 +49,11 @@ ZURUECKNEHMEN_LABEL = "freigabe zurücknehmen"
 #: What the report shows once the release went through.
 ZIEL_STATUS = "prüferfreigabe"
 
+#: So fuehrt DFBnet einen Bericht, den niemand ausgefuellt hat -- am
+#: 06.12.2026 gesehen an einem ausgefallenen Spiel. Eine Freigabe gibt es dort
+#: auf keinem Weg.
+NIE_AUSGEFUELLT = "in planung"
+
 #: DFBnet asks before releasing: a modal titled "Spiel freigeben" saying the
 #: Spielverlauf can no longer be changed by the club or the referee, with OK
 #: and ABBRECHEN. Confirming it is part of the release, not an optional extra —
@@ -98,7 +103,31 @@ def _was_da_war(seite) -> str:
     except Exception:
         knoepfe = []
     adresse = str(getattr(seite, "url", "") or "")
-    return f" Knöpfe auf der Seite: {', '.join(knoepfe) or 'keine'}. Adresse: {adresse or 'unbekannt'}."
+    # Ab dem Umbruch Einzelheiten: die Oberflaeche klappt sie ein.
+    return (
+        f"\nKnöpfe auf der Seite: {', '.join(knoepfe) or 'keine'}. "
+        f"Adresse: {adresse or 'unbekannt'}."
+    )
+
+
+def beide_wege(fenster: str, app: str) -> str:
+    """Eine Meldung aus zwei Fehlversuchen: der Grund des letzten, darunter,
+    was auf beiden Wegen zu sehen war."""
+    grund, _, einzelheiten = app.partition("\n")
+    zeilen = [
+        grund,
+        f"In der Spielbericht-App: {einzelheiten}" if einzelheiten else "",
+        f"Im Fenster der Trefferliste: {' '.join(fenster.splitlines())}",
+    ]
+    return "\n".join(z for z in zeilen if z)
+
+
+def unerwartet(fehler: Exception) -> str:
+    """Ein Absturz als Meldung -- der Wortlaut von Playwright als Einzelheit."""
+    return (
+        "Bei der Freigabe kam etwas Unerwartetes dazwischen; ob sie ankam, steht nur in DFBnet."
+        f"\n{type(fehler).__name__}: {fehler}"
+    )
 
 
 def _aktion(seite, label: str):
@@ -261,6 +290,13 @@ def pruferfreigabe(seite: Any, report_id: str) -> Ergebnis:
 
     knopf = _aktion(seite, FREIGABE_LABEL)
     if not _vorhanden(knopf):
+        if vorher.strip().lower() == NIE_AUSGEFUELLT and not _am_knopf_freigegeben(seite):
+            return Ergebnis(
+                False,
+                f"Der Spielbericht steht in DFBnet auf „{vorher.strip()}“, er wurde nie "
+                "ausgefüllt. Meist ist das Spiel dann ausgefallen oder verlegt. Eine "
+                "Prüferfreigabe bietet DFBnet dafür nicht an." + _was_da_war(seite),
+            )
         if not im_verlauf:
             raise KnopfFehlt(
                 "Der Reiter „Spielverlauf“ ging nicht auf — DFBnet zeigte weiter "

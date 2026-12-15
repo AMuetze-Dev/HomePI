@@ -1164,7 +1164,13 @@ class Prueflauf:
             return False, f"Das Spiel liess sich nicht lesen: {fehler}", ""
 
         if not self._trefferliste_fuer(spiel):
-            return False, "Der Spielbericht steht nicht in der Trefferliste von DFBnet", ""
+            tag = dt.date.fromisoformat(str(spiel["datum"]))
+            return (
+                False,
+                f"DFBnet führt dieses Spiel am {tag:%d.%m.%Y} nicht in der Trefferliste der "
+                "Staffel. Vielleicht ist es verlegt oder abgesetzt.",
+                "",
+            )
 
         # Die Freigabe vergibt kein Aktenzeichen -- sie traegt nur einen
         # Haken, und dafuer gibt es keine Nummer.

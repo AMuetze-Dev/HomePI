@@ -1031,7 +1031,8 @@ class Abschluss(BaseModel):
 #: einem Menschen abgeschickt — siehe `Vorgang`.
 UebertragungAktion = Literal["prueferfreigabe", "fallanlage"]
 
-UebertragungZustand = Literal["offen", "laeuft", "fertig", "fehler"]
+#: `selbst`: gescheitert, und der Staffelleiter hat es in DFBnet selbst geregelt.
+UebertragungZustand = Literal["offen", "laeuft", "fertig", "fehler", "selbst"]
 
 
 class UebertragungEinreihen(BaseModel):
@@ -1069,6 +1070,19 @@ class UebertragungAusgabe(BaseModel):
     konto: uuid.UUID | None = None
 
 
+class GescheiterteUebertragung(UebertragungAusgabe):
+    """Mit dem Spiel dazu: eine Kennung sagt niemandem, worum es geht."""
+
+    heim: str
+    gast: str
+    datum: dt.date
+    staffel: str
+    #: Die erste Zeile von `letzter_fehler`, und der Rest davon.
+    grund: str
+    einzelheiten: str
+    dfbnet_adresse: str
+
+
 class UebertragungStand(BaseModel):
     """Was die Warteschlange tut — für den Streifen über der Liste."""
 
@@ -1077,12 +1091,14 @@ class UebertragungStand(BaseModel):
     laeuft: int
     fertig: int
     fehler: int
+    #: Vom Staffelleiter in DFBnet selbst geregelt.
+    selbst: int
     #: Ob der Pruefdienst in DFBnet eintragen darf -- der zweite Schalter,
     #: `PRUEFDIENST_DARF_SCHREIBEN` in seiner Umgebung. `None`: unbekannt.
     darf_schreiben: bool | None = None
     #: Nur die gescheiterten, ausgeschrieben. Sie sind das Einzige, wozu
     #: jemand etwas tun muss.
-    fehlerhafte: list[UebertragungAusgabe]
+    fehlerhafte: list[GescheiterteUebertragung]
 
 
 class UebertragungAbschluss(BaseModel):

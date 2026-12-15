@@ -183,6 +183,7 @@ beforeEach(() => {
     laeuft: 0,
     fertig: 0,
     fehler: 0,
+    selbst: 0,
     fehlerhafte: [],
   });
   vi.spyOn(api, "ladeZugang").mockResolvedValue({

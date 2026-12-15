@@ -7,7 +7,7 @@ wäre, und dass sie auf einer frischen Installation pausiert ist.
 from __future__ import annotations
 
 import pytest
-from httpx import AsyncClient
+from httpx import AsyncClient, Response
 
 from .hilfen import (
     UNBEKANNT,
@@ -422,3 +422,71 @@ class TestNurAbgehakt:
 
         assert (fuer_ihn["pausiert"], fuer_ihn["offen"]) == (True, 0)
         assert (await client.get("/staffelpilot/uebertragungen")).json()["offen"] == 1
+
+
+class TestGescheitertImEinzelnen:
+    async def test_die_zeile_nennt_spiel_grund_und_adresse(self, client: AsyncClient) -> None:
+        """Vorher stand dort die interne Kennung des Spiels."""
+        zeile = await abgehakt(client)
+        await scheitern(client, str(zeile["id"]), "Kein Knopf.\nKnöpfe: Drucken")
+
+        (gezeigt,) = (await client.get("/staffelpilot/uebertragungen")).json()["fehlerhafte"]
+
+        assert (gezeigt["heim"], gezeigt["gast"]) == ("SG Gittersee", "SV Fortschritt")
+        assert gezeigt["datum"] == "2026-09-13"
+        assert gezeigt["staffel"] == "Stadtliga C"
+        assert gezeigt["grund"] == "Kein Knopf."
+        assert gezeigt["einzelheiten"] == "Knöpfe: Drucken"
+        assert "/match-report/report/M-1" in gezeigt["dfbnet_adresse"]
+
+
+class TestSelbstGeprueft:
+    async def _gescheitert(self, client: AsyncClient) -> dict[str, object]:
+        zeile = await abgehakt(client)
+        await scheitern(client, str(zeile["id"]))
+        return zeile
+
+    async def _bestaetigen(self, client: AsyncClient, kennung: object) -> Response:
+        return await client.post(f"/staffelpilot/uebertragungen/{kennung}/selbst-geprueft")
+
+    async def test_der_fehler_ist_weg_und_das_spiel_bleibt_abgehakt(
+        self, client: AsyncClient
+    ) -> None:
+        zeile = await self._gescheitert(client)
+
+        antwort = await self._bestaetigen(client, zeile["id"])
+
+        assert antwort.status_code == 200, antwort.text
+        stand = antwort.json()
+        assert (stand["fehler"], stand["selbst"], stand["fertig"]) == (0, 1, 0)
+        assert stand["fehlerhafte"] == []
+        spiel_da = (await client.get(f"/staffelpilot/spiele/{zeile['spiel_id']}")).json()
+        assert spiel_da["abgehakt"] is True
+
+    async def test_alle_wiederholen_holt_es_nicht_zurueck(self, client: AsyncClient) -> None:
+        zeile = await self._gescheitert(client)
+        await self._bestaetigen(client, zeile["id"])
+        await client.post("/staffelpilot/uebertragungen/pause", json={"pausiert": False})
+
+        await client.post("/staffelpilot/uebertragungen/wiederholen")
+
+        assert await naechste(client) is None
+
+    async def test_wer_neu_abhakt_merkt_wieder_vor(self, client: AsyncClient) -> None:
+        """Der Rückweg nach einem Fehlgriff."""
+        zeile = await self._gescheitert(client)
+        await self._bestaetigen(client, zeile["id"])
+
+        await client.delete(f"/staffelpilot/spiele/{zeile['spiel_id']}/haken")
+        await client.post(f"/staffelpilot/spiele/{zeile['spiel_id']}/haken")
+
+        stand = (await client.get("/staffelpilot/uebertragungen")).json()
+        assert (stand["offen"], stand["selbst"]) == (1, 0)
+
+    async def test_was_noch_laeuft_laesst_sich_nicht_bestaetigen(self, client: AsyncClient) -> None:
+        zeile = await abgehakt(client)
+
+        assert (await self._bestaetigen(client, zeile["id"])).status_code == 409
+
+    async def test_eine_unbekannte_gibt_es_nicht(self, client: AsyncClient) -> None:
+        assert (await self._bestaetigen(client, UNBEKANNT)).status_code == 404

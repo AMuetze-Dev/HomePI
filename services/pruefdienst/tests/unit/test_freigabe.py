@@ -309,3 +309,59 @@ class TestWennEsNichtKlappt:
 
         assert ergebnis.erfolg is True
         assert ergebnis.schon_erledigt is True
+
+
+class TestNieAusgefuellt:
+    """Am 06.12.2026 sollte ein ausgefallenes Spiel freigegeben werden. DFBnet
+    fuehrt seinen Bericht auf "In Planung" und bietet keine Freigabe an."""
+
+    def _seite(self) -> FalscheSeite:
+        return FalscheSeite(
+            ["In Planung"],
+            knoepfe=(),
+            sichtbar=("Sonderereignis melden", "Drucken", "Historie anzeigen"),
+        )
+
+    def test_es_ist_eine_antwort_und_kein_zweiter_versuch_wert(self) -> None:
+        ergebnis = freigabe.pruferfreigabe(self._seite(), "M-1")
+
+        assert ergebnis.erfolg is False
+
+    def test_der_grund_nennt_status_und_was_dahintersteckt(self) -> None:
+        grund = freigabe.pruferfreigabe(self._seite(), "M-1").meldung.split("\n")[0]
+
+        assert "„In Planung“" in grund
+        assert "ausgefallen" in grund
+        assert "https://" not in grund
+
+
+class TestGrundUndEinzelheiten:
+    """Die erste Zeile ist fuer den Staffelleiter, der Rest fuer die Suche."""
+
+    def test_knoepfe_und_adresse_stehen_nicht_im_grund(self) -> None:
+        seite = FalscheSeite(["Schiedsrichterfreigabe"], knoepfe=(), sichtbar=("Drucken",))
+
+        with pytest.raises(freigabe.KnopfFehlt) as fehler:
+            freigabe.pruferfreigabe(seite, "M-1")
+
+        grund, _, einzelheiten = str(fehler.value).partition("\n")
+        assert "Schiedsrichterfreigabe" in grund
+        assert "Knöpfe" not in grund
+        assert "Knöpfe auf der Seite: Drucken" in einzelheiten
+        assert "report-details" in einzelheiten
+
+    def test_zwei_wege_ein_grund(self) -> None:
+        meldung = freigabe.beide_wege("Reiter zu.\nKnöpfe: A", "Knopf fehlt.\nKnöpfe: B")
+
+        assert meldung.split("\n") == [
+            "Knopf fehlt.",
+            "In der Spielbericht-App: Knöpfe: B",
+            "Im Fenster der Trefferliste: Reiter zu. Knöpfe: A",
+        ]
+
+    def test_ein_absturz_bekommt_einen_lesbaren_grund(self) -> None:
+        meldung = freigabe.unerwartet(TimeoutError("Locator.click: Timeout\nCall log: x"))
+
+        grund, _, einzelheiten = meldung.partition("\n")
+        assert "Timeout" not in grund
+        assert einzelheiten.startswith("TimeoutError: Locator.click")

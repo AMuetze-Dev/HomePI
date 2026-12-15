@@ -58,6 +58,7 @@ Menschen, in seinem Mailprogramm.
 | `GET/POST /uebertragungen` | was nach DFBnet hinaus soll |
 | `POST /uebertragungen/pause` | der eine Schalter |
 | `POST /uebertragungen/wiederholen` | Gescheitertes zurueck in die Schlange |
+| `POST /uebertragungen/{id}/selbst-geprueft` | Gescheiterte Freigabe, die der Staffelleiter in DFBnet selbst geregelt hat |
 | `POST /uebertragungen/{id}/abschluss` | vom Pruefdienst |
 | `POST /zugang/abholen?konto=` | Zugangsdaten, nur fuer den Pruefdienst |
 | `GET /regelsatz` | der eigene Regelsatz, aufgeloest |
@@ -111,6 +112,7 @@ ihr geschieht, richtet sich nach ihrem Zustand:
 | `offen` | wird zurueckgezogen. Das erneute Abhaken merkt sie wieder vor |
 | `fehler` | ebenso - "alle wiederholen" schickte sie sonst doch noch hinaus |
 | `laeuft` | bleibt. Der Pruefdienst ist in DFBnet schon dabei, und ohne die Zeile koennte er nicht melden, was herauskam |
+| `selbst` | bleibt. Das erneute Abhaken merkt sie wieder vor |
 | `fertig` | bleibt, und ein erneutes Abhaken merkt keine zweite vor. Hat jemand die Freigabe in DFBnet zurueckgenommen, erteilt er sie dort auch wieder |
 
 Zurueckgezogen heisst hier geloescht und nicht angehalten: den Haken hat niemand
@@ -168,6 +170,15 @@ Freigabe in DFBnet ist eine Handlung nach aussen; sie soll nicht passieren,
 weil jemand die Software zum ersten Mal gestartet hat. Sie ist idempotent
 ueber `(aktion, referenz)` -- abhaken, Haken entfernen und wieder abhaken
 erzeugt keine zwei Freigaben.
+
+**Nicht jede Freigabe laesst sich eintragen.** Ein ausgefallenes Spiel fuehrt
+DFBnet auf "In Planung" und bietet dafuer keine Prueferfreigabe an (06.12.2026).
+"Wiederholen" half dort nie, und der Fehler blieb stehen. Darum kann der
+Staffelleiter eine gescheiterte Freigabe mit "Selbst geprueft" bestaetigen: die
+Zeile geht auf `selbst`, zaehlt nicht als eingetragen und wird nicht mehr
+versucht. An der Fallanlage gibt es das nicht -- ihr fehlte danach das
+Aktenzeichen. Die erste Zeile von `letzter_fehler` ist der Grund fuer den
+Staffelleiter, alles nach dem Umbruch sind Einzelheiten fuer die Fehlersuche.
 
 **Das DFBnet-Passwort liegt verschluesselt.** Der Schluessel steht in der
 Umgebung (`STAFFELPILOT_SCHLUESSEL`), nicht in der Datenbank -- sonst laege er

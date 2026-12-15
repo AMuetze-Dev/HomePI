@@ -87,7 +87,7 @@ const FRAGEN = [
   {
     frage: "Ich habe abgehakt, aber die Freigabe geht nicht hinaus.",
     antwort:
-      "Zwei Schalter müssen an sein: „Übertragung freigeben“ unter „Prüflauf“ und beim Betreiber die Erlaubnis, in DFBnet einzutragen. Was fehlt, steht unter „Prüflauf“ über den Zahlen. Scheitert eine Freigabe, steht sie dort mit dem Grund und lässt sich wiederholen.",
+      "Zwei Schalter müssen an sein: „Übertragung freigeben“ unter „Prüflauf“ und beim Betreiber die Erlaubnis, in DFBnet einzutragen. Was fehlt, steht unter „Prüflauf“ über den Zahlen. Scheitert eine Freigabe, steht sie dort mit dem Grund und lässt sich wiederholen. Hast du den Bericht in DFBnet selbst geregelt, etwa weil das Spiel ausgefallen ist, klickst du auf „Selbst geprüft“.",
   },
   {
     frage:

@@ -50,7 +50,32 @@ function stand(rest: Partial<api.UebertragungStand> = {}): api.UebertragungStand
     laeuft: 0,
     fertig: 0,
     fehler: 0,
+    selbst: 0,
     fehlerhafte: [],
+    ...rest,
+  };
+}
+
+function gescheitert(
+  rest: Partial<api.GescheiterteUebertragung> = {},
+): api.GescheiterteUebertragung {
+  return {
+    id: "u1",
+    aktion: "prueferfreigabe",
+    referenz: "M-1",
+    spiel_id: "M-1",
+    zustand: "fehler",
+    versuche: 3,
+    letzter_fehler: "",
+    erledigt_am: null,
+    angelegt: "2026-12-06T10:00:00Z",
+    heim: "FV Löbtau",
+    gast: "FSG Wacker 2",
+    datum: "2026-12-05",
+    staffel: "Stadtliga C",
+    grund: "Steht auf „In Planung“.",
+    einzelheiten: "Knöpfe: Drucken",
+    dfbnet_adresse: "https://www.dfbnet.org/bericht/M-1",
     ...rest,
   };
 }
@@ -302,33 +327,77 @@ describe("Die Übertragung", () => {
     expect(within(zahlen).getByText("5")).toBeInTheDocument();
   });
 
-  it("schreibt die gescheiterten aus", async () => {
-    // Sie sind das Einzige, wozu jemand etwas tun muss.
+  it("schreibt die gescheiterten mit Spiel, Grund und Verweis aus", async () => {
+    // Sie sind das Einzige, wozu jemand etwas tun muss. Vorher stand hier die
+    // interne Kennung des Spiels.
+    mitStand(null, [], stand({ fehler: 1, fehlerhafte: [gescheitert()] }));
+    render(<PrueflaufTafel staffeln={[staffel()]} />);
+
+    const liste = await screen.findByRole("list", { name: "Gescheiterte Übertragungen" });
+    expect(
+      within(liste).getByRole("heading", { name: "FV Löbtau – FSG Wacker 2" }),
+    ).toBeInTheDocument();
+    expect(
+      within(liste).getByText(/05\.12\.2026 · Stadtliga C · Prüferfreigabe, 3 Versuche/),
+    ).toBeInTheDocument();
+    expect(within(liste).getByText("Steht auf „In Planung“.")).toBeInTheDocument();
+    expect(
+      within(liste).getByRole("link", {
+        name: "FV Löbtau – FSG Wacker 2 in DFBnet öffnen",
+      }),
+    ).toHaveAttribute("href", "https://www.dfbnet.org/bericht/M-1");
+    expect(within(liste).getByText("Knöpfe: Drucken")).not.toBeVisible();
+  });
+
+  it("nimmt ein selbst geprüftes Spiel aus den Fehlern", async () => {
+    mitStand(null, [], stand({ fehler: 1, fehlerhafte: [gescheitert()] }));
+    const bestaetigen = vi
+      .spyOn(api, "bestaetigeSelbstGeprueft")
+      .mockResolvedValue(stand({ selbst: 1 }));
+    render(<PrueflaufTafel staffeln={[staffel()]} />);
+    const knopf = await screen.findByRole("button", { name: /selbst geprüft/ });
+    vi.spyOn(api, "ladeUebertragung").mockResolvedValue(stand({ selbst: 1 }));
+
+    await userEvent.click(knopf);
+
+    expect(bestaetigen).toHaveBeenCalledWith("u1");
+    expect(await screen.findByText("selbst geprüft")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("list", { name: "Gescheiterte Übertragungen" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("sagt, warum das Bestätigen nicht ging", async () => {
+    mitStand(null, [], stand({ fehler: 1, fehlerhafte: [gescheitert()] }));
+    vi.spyOn(api, "bestaetigeSelbstGeprueft").mockRejectedValue(
+      new ApiError("Diese steht auf offen", 409),
+    );
+    render(<PrueflaufTafel staffeln={[staffel()]} />);
+
+    await userEvent.click(await screen.findByRole("button", { name: /selbst geprüft/ }));
+
+    expect(await screen.findByText(/Diese steht auf offen/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /selbst geprüft/ })).toBeEnabled();
+  });
+
+  it("bietet es an einer Fallanlage nicht an", async () => {
     mitStand(
       null,
       [],
       stand({
         fehler: 1,
         fehlerhafte: [
-          {
-            id: "u1",
-            aktion: "prueferfreigabe",
-            referenz: "M-1",
-            spiel_id: null,
-            zustand: "fehler",
-            versuche: 3,
-            letzter_fehler: "Zeitüberschreitung",
-            erledigt_am: null,
-            angelegt: "2026-09-19T10:00:00Z",
-          },
+          gescheitert({ aktion: "fallanlage", versuche: 1, einzelheiten: "" }),
         ],
       }),
     );
     render(<PrueflaufTafel staffeln={[staffel()]} />);
 
-    const liste = await screen.findByRole("list", { name: "Gescheiterte Übertragungen" });
-    expect(within(liste).getByText(/Zeitüberschreitung/)).toBeInTheDocument();
-    expect(within(liste).getByText(/3 Versuche/)).toBeInTheDocument();
+    expect(await screen.findByText(/Fallanlage, 1 Versuch$/)).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /selbst geprüft/ }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByText("Technische Einzelheiten")).not.toBeInTheDocument();
   });
 
   it("wiederholt alle gescheiterten auf einmal", async () => {

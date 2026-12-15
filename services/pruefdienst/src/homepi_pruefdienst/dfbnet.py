@@ -571,7 +571,7 @@ class DfbnetLeser:
         """
         popup = self._bericht_fenster(kennung)
         if popup is None:
-            return False, "Der Bericht liess sich nicht oeffnen"
+            return False, "Der Spielbericht ließ sich in DFBnet nicht öffnen."
         try:
             ergebnis = freigabe.pruferfreigabe(popup, kennung)
             return ergebnis.erfolg, ergebnis.meldung
@@ -586,7 +586,7 @@ class DfbnetLeser:
             return False, str(fehler)
         except Exception as fehler:
             logger.exception("Freigabe %s ist gescheitert", kennung)
-            return False, f"{type(fehler).__name__}: {fehler}"
+            return False, freigabe.unerwartet(fehler)
         finally:
             try:
                 popup.close()
@@ -608,12 +608,10 @@ class DfbnetLeser:
             logger.warning("Freigabe %s auch in der Spielbericht-App: %s", kennung, fehler)
             # Das Artefakt nimmt hoechstens 1000 Zeichen; zwei Knopflisten
             # kommen dem nahe.
-            return False, f"Im Fenster der Trefferliste: {erster_versuch} In der App: {fehler}"[
-                :990
-            ]
+            return False, freigabe.beide_wege(erster_versuch, str(fehler))[:990]
         except Exception as fehler:
             logger.exception("Freigabe %s in der Spielbericht-App ist gescheitert", kennung)
-            return False, f"{erster_versuch} In der App: {type(fehler).__name__}: {fehler}"
+            return False, freigabe.beide_wege(erster_versuch, freigabe.unerwartet(fehler))[:990]
         finally:
             try:
                 app.close()

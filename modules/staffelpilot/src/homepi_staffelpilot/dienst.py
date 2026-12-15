@@ -1061,9 +1061,15 @@ def fortschritt_pruefen(wert: int) -> int:
 _UEBERTRAGUNGSWEGE: dict[str, tuple[str, ...]] = {
     "offen": ("laeuft", "fertig", "fehler"),
     "laeuft": ("fertig", "fehler"),
-    "fehler": ("offen", "laeuft"),
+    "fehler": ("offen", "laeuft", "selbst"),
     "fertig": (),
+    # Der Staffelleiter hat es in DFBnet selbst geregelt. Zurueck geht es nur
+    # ueber ein erneutes Abhaken -- der Rueckweg nach einem Fehlgriff.
+    "selbst": ("offen",),
 }
+
+#: Was ein erneutes Abhaken wieder vormerkt.
+NEU_VORMERKBAR: tuple[str, ...] = ("fehler", "selbst")
 
 #: Was sich noch zurueckziehen laesst, wenn ein Lauf an dem Spiel einen offenen
 #: Befund hinterlaesst. Eine gescheiterte gehoert dazu: "alle wiederholen"
@@ -1094,6 +1100,42 @@ def darf_wiederholt_werden(zustand: str) -> None:
         raise ZustandUnmoeglich(
             f"Wiederholt wird, was gescheitert ist; diese steht auf {zustand!r}"
         )
+
+
+def selbst_pruefen(aktion: str, zustand: str) -> str:
+    """Der neue Zustand, wenn der Staffelleiter "Selbst geprueft" sagt.
+
+    Nur fuer Gescheitertes: bei allem anderen ist der Pruefdienst noch dran
+    oder schon fertig. Und nicht fuer die Fallanlage -- ihr Aktenzeichen
+    fehlte danach am Vorgang, und ohne das gibt es keine Mail an den
+    Sportrichter.
+    """
+    if aktion != "prueferfreigabe":
+        raise ZustandUnmoeglich(
+            "Eine Fallanlage lässt sich nicht selbst bestätigen: ihr Aktenzeichen fehlte dann."
+        )
+    if zustand != "fehler":
+        raise ZustandUnmoeglich(
+            f"Selbst bestätigt wird, was gescheitert ist; diese steht auf {zustand!r}"
+        )
+    return uebertragung_weiter(zustand, "selbst")
+
+
+def fehler_teilen(meldung: str) -> tuple[str, str]:
+    """Grund und Einzelheiten. Der Pruefdienst trennt sie mit einem Umbruch.
+
+    Der Grund ist fuer den Staffelleiter; Knoepfe und Adressen braucht nur,
+    wer den Fehler im Programm sucht.
+    """
+    grund, _, einzelheiten = meldung.strip().partition("\n")
+    return grund.strip() or "Der Prüfdienst hat keinen Grund genannt.", einzelheiten.strip()
+
+
+def bericht_adresse(dfbnet_id: str) -> str:
+    """Wo der Spielbericht in DFBnet steht -- dieselbe wie im Pruefdienst."""
+    return (
+        f"https://www.dfbnet.org/sbo-mobile/v2/#/match-report/report/{dfbnet_id}?dmg_company=DFBNET"
+    )
 
 
 # ── Zugangsdaten verschluesseln ───────────────────────────────────────────
