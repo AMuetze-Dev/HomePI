@@ -27,3 +27,4 @@ Dockerfile      text eol=lf
 *.ico  binary
 *.woff binary
 *.woff2 binary
+*.mp3  binary

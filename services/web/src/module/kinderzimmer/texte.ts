@@ -10,6 +10,20 @@ import type {
   Knopf,
   SymbolEingabe,
 } from "./api";
+import type { Geschichteneinstellungen, Stimmwahl } from "./geschichtenApi";
+
+/** So oft fragt die Seite nach, solange eine Geschichte entsteht. */
+export const NACHFRAGE_MS = 3000;
+
+/** Die beiden ausgesuchten Stimmen unter dem Namen, den ihr ihnen gegeben habt. */
+export function stimmoptionen(
+  einstellungen: Geschichteneinstellungen,
+): [Stimmwahl, string][] {
+  return [
+    ["a", einstellungen.stimme_a.name],
+    ["b", einstellungen.stimme_b.name],
+  ];
+}
 
 export const ARTEN: readonly [Art, string][] = [
   ["familie", "Familie"],
@@ -84,6 +98,12 @@ export function heute(jetzt: Date = new Date()): string {
 
 export function dauer(ms: number): string {
   return `${(ms / 1000).toLocaleString("de-DE", { maximumFractionDigits: 1, minimumFractionDigits: 1 })} s`;
+}
+
+/** `84000` als „1:24 min". */
+export function spieldauer(ms: number): string {
+  const sekunden = Math.round(ms / 1000);
+  return `${Math.floor(sekunden / 60)}:${String(sekunden % 60).padStart(2, "0")} min`;
 }
 
 /** Wo eine Aufnahme benutzt wird - dieselbe Regel wie im Backend, nur zum Anzeigen. */

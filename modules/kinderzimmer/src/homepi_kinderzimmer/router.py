@@ -25,6 +25,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from . import dienst, speicher
 from .geraet import AktuellesGeraet, aktuelles_geraet
+from .geschichten.router import router as geschichten_router
 from .modelle import Geraet
 from .schemas import (
     AufnahmeAendern,
@@ -450,5 +451,6 @@ async def geraet_ereignisse(
 
 # Feste Pfade zuerst: /geraet/... steht vor allem, was die Elternseite
 # parametrisiert.
+eltern.include_router(geschichten_router)
 router.include_router(geraet_router)
 router.include_router(eltern)

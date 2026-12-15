@@ -126,6 +126,11 @@ services:
       EINKAUFSLISTE_HA_URL: ${EINKAUFSLISTE_HA_URL:-}
       EINKAUFSLISTE_HA_TOKEN: ${EINKAUFSLISTE_HA_TOKEN:-}
       EINKAUFSLISTE_HA_LISTE: ${EINKAUFSLISTE_HA_LISTE:-}
+      # Gute-Nacht-Geschichten. Ohne Schluessel ausprobieren:
+      # dev/geschichten_attrappe.py.
+      KINDERZIMMER_CLAUDE_SCHLUESSEL: ${KINDERZIMMER_CLAUDE_SCHLUESSEL:-}
+      KINDERZIMMER_GEMINI_SCHLUESSEL: ${KINDERZIMMER_GEMINI_SCHLUESSEL:-}
+      KINDERZIMMER_STIMMEN_SCHLUESSEL: ${KINDERZIMMER_STIMMEN_SCHLUESSEL:-}
       # Leer = alle Artefakte. Zum Arbeiten an einem einzelnen:
       #   make dev N=tischtennis
       HOMEPI_MODULE: ${HOMEPI_MODULE:-}

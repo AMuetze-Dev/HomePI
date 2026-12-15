@@ -1,0 +1,6 @@
+# Nachgestellte KIs fuer die Geschichten - siehe geschichten_attrappe.py.
+services:
+  gateway:
+    command: ["uv", "run", "python", "/app/dev/geschichten_attrappe.py"]
+    volumes:
+      - ./dev:/app/dev:ro

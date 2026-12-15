@@ -20,8 +20,10 @@ einer davon dreht, liest zuerst hier.
 
 1. **Das Gerät spielt mit, es ersetzt niemanden.** Bis etwa 2 Jahre ist jedes
    Spiel für ein Elternteil daneben gebaut.
-2. **Eure Stimmen statt Sprachsynthese.** Es gibt keine eingebaute Stimme,
-   nur Aufnahmen.
+2. **Eure Stimmen statt Sprachsynthese.** Im Spiel gibt es keine eingebaute
+   Stimme, nur Aufnahmen. **Einzige Ausnahme: Gute-Nacht-Geschichten.** Die
+   liest eine Google-Stimme, und erst, nachdem ihr den Text gelesen und
+   freigegeben habt. Figuren, Knöpfe und Rituale bekommen keine.
 3. **Kein Bildschirm für das Kind.** Das Display ist für die Eltern.
 4. **Fehler werden benannt, nicht bestraft.** Kein Summer, kein „falsch".
 5. **Keine Belohnungsschleifen.** Keine Punkte, keine Zufallsfanfaren. Das
@@ -56,6 +58,7 @@ Texte. **Neue Spielart = Eintrag dort + Firmware.** Ein Spiel ist erst
 | `speicher.py` | Tabellen lesen und schreiben |
 | `router.py` | Elternseite (Anmeldung) und Geräteseite (Token) |
 | `geraet.py` | Prüfung des Gerätetokens |
+| `geschichten/` | Gute-Nacht-Geschichten, eigene Schichten, siehe unten |
 
 ### Zwei Arten von Aufrufern
 
@@ -70,6 +73,44 @@ Benutzerkonto.
 
 `tests/unit/test_anmeldung.py` geht jede Route durch und verlangt eine der
 beiden Prüfungen. Ein neuer Endpunkt ohne Prüfung lässt den Test scheitern.
+
+---
+
+## Gute-Nacht-Geschichten
+
+Stichwort, Art, Länge und Stimme hinein, Geschichte zum Lesen oder Hören
+heraus. Der Weg ist fest:
+
+1. **Claude schreibt** nach Altersstufe (`STUFEN`) und Art (`ARTEN`).
+2. **Gemini liest gegen**, sechs Punkte, jeder mit Urteil. Zwei Anbieter, damit
+   nicht eine KI ihre eigenen Fehler durchwinkt. Die Länge zählt der Code.
+3. Ist etwas offen, **überarbeitet** Claude und Gemini liest erneut, höchstens
+   zweimal. Was dann noch offen ist, steht im Bericht.
+4. **Ihr lest, ändert, gebt frei.** Ohne Freigabe wird nichts vertont. Wer den
+   Text ändert, nimmt Freigabe und Ton zurück.
+5. **Google vertont** einmal, der Ton liegt als MP3 in der Datenbank.
+
+| Datei | Inhalt |
+|---|---|
+| `geschichten/dienst.py` | Pädagogik, Aufträge an die KIs, nächster Schritt |
+| `geschichten/ki.py` | Claude, Gemini, Google-Stimmen: nur Netz |
+| `geschichten/ablauf.py` | Lauf im Hintergrund, ein Schritt nach dem anderen |
+
+Was dabei gilt:
+
+- **Kein Name, kein Geburtsdatum nach draußen.** An die Dienste gehen Thema,
+  Alter in Monaten und Text.
+- `naechster_schritt` liest den Stand aus der Datenbank. Reißt ein Neustart den
+  Lauf ab, heißt die Geschichte „unterbrochen" und geht auf Knopfdruck dort
+  weiter. Es startet nichts von selbst, denn jeder Schritt kostet Geld.
+- Das SDK von Anthropic kostet rund 60 MB und wird deshalb erst beim ersten
+  Schreiben geladen.
+- Zugänge: `KINDERZIMMER_CLAUDE_SCHLUESSEL`, `…_GEMINI_…`, `…_STIMMEN_…`,
+  erklärt in `.env.example`. Ohne Schlüssel ausprobieren:
+  `dev/geschichten_attrappe.py`.
+
+**Offen (Teil 2):** die Figur „Gute Nacht". Die ausgewählte Geschichte kommt
+dann als MP3 auf das Gerät, das ist `format: 2`.
 
 ---
 

@@ -47,6 +47,7 @@ import { AufnahmenTafel } from "./AufnahmenTafel";
 import { EinstellungenTafel } from "./EinstellungenTafel";
 import { FigurenTafel } from "./FigurenTafel";
 import { GeraeteTafel } from "./GeraeteTafel";
+import { GeschichtenSeite } from "./GeschichtenSeite";
 import stil from "./KinderzimmerSeite.module.css";
 import { SpieleTafel } from "./SpieleTafel";
 import { SymboleTafel } from "./SymboleTafel";
@@ -194,6 +195,10 @@ export function KinderzimmerSeite({ unterseite = "uebersicht" }: ModulProps) {
   const titel = TITEL[unterseite] ?? "Kinderzimmer";
   const darfAendern = darf("kinderzimmer", "nutzer");
   const darfVerwalten = darf("kinderzimmer", "verwalter");
+
+  // Vor dem Ladezustand: Die Geschichten laden für sich und brauchen von den
+  // übrigen Bereichen nichts.
+  if (unterseite === "geschichten") return <GeschichtenSeite darfAendern={darfAendern} />;
 
   if (zustand.phase === "laedt") {
     return (

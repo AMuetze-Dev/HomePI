@@ -52,6 +52,7 @@ describe("Das Register der Oberflächen", () => {
       "Figuren",
       "Symbole",
       "Aufnahmen",
+      "Geschichten",
       "Tagebuch",
       "Einstellungen",
       "Geräte",

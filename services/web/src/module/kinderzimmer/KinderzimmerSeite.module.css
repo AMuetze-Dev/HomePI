@@ -528,3 +528,87 @@
   padding-top: var(--raum-3);
   border-top: 1px solid var(--farbe-linie);
 }
+
+/* ------------------------------------------------------------ Geschichten */
+
+/* Ein ganzer Text unter der Reihe braucht Abstand zu ihr und fluchtet mit
+   ihrem ersten Wort. */
+.geschichte {
+  gap: var(--raum-4);
+  padding: var(--raum-3) var(--raum-2) var(--raum-5);
+}
+
+/* Zum Vorlesen am Bett: größer als die übrige Oberfläche, mit Luft zwischen
+   den Absätzen. */
+.geschichtentext {
+  display: grid;
+  gap: var(--raum-4);
+  max-width: var(--breite-text);
+  font-size: var(--text-lg);
+  line-height: var(--zeile-weit);
+  color: var(--farbe-text);
+}
+
+.geschichtentext p {
+  margin: 0;
+  white-space: pre-line;
+}
+
+.bericht {
+  max-width: var(--breite-text);
+}
+
+.bericht summary {
+  width: fit-content;
+  padding-block: var(--raum-2);
+  color: var(--farbe-text);
+  cursor: pointer;
+}
+
+.bericht summary:focus-visible {
+  outline: 2px solid var(--farbe-fokus);
+  outline-offset: 2px;
+  border-radius: var(--rundung-sm);
+}
+
+.bericht[open] > * + * {
+  margin-top: var(--raum-3);
+}
+
+.kriterien,
+.tatsachen {
+  display: grid;
+  gap: var(--raum-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.kriterien li {
+  display: grid;
+  gap: var(--raum-1);
+}
+
+.kriterium {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--raum-2);
+  color: var(--farbe-text);
+}
+
+.tatsachen {
+  gap: var(--raum-1);
+  padding-inline-start: var(--raum-4);
+  list-style: disc;
+  font-size: var(--text-sm);
+  line-height: var(--zeile-normal);
+  color: var(--farbe-text);
+}
+
+.freigabe {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--raum-3);
+}

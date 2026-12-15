@@ -117,6 +117,9 @@ export const OBERFLAECHEN: readonly ModulOberflaeche[] = [
       // ist: Welches Bild macht welches Geräusch?
       { id: "symbole", wort: "Symbole", eigenerTitel: true },
       { id: "aufnahmen", wort: "Aufnahmen", eigenerTitel: true },
+      // Gute-Nacht-Geschichten: von einer KI geschrieben, von einer zweiten
+      // gegengelesen, von euch freigegeben.
+      { id: "geschichten", wort: "Geschichten", eigenerTitel: true },
       { id: "tagebuch", wort: "Tagebuch", eigenerTitel: true },
       { id: "einstellungen", wort: "Einstellungen", breite: "text", eigenerTitel: true },
       { id: "geraete", wort: "Geräte", breite: "text", eigenerTitel: true },
