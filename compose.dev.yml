@@ -122,6 +122,10 @@ services:
       # aller Staffelleiter; leer heisst: keines. Derselbe Name wie oben beim
       # Pruefdienst.
       STAFFELPILOT_DIENSTKONTO: ${PRUEFDIENST_BENUTZER:-pruefdienst}
+      # Alexa-Einkaufsliste. Zum Ausprobieren: dev/alexa_attrappe.py.
+      EINKAUFSLISTE_HA_URL: ${EINKAUFSLISTE_HA_URL:-}
+      EINKAUFSLISTE_HA_TOKEN: ${EINKAUFSLISTE_HA_TOKEN:-}
+      EINKAUFSLISTE_HA_LISTE: ${EINKAUFSLISTE_HA_LISTE:-}
       # Leer = alle Artefakte. Zum Arbeiten an einem einzelnen:
       #   make dev N=tischtennis
       HOMEPI_MODULE: ${HOMEPI_MODULE:-}

@@ -80,6 +80,18 @@ def test_eine_aufgabe_braucht_einen_namen() -> None:
         Aufgabe(name=" ", uhrzeit=time(5, 0), ausfuehren=_nichts)
 
 
+def test_eine_aufgabe_hat_uhrzeit_oder_abstand_aber_nicht_beides() -> None:
+    with pytest.raises(ValueError, match="uhrzeit oder alle"):
+        Aufgabe(name="holen", ausfuehren=_nichts)
+    with pytest.raises(ValueError, match="uhrzeit oder alle"):
+        Aufgabe(name="holen", uhrzeit=time(5, 0), alle=timedelta(minutes=5), ausfuehren=_nichts)
+
+
+def test_ein_abstand_unter_einer_minute_ist_ein_tippfehler() -> None:
+    with pytest.raises(ValueError, match="Minute"):
+        Aufgabe(name="holen", alle=timedelta(seconds=5), ausfuehren=_nichts)
+
+
 def test_ein_modul_hat_ohne_angabe_keine_aufgaben() -> None:
     assert Modul(id="x", titel="X", router=APIRouter()).aufgaben == ()
 
@@ -203,6 +215,65 @@ async def test_eine_scheiternde_aufgabe_haelt_den_zeitplaner_nicht_an(
     assert len(versuche) == 2
     assert "einkauf.holen" in caplog.text
     assert "Quelle antwortet nicht" in caplog.text
+
+
+async def test_eine_wiederkehrende_aufgabe_laeuft_gleich_und_dann_im_abstand() -> None:
+    uhr = GestellteUhr(datetime(2026, 12, 14, 4, 0, tzinfo=BERLIN))
+    laeufe: list[datetime] = []
+
+    async def abgleichen(_: ServiceContext) -> None:
+        laeufe.append(uhr())
+        if len(laeufe) == 3:
+            raise asyncio.CancelledError
+
+    plan = Zeitplaner(
+        [("einkauf", Aufgabe(name="abgleich", alle=timedelta(minutes=5), ausfuehren=abgleichen))],
+        _kontext(),
+        zone=BERLIN,
+        uhr=uhr,
+        schlafen=uhr.schlafen,
+    )
+
+    with pytest.raises(asyncio.CancelledError):
+        await plan.laufen()
+
+    assert [lauf.strftime("%H:%M") for lauf in laeufe] == ["04:00", "04:05", "04:10"]
+
+
+async def test_eine_lange_taegliche_aufgabe_haelt_die_wiederkehrende_nicht_auf() -> None:
+    """Der Prospektabruf dauert Minuten - der Abgleich laeuft trotzdem weiter."""
+    uhr = GestellteUhr(datetime(2026, 12, 14, 4, 59, tzinfo=BERLIN))
+    taegliche_laeuft = asyncio.Event()
+    waehrenddessen: list[int] = []
+
+    async def ewig(_: ServiceContext) -> None:
+        taegliche_laeuft.set()
+        await asyncio.Event().wait()
+
+    async def abgleichen(_: ServiceContext) -> None:
+        if taegliche_laeuft.is_set():
+            waehrenddessen.append(1)
+
+    plan = Zeitplaner(
+        [
+            ("einkauf", Aufgabe(name="holen", uhrzeit=time(5, 0), ausfuehren=ewig)),
+            ("einkauf", Aufgabe(name="abgleich", alle=timedelta(minutes=5), ausfuehren=abgleichen)),
+        ],
+        _kontext(),
+        zone=BERLIN,
+        uhr=uhr,
+        schlafen=uhr.schlafen,
+    )
+    laufend = asyncio.create_task(plan.laufen())
+    for _ in range(200):
+        await asyncio.sleep(0)
+        if len(waehrenddessen) >= 2:
+            break
+    laufend.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await laufend
+
+    assert len(waehrenddessen) >= 2
 
 
 async def test_ohne_aufgaben_endet_der_zeitplaner_sofort() -> None:

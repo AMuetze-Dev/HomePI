@@ -9,7 +9,7 @@ import * as api from "./api";
 import { EinkaufslisteSeite } from "./EinkaufslisteSeite";
 import { fach, speicherAblage, type Ablage } from "./offline";
 import { TAG, eintrag, stand } from "./testdaten";
-import { nimmAblage } from "./useEinkauf";
+import { AUFFRISCHEN_MS, nimmAblage } from "./useEinkauf";
 
 const VERWALTER: Benutzer = { ...TESTBENUTZER, rechte: { einkaufsliste: "verwalter" } };
 const NUTZER: Benutzer = { ...TESTBENUTZER, rechte: { einkaufsliste: "nutzer" } };
@@ -405,6 +405,124 @@ describe("Abhaken und Melden - auch offline", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "noch kein Stand abgelegt",
     );
+  });
+});
+
+describe("Alexa", () => {
+  const ALEXA: api.Alexa = {
+    letzter_versuch: "2026-12-17T07:58:00Z",
+    letzter_erfolg: "2026-12-17T07:58:00Z",
+    fehler: null,
+    gestoert: false,
+  };
+
+  it("zeigt nichts davon, solange sie nicht angebunden ist", async () => {
+    vi.spyOn(api, "ladeStand").mockResolvedValue(stand());
+    zeige();
+    await geladen();
+
+    expect(screen.queryByText(/Alexa/)).not.toBeInTheDocument();
+  });
+
+  it("nennt den letzten Abgleich und gleicht auf Knopfdruck ab", async () => {
+    const laden = vi.spyOn(api, "ladeStand").mockResolvedValue(stand({ alexa: ALEXA }));
+    const abgleich = vi.spyOn(api, "gleicheAlexaAb").mockResolvedValue(ALEXA);
+    zeige();
+    await geladen();
+
+    expect(screen.getByText(/Mit Alexa abgeglichen: /)).toBeInTheDocument();
+    const vorher = laden.mock.calls.length;
+    await userEvent.click(screen.getByRole("button", { name: "Alexa abgleichen" }));
+
+    expect(abgleich).toHaveBeenCalled();
+    await waitFor(() => expect(laden.mock.calls.length).toBeGreaterThan(vorher));
+  });
+
+  it("nennt einen gescheiterten Versuch leise, eine Störung deutlich", async () => {
+    const fehler = "Home Assistant ist nicht erreichbar (ConnectError).";
+    const laden = vi
+      .spyOn(api, "ladeStand")
+      .mockResolvedValue(stand({ alexa: { ...ALEXA, fehler } }));
+    const { unmount } = zeige();
+    await geladen();
+    expect(screen.getByText(`Letzter Versuch: ${fehler}`)).toBeInTheDocument();
+    expect(screen.queryByText(/kommt gerade nicht an/)).not.toBeInTheDocument();
+    unmount();
+
+    laden.mockResolvedValue(stand({ alexa: { ...ALEXA, fehler, gestoert: true } }));
+    zeige();
+    expect(await screen.findByText(/kommt gerade nicht an/)).toBeInTheDocument();
+  });
+
+  it("ein Leser sieht den Stand, aber keinen Knopf", async () => {
+    vi.spyOn(api, "ladeStand").mockResolvedValue(stand({ alexa: ALEXA }));
+    zeige("liste", LESER);
+    await geladen();
+
+    expect(screen.getByText(/Mit Alexa abgeglichen: /)).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Alexa abgleichen" }),
+    ).not.toBeInTheDocument();
+  });
+});
+
+describe("Von selbst aktuell", () => {
+  function sichtbarkeit(zustand: DocumentVisibilityState) {
+    vi.spyOn(document, "visibilityState", "get").mockReturnValue(zustand);
+    act(() => {
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+  }
+
+  it("laedt neu, wenn man zur Seite zurueckkehrt - beim Verlassen nicht", async () => {
+    const laden = vi.spyOn(api, "ladeStand").mockResolvedValue(stand());
+    zeige();
+    await geladen();
+    const vorher = laden.mock.calls.length;
+
+    sichtbarkeit("hidden");
+    expect(laden.mock.calls.length).toBe(vorher);
+
+    laden.mockResolvedValue(stand({ eintraege: [eintrag("Angesagt")] }));
+    sichtbarkeit("visible");
+    expect(await screen.findByText("Angesagt")).toBeInTheDocument();
+  });
+
+  it("laedt einmal in der Minute neu, aber nur, solange sie zu sehen ist", async () => {
+    // beforeEach hat schon eine Uhr gestellt, und eine zweite greift nicht.
+    vi.useRealTimers();
+    vi.useFakeTimers({
+      toFake: ["Date", "setInterval", "clearInterval"],
+      now: new Date("2026-12-17T08:00:00Z"),
+    });
+    const laden = vi.spyOn(api, "ladeStand").mockResolvedValue(stand());
+    zeige();
+    await geladen();
+    const vorher = laden.mock.calls.length;
+
+    // Kein waitFor: das fragt selbst mit setInterval nach, und das steht hier still.
+    await act(() => vi.advanceTimersByTimeAsync(AUFFRISCHEN_MS));
+    expect(laden.mock.calls.length).toBe(vorher + 1);
+
+    vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
+    await act(() => vi.advanceTimersByTimeAsync(3 * AUFFRISCHEN_MS));
+    expect(laden.mock.calls.length).toBe(vorher + 1);
+  });
+
+  it("ein Serverfehler beim Auffrischen raeumt die Seite nicht weg", async () => {
+    const laden = vi.spyOn(api, "ladeStand").mockResolvedValue(stand());
+    zeige();
+    await geladen();
+    await userEvent.click(screen.getByRole("button", { name: "Eintragen" }));
+    await userEvent.type(screen.getByLabelText("Was?"), "Halb getippt");
+
+    laden.mockRejectedValue(new ApiError("Kaputt", 500));
+    const vorher = laden.mock.calls.length;
+    sichtbarkeit("visible");
+    await waitFor(() => expect(laden.mock.calls.length).toBeGreaterThan(vorher));
+    await act(async () => {});
+
+    expect(screen.getByLabelText("Was?")).toHaveValue("Halb getippt");
   });
 });
 

@@ -18,6 +18,10 @@ import { keinVorhaben, mitVorhaben, type Vorhaben } from "./vorhaben";
  *  Browser meldet, dass er wieder online ist. */
 export const WIEDERHOLEN_MS = 30_000;
 
+/** Solange die Seite zu sehen ist, holt sie einmal in der Minute den Stand:
+ *  Angesagtes und was andere ändern erscheint ohne Zutun. */
+export const AUFFRISCHEN_MS = 60_000;
+
 /** Wer mehrmals "+" tippt, will eine Zahl schicken, nicht fünf. */
 export const ANZAHL_WARTEN_MS = 400;
 
@@ -132,7 +136,7 @@ export function useEinkauf(tag: string) {
   }, [meinFach]);
 
   const laden = useCallback(
-    async (signal?: AbortSignal) => {
+    async (signal?: AbortSignal, nebenbei = false) => {
       // Nur die zuletzt begonnene Ladung zeigt ihr Ergebnis - eine aeltere,
       // die spaeter ankommt, haette einen ueberholten Stand.
       const nr = ++ladung.current;
@@ -160,6 +164,9 @@ export function useEinkauf(tag: string) {
           await zeige(abgelegt.stand, true, abgelegt.geholt_am);
           return;
         }
+        // Beim Auffrischen hat niemand etwas getan: dann bleibt lieber der
+        // Stand von vor einer Minute stehen - samt halb getippter Eingabe.
+        if (nebenbei && basis.current?.stand.tag === tag) return;
         setZustand({
           phase: "fehler",
           nachricht: istVerbindungsfehler(fehler)
@@ -178,18 +185,24 @@ export function useEinkauf(tag: string) {
     return () => steuerung.abort();
   }, [laden, bereit]);
 
-  // Wieder online, oder alle 30 s, solange etwas wartet oder offline ist.
+  // Wieder online, zurück auf der Seite, und im Takt: jede Minute, solange sie
+  // zu sehen ist - alle 30 s, solange etwas wartet oder offline ist.
   const offlineOderWartend =
     zustand.phase === "bereit" && (zustand.offline || zustand.wartend > 0);
   useEffect(() => {
-    const wieder = () => void laden();
+    const wieder = () => void laden(undefined, true);
+    const wennSichtbar = () => {
+      if (document.visibilityState === "visible") wieder();
+    };
     window.addEventListener("online", wieder);
+    document.addEventListener("visibilitychange", wennSichtbar);
     const takt = offlineOderWartend
       ? window.setInterval(wieder, WIEDERHOLEN_MS)
-      : undefined;
+      : window.setInterval(wennSichtbar, AUFFRISCHEN_MS);
     return () => {
       window.removeEventListener("online", wieder);
-      if (takt !== undefined) window.clearInterval(takt);
+      document.removeEventListener("visibilitychange", wennSichtbar);
+      window.clearInterval(takt);
     };
   }, [laden, offlineOderWartend]);
 

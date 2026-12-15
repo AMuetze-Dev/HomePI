@@ -2,18 +2,20 @@
 
 from __future__ import annotations
 
+import os
 import uuid
-from collections.abc import Sequence
+import zlib
+from collections.abc import Mapping, Sequence
 from datetime import date, datetime
 
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from . import dienst
 from .grundstock import GRUNDSTOCK
-from .modelle import Abruf, Angebot, Begriff, Eintrag, Meldung
+from .modelle import Abruf, AlexaArtikel, AlexaStand, Angebot, Begriff, Eintrag, Meldung
 from .schemas import BegriffEingabe, EintragAnlegen, MeldungAnlegen
 
 # --- Eintraege ---------------------------------------------------------------
@@ -231,6 +233,79 @@ async def _abruf_vermerken(sitzung: AsyncSession, kette: dienst.Kette, **werte: 
 async def abrufe(sitzung: AsyncSession) -> dict[str, Abruf]:
     ergebnis = await sitzung.execute(select(Abruf))
     return {a.kette: a for a in ergebnis.scalars()}
+
+
+# --- Alexa -------------------------------------------------------------------
+
+#: Nicht "einkaufsliste.alexa": so heisst schon die Sperre des Zeitplaners, und
+#: die haelt waehrenddessen eine andere Verbindung.
+_ALEXA_SPERRE = zlib.crc32(b"einkaufsliste-alexa-abgleich")
+
+
+def alexa_zugang() -> dienst.AlexaZugang | None:
+    return dienst.alexa_zugang_aus(os.environ)
+
+
+def alexa_eingeschaltet() -> bool:
+    return dienst.alexa_eingeschaltet(os.environ)
+
+
+async def alexa_sperren(sitzung: AsyncSession) -> None:
+    """Bis zum Ende der Transaktion gleicht nur diese Sitzung ab."""
+    await sitzung.execute(select(func.pg_advisory_xact_lock(_ALEXA_SPERRE)))
+
+
+async def alexa_verknuepfungen(sitzung: AsyncSession) -> list[dienst.Verknuepfung]:
+    ergebnis = await sitzung.execute(select(AlexaArtikel).order_by(AlexaArtikel.uid))
+    return [
+        dienst.Verknuepfung(
+            uid=a.uid,
+            eintrag_id=None if a.eintrag_id is None else str(a.eintrag_id),
+            offen=a.offen,
+            gesendet=a.gesendet,
+            vermisst_seit=a.vermisst_seit,
+        )
+        for a in ergebnis.scalars()
+    ]
+
+
+async def alexa_vergessen(sitzung: AsyncSession, uids: Sequence[str]) -> None:
+    await sitzung.execute(delete(AlexaArtikel).where(AlexaArtikel.uid.in_(uids)))
+
+
+async def alexa_verknuepfen(
+    sitzung: AsyncSession, verknuepfungen: Sequence[dienst.Verknuepfung]
+) -> None:
+    for v in verknuepfungen:
+        werte = {
+            "eintrag_id": None if v.eintrag_id is None else uuid.UUID(v.eintrag_id),
+            "offen": v.offen,
+            "gesendet": v.gesendet,
+            "vermisst_seit": v.vermisst_seit,
+        }
+        befehl = insert(AlexaArtikel).values(uid=v.uid, **werte)
+        await sitzung.execute(befehl.on_conflict_do_update(index_elements=["uid"], set_=werte))
+
+
+async def alexa_gesendet(sitzung: AsyncSession, gesendet: Mapping[str, bool]) -> None:
+    for uid, offen in gesendet.items():
+        await sitzung.execute(
+            update(AlexaArtikel).where(AlexaArtikel.uid == uid).values(gesendet=offen)
+        )
+
+
+async def alexa_stand(sitzung: AsyncSession) -> AlexaStand | None:
+    abfrage = select(AlexaStand).execution_options(populate_existing=True)
+    return (await sitzung.execute(abfrage)).scalar_one_or_none()
+
+
+async def alexa_stand_vermerken(sitzung: AsyncSession, jetzt: datetime, fehler: str | None) -> None:
+    """Scheitert er, bleibt der letzte Erfolg stehen."""
+    werte: dict[str, object] = {"letzter_versuch": jetzt, "fehler": fehler}
+    if fehler is None:
+        werte["letzter_erfolg"] = jetzt
+    befehl = insert(AlexaStand).values(id=1, **werte)
+    await sitzung.execute(befehl.on_conflict_do_update(index_elements=["id"], set_=werte))
 
 
 # --- Meldungen ---------------------------------------------------------------

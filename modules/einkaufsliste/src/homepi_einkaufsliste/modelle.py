@@ -16,6 +16,7 @@ from sqlalchemy import (
     Boolean,
     Date,
     DateTime,
+    ForeignKey,
     Integer,
     Numeric,
     String,
@@ -120,3 +121,34 @@ class Meldung(Base):
     gemeldet_am: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     entschieden_von: Mapped[str | None] = mapped_column(String(100))
     entschieden_am: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class AlexaArtikel(Base):
+    """Ein Artikel der Alexa-Liste und der Eintrag, zu dem er gehoert.
+
+    ``offen`` ist der Zustand beim letzten Abgleich: daran sieht der naechste,
+    welche Seite sich geaendert hat.
+    """
+
+    __tablename__ = "einkaufsliste_alexa"
+
+    uid: Mapped[str] = mapped_column(String(300), primary_key=True)
+    #: Leer, wenn der Eintrag hier geloescht wurde - dann wird in Alexa abgehakt.
+    eintrag_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("einkaufsliste_eintraege.id", ondelete="SET NULL"), index=True
+    )
+    offen: Mapped[bool] = mapped_column(Boolean, nullable=False)
+    #: Gesendet, aber von Alexa noch nicht bestaetigt.
+    gesendet: Mapped[bool | None] = mapped_column(Boolean)
+    vermisst_seit: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class AlexaStand(Base):
+    """Wie der letzte Abgleich ausging. Eine Zeile."""
+
+    __tablename__ = "einkaufsliste_alexa_stand"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=False)
+    letzter_versuch: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    letzter_erfolg: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    fehler: Mapped[str | None] = mapped_column(Text)

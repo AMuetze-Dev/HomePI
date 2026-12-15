@@ -1,4 +1,4 @@
-"""Aufgaben, die ein Artefakt jeden Tag zur selben Uhrzeit braucht.
+"""Aufgaben, die ein Artefakt täglich zur Uhrzeit oder alle paar Minuten braucht.
 
     from datetime import time
     from homepi_core import Aufgabe, Modul
@@ -11,6 +11,11 @@
         router=router,
         aufgaben=(Aufgabe(name="angebote", uhrzeit=time(5, 0), ausfuehren=angebote_holen),),
     )
+
+Statt ``uhrzeit`` geht auch ``alle=timedelta(minutes=5)``: dann läuft die
+Aufgabe gleich nach dem Start und danach in diesem Abstand. Jede solche Aufgabe
+hat ihre eigene Schleife - ein täglicher Abruf, der Minuten dauert, hält sie
+nicht auf. Die täglichen laufen weiter nacheinander.
 
 Der Zeitplaner läuft im Gateway-Prozess und nicht als eigener Container. Ein
 Container, der einmal am Tag einen Endpunkt aufruft, bräuchte ein Dienstkonto,
@@ -29,7 +34,7 @@ Drei Dinge, an denen Zeitpläne erfahrungsgemäß scheitern, sind hier bedacht:
   eigenen Zeitplaner. Eine Postgres-Advisory-Sperre je Aufgabe sorgt dafür,
   dass nur einer von ihnen tatsächlich arbeitet.
 
-Eine Aufgabe, die scheitert, wird ins Log geschrieben und am nächsten Tag
+Eine Aufgabe, die scheitert, wird ins Log geschrieben und beim nächsten Mal
 erneut versucht. Den Zeitplaner hält sie nicht an.
 """
 
@@ -55,17 +60,26 @@ log = logging.getLogger(__name__)
 HAPPEN_SEKUNDEN = 900.0
 
 
-@dataclass(frozen=True, slots=True)
+#: Kürzer ist fast sicher ein Tippfehler (seconds statt minutes).
+KUERZESTER_ABSTAND = timedelta(minutes=1)
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
 class Aufgabe:
-    """Etwas, das täglich zur Uhrzeit ``uhrzeit`` (Ortszeit) laufen soll."""
+    """Etwas, das täglich um ``uhrzeit`` (Ortszeit) oder ``alle`` x Minuten läuft."""
 
     name: str
-    uhrzeit: time
     ausfuehren: Callable[[ServiceContext], Awaitable[None]]
+    uhrzeit: time | None = None
+    alle: timedelta | None = None
 
     def __post_init__(self) -> None:
         if not self.name.strip():
             raise ValueError("Eine Aufgabe braucht einen Namen - er steht im Log und in der Sperre")
+        if (self.uhrzeit is None) == (self.alle is None):
+            raise ValueError(f"Aufgabe {self.name}: entweder uhrzeit oder alle angeben")
+        if self.alle is not None and self.alle < KUERZESTER_ABSTAND:
+            raise ValueError(f"Aufgabe {self.name}: der kürzeste Abstand ist eine Minute")
 
 
 def naechster_lauf(jetzt: datetime, uhrzeit: time, zone: ZoneInfo) -> datetime:
@@ -102,8 +116,24 @@ class Zeitplaner:
         if not self._aufgaben:
             return
 
-        faellig = [naechster_lauf(self._uhr(), a.uhrzeit, self._zone) for _, a in self._aufgaben]
-        for (modul, aufgabe), wann in zip(self._aufgaben, faellig, strict=True):
+        taeglich = [(m, a, a.uhrzeit) for m, a in self._aufgaben if a.uhrzeit is not None]
+        abstaende = [(m, a, a.alle) for m, a in self._aufgaben if a.alle is not None]
+        schleifen = [self._im_abstand(*eintrag) for eintrag in abstaende]
+        if taeglich:
+            schleifen.insert(0, self._taeglich(taeglich))
+        # gather reicht einen Abbruch an alle Schleifen weiter und wartet auf sie.
+        await asyncio.gather(*schleifen)
+
+    async def _im_abstand(self, modul: str, aufgabe: Aufgabe, alle: timedelta) -> None:
+        log.info("Aufgabe %s.%s jetzt und dann alle %s", modul, aufgabe.name, alle)
+        while True:
+            await self.einmal(modul, aufgabe)
+            # Ohne Uhr: ein Abstand soll einen Uhrsprung gar nicht bemerken.
+            await self._schlafen(alle.total_seconds())
+
+    async def _taeglich(self, aufgaben: Sequence[tuple[str, Aufgabe, time]]) -> None:
+        faellig = [naechster_lauf(self._uhr(), uhrzeit, self._zone) for _, _, uhrzeit in aufgaben]
+        for (modul, aufgabe, _), wann in zip(aufgaben, faellig, strict=True):
             log.info("Aufgabe %s.%s zuerst am %s", modul, aufgabe.name, wann.isoformat())
 
         while True:
@@ -112,9 +142,9 @@ class Zeitplaner:
             while (rest := (faellig[nummer] - self._uhr()).total_seconds()) > 0:
                 await self._schlafen(min(rest, HAPPEN_SEKUNDEN))
 
-            modul, aufgabe = self._aufgaben[nummer]
+            modul, aufgabe, uhrzeit = aufgaben[nummer]
             await self.einmal(modul, aufgabe)
-            faellig[nummer] = naechster_lauf(self._uhr(), aufgabe.uhrzeit, self._zone)
+            faellig[nummer] = naechster_lauf(self._uhr(), uhrzeit, self._zone)
 
     async def einmal(self, modul: str, aufgabe: Aufgabe) -> None:
         """Führt eine Aufgabe aus. Fehler landen im Log, nicht beim Aufrufer."""
@@ -125,11 +155,11 @@ class Zeitplaner:
             else:
                 await self._mit_sperre(name, aufgabe)
         except Exception:
-            log.exception(
-                "Aufgabe %s ist gescheitert - nächster Versuch zur nächsten Uhrzeit", name
-            )
+            log.exception("Aufgabe %s ist gescheitert - nächster Versuch beim nächsten Mal", name)
         else:
-            log.info("Aufgabe %s erledigt", name)
+            # Alle fünf Minuten "erledigt" wären 288 Zeilen am Tag ohne Inhalt.
+            stufe = logging.INFO if aufgabe.alle is None else logging.DEBUG
+            log.log(stufe, "Aufgabe %s erledigt", name)
 
     async def _mit_sperre(self, name: str, aufgabe: Aufgabe) -> None:
         schluessel = zlib.crc32(name.encode())

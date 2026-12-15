@@ -3,6 +3,7 @@
 from homepi_core import Modul, Zugang
 
 from .abruf import TAEGLICH
+from .alexa import REGELMAESSIG
 from .router import router
 
 __version__ = "0.1.0"
@@ -24,8 +25,9 @@ modul = Modul(
     # Rechte vergeben: homepi benutzer recht <name> einkaufsliste <rolle>
     zugang=Zugang.GESCHUETZT,
     # Taeglich frueh die Angebote holen - der Zeitplaner in homepi-core
-    # fuehrt das aus, auch wenn niemand die Seite offen hat.
-    aufgaben=(TAEGLICH,),
+    # fuehrt das aus, auch wenn niemand die Seite offen hat. Dazu alle fuenf
+    # Minuten der Abgleich mit der Alexa-Liste, sofern eingerichtet.
+    aufgaben=(TAEGLICH, REGELMAESSIG),
 )
 
 __all__ = ["__version__", "modul", "router"]

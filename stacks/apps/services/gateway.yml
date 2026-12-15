@@ -37,6 +37,11 @@ services:
       # Verschluesselt Kundennummern und Zugangsdaten in den Bestellungen. Ein
       # EIGENER Schluessel; leer heisst: bestellen ja, Zugangsdaten nein.
       BESTELLUNGEN_SCHLUESSEL: ${BESTELLUNGEN_SCHLUESSEL:-}
+      # Alexa-Einkaufsliste ueber Home Assistant. Ohne Token ist die Anbindung
+      # aus, und die Einkaufsliste zeigt nichts davon.
+      EINKAUFSLISTE_HA_URL: ${EINKAUFSLISTE_HA_URL:-}
+      EINKAUFSLISTE_HA_TOKEN: ${EINKAUFSLISTE_HA_TOKEN:-}
+      EINKAUFSLISTE_HA_LISTE: ${EINKAUFSLISTE_HA_LISTE:-}
       # In Produktion aus: ein Schema aendert man mit einer Migration, nicht
       # beim Start. Siehe docs/04-runbook.md.
       DB_SCHEMA_ANLEGEN: "false"

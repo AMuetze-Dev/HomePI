@@ -70,12 +70,23 @@ export interface Abruf {
   fehler: string | null;
 }
 
+/** Wie der letzte Abgleich mit der Alexa-Einkaufsliste ausging. */
+export interface Alexa {
+  letzter_versuch: string | null;
+  letzter_erfolg: string | null;
+  fehler: string | null;
+  /** Seit über 30 Minuten kein gelungener Abgleich. */
+  gestoert: boolean;
+}
+
 export interface Stand {
   tag: string;
   eintraege: Eintrag[];
   empfehlung: Empfehlung;
   abrufe: Abruf[];
   offene_meldungen: number;
+  /** null: nicht angebunden. Fehlt in Ständen, die vorher abgelegt wurden. */
+  alexa?: Alexa | null;
 }
 
 export type Meldungsstatus = "offen" | "bestaetigt" | "abgelehnt";
@@ -142,6 +153,11 @@ export function entferneErledigte(): Promise<{ entfernt: number }> {
 
 export function rufeNeuAb(): Promise<Abruf[]> {
   return sende<Abruf[]>("POST", "/abruf");
+}
+
+/** Scheitert er, steht der Grund in `fehler`. */
+export function gleicheAlexaAb(): Promise<Alexa> {
+  return sende<Alexa>("POST", "/alexa/abgleich");
 }
 
 export function melde(daten: MeldungAnlegen): Promise<Meldung> {

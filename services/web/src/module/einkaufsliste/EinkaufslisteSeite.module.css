@@ -107,6 +107,16 @@
   margin-top: var(--raum-3);
 }
 
+/* --- Alexa --- */
+.alexa {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--raum-2) var(--raum-4);
+  margin-top: var(--raum-3);
+}
+
 /* --- Empfehlung --- */
 .begruendung {
   margin-bottom: var(--raum-4);

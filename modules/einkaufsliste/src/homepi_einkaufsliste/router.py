@@ -17,10 +17,11 @@ from homepi_core.auth import AktuellerBenutzer, Rolle, erfordert
 from homepi_core.deps import DbSitzung
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from . import abruf, dienst, speicher
+from . import abruf, alexa, dienst, speicher
 from .modelle import Abruf
 from .schemas import (
     AbrufAusgabe,
+    AlexaAusgabe,
     AngebotAusgabe,
     BegriffAusgabe,
     BegriffEingabe,
@@ -112,6 +113,17 @@ def _abrufe(vorhanden: dict[str, Abruf]) -> list[AbrufAusgabe]:
     return ergebnis
 
 
+async def _alexa(sitzung: AsyncSession) -> AlexaAusgabe:
+    a = await speicher.alexa_stand(sitzung)
+    erfolg, fehler = (a.letzter_erfolg, a.fehler) if a else (None, None)
+    return AlexaAusgabe(
+        letzter_versuch=a.letzter_versuch if a else None,
+        letzter_erfolg=erfolg,
+        fehler=fehler,
+        gestoert=dienst.alexa_gestoert(erfolg, fehler, _jetzt()),
+    )
+
+
 async def _stand(sitzung: AsyncSession, tag: date) -> Stand:
     eintraege = await speicher.eintraege(sitzung)
     begriffe = [
@@ -138,6 +150,7 @@ async def _stand(sitzung: AsyncSession, tag: date) -> Stand:
         ),
         abrufe=_abrufe(await speicher.abrufe(sitzung)),
         offene_meldungen=len(gemeldet),
+        alexa=await _alexa(sitzung) if speicher.alexa_eingeschaltet() else None,
     )
 
 
@@ -153,6 +166,15 @@ async def stand(
 async def neu_abrufen(sitzung: DbSitzung) -> list[AbrufAusgabe]:
     await abruf.aktualisiere(sitzung)
     return _abrufe(await speicher.abrufe(sitzung))
+
+
+@router.post(
+    "/alexa/abgleich", dependencies=SCHREIBEN, summary="Jetzt mit der Alexa-Liste abgleichen"
+)
+async def alexa_abgleichen(sitzung: DbSitzung) -> AlexaAusgabe:
+    """Scheitert er, steht der Grund in ``fehler`` - die Liste bleibt, wie sie ist."""
+    await alexa.gleiche_ab(sitzung)
+    return await _alexa(sitzung)
 
 
 # --- Eintraege ---------------------------------------------------------------

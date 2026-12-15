@@ -135,6 +135,16 @@ class EmpfehlungAusgabe(BaseModel):
     ohne_treffer: list[str]
 
 
+class AlexaAusgabe(BaseModel):
+    """Wie der letzte Abgleich mit der Alexa-Liste ausging."""
+
+    letzter_versuch: datetime | None
+    letzter_erfolg: datetime | None
+    fehler: str | None
+    #: Seit laengerem kein gelungener Abgleich - dann sagt es die Seite deutlich.
+    gestoert: bool
+
+
 class Stand(BaseModel):
     """Alles, was die Seite zeigt - in einer Antwort, damit sie offline als
     Ganzes aufgehoben werden kann."""
@@ -144,6 +154,8 @@ class Stand(BaseModel):
     empfehlung: EmpfehlungAusgabe
     abrufe: list[AbrufAusgabe]
     offene_meldungen: int
+    #: None: die Anbindung ist nicht eingerichtet, die Seite zeigt nichts davon.
+    alexa: AlexaAusgabe | None
 
 
 class MeldungAnlegen(BaseModel):

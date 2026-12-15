@@ -1,6 +1,6 @@
 """Die Entscheidungen dieses Artefakts.
 
-REIN: keine Datenbank, kein await. Zwei Fragen werden hier beantwortet:
+REIN: keine Datenbank, kein await. Drei Fragen werden hier beantwortet:
 
 - **Zuordnung** - gehoert ein Angebot zu einem Eintrag der Liste? Ein Eintrag
   ist ein Begriff ("Milch") mit Unterbegriffen ("H-Milch", "Vollmilch") und
@@ -9,6 +9,8 @@ REIN: keine Datenbank, kein await. Zwei Fragen werden hier beantwortet:
 - **Empfehlung** - in welcher Kette spart die Liste am meisten? Gerechnet
   wird in Euro, (Streichpreis - Angebotspreis) x Anzahl. Ein Kasten Bier mit
   10 EUR Ersparnis schlaegt fuenf Artikel mit je 1 EUR.
+- **Alexa** - was folgt aus dem Unterschied zwischen der Alexa-Liste und
+  dieser? Verglichen wird beides mit dem zuletzt abgeglichenen Zustand.
 
 Ketten ohne Streichpreis (Penny) stehen ausserhalb der Rangliste: ohne
 Vergleichspreis waeren sie immer Erster oder immer Letzter.
@@ -19,8 +21,8 @@ from __future__ import annotations
 import re
 import unicodedata
 from collections.abc import Iterable, Mapping, Sequence
-from dataclasses import dataclass, field
-from datetime import UTC, date, datetime
+from dataclasses import dataclass, field, replace
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from enum import StrEnum
 
@@ -57,6 +59,16 @@ class MeldungErledigt(ServiceError):
 class AbrufLaeuft(ServiceError):
     status = 409
     title = "Abruf läuft schon"
+
+
+class AlexaUnvollstaendig(ServiceError):
+    status = 503
+    title = "Alexa-Anbindung unvollständig eingerichtet"
+
+
+class AlexaNichtEingerichtet(ServiceError):
+    status = 409
+    title = "Alexa ist nicht angebunden"
 
 
 # --- Ketten und Angebote -----------------------------------------------------
@@ -186,6 +198,22 @@ def _ausdruck_passt(ausdruck: str, woerter: set[str]) -> bool:
     return bool(such) and all(any(_wort_passt(s, w) for w in woerter) for s in such)
 
 
+#: "K lachs" und "Flammkuchen (k)": wo es gekauft werden soll - K Kaufland,
+#: L Lidl. Auf der Liste bleibt es stehen, ein Angebot heisst nie so.
+_LADEN_VORN = re.compile(r"^([kl])\s+(.+)$", re.IGNORECASE)
+_LADEN_HINTEN = re.compile(r"^(.+?)\s*\(\s*[kl]\s*\)$", re.IGNORECASE)
+
+
+def ohne_ladenkuerzel(text: str) -> str:
+    """Der Text, nach dem Angebote gesucht werden."""
+    text = normalisiere(text)
+    if vorn := _LADEN_VORN.match(text):
+        text = vorn[2]
+    if hinten := _LADEN_HINTEN.match(text):
+        text = hinten[1]
+    return text
+
+
 # --- Zuordnung ---------------------------------------------------------------
 
 
@@ -214,6 +242,7 @@ def suchbegriff(text: str, begriffe: Iterable[Begriff]) -> Begriff:
     wer "H-Milch" schreibt, will H-Milch und nicht jede Milch - die
     Ausschluesse gelten trotzdem. Alles andere ist Freitext.
     """
+    text = ohne_ladenkuerzel(text)
     gesucht = schluessel(text)
     for begriff in begriffe:
         if schluessel(begriff.name) == gesucht:
@@ -388,3 +417,271 @@ def pruefe_entscheidbar(status: str) -> None:
     """Eine Meldung wird einmal entschieden - danach gilt die Entscheidung."""
     if status != "offen":
         raise MeldungErledigt(f"Diese Meldung ist schon {status}.")
+
+
+# --- Alexa: Zugang und Stoerung ----------------------------------------------
+
+#: Das Token schaltet die Anbindung ein. Ohne Token zeigt die Seite nichts
+#: davon, und der Zeitplaner tut nichts.
+HA_TOKEN = "EINKAUFSLISTE_HA_TOKEN"
+HA_URL = "EINKAUFSLISTE_HA_URL"
+HA_LISTE = "EINKAUFSLISTE_HA_LISTE"
+
+#: So lange darf der Abgleich ausfallen, bevor die Seite es sagt - ein Neustart
+#: von Home Assistant ist keine Meldung wert.
+STOERUNG_NACH = timedelta(minutes=30)
+
+
+@dataclass(frozen=True, slots=True)
+class AlexaZugang:
+    url: str
+    token: str = field(repr=False)
+    #: Die To-do-Liste in Home Assistant. Ihr Name enthaelt die Mailadresse des
+    #: Amazon-Kontos - er gehoert nicht in Adressen, Fehler oder Protokolle.
+    liste: str = field(repr=False)
+
+
+def alexa_zugang_aus(umgebung: Mapping[str, str]) -> AlexaZugang | None:
+    token, url, liste = (umgebung.get(n, "").strip() for n in (HA_TOKEN, HA_URL, HA_LISTE))
+    if not token:
+        return None
+    fehlt = [name for name, wert in ((HA_URL, url), (HA_LISTE, liste)) if not wert]
+    if fehlt:
+        raise AlexaUnvollstaendig(f"In der .env fehlt {' und '.join(fehlt)}.")
+    return AlexaZugang(url.rstrip("/"), token, liste)
+
+
+def alexa_eingeschaltet(umgebung: Mapping[str, str]) -> bool:
+    return bool(umgebung.get(HA_TOKEN, "").strip())
+
+
+def alexa_gestoert(letzter_erfolg: datetime | None, fehler: str | None, jetzt: datetime) -> bool:
+    if letzter_erfolg is None:
+        return fehler is not None
+    return jetzt - letzter_erfolg > STOERUNG_NACH
+
+
+# --- Alexa: Menge ------------------------------------------------------------
+
+_ZAHLWOERTER = {
+    "ein": 1,
+    "eine": 1,
+    "einen": 1,
+    "zwei": 2,
+    "drei": 3,
+    "vier": 4,
+    "fünf": 5,
+    "sechs": 6,
+    "sieben": 7,
+    "acht": 8,
+    "neun": 9,
+    "zehn": 10,
+    "elf": 11,
+    "zwölf": 12,
+}
+_MENGE = re.compile(
+    rf"^(\d{{1,2}}|{'|'.join(_ZAHLWOERTER)})(?:\s*[x\u00d7])?\s+(\S+)(?:\s+(.+))?$", re.IGNORECASE
+)
+#: "500 g Hackfleisch" sind nicht 500 Stueck.
+_MASSE = frozenset(
+    {"g", "gr", "gramm", "kg", "kilo", "kilogramm", "mg"}
+    | {"ml", "cl", "dl", "l", "liter", "milliliter", "pfund"}
+)
+#: Sagt nur "Stueck" und faellt weg. "Dosen" und "Flaschen" bleiben stehen:
+#: zwei Dosen Mais sind etwas anderes als zwei Mais.
+_STUECKE = frozenset(
+    {"packung", "packungen", "pack", "packs", "päckchen", "pck"}
+    | {"stück", "stücke", "stck", "stk"}
+)
+_TEXT_MAX = 100
+
+
+def zerlege_menge(gesagt: str) -> tuple[str, int]:
+    """ "zwei Milch" ist Milch, zweimal. Was keine Stueckzahl ist, bleibt Text."""
+    text = normalisiere(gesagt)
+    if laden := _LADEN_VORN.match(text):
+        rest, anzahl = zerlege_menge(laden[2])
+        return f"{laden[1]} {rest}", anzahl
+    treffer = _MENGE.match(text)
+    if treffer is None:
+        return text, 1
+    zahl, erstes, rest = treffer[1].lower(), treffer[2], treffer[3]
+    anzahl = _ZAHLWOERTER.get(zahl) or int(zahl)
+    wort = erstes.lower().rstrip(".")
+    if anzahl == 0 or wort in _MASSE:
+        return text, 1
+    if wort in _STUECKE:
+        return (rest, anzahl) if rest else (text, 1)
+    return f"{erstes} {rest}" if rest else erstes, anzahl
+
+
+# --- Alexa: Abgleich ---------------------------------------------------------
+
+#: Verschwinden so viele Artikel auf einmal, kann auch Amazon eine leere Liste
+#: geschickt haben. Dann gilt es erst, wenn sie beim naechsten Mal noch fehlen.
+VERDAECHTIG_VIELE = 3
+#: Etwas unter dem Takt von fuenf Minuten - und lang genug, dass zweimal auf
+#: den Knopf druecken den Schutz nicht aushebelt.
+VERMISST_MINDESTENS = timedelta(minutes=4)
+
+
+@dataclass(frozen=True, slots=True)
+class AlexaArtikel:
+    uid: str
+    text: str
+    offen: bool
+
+
+@dataclass(frozen=True, slots=True)
+class Zeile:
+    """Ein Eintrag dieser Liste, wie der Abgleich ihn braucht."""
+
+    id: str
+    text: str
+    erledigt: bool
+
+
+@dataclass(frozen=True, slots=True)
+class Verknuepfung:
+    """Welcher Alexa-Artikel zu welchem Eintrag gehoert."""
+
+    uid: str
+    #: None: der Eintrag wurde hier geloescht.
+    eintrag_id: str | None
+    #: War er beim letzten Abgleich offen? Daran zeigt sich, welche Seite sich
+    #: seitdem geaendert hat.
+    offen: bool
+    #: Was wir an Alexa gesendet haben und Alexa noch nicht bestaetigt hat.
+    gesendet: bool | None = None
+    vermisst_seit: datetime | None = None
+
+
+@dataclass(slots=True)
+class NeuerEintrag:
+    text: str
+    anzahl: int
+    uids: list[str]
+
+
+@dataclass(slots=True)
+class Abgleich:
+    """Was zu tun ist. Ausgefuehrt wird es in ``alexa.py``."""
+
+    neu: list[NeuerEintrag] = field(default_factory=list)
+    #: Eintraege dieser Liste.
+    abhaken: list[str] = field(default_factory=list)
+    oeffnen: list[str] = field(default_factory=list)
+    #: Alexa-Kennung -> soll offen sein.
+    senden: dict[str, bool] = field(default_factory=dict)
+    #: Neue und geaenderte Verknuepfungen; unveraenderte fehlen.
+    verknuepfungen: list[Verknuepfung] = field(default_factory=list)
+    vergessen: list[str] = field(default_factory=list)
+
+
+def gleiche_ab(
+    artikel: Sequence[AlexaArtikel],
+    zeilen: Sequence[Zeile],
+    verknuepft: Sequence[Verknuepfung],
+    jetzt: datetime,
+) -> Abgleich:
+    """Vergleicht beide Listen mit dem Stand des letzten Abgleichs.
+
+    Je Artikel gibt es nur offen oder nicht. Hat sich seit dem letzten Abgleich
+    eine Seite geaendert, folgt die andere; haben sich beide geaendert, stehen
+    sie schon gleich. Einen Widerspruch gibt es deshalb nicht.
+    """
+    ergebnis = Abgleich()
+    in_alexa = {a.uid: a for a in artikel}
+    je_zeile = {z.id: z for z in zeilen}
+    unbekannt = [a for a in artikel if a.offen and a.uid not in {v.uid for v in verknuepft}]
+    #: Eintraege, die in Alexa noch als offener Artikel stehen.
+    noch_offen = {
+        v.eintrag_id for v in verknuepft if (a := in_alexa.get(v.uid)) is not None and a.offen
+    }
+    frisch_vermisst = [v for v in verknuepft if v.uid not in in_alexa and v.vermisst_seit is None]
+    abwarten = len(frisch_vermisst) >= VERDAECHTIG_VIELE
+
+    def merke(alt: Verknuepfung, offen: bool, gesendet: bool | None = None) -> None:
+        neu = Verknuepfung(alt.uid, alt.eintrag_id, offen, gesendet)
+        if neu != alt:
+            ergebnis.verknuepfungen.append(neu)
+
+    def hake_ab(eintrag_id: str) -> None:
+        if eintrag_id not in ergebnis.abhaken:
+            ergebnis.abhaken.append(eintrag_id)
+
+    for v in verknuepft:
+        zeile = je_zeile.get(v.eintrag_id) if v.eintrag_id is not None else None
+        hier = zeile is not None and not zeile.erledigt
+        a = in_alexa.get(v.uid)
+
+        if a is None:
+            if v.vermisst_seit is None and abwarten:
+                ergebnis.verknuepfungen.append(replace(v, vermisst_seit=jetzt))
+                continue
+            if v.vermisst_seit is not None and jetzt - v.vermisst_seit < VERMISST_MINDESTENS:
+                continue
+            ergebnis.vergessen.append(v.uid)
+            zuletzt = v.offen if v.gesendet is None else v.gesendet
+            if zeile is not None and hier and zuletzt and zeile.id not in noch_offen:
+                hake_ab(zeile.id)
+            continue
+
+        zuletzt = v.offen
+        if v.gesendet is not None:
+            if a.offen != v.gesendet:
+                # Noch nicht bestaetigt: vielleicht antwortet Amazon mit einem
+                # alten Stand. Bis dahin gilt, was hier steht.
+                ergebnis.senden[v.uid] = hier
+                merke(v, v.offen, v.gesendet)
+                continue
+            zuletzt = v.gesendet
+
+        if a.offen == hier:
+            if not hier and zeile is None:
+                ergebnis.vergessen.append(v.uid)
+            else:
+                merke(v, hier)
+        elif hier != zuletzt:
+            # Hier geaendert - Alexa folgt.
+            if hier and v.eintrag_id in noch_offen:
+                ergebnis.vergessen.append(v.uid)
+                continue
+            if hier:
+                noch_offen.add(v.eintrag_id)
+            ergebnis.senden[v.uid] = hier
+            merke(v, zuletzt)
+        elif a.offen:
+            # In Alexa wieder geoeffnet.
+            if zeile is None:
+                ergebnis.vergessen.append(v.uid)
+                unbekannt.append(a)
+            else:
+                if zeile.id not in ergebnis.oeffnen:
+                    ergebnis.oeffnen.append(zeile.id)
+                merke(v, True)
+        elif zeile is not None and zeile.id in noch_offen:
+            # Der Artikel stand doppelt in Alexa und steht dort noch einmal.
+            ergebnis.vergessen.append(v.uid)
+        elif zeile is not None:
+            hake_ab(zeile.id)
+            merke(v, False)
+
+    offene = {
+        schluessel(z.text): z.id for z in zeilen if not z.erledigt and z.id not in ergebnis.abhaken
+    }
+    neue: dict[str, NeuerEintrag] = {}
+    for a in unbekannt:
+        text, anzahl = zerlege_menge(a.text)
+        text = text[:_TEXT_MAX].strip()
+        if not text:
+            continue
+        name = schluessel(text)
+        if name in offene:
+            ergebnis.verknuepfungen.append(Verknuepfung(a.uid, offene[name], True))
+        elif name in neue:
+            neue[name].uids.append(a.uid)
+        else:
+            neue[name] = NeuerEintrag(text, anzahl, [a.uid])
+    ergebnis.neu = list(neue.values())
+    return ergebnis

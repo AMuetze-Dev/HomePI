@@ -118,7 +118,7 @@ eigene. Alles dazu in [12-testen.md](12-testen.md).
    wird daraus `problem+json` mit brauchbarem Text.
 4. Rückgabetypen annotieren, sonst fehlt das OpenAPI-Schema.
 
-### Täglich wiederkehrende Arbeit
+### Wiederkehrende Arbeit
 
 Muss etwas jeden Tag zu einer festen Uhrzeit laufen — Prospekte abrufen,
 Erinnerungen verschicken —, kein eigener Hintergrund-Task und kein Cron im
@@ -136,8 +136,11 @@ async def _abrufen(kontext: ServiceContext) -> None:
 modul = Modul(..., aufgaben=(Aufgabe(name="angebote", uhrzeit=time(5, 0), ausfuehren=_abrufen),))
 ```
 
-Die Uhrzeit ist Ortszeit (`TZ`, Voreinstellung Europe/Berlin). Eine
-Postgres-Sperre sorgt dafür, dass bei mehreren Gateway-Prozessen nur einer
+Die Uhrzeit ist Ortszeit (`TZ`, Voreinstellung Europe/Berlin). Was öfter
+laufen soll, nimmt statt `uhrzeit` einen Abstand: `alle=timedelta(minutes=5)` -
+gleich nach dem Start und danach alle fünf Minuten, in einer eigenen Schleife.
+
+Eine Postgres-Sperre sorgt dafür, dass bei mehreren Gateway-Prozessen nur einer
 läuft; ein Fehler landet im Log und hält die übrigen Aufgaben nicht auf. In
 Tests ist der Zeitplaner mit `ServiceSettings(zeitplaner=False)` aus — die
 Aufgabe selbst ruft man dort direkt auf.

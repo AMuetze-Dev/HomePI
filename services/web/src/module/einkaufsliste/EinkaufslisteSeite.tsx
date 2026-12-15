@@ -57,6 +57,7 @@ function ListenSeite() {
   const [formOffen, setFormOffen] = useState(false);
   const [aktionsfehler, setAktionsfehler] = useState("");
   const [ruftAb, setRuftAb] = useState(false);
+  const [gleichtAb, setGleichtAb] = useState(false);
 
   /** Für alles, was eine Verbindung braucht. true, wenn es geklappt hat. */
   async function online(was: () => Promise<unknown>): Promise<boolean> {
@@ -75,6 +76,12 @@ function ListenSeite() {
     setRuftAb(true);
     await online(api.rufeNeuAb);
     setRuftAb(false);
+  }
+
+  async function alexaAbgleichen() {
+    setGleichtAb(true);
+    await online(api.gleicheAlexaAb);
+    setGleichtAb(false);
   }
 
   if (zustand.phase === "laedt") {
@@ -125,6 +132,15 @@ function ListenSeite() {
         </Hinweis>
       )}
 
+      {stand.alexa?.gestoert && (
+        <Hinweis ton="warnung" beschriftung="Alexa">
+          Was ihr Alexa ansagt, kommt gerade nicht an.{" "}
+          {stand.alexa.letzter_erfolg
+            ? `Zuletzt abgeglichen: ${zeitLesbar(stand.alexa.letzter_erfolg)}.`
+            : "Noch kein Abgleich ist gelungen."}
+        </Hinweis>
+      )}
+
       {formOffen && darfSchreiben && (
         <Eintragen onEintragen={eintragen} onSchliessen={() => setFormOffen(false)} />
       )}
@@ -137,6 +153,16 @@ function ListenSeite() {
         onEntfernen={(e) => void entferne(e)}
         onErledigteEntfernen={() => void entferneErledigte()}
       />
+
+      {stand.alexa && (
+        <AlexaZeile
+          alexa={stand.alexa}
+          darfSchreiben={darfSchreiben}
+          offline={zustand.offline}
+          gleichtAb={gleichtAb}
+          onAbgleichen={() => void alexaAbgleichen()}
+        />
+      )}
 
       <Empfehlungen
         stand={stand}
@@ -377,6 +403,48 @@ function Liste({
         </div>
       )}
     </Abschnitt>
+  );
+}
+
+// --- Alexa --------------------------------------------------------------------
+
+function AlexaZeile({
+  alexa,
+  darfSchreiben,
+  offline,
+  gleichtAb,
+  onAbgleichen,
+}: {
+  alexa: api.Alexa;
+  darfSchreiben: boolean;
+  offline: boolean;
+  gleichtAb: boolean;
+  onAbgleichen: () => void;
+}) {
+  return (
+    <div className={stil.alexa}>
+      <span className={stil.status}>
+        <span className={stil.leise}>
+          {alexa.letzter_erfolg
+            ? `Mit Alexa abgeglichen: ${zeitLesbar(alexa.letzter_erfolg)}`
+            : "Noch nicht mit Alexa abgeglichen"}
+        </span>
+        {alexa.fehler && (
+          <span className={stil.fehlertext}>Letzter Versuch: {alexa.fehler}</span>
+        )}
+      </span>
+      {darfSchreiben && (
+        <Knopf
+          auspraegung="sekundaer"
+          groesse="sm"
+          onClick={onAbgleichen}
+          disabled={gleichtAb || offline}
+          grund={offline ? "Offline" : undefined}
+        >
+          {gleichtAb ? "Wird abgeglichen …" : "Alexa abgleichen"}
+        </Knopf>
+      )}
+    </div>
   );
 }
 

@@ -10,12 +10,20 @@ from homepi_core.auth import speicher as auth_speicher
 from homepi_core.testing.datenbank import datenbank_fuer_tests
 from httpx import ASGITransport, AsyncClient
 
+from homepi_einkaufsliste import dienst
 from homepi_einkaufsliste import modul as artefakt
 
 #: Nur fuer Tests. Die Konten werden in den Fixtures unten angelegt.
 PASSWORT = "korrekt-pferd-batterie-heftklammer"
 
 Anmelden = Callable[[Rolle], Awaitable[AsyncClient]]
+
+
+@pytest.fixture(autouse=True)
+def ohne_alexa(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Kein Test spricht versehentlich mit einem echten Home Assistant."""
+    for name in (dienst.HA_TOKEN, dienst.HA_URL, dienst.HA_LISTE):
+        monkeypatch.delenv(name, raising=False)
 
 
 @pytest.fixture
