@@ -250,5 +250,5 @@ def test_fehlende_zugaenge_werden_benannt_und_nie_gezeigt() -> None:
     assert zugaenge.claude == "geheim"
     assert not zugaenge.gemini
     assert "geheim" not in repr(zugaenge)
-    with pytest.raises(dienst.ZugangFehlt, match="KINDERZIMMER_GEMINI_SCHLUESSEL"):
+    with pytest.raises(dienst.ZugangFehlt, match=r"Gemini.*Verwaltung"):
         dienst.pruefe_schreibzugang(zugaenge)

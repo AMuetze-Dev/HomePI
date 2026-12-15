@@ -150,7 +150,7 @@ async def _stand(sitzung: AsyncSession, tag: date) -> Stand:
         ),
         abrufe=_abrufe(await speicher.abrufe(sitzung)),
         offene_meldungen=len(gemeldet),
-        alexa=await _alexa(sitzung) if speicher.alexa_eingeschaltet() else None,
+        alexa=await _alexa(sitzung) if await speicher.alexa_eingeschaltet(sitzung) else None,
     )
 
 

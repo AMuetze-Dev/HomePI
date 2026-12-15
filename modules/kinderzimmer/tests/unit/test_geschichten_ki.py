@@ -15,7 +15,7 @@ import httpx
 import httpx2
 import pytest
 
-from homepi_kinderzimmer.geschichten import ki
+from homepi_kinderzimmer.geschichten import ki, zugang
 from homepi_kinderzimmer.geschichten.dienst import Zugaenge
 
 ZUGAENGE = Zugaenge(claude="schluessel-c", gemini="schluessel-g", stimmen="schluessel-s")
@@ -171,3 +171,60 @@ async def test_eine_leere_tonantwort_ist_ein_fehler() -> None:
     async with mit_google(lambda _: httpx.Response(200, json={})) as dienste:
         with pytest.raises(ki.KiFehler, match="keinen Ton"):
             await dienste.sprich(["Eins."], "Kore")
+
+
+# --- Pruefen, ob ein Schluessel gilt ------------------------------------------------
+
+
+async def test_claude_pruefen_fragt_nur_nach_dem_modell() -> None:
+    """Eine Geschichte zum Ausprobieren kostete jedes Mal Geld."""
+    gesehen: list[httpx2.Request] = []
+
+    def antwort(anfrage: httpx2.Request) -> httpx2.Response:
+        gesehen.append(anfrage)
+        modell = {"id": ki.CLAUDE_MODELL, "type": "model", "display_name": "x"}
+        return httpx2.Response(200, json={**modell, "created_at": "2026-01-01T00:00:00Z"})
+
+    async with mit_claude(antwort) as dienste:
+        assert "gilt" in await dienste.pruefe_claude()
+    assert [(a.method, a.url.path) for a in gesehen] == [("GET", f"/v1/models/{ki.CLAUDE_MODELL}")]
+
+
+async def test_claude_pruefen_meldet_einen_falschen_schluessel() -> None:
+    async with mit_claude(lambda _: httpx2.Response(401, json={})) as dienste:
+        with pytest.raises(ki.KiFehler, match="nicht angenommen"):
+            await dienste.pruefe_claude()
+
+
+async def test_google_pruefen_liest_nur() -> None:
+    gesehen: list[httpx.Request] = []
+
+    def antwort(anfrage: httpx.Request) -> httpx.Response:
+        gesehen.append(anfrage)
+        namen = ("de-DE-Chirp3-HD-Aoede", "de-DE-Standard-A")
+        return httpx.Response(200, json={"voices": [{"name": n} for n in namen]})
+
+    async with mit_google(antwort) as dienste:
+        assert "gilt" in await dienste.pruefe_gemini()
+        assert "1 Stimme" in await dienste.pruefe_stimmen()
+    assert [a.method for a in gesehen] == ["GET", "GET"]
+    assert [a.headers["x-goog-api-key"] for a in gesehen] == ["schluessel-g", "schluessel-s"]
+    assert all("schluessel" not in str(a.url) for a in gesehen)
+
+
+async def test_jeder_schluessel_wird_bei_seinem_dienst_geprueft(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    class Attrappe(ki.Dienste):
+        async def pruefe_claude(self) -> str:
+            return f"claude {self._zugaenge.claude}"
+
+        async def pruefe_gemini(self) -> str:
+            return f"gemini {self._zugaenge.gemini}"
+
+        async def pruefe_stimmen(self) -> str:
+            return f"stimmen {self._zugaenge.stimmen}"
+
+    monkeypatch.setattr(ki, "Dienste", Attrappe)
+    antworten = [await d.pruefen({d.namen[0]: "wert"}) for d in zugang.FREMDDIENSTE]
+    assert antworten == ["claude wert", "gemini wert", "stimmen wert"]

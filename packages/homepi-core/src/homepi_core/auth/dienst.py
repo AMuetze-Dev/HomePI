@@ -109,6 +109,13 @@ class AnmeldungFehlgeschlagen(ServiceError):
     title = "Anmeldung fehlgeschlagen"
 
 
+class PasswortFalsch(ServiceError):
+    """Angemeldet, aber die Bestaetigung stimmt nicht - siehe bestaetigung.py."""
+
+    status = 403
+    title = "Passwort stimmt nicht"
+
+
 class NichtAngemeldet(ServiceError):
     status = 401
     title = "Nicht angemeldet"

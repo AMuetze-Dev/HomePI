@@ -246,7 +246,12 @@ export const OBERFLAECHEN: readonly ModulOberflaeche[] = [
     // Eine Liste von Konten mit Rechten daneben - sie lebt nicht von der
     // Breite, und ein Formular ueber den ganzen Monitor ist unlesbar.
     breite: "weit",
-    eigenerTitel: true,
+    // Beide Bereiche bauen ihren Kopf selbst: daneben steht, wie viele
+    // Konten es gibt und wie viele Dienste eingetragen sind.
+    unterseiten: [
+      { id: "konten", wort: "Konten", eigenerTitel: true },
+      { id: "dienste", wort: "Schlüssel & Dienste", eigenerTitel: true },
+    ],
   },
 ];
 

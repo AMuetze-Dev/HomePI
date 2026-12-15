@@ -9,6 +9,8 @@ from collections.abc import Iterator, Sequence
 from typing import Any
 
 import pytest
+from cryptography.fernet import Fernet
+from homepi_core.fremddienste import speicher as fremddienste
 from httpx import AsyncClient
 
 from homepi_kinderzimmer.geschichten import ablauf, dienst, ki
@@ -133,7 +135,22 @@ async def test_die_uebersicht_sagt_was_noch_fehlt(
     assert len(daten["stimmenangebot"]) == 30
     antwort = await client.post(BASIS, json={"thema": "Mond", "art": "reim", "laenge_min": 1})
     assert antwort.status_code == 503
-    assert dienst.CLAUDE in antwort.json()["detail"]
+    assert "Claude und Gemini" in antwort.json()["detail"]
+
+
+async def test_was_in_der_verwaltung_steht_gilt_sofort(
+    client: AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Ohne Neustart - dafuer ist die Seite da."""
+    monkeypatch.delenv(dienst.CLAUDE, raising=False)
+    monkeypatch.setenv("HOMEPI_SCHLUESSEL", Fernet.generate_key().decode())
+    assert dienst.CLAUDE in (await client.get(BASIS)).json()["fehlende_zugaenge"]
+
+    app = client._transport.app  # type: ignore[attr-defined]
+    async with app.state.homepi.db.session() as sitzung:
+        await fremddienste.setze(sitzung, dienst.CLAUDE, "neu", von="chefin")
+
+    assert dienst.CLAUDE not in (await client.get(BASIS)).json()["fehlende_zugaenge"]
 
 
 async def test_ohne_geburtsdatum_wird_nichts_geschrieben(

@@ -2,6 +2,7 @@
 
 from homepi_core import Modul, Zugang
 
+from .geschichten.zugang import FREMDDIENSTE
 from .router import router
 
 __version__ = "0.1.0"
@@ -21,6 +22,8 @@ modul = Modul(
     # je einem Router (router.py), und tests/unit/test_anmeldung.py verlangt
     # eine davon an jeder Route.
     zugang=Zugang.SELBST,
+    # Claude, Gemini und die Google-Stimmen der Gute-Nacht-Geschichten.
+    fremddienste=FREMDDIENSTE,
 )
 
 __all__ = ["__version__", "modul", "router"]

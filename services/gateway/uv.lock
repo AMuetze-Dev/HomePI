@@ -844,6 +844,7 @@ source = { editable = "../../packages/homepi-core" }
 dependencies = [
     { name = "argon2-cffi" },
     { name = "asyncpg" },
+    { name = "cryptography" },
     { name = "fastapi" },
     { name = "pydantic-settings" },
     { name = "sqlalchemy", extra = ["asyncio"] },
@@ -861,6 +862,7 @@ test = [
 requires-dist = [
     { name = "argon2-cffi", specifier = ">=25.1.0" },
     { name = "asyncpg", specifier = ">=0.30" },
+    { name = "cryptography", specifier = ">=44" },
     { name = "fastapi", specifier = ">=0.116.1" },
     { name = "httpx", marker = "extra == 'test'", specifier = ">=0.28" },
     { name = "pydantic-settings", specifier = ">=2.6" },

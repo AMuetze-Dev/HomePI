@@ -3,7 +3,7 @@
 from homepi_core import Modul, Zugang
 
 from .abruf import TAEGLICH
-from .alexa import REGELMAESSIG
+from .alexa import HOME_ASSISTANT, REGELMAESSIG
 from .router import router
 
 __version__ = "0.1.0"
@@ -28,6 +28,7 @@ modul = Modul(
     # fuehrt das aus, auch wenn niemand die Seite offen hat. Dazu alle fuenf
     # Minuten der Abgleich mit der Alexa-Liste, sofern eingerichtet.
     aufgaben=(TAEGLICH, REGELMAESSIG),
+    fremddienste=(HOME_ASSISTANT,),
 )
 
 __all__ = ["__version__", "modul", "router"]

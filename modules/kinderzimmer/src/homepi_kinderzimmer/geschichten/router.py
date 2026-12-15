@@ -109,7 +109,7 @@ async def uebersicht(sitzung: DbSitzung) -> Geschichtenuebersicht:
             for i, a in dienst.ARTEN.items()
         ],
         stimmenangebot=[Stimmangebot(google=n, geschlecht=g) for n, g in STIMMEN.items()],
-        fehlende_zugaenge=speicher.zugaenge().fehlende(),
+        fehlende_zugaenge=(await speicher.zugaenge(sitzung)).fehlende(),
         geschichten=[
             GeschichteKurz.model_validate(_kurz(g)) for g in await speicher.geschichten(sitzung)
         ],
@@ -132,12 +132,12 @@ async def einstellungen_aendern(
     dependencies=SCHREIBEN,
 )
 async def stimmprobe(
-    stimme: str, range_: Annotated[str | None, Header(alias="Range")] = None
+    stimme: str, sitzung: DbSitzung, range_: Annotated[str | None, Header(alias="Range")] = None
 ) -> Response:
     if stimme not in STIMMEN:
         raise Unbekannt("Diese Stimme gibt es nicht.")
     if stimme not in _proben:
-        zugaenge = speicher.zugaenge()
+        zugaenge = await speicher.zugaenge(sitzung)
         dienst.pruefe_stimmzugang(zugaenge)
         async with ki.Dienste(zugaenge) as dienste:
             _proben[stimme] = await dienste.sprich([PROBESATZ], stimme)
@@ -153,7 +153,7 @@ async def stimmprobe(
 async def anlegen(
     werte: GeschichteAnlegen, sitzung: DbSitzung, kontext: Kontext
 ) -> GeschichteAusgabe:
-    dienst.pruefe_schreibzugang(speicher.zugaenge())
+    dienst.pruefe_schreibzugang(await speicher.zugaenge(sitzung))
     geburt = (await speicher.einstellungen(sitzung)).geburtsdatum
     if geburt is None:
         raise dienst.GeburtsdatumFehlt(
@@ -203,7 +203,7 @@ async def aendern(
 async def gegenlesen(
     geschichte_id: uuid.UUID, sitzung: DbSitzung, kontext: Kontext
 ) -> GeschichteAusgabe:
-    dienst.pruefe_schreibzugang(speicher.zugaenge())
+    dienst.pruefe_schreibzugang(await speicher.zugaenge(sitzung))
     async with _lauf(kontext, sitzung, geschichte_id):
         g = await speicher.hole(sitzung, geschichte_id)
         if g.text is None or g.freigegeben_am is not None:
@@ -222,7 +222,7 @@ async def gegenlesen(
 async def freigeben(
     geschichte_id: uuid.UUID, werte: Freigabe, sitzung: DbSitzung, kontext: Kontext
 ) -> GeschichteAusgabe:
-    dienst.pruefe_stimmzugang(speicher.zugaenge())
+    dienst.pruefe_stimmzugang(await speicher.zugaenge(sitzung))
     async with _lauf(kontext, sitzung, geschichte_id):
         g = await speicher.hole(sitzung, geschichte_id)
         dienst.pruefe_freigabe(hat_text=g.text is not None, berichte=len(g.berichte))

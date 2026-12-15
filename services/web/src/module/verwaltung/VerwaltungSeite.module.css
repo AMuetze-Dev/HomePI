@@ -40,6 +40,14 @@
   padding: var(--raum-2) var(--raum-2) var(--raum-6);
 }
 
+/* Schluessel sind lang, aber quer ueber den Monitor liest sie niemand. */
+.dienstfelder {
+  display: flex;
+  flex-direction: column;
+  gap: var(--raum-4);
+  max-width: var(--breite-text);
+}
+
 .leerknopf {
   margin: var(--raum-5) 0 0;
 }

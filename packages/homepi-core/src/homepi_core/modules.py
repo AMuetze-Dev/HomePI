@@ -46,6 +46,7 @@ from typing import Any
 from fastapi import APIRouter
 
 from .auth.dienst import Rolle, darf
+from .fremddienste import Fremddienst, pruefe_anmeldung
 from .zeitplan import Aufgabe
 
 log = logging.getLogger(__name__)
@@ -129,6 +130,10 @@ class Modul:
     #: Was täglich zu einer festen Uhrzeit laufen soll - siehe ``zeitplan.py``.
     aufgaben: tuple[Aufgabe, ...] = ()
 
+    #: Schluessel und Adressen fremder Dienste, die ein Verwalter im laufenden
+    #: Betrieb eintragen kann - siehe ``fremddienste``.
+    fremddienste: tuple[Fremddienst, ...] = ()
+
     def __post_init__(self) -> None:
         if self.id in VERGEBEN:
             raise ValueError(
@@ -150,6 +155,7 @@ class Modul:
                 f"Modul '{self.id}': mindestrolle gilt nur für "
                 f"zugang={Zugang.GESCHUETZT.value}, hier steht {self.zugang.value}"
             )
+        pruefe_anmeldung(self.id, self.fremddienste)
 
     @property
     def praefix(self) -> str:

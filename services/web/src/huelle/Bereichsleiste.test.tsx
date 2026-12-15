@@ -56,9 +56,9 @@ describe("Bereichsleiste", () => {
   });
 
   it("zeigt nichts, wo es nichts zu wechseln gibt", () => {
-    // "verwaltung" hat eine eigene Oberflaeche, aber keine zweite Ebene.
+    // "bestellungen" hat eine eigene Oberflaeche, aber keine zweite Ebene.
     // Eine leere Leiste waere ein Streifen, der aussieht, als fehle etwas.
-    zeige("/modul/verwaltung");
+    zeige("/modul/bestellungen");
 
     expect(
       screen.queryByRole("navigation", { name: "Bereiche" }),

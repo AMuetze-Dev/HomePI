@@ -145,6 +145,37 @@ läuft; ein Fehler landet im Log und hält die übrigen Aufgaben nicht auf. In
 Tests ist der Zeitplaner mit `ServiceSettings(zeitplaner=False)` aus — die
 Aufgabe selbst ruft man dort direkt auf.
 
+### Schlüssel für fremde Dienste
+
+Braucht ein Artefakt einen API-Schlüssel oder eine Adresse, meldet es einen
+`Fremddienst` an. Er erscheint in der Verwaltung unter „Schlüssel & Dienste“
+und lässt sich dort im Betrieb eintragen, ändern und prüfen:
+
+```python
+from homepi_core import Einstellwert, Fremddienst, Modul
+from homepi_core.fremddienste import speicher as fremddienste
+
+modul = Modul(
+    ...,
+    fremddienste=(
+        Fremddienst(
+            id="vorhersage",
+            titel="Wetterdienst",
+            werte=(Einstellwert("WETTER_SCHLUESSEL", "API-Schlüssel"),),
+            pruefen=_pruefe,  # bekommt die Werte, antwortet mit einem Satz
+        ),
+    ),
+)
+
+# Gelesen wird bei jedem Gebrauch, nicht beim Start:
+werte = await fremddienste.werte(sitzung, ("WETTER_SCHLUESSEL",))
+```
+
+Was in der Verwaltung steht, geht der gleichnamigen Umgebungsvariable vor. Der
+Name beginnt mit der Kennung des Artefakts; alles andere lehnt der Start ab.
+`pruefen` darf nichts kosten und nichts ändern. Beispiele:
+`kinderzimmer/geschichten/zugang.py` und `einkaufsliste/alexa.py`.
+
 ### Oberfläche
 
 `api.ts` erweitern, dann die Seite. `api.ts` benutzt `schnittstelle()` aus

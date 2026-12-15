@@ -22,6 +22,7 @@ if TYPE_CHECKING:
     from .cache import Cache, CacheNichtVerfuegbar
     from .db import Database
     from .errors import ServiceError
+    from .fremddienste import Einstellwert, Fremddienst
     from .health import HealthRegistry, HealthReport, Status, evaluate
     from .logging import configure_logging, request_id_var
     from .modelle import Base, ZeitstempelMixin
@@ -47,6 +48,8 @@ _HERKUNFT: dict[str, str] = {
     "CacheNichtVerfuegbar": "cache",
     "Database": "db",
     "DefektesModul": "modules",
+    "Einstellwert": "fremddienste",
+    "Fremddienst": "fremddienste",
     "HealthRegistry": "health",
     "HealthReport": "health",
     "LogFormat": "settings",
@@ -76,6 +79,8 @@ __all__ = [
     "CacheNichtVerfuegbar",
     "Database",
     "DefektesModul",
+    "Einstellwert",
+    "Fremddienst",
     "HealthRegistry",
     "HealthReport",
     "LogFormat",

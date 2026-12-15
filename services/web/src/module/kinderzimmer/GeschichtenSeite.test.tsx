@@ -4,6 +4,7 @@ import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ApiError } from "../../api/client";
+import { mitAnmeldung } from "../../testhilfen";
 import * as api from "./geschichtenApi";
 import { GeschichtenSeite } from "./GeschichtenSeite";
 import { NACHFRAGE_MS } from "./texte";
@@ -121,10 +122,35 @@ describe("Erster Besuch", () => {
     );
     zeige();
 
-    expect(await screen.findByText("KINDERZIMMER_CLAUDE_SCHLUESSEL")).toBeInTheDocument();
+    expect(await screen.findByText(/fehlt der Schlüssel für Claude/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Schlüssel & Dienste" })).toHaveAttribute(
+      "href",
+      "/modul/verwaltung/dienste",
+    );
     await userEvent.click(screen.getByRole("button", { name: "Neue Geschichte" }));
     await userEvent.type(screen.getByLabelText("Thema"), "Mond");
     expect(screen.getByRole("button", { name: "Schreiben lassen" })).toBeDisabled();
+  });
+
+  it("schickt ohne Recht auf die Verwaltung niemanden dorthin", async () => {
+    vi.spyOn(api, "ladeGeschichten").mockResolvedValue(
+      uebersicht({
+        fehlende_zugaenge: [
+          "KINDERZIMMER_CLAUDE_SCHLUESSEL",
+          "KINDERZIMMER_GEMINI_SCHLUESSEL",
+        ],
+      }),
+    );
+    render(
+      <MemoryRouter>
+        {mitAnmeldung(<GeschichtenSeite darfAendern={true} />)}
+      </MemoryRouter>,
+    );
+
+    expect(
+      await screen.findByText(/fehlen die Schlüssel für Claude und Gemini/),
+    ).toHaveTextContent("wer die Verwaltung bedient");
+    expect(screen.queryByRole("link", { name: "Schlüssel & Dienste" })).toBeNull();
   });
 
   it("meldet wörtlich, wenn nichts geladen werden kann", async () => {

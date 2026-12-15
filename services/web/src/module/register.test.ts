@@ -82,10 +82,10 @@ describe("Das Register der Oberflächen", () => {
   });
 
   it("lässt ein Artefakt ohne Bereiche seinen Titel selbst tragen", () => {
-    // Die Verwaltung hat keine zweite Ebene - die Angabe steht deshalb am
+    // Die Bestellungen haben keine zweite Ebene - die Angabe steht deshalb am
     // Artefakt und nicht an einem Bereich. Ohne diesen Weg stuende ueber
-    // ihrer Tafel ein zweites Mal "Verwaltung".
-    expect(traegtTitelSelbst("verwaltung")).toBe(true);
+    // ihrer Tafel ein zweites Mal "Bestellungen".
+    expect(traegtTitelSelbst("bestellungen")).toBe(true);
     expect(traegtTitelSelbst("staffelpilot", "uebersicht")).toBe(true);
     expect(traegtTitelSelbst("gibtsnicht")).toBe(false);
   });
@@ -97,8 +97,18 @@ describe("Das Register der Oberflächen", () => {
   it("gibt Modulen ohne Bereiche auch keine", () => {
     // Ein Artefakt ohne zweite Ebene bekommt keine leere Leiste, sondern
     // gar keine - der Platz gehört dann dem Inhalt.
-    expect(unterseitenFuer("verwaltung")).toEqual([]);
-    expect(ersteUnterseite("verwaltung")).toBeUndefined();
+    expect(unterseitenFuer("bestellungen")).toEqual([]);
+    expect(ersteUnterseite("bestellungen")).toBeUndefined();
+  });
+
+  it("trennt in der Verwaltung Konten von Schlüsseln", () => {
+    // Die Konten zuerst: Dorthin führt "Zur Verwaltung" von der Startseite.
+    expect(unterseitenFuer("verwaltung").map((u) => u.wort)).toEqual([
+      "Konten",
+      "Schlüssel & Dienste",
+    ]);
+    expect(traegtTitelSelbst("verwaltung", "konten")).toBe(true);
+    expect(traegtTitelSelbst("verwaltung", "dienste")).toBe(true);
   });
 
   it("gibt jedem Artefakt die Breite, die seine Flächen brauchen", () => {

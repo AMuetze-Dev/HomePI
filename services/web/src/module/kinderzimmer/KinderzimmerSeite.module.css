@@ -612,3 +612,10 @@
   align-items: end;
   gap: var(--raum-3);
 }
+
+/* Im Hinweis hat der Text schon eine Farbe. Unterstrichen faellt der
+   Verweis trotzdem auf. */
+.verweis {
+  color: inherit;
+  text-decoration: underline;
+}

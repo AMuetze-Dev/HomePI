@@ -145,7 +145,7 @@ def test_ein_halber_zugang_nennt_was_fehlt() -> None:
     halb = {**VOLL, "EINKAUFSLISTE_HA_LISTE": ""}
 
     assert alexa_eingeschaltet(halb)
-    with pytest.raises(AlexaUnvollstaendig, match="EINKAUFSLISTE_HA_LISTE"):
+    with pytest.raises(AlexaUnvollstaendig, match=r"Liste.*Verwaltung"):
         alexa_zugang_aus(halb)
 
 

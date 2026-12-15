@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 
+import { useDarf } from "../../anmeldung/kontext";
 import { meldung } from "../../api/client";
 import {
   Etikett,
@@ -25,6 +27,15 @@ import {
 import { AlterUndStimmen, NeueGeschichte } from "./GeschichtenFormulare";
 import stil from "./KinderzimmerSeite.module.css";
 import { NACHFRAGE_MS, spieldauer } from "./texte";
+
+const DIENSTWORT: Record<string, string> = {
+  KINDERZIMMER_CLAUDE_SCHLUESSEL: "Claude",
+  KINDERZIMMER_GEMINI_SCHLUESSEL: "Gemini",
+  KINDERZIMMER_STIMMEN_SCHLUESSEL: "die Google-Stimmen",
+};
+
+/** „A, B und C" */
+const AUFZAEHLUNG = new Intl.ListFormat("de");
 
 const STAND: Record<Geschichtenzustand, string> = {
   schreiben: "wird geschrieben",
@@ -60,6 +71,7 @@ type Formular = "keins" | "neu" | "einstellungen";
  * nicht jedes Mal Figuren, Aufnahmen und Protokoll mitkommen.
  */
 export function GeschichtenSeite({ darfAendern }: { darfAendern: boolean }) {
+  const darfVerwalten = useDarf("verwaltung", "verwalter");
   const [daten, setDaten] = useState<Geschichtenuebersicht | null>(null);
   const [ladefehler, setLadefehler] = useState("");
   const [aktionsfehler, setAktionsfehler] = useState("");
@@ -160,9 +172,21 @@ export function GeschichtenSeite({ darfAendern }: { darfAendern: boolean }) {
           {schreibenFehlt
             ? "Noch kann keine Geschichte geschrieben werden."
             : "Schreiben geht schon, vertonen noch nicht."}{" "}
-          In der .env auf dem Server{" "}
-          {daten.fehlende_zugaenge.length === 1 ? "fehlt" : "fehlen"}:{" "}
-          <span className={stil.mono}>{daten.fehlende_zugaenge.join(", ")}</span>
+          {daten.fehlende_zugaenge.length === 1
+            ? "Es fehlt der Schlüssel für "
+            : "Es fehlen die Schlüssel für "}
+          {AUFZAEHLUNG.format(daten.fehlende_zugaenge.map((z) => DIENSTWORT[z] ?? z))}.{" "}
+          {darfVerwalten ? (
+            <>
+              Eintragen unter{" "}
+              <Link to="/modul/verwaltung/dienste" className={stil.verweis}>
+                Schlüssel &amp; Dienste
+              </Link>
+              .
+            </>
+          ) : (
+            "Eintragen kann das, wer die Verwaltung bedient."
+          )}
         </Hinweis>
       )}
 

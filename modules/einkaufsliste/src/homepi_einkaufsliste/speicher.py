@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
-import os
 import uuid
 import zlib
 from collections.abc import Mapping, Sequence
 from datetime import date, datetime
 
+from homepi_core.fremddienste import speicher as fremddienste
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import IntegrityError
@@ -242,12 +242,13 @@ async def abrufe(sitzung: AsyncSession) -> dict[str, Abruf]:
 _ALEXA_SPERRE = zlib.crc32(b"einkaufsliste-alexa-abgleich")
 
 
-def alexa_zugang() -> dienst.AlexaZugang | None:
-    return dienst.alexa_zugang_aus(os.environ)
+async def alexa_zugang(sitzung: AsyncSession) -> dienst.AlexaZugang | None:
+    """Aus der Verwaltung, sonst aus der .env - jedes Mal frisch."""
+    return dienst.alexa_zugang_aus(await fremddienste.werte(sitzung, tuple(dienst.HA_WORT)))
 
 
-def alexa_eingeschaltet() -> bool:
-    return dienst.alexa_eingeschaltet(os.environ)
+async def alexa_eingeschaltet(sitzung: AsyncSession) -> bool:
+    return dienst.alexa_eingeschaltet(await fremddienste.werte(sitzung, (dienst.HA_TOKEN,)))
 
 
 async def alexa_sperren(sitzung: AsyncSession) -> None:

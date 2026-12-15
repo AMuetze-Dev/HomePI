@@ -22,6 +22,7 @@ from homepi_core.auth.dienst import neues_startpasswort
 from homepi_core.deps import DbSitzung, Kontext
 
 from . import dienst, speicher
+from .fremddienste import router as fremddienste_router
 from .schemas import (
     ArtefaktAusgabe,
     BenutzerAenderung,
@@ -34,6 +35,7 @@ from .schemas import (
 )
 
 router = APIRouter()
+router.include_router(fremddienste_router)
 
 
 def _ausgabe(benutzer: Benutzer) -> BenutzerAusgabe:

@@ -320,6 +320,28 @@ docker compose exec gateway \
   homepi benutzer anlegen aaron --artefakt staffelpilot --rolle verwalter
 ```
 
+## Schlüssel & Dienste
+
+API-Schlüssel und Adressen fremder Dienste trägt ein Verwalter unter
+**Verwaltung → Schlüssel & Dienste** ein, ohne Neustart. Vier Regeln:
+
+- **Ein Geheimnis kommt nie zurück.** Die Seite zeigt die letzten vier Zeichen
+  und wer es wann geändert hat. Im Log steht nur der Name der Variable.
+- **Ändern braucht das eigene Passwort**, nicht nur eine offene Sitzung.
+  Fehlversuche zählen mit denen der Anmeldung zusammen.
+- **Eine neue Adresse verlangt das Token neu.** Sonst ließe sich ein
+  verborgener Wert an einen fremden Server schicken und dort ablesen.
+- **Verschlüsselt** wird mit `HOMEPI_SCHLUESSEL` aus der `.env`, ersatzweise mit
+  `STAFFELPILOT_SCHLUESSEL`. Geht er verloren, steht dort „unlesbar“, und die
+  Werte werden neu eingetragen.
+
+Nicht auf dieser Seite, und das bleibt so: Datenbankpasswörter, Domain,
+Adressen im Netz und die Hauptschlüssel. Sie werden gebraucht, bevor HomePI
+läuft, und die `.env` selbst zu bearbeiten hieße, dem aus dem Internet
+erreichbaren Gateway Zugriff auf den Pi zu geben.
+
+Wie ein Artefakt seine Dienste anmeldet: [09-artefakt-bauen.md](09-artefakt-bauen.md).
+
 ## Wie es technisch funktioniert
 
 |                  |                                                        |

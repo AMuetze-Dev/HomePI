@@ -8,7 +8,10 @@ from typing import Any
 
 import httpx
 import pytest
+from cryptography.fernet import Fernet
 from homepi_core.auth import Rolle
+from homepi_core.fremddienste import speicher as fremddienste
+from homepi_core.fremddienste.dienst import PruefungGescheitert
 from httpx import AsyncClient
 
 from homepi_einkaufsliste import alexa, dienst
@@ -192,7 +195,36 @@ async def test_halb_eingerichtet_steht_der_grund_da(
 ) -> None:
     monkeypatch.delenv(dienst.HA_LISTE)
 
-    assert dienst.HA_LISTE in (await abgleich(client))["fehler"]
+    assert "Liste" in (await abgleich(client))["fehler"]
+
+
+# --- Verwaltung: Schluessel & Dienste ------------------------------------------
+
+
+async def test_die_anbindung_laesst_sich_im_betrieb_eintragen(
+    app: Any, client: AsyncClient, ha: HaAttrappe, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv(dienst.HA_TOKEN)
+    monkeypatch.setenv("HOMEPI_SCHLUESSEL", Fernet.generate_key().decode())
+    assert (await client.get(f"{BASIS}/stand")).json()["alexa"] is None
+
+    async with app.state.homepi.db.session() as sitzung:
+        await fremddienste.setze(sitzung, dienst.HA_TOKEN, "neu", von="chefin")
+
+    ha.sage("Milch")
+    await alexa.REGELMAESSIG.ausfuehren(app.state.homepi)
+    assert await liste(client) == {"Milch": (1, False)}
+
+
+async def test_pruefen_liest_die_liste(ha: HaAttrappe) -> None:
+    ha.sage("Milch")
+    werte = {dienst.HA_URL: "http://ha", dienst.HA_TOKEN: "t", dienst.HA_LISTE: LISTE}
+
+    assert "1 Artikel" in await alexa.HOME_ASSISTANT.pruefen(werte)
+
+    ha.status = 401
+    with pytest.raises(PruefungGescheitert, match="lehnt das Token ab"):
+        await alexa.HOME_ASSISTANT.pruefen(werte)
 
 
 async def test_ein_leser_gleicht_nicht_ab(anmelden: Anmelden, ha: HaAttrappe) -> None:

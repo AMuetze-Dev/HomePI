@@ -509,6 +509,9 @@ CLAUDE = "KINDERZIMMER_CLAUDE_SCHLUESSEL"
 GEMINI = "KINDERZIMMER_GEMINI_SCHLUESSEL"
 STIMMEN = "KINDERZIMMER_STIMMEN_SCHLUESSEL"
 
+#: Wie sie auf der Seite heissen.
+WORT = {CLAUDE: "Claude", GEMINI: "Gemini", STIMMEN: "die Google-Stimmen"}
+
 
 @dataclass(frozen=True, slots=True)
 class Zugaenge:
@@ -528,7 +531,10 @@ def zugaenge_aus(umgebung: Mapping[str, str]) -> Zugaenge:
 def _verlange(zugaenge: Zugaenge, namen: Sequence[str]) -> None:
     fehlt = [n for n in zugaenge.fehlende() if n in namen]
     if fehlt:
-        raise ZugangFehlt(f"In der .env auf dem Server fehlt {' und '.join(fehlt)}.")
+        raise ZugangFehlt(
+            f"Es fehlt der Schlüssel für {' und '.join(WORT[n] for n in fehlt)}. "
+            "Eintragen lässt er sich in der Verwaltung unter „Schlüssel & Dienste“."
+        )
 
 
 def pruefe_schreibzugang(zugaenge: Zugaenge) -> None:

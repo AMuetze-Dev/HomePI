@@ -380,4 +380,15 @@ describe("Verwaltungsseite", () => {
       expect(screen.queryByText("abcd-efgh-ijkl-mnop")).not.toBeInTheDocument();
     });
   });
+
+  it("zeigt unter „dienste“ die Schlüssel statt der Konten", async () => {
+    vi.spyOn(api, "ladeFremddienste").mockResolvedValue({ hindernis: null, dienste: [] });
+    const konten = vi.spyOn(api, "ladeKonten");
+    render(mitAnmeldung(<VerwaltungSeite unterseite="dienste" />));
+
+    expect(
+      await screen.findByRole("heading", { name: "Schlüssel & Dienste" }),
+    ).toBeInTheDocument();
+    expect(konten).not.toHaveBeenCalled();
+  });
 });

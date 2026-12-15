@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-import os
 import uuid
 
+from homepi_core.fremddienste import speicher as fremddienste
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -15,8 +15,10 @@ from .modelle import Geschichte, GeschichteneinstellungenZeile
 from .schemas import Geschichteneinstellungen
 
 
-def zugaenge() -> dienst.Zugaenge:
-    return dienst.zugaenge_aus(os.environ)
+async def zugaenge(sitzung: AsyncSession) -> dienst.Zugaenge:
+    """Aus der Verwaltung, sonst aus der .env. Jedes Mal frisch: Ein neuer
+    Schluessel gilt damit ohne Neustart."""
+    return dienst.zugaenge_aus(await fremddienste.werte(sitzung, tuple(dienst.WORT)))
 
 
 async def einstellungen(sitzung: AsyncSession) -> Geschichteneinstellungen:

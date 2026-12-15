@@ -26,7 +26,8 @@ DATABASE_URL='postgresql+asyncpg://app:app@127.0.0.1:15432/test' uv run pytest -
 Alle fuenf Minuten und auf Knopfdruck gleicht das Artefakt sich mit der
 Alexa-Einkaufsliste ab. Den Zugang zu Amazon hat Home Assistant (Integration
 "Alexa Devices"); hier stehen nur Adresse, Token und Kennung der Liste
-(`EINKAUFSLISTE_HA_*`, erklaert in `.env.example`). Ohne Token ist alles aus.
+(`EINKAUFSLISTE_HA_*`, einzutragen in der Verwaltung unter "Schlüssel &
+Dienste" oder in der `.env`). Ohne Token ist alles aus.
 
 | Was passiert | Folge |
 |---|---|

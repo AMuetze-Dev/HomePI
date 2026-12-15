@@ -37,6 +37,10 @@ services:
       # Verschluesselt Kundennummern und Zugangsdaten in den Bestellungen. Ein
       # EIGENER Schluessel; leer heisst: bestellen ja, Zugangsdaten nein.
       BESTELLUNGEN_SCHLUESSEL: ${BESTELLUNGEN_SCHLUESSEL:-}
+      # Verschluesselt, was in der Verwaltung unter "Schluessel & Dienste"
+      # eingetragen wird. Leer heisst: der des StaffelPilot tut es auch.
+      HOMEPI_SCHLUESSEL: ${HOMEPI_SCHLUESSEL:-}
+      # Was hier folgt, laesst sich dort im Betrieb eintragen und geht dann vor.
       # Alexa-Einkaufsliste ueber Home Assistant. Ohne Token ist die Anbindung
       # aus, und die Einkaufsliste zeigt nichts davon.
       EINKAUFSLISTE_HA_URL: ${EINKAUFSLISTE_HA_URL:-}

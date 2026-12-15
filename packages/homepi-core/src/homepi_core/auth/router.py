@@ -2,15 +2,15 @@
 
 from __future__ import annotations
 
-import math
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 
 from fastapi import APIRouter, Request, Response, status
 
 from ..deps import DbSitzung, Einstellungen, Kontext
 from . import cookies, speicher
+from .bestaetigung import pruefe_drossel
 from .deps import Sitzungsbenutzer
-from .dienst import AnmeldungFehlgeschlagen, ZuVieleVersuche, pruefe_passwort, wartezeit
+from .dienst import AnmeldungFehlgeschlagen, pruefe_passwort
 from .modelle import Benutzer
 from .schemas import Anmeldung, BenutzerAusgabe, Darstellung, PasswortAendern
 
@@ -44,16 +44,7 @@ async def anmelden(
     drossel = kontext.drossel
     jetzt = datetime.now(UTC)
 
-    # VOR dem Passwort pruefen, nicht danach: Sonst verraet die Antwort auf
-    # das richtige Passwort, dass es das richtige war - und die Sperre waere
-    # nur eine Verzoegerung.
-    if (warten := wartezeit(drossel.fehlversuche(daten.name), jetzt)) > timedelta(0):
-        minuten = max(1, math.ceil(warten.total_seconds() / 60))
-        raise ZuVieleVersuche(
-            f"Zu viele Fehlversuche mit diesem Namen. Versuch es in {minuten} "
-            f"{'Minute' if minuten == 1 else 'Minuten'} noch einmal.",
-            warten_sekunden=math.ceil(warten.total_seconds()),
-        )
+    pruefe_drossel(drossel, daten.name, jetzt)
 
     try:
         benutzer, token = await speicher.melde_an(sitzung, daten.name, daten.passwort)

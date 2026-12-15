@@ -69,7 +69,9 @@ async def warte_auf_alle() -> None:
 
 async def _laufe(kontext: ServiceContext, geschichte_id: uuid.UUID) -> None:
     try:
-        async with ki.Dienste(speicher.zugaenge()) as dienste:
+        async with kontext.require_db().session() as sitzung:
+            zugaenge = await speicher.zugaenge(sitzung)
+        async with ki.Dienste(zugaenge) as dienste:
             while await _ein_schritt(kontext, geschichte_id, dienste):
                 pass
     except ServiceError as fehler:

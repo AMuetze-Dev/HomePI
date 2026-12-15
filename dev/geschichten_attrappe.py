@@ -6,13 +6,16 @@ Google-Stimme kommt ein kurzer Satz vom Band.
 
     docker compose -f compose.dev.yml -f dev/geschichten-attrappe.yml up -d
 
+Die Schluessel fehlen zuerst, wie auf einem frischen Server. In der Verwaltung
+unter "Schluessel & Dienste" gilt dann jeder erfundene, ausser es steht
+"falsch" darin.
+
 Was man hier NICHT sieht: wie gut die echten Geschichten und Stimmen sind.
 """
 
 from __future__ import annotations
 
 import asyncio
-import os
 from collections.abc import Sequence
 from pathlib import Path
 
@@ -37,8 +40,8 @@ GUT = Urteil(ok=True, anmerkung="Passt.")
 
 
 class Attrappe:
-    def __init__(self, _zugaenge: object) -> None:
-        pass
+    def __init__(self, zugaenge: dienst.Zugaenge) -> None:
+        self._zugaenge = zugaenge
 
     async def __aenter__(self) -> Attrappe:
         return self
@@ -79,9 +82,23 @@ class Attrappe:
         await asyncio.sleep(1)
         return TON
 
+    async def pruefe_claude(self) -> str:
+        return await self._pruefe(self._zugaenge.claude)
+
+    async def pruefe_gemini(self) -> str:
+        return await self._pruefe(self._zugaenge.gemini)
+
+    async def pruefe_stimmen(self) -> str:
+        return await self._pruefe(self._zugaenge.stimmen)
+
+    async def _pruefe(self, schluessel: str) -> str:
+        """Alles gilt, ausser es steht "falsch" darin - so sieht man beides."""
+        await asyncio.sleep(1)
+        if "falsch" in schluessel:
+            raise ki.KiFehler("Der Schlüssel wird nicht angenommen (nachgestellt).")
+        return "Der Schlüssel gilt (nachgestellt)."
+
 
 if __name__ == "__main__":
-    for name in (dienst.CLAUDE, dienst.GEMINI, dienst.STIMMEN):
-        os.environ[name] = "attrappe"
     ki.Dienste = Attrappe  # type: ignore[assignment,misc]
     uvicorn.run("homepi_gateway.main:app", host="0.0.0.0", port=8000)

@@ -106,7 +106,8 @@ Was dabei gilt:
 - Das SDK von Anthropic kostet rund 60 MB und wird deshalb erst beim ersten
   Schreiben geladen.
 - Zugänge: `KINDERZIMMER_CLAUDE_SCHLUESSEL`, `…_GEMINI_…`, `…_STIMMEN_…`,
-  erklärt in `.env.example`. Ohne Schlüssel ausprobieren:
+  einzutragen in der Verwaltung unter „Schlüssel & Dienste“
+  (`geschichten/zugang.py`) oder in der `.env`. Ohne Schlüssel ausprobieren:
   `dev/geschichten_attrappe.py`.
 
 **Offen (Teil 2):** die Figur „Gute Nacht". Die ausgewählte Geschichte kommt

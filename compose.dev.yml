@@ -122,6 +122,9 @@ services:
       # aller Staffelleiter; leer heisst: keines. Derselbe Name wie oben beim
       # Pruefdienst.
       STAFFELPILOT_DIENSTKONTO: ${PRUEFDIENST_BENUTZER:-pruefdienst}
+      # Fuer "Schluessel & Dienste" in der Verwaltung. Leer: der obige des
+      # StaffelPilot gilt.
+      HOMEPI_SCHLUESSEL: ${HOMEPI_SCHLUESSEL:-}
       # Alexa-Einkaufsliste. Zum Ausprobieren: dev/alexa_attrappe.py.
       EINKAUFSLISTE_HA_URL: ${EINKAUFSLISTE_HA_URL:-}
       EINKAUFSLISTE_HA_TOKEN: ${EINKAUFSLISTE_HA_TOKEN:-}

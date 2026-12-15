@@ -29,6 +29,8 @@ import {
   type Konto,
   type Rolle,
 } from "./api";
+import type { ModulProps } from "../typen";
+import { FremddiensteTafel } from "./FremddiensteTafel";
 import { Startpasswort } from "./Startpasswort";
 import stil from "./VerwaltungSeite.module.css";
 import { meldung } from "../../api/client";
@@ -46,7 +48,11 @@ const ROLLEN: Rolle[] = ["leser", "nutzer", "verwalter"];
 //: sonst sähe es aus, als wäre nur noch nichts gewählt worden.
 const OHNE = "-";
 
-export function VerwaltungSeite() {
+export function VerwaltungSeite({ unterseite = "konten" }: ModulProps) {
+  return unterseite === "dienste" ? <FremddiensteTafel /> : <KontenTafel />;
+}
+
+function KontenTafel() {
   const [zustand, setZustand] = useState<Zustand>({ phase: "laedt" });
   // Getrennt vom Ladezustand: ein misslungener Klick darf die Liste nicht
   // gegen eine Fehlerseite austauschen.
@@ -96,7 +102,7 @@ export function VerwaltungSeite() {
 
   if (zustand.phase === "laedt") {
     return (
-      <Tafel titel="Verwaltung">
+      <Tafel titel="Konten">
         <div className={stil.laden} role="status" aria-label="Konten werden geladen">
           <Platzhalter breite="100%" hoehe="4rem" />
           <Platzhalter breite="100%" hoehe="14rem" />
@@ -107,7 +113,7 @@ export function VerwaltungSeite() {
 
   if (zustand.phase === "fehler") {
     return (
-      <Tafel titel="Verwaltung">
+      <Tafel titel="Konten">
         <Hinweis ton="fehler" dringend>
           {zustand.nachricht}
         </Hinweis>
@@ -121,7 +127,7 @@ export function VerwaltungSeite() {
 
   return (
     <Tafel
-      titel="Verwaltung"
+      titel="Konten"
       beiwort={[
         `${konten.length} ${konten.length === 1 ? "Konto" : "Konten"}`,
         `${verwalter} ${verwalter === 1 ? "Verwalter" : "Verwalter"}`,

@@ -52,6 +52,10 @@ fail_under = 85
 [tool.coverage.run]
 source = ["homepi_verwaltung"]
 branch = true
+# SQLAlchemys asyncio-Schicht setzt Koroutinen in einem Greenlet fort; ohne
+# diese Zeile gilt die Zeile nach jedem `await` als nie ausgefuehrt (siehe
+# modules/staffelpilot/pyproject.toml).
+concurrency = ["greenlet", "thread"]
 
 [tool.ruff]
 line-length = 100

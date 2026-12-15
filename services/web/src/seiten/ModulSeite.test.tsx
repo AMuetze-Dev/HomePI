@@ -78,7 +78,7 @@ describe("Modulseite", () => {
     vi.spyOn(verwaltungApi, "ladeKonten").mockResolvedValue([]);
     vi.spyOn(verwaltungApi, "ladeArtefakte").mockResolvedValue([]);
 
-    zeige("verwaltung");
+    zeigeBereich("verwaltung", "konten");
 
     await screen.findByRole("heading", { level: 1 });
     expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
@@ -106,7 +106,7 @@ describe("Modulseite", () => {
       { id: "verwaltung", titel: "Verwaltung", zugang: "geschuetzt" },
     ]);
 
-    zeige("verwaltung");
+    zeigeBereich("verwaltung", "konten");
 
     // Die Verwaltung zeigt die Konten - die generische Ansicht zeigt eine
     // Tabelle mit Endpunkten. Der Inhalt unterscheidet sie, nicht die

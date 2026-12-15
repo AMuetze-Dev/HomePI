@@ -426,6 +426,8 @@ def pruefe_entscheidbar(status: str) -> None:
 HA_TOKEN = "EINKAUFSLISTE_HA_TOKEN"
 HA_URL = "EINKAUFSLISTE_HA_URL"
 HA_LISTE = "EINKAUFSLISTE_HA_LISTE"
+#: Wie sie in der Verwaltung heissen.
+HA_WORT = {HA_URL: "Adresse", HA_TOKEN: "Token", HA_LISTE: "Liste"}
 
 #: So lange darf der Abgleich ausfallen, bevor die Seite es sagt - ein Neustart
 #: von Home Assistant ist keine Meldung wert.
@@ -447,7 +449,10 @@ def alexa_zugang_aus(umgebung: Mapping[str, str]) -> AlexaZugang | None:
         return None
     fehlt = [name for name, wert in ((HA_URL, url), (HA_LISTE, liste)) if not wert]
     if fehlt:
-        raise AlexaUnvollstaendig(f"In der .env fehlt {' und '.join(fehlt)}.")
+        raise AlexaUnvollstaendig(
+            f"Für Home Assistant fehlt noch: {' und '.join(HA_WORT[n] for n in fehlt)}. "
+            "Eintragen lässt es sich in der Verwaltung unter „Schlüssel & Dienste“."
+        )
     return AlexaZugang(url.rstrip("/"), token, liste)
 
 
