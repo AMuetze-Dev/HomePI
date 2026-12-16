@@ -45,20 +45,24 @@ async def geschichten(sitzung: AsyncSession) -> list[Geschichte]:
     return list(ergebnis.scalars())
 
 
-async def schlange(sitzung: AsyncSession) -> list[uuid.UUID]:
-    """Alles Offene in der Reihenfolge, in der es drankommt: zuerst, was schon
-    begonnen war, dann Freigegebenes - darauf wartet jemand -, dann Neues."""
+async def schlange(sitzung: AsyncSession) -> list[tuple[uuid.UUID, bool]]:
+    """Alles Offene in der Reihenfolge, in der es drankommt, und ob es schon
+    freigegeben ist: zuerst, was schon begonnen war, dann Freigegebenes - darauf
+    wartet jemand -, dann Neues."""
     return await _in_reihenfolge(sitzung, dienst.OFFEN)
 
 
 async def plaetze(sitzung: AsyncSession) -> dict[uuid.UUID, int]:
     """Wer wartet, und als Wievielter."""
-    return {i: platz for platz, i in enumerate(await _in_reihenfolge(sitzung, (dienst.WARTET,)), 1)}
+    wartende = await _in_reihenfolge(sitzung, (dienst.WARTET,))
+    return {i: platz for platz, (i, _) in enumerate(wartende, 1)}
 
 
-async def _in_reihenfolge(sitzung: AsyncSession, zustaende: Sequence[str]) -> list[uuid.UUID]:
+async def _in_reihenfolge(
+    sitzung: AsyncSession, zustaende: Sequence[str]
+) -> list[tuple[uuid.UUID, bool]]:
     ergebnis = await sitzung.execute(
-        select(Geschichte.id)
+        select(Geschichte.id, Geschichte.freigegeben_am)
         .where(Geschichte.zustand.in_(zustaende))
         .order_by(
             Geschichte.zustand == dienst.WARTET,
@@ -66,7 +70,7 @@ async def _in_reihenfolge(sitzung: AsyncSession, zustaende: Sequence[str]) -> li
             Geschichte.angelegt,
         )
     )
-    return list(ergebnis.scalars())
+    return [(zeile.id, zeile.freigegeben_am is not None) for zeile in ergebnis]
 
 
 async def finde(

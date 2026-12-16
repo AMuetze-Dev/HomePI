@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 import asyncio
+import dataclasses
 import datetime as dt
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Sequence
 from typing import Any
 
 import pytest
@@ -44,6 +45,8 @@ class Buehne:
         #: Reihenfolge der Urteile; danach nur noch Lob.
         self.urteile: list[bool] = []
         self.fehler: Exception | None = None
+        self.stimme_leer: Exception | None = None
+        self.stimmmodelle: list[tuple[str, ...]] = []
         self.warte: asyncio.Event | None = None
         self.begonnen = asyncio.Event()
 
@@ -75,8 +78,13 @@ class Buehne:
         await self._vielleicht()
         return urteil(ok=self.urteile.pop(0) if self.urteile else True)
 
-    async def sprich(self, stuecke: list[str], stimme: str) -> tuple[bytes, int]:
+    async def sprich(
+        self, stuecke: list[str], stimme: str, modelle: Sequence[str] = ki.STIMMMODELLE
+    ) -> tuple[bytes, int]:
         self.gesprochen.append((stuecke, stimme))
+        self.stimmmodelle.append(tuple(modelle))
+        if self.stimme_leer is not None:
+            raise self.stimme_leer
         await self._vielleicht()
         return MP3, 24_000
 
@@ -312,12 +320,29 @@ async def test_bei_leerem_kontingent_wartet_die_schlange(
     assert len(buehne.auftraege) == 1
 
     buehne.fehler = None
-    monkeypatch.setattr(ablauf._bank, "pause_bis", dt.datetime.now(dt.UTC))
+    for arbeit, pause in ablauf._bank.pausen.items():
+        vorbei = dataclasses.replace(pause, bis=dt.datetime.now(dt.UTC))
+        monkeypatch.setitem(ablauf._bank.pausen, arbeit, vorbei)
     await ablauf.REGELMAESSIG.ausfuehren(app.state.homepi)
     await ablauf.warte_auf_alle()
     daten = (await client.get(BASIS)).json()
     assert daten["hindernis"] is None
     assert {g["zustand"] for g in daten["geschichten"]} == {"entwurf"}
+
+
+async def test_ist_das_vorlesen_leer_wird_trotzdem_geschrieben(
+    client: AsyncClient, buehne: Buehne
+) -> None:
+    entwurf = await fertiger_entwurf(client)
+    buehne.stimme_leer = ki.KontingentLeer("Aufgebraucht.", sekunden=9000)
+    await client.post(f"{BASIS}/{entwurf['id']}/freigeben", json={"stimme": "a"})
+    await ablauf.warte_auf_alle()
+    await bestelle(client, "Mond")
+    await ablauf.warte_auf_alle()
+    assert await zustaende(client) == {"Delfine": ("wartet", 1), "Mond": ("entwurf", None)}
+    hindernis = (await client.get(BASIS)).json()["hindernis"]
+    assert hindernis.startswith("Das Vorlesen wartet. Aufgebraucht. Neues gibt es ab ")
+    assert len(buehne.gesprochen) == 1
 
 
 async def test_ein_neuer_schluessel_beendet_die_pause(
@@ -487,6 +512,7 @@ async def test_proben_sammeln_sich_von_selbst_mit_demselben_satz(
     assert len(stimmen) == len(set(stimmen)) == proben.AM_TAG
     assert {tuple(stuecke) for stuecke, _ in buehne.gesprochen} == {(proben.SATZ,)}
     assert set(await vorraetig(client)) == set(stimmen)
+    assert set(buehne.stimmmodelle) == {ki.PROBENMODELLE}
 
 
 async def test_geschichten_gehen_vor(client: AsyncClient, buehne: Buehne) -> None:

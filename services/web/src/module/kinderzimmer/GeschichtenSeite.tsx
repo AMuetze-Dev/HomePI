@@ -182,10 +182,7 @@ export function GeschichtenSeite({ darfAendern }: { darfAendern: boolean }) {
         </Hinweis>
       )}
       {eingerichtet && daten.hindernis && arbeitet && (
-        <Hinweis ton="warnung">
-          Die Warteschlange steht: {daten.hindernis} Alle paar Minuten wird es neu
-          versucht, und dann geht es von selbst weiter.
-        </Hinweis>
+        <Hinweis ton="warnung">{daten.hindernis} Es geht von selbst weiter.</Hinweis>
       )}
 
       {darfAendern && stufe === null && (

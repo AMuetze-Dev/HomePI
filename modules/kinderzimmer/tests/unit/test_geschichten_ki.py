@@ -119,6 +119,53 @@ async def test_ohne_netz_wird_gewartet() -> None:
             await dienste.schreibe("x")
 
 
+@pytest.mark.parametrize(
+    ("grund", "sekunden"),
+    [
+        ("Please retry in 21s or upgrade", 21),
+        ("Please retry in 2h31m32s or", 9092),
+        ("retry in 1m", 60),
+        ("retry in 20.5s", 20.5),
+        ("retry in a while", None),
+        ("", None),
+    ],
+)
+def test_google_sagt_wie_lange_es_dauert(grund: str, sekunden: float | None) -> None:
+    assert ki.wartezeit(grund) == sekunden
+
+
+async def test_die_minutengrenze_wird_abgewartet(monkeypatch: pytest.MonkeyPatch) -> None:
+    gewartet: list[float] = []
+
+    async def warte(sekunden: float) -> None:
+        gewartet.append(sekunden)
+
+    monkeypatch.setattr(ki, "_warte", warte)
+    antworten = iter([fehler(429, "Please retry in 21s"), httpx.Response(200, json=antwort(TEXT))])
+    async with mit(lambda _: next(antworten)) as dienste:
+        assert (await dienste.schreibe("x")).titel == "Delfine"
+    assert gewartet == [22]
+
+
+async def test_ewig_wird_auch_auf_die_minutengrenze_nicht_gewartet(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    async def warte(_: float) -> None:
+        return None
+
+    monkeypatch.setattr(ki, "_warte", warte)
+    async with mit(lambda _: fehler(429, "Please retry in 21s")) as dienste:
+        with pytest.raises(ki.Pause):
+            await dienste.schreibe("x")
+
+
+async def test_bei_der_tagesgrenze_steht_fest_bis_wann() -> None:
+    async with mit(lambda _: fehler(429, "Please retry in 2h31m32s")) as dienste:
+        with pytest.raises(ki.Pause) as gefangen:
+            await dienste.schreibe("x")
+    assert gefangen.value.sekunden == 9092
+
+
 # --- Vorlesen ------------------------------------------------------------------------------
 
 
@@ -136,10 +183,40 @@ async def test_vorgelesen_wird_mit_der_gewaehlten_stimme_und_mit_pausen() -> Non
     assert dauer_ms == 10_000 + ton.PAUSE_STUECK_MS + ton.PAUSE_ENDE_MS
     assert mp3[0] == 0xFF
     assert len(gesehen) == 2
-    assert gesehen[0]["model"] == ki.STIMMMODELL
+    assert gesehen[0]["model"] == ki.STIMMMODELLE[0]
     assert gesehen[0]["generation_config"]["speech_config"] == [{"voice": "Sulafat"}]
     assert gesehen[0]["input"][0]["content"][0]["text"] == SATZ
     assert gesehen[0]["store"] is False
+
+
+async def test_ist_das_gute_modell_leer_liest_die_reserve_die_ganze_geschichte() -> None:
+    """Auch das erste Stueck neu: Ein Wechsel mittendrin waere zu hoeren."""
+    gefragt: list[str] = []
+
+    def bearbeite(anfrage: httpx.Request) -> httpx.Response:
+        modell = json.loads(anfrage.content)["model"]
+        gefragt.append(modell)
+        if modell == ki.STIMMMODELLE[0] and len(gefragt) == 2:
+            return fehler(429, "Please retry in 2h31m32s")
+        return httpx.Response(200, json=gesprochen(pcm(5)))
+
+    async with mit(bearbeite) as dienste:
+        await dienste.sprich([SATZ, SATZ], "Kore")
+    gut, reserve = ki.STIMMMODELLE
+    assert gefragt == [gut, gut, reserve, reserve]
+
+
+async def test_hoerproben_ruehren_das_gute_modell_nicht_an() -> None:
+    gefragt: list[str] = []
+
+    def bearbeite(anfrage: httpx.Request) -> httpx.Response:
+        gefragt.append(json.loads(anfrage.content)["model"])
+        return fehler(429, "Please retry in 2h31m32s")
+
+    async with mit(bearbeite) as dienste:
+        with pytest.raises(ki.KontingentLeer):
+            await dienste.sprich([SATZ], "Kore", ki.PROBENMODELLE)
+    assert gefragt == ["gemini-3.8-flash-lite-tts"]
 
 
 async def test_ein_wav_statt_rohdaten_knackt_nicht() -> None:
@@ -195,7 +272,7 @@ async def test_pruefen_liest_nur_und_fragt_nach_jedem_modell() -> None:
 
     async with mit(bearbeite) as dienste:
         assert "gilt" in await dienste.pruefe()
-    assert gesehen == [ki.SCHREIBER, ki.PRUEFMODELL, ki.STIMMMODELL]
+    assert gesehen == [ki.SCHREIBER, ki.PRUEFMODELL, *ki.STIMMMODELLE]
 
 
 async def test_die_verwaltung_prueft_genau_einen_schluessel(

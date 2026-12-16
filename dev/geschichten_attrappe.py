@@ -13,6 +13,7 @@ Was man hier NICHT sieht: wie gut die echten Geschichten und Stimmen sind.
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Self
 
@@ -79,7 +80,9 @@ class Attrappe:
             fazit="Nachgestelltes Urteil. Hier steht sonst, was Gemini den Eltern sagt.",
         )
 
-    async def sprich(self, stuecke: list[str], stimme: str) -> tuple[bytes, int]:
+    async def sprich(
+        self, stuecke: list[str], stimme: str, modelle: Sequence[str] = ()
+    ) -> tuple[bytes, int]:
         await asyncio.sleep(DENKZEIT_S)
         return TON, TON_MS
 

@@ -3,9 +3,10 @@
 Ein Schluessel aus Google AI Studio genuegt fuer alles. Er gilt NICHT fuer
 "Cloud Text-to-Speech" - das ist ein anderer Dienst, der ihn mit 401 abweist.
 
-Alle drei Modelle haben ein Gratis-Kontingent. Solange am Projekt keine
-Abrechnung haengt, kann nichts etwas kosten; ist das Kontingent leer, sagt
-Google 429, und die Warteschlange wartet (``Pause``).
+Jedes Modell hat sein eigenes Gratis-Kontingent. Solange am Projekt keine
+Abrechnung haengt, kann nichts etwas kosten; ist es leer, sagt Google 429.
+Bei der Minutengrenze wartet dieses Modul selbst, bei der Tagesgrenze die
+Warteschlange (``Pause``).
 
 An Google gehen Thema, Alter in Monaten und Text. Kein Name, kein
 Geburtsdatum. Der Schluessel steht nur in einer Kopfzeile, nie in der
@@ -17,6 +18,8 @@ from __future__ import annotations
 import asyncio
 import base64
 import logging
+import re
+from collections.abc import Awaitable, Callable, Sequence
 from types import TracebackType
 from typing import Any, Self
 
@@ -34,7 +37,12 @@ URL = "https://generativelanguage.googleapis.com/v1beta"
 #: nicht dasselbe seine eigenen Fehler durchwinkt.
 SCHREIBER = "gemini-4-hydrogen"
 PRUEFMODELL = "gemini-3.8-flash"
-STIMMMODELL = "gemini-3.8-flash-tts"
+#: Vorgelesen wird mit dem ersten; ist sein Kontingent leer, mit dem zweiten.
+#: Beide kennen dieselben Stimmen. Gratis sind je 10 Anfragen am Tag, beim
+#: Schreiben und Gegenlesen je 20 (abgelesen am 16.12.2026 in AI Studio).
+STIMMMODELLE = ("gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts")
+#: Hoerproben zehren nur von der Reserve.
+PROBENMODELLE = STIMMMODELLE[1:]
 #: So heisst der Pruefer im Bericht.
 PRUEFER = "Gemini"
 
@@ -43,6 +51,9 @@ ZEITLIMIT_S = 300.0
 PRUEFLIMIT_S = 20.0
 #: Jeder Versuch zaehlt im Kontingent.
 SPRECHVERSUCHE = 2
+#: Bis dahin ist es die Minutengrenze: Abwarten und noch einmal fragen.
+KURZ_S = 65.0
+KURZE_PAUSEN = 3
 VORTRAG = "warm, ruhig und langsam, wie beim Vorlesen am Bett"
 
 
@@ -59,6 +70,28 @@ class Pause(ServiceError):
 
     status = 503
     title = "Gemini macht gerade Pause"
+
+    def __init__(self, detail: str, *, sekunden: float | None = None) -> None:
+        super().__init__(detail)
+        #: Wie lange es laut Google dauert, falls es das gesagt hat.
+        self.sekunden = sekunden
+
+
+class KontingentLeer(Pause):
+    """Dieses Modell liefert vorerst nichts mehr - ein anderes vielleicht schon."""
+
+
+#: Austauschbar, damit die Tests nicht warten.
+_warte: Callable[[float], Awaitable[None]] = asyncio.sleep
+
+
+def wartezeit(grund: str) -> float | None:
+    """Aus "Please retry in 2h31m32s" werden Sekunden."""
+    fund = re.search(r"retry in (?=\d)(?:(\d+)h)?(?:(\d+)m)?(?:(\d+(?:\.\d+)?)s)?", grund)
+    if fund is None:
+        return None
+    stunden, minuten, sekunden = (float(teil or 0) for teil in fund.groups())
+    return stunden * 3600 + minuten * 60 + sekunden
 
 
 def _schema(modell: type[BaseModel]) -> dict[str, Any]:
@@ -86,7 +119,9 @@ def _fehler(status: int, grund: str) -> ServiceError:
         if "limit: 0" in grund:
             # Kein leeres Kontingent, sondern gar keins: Warten hilft nie.
             return KiFehler("Euer Google-Projekt hat für dieses Modell kein Gratis-Kontingent.")
-        return Pause("Das Gratis-Kontingent bei Google ist gerade aufgebraucht.")
+        return KontingentLeer(
+            "Das Gratis-Kontingent bei Google ist gerade aufgebraucht.", sekunden=wartezeit(grund)
+        )
     if status >= 500:
         return Pause("Google ist gerade überlastet.")
     if status in (401, 403) or "API key" in grund:
@@ -124,6 +159,18 @@ class Dienste:
         self, pfad: str, koerper: dict[str, Any] | None = None, *, zeitlimit: float = ZEITLIMIT_S
     ) -> dict[str, Any]:
         """Ohne ``koerper`` wird nur gelesen - so prueft die Verwaltung."""
+        for _ in range(KURZE_PAUSEN):
+            try:
+                return await self._frage_einmal(pfad, koerper, zeitlimit)
+            except KontingentLeer as fehler:
+                if fehler.sekunden is None or fehler.sekunden > KURZ_S:
+                    raise
+                await _warte(fehler.sekunden + 1)
+        return await self._frage_einmal(pfad, koerper, zeitlimit)
+
+    async def _frage_einmal(
+        self, pfad: str, koerper: dict[str, Any] | None, zeitlimit: float
+    ) -> dict[str, Any]:
         try:
             antwort = await self._client.request(
                 "GET" if koerper is None else "POST",
@@ -145,8 +192,8 @@ class Dienste:
         return daten
 
     async def pruefe(self) -> str:
-        """Fragt nach den drei Modellen. Das verbraucht nichts vom Kontingent."""
-        for modell in (SCHREIBER, PRUEFMODELL, STIMMMODELL):
+        """Fragt nach allen Modellen. Das verbraucht nichts vom Kontingent."""
+        for modell in (SCHREIBER, PRUEFMODELL, *STIMMMODELLE):
             await self._frage(f"models/{modell}", zeitlimit=PRUEFLIMIT_S)
         return "Der Schlüssel gilt zum Schreiben, Gegenlesen und Vorlesen."
 
@@ -195,18 +242,32 @@ class Dienste:
 
     # --- Vorlesen ------------------------------------------------------------------------
 
-    async def sprich(self, stuecke: list[str], stimme: str) -> tuple[bytes, int]:
-        """MP3 und Dauer in Millisekunden. ``stimme`` ist ein Name aus ``stimmen``."""
-        pcm = ton.setze_zusammen([await self._stueck(s, stimme) for s in stuecke])
+    async def sprich(
+        self, stuecke: list[str], stimme: str, modelle: Sequence[str] = STIMMMODELLE
+    ) -> tuple[bytes, int]:
+        """MP3 und Dauer in Millisekunden. ``stimme`` ist ein Name aus ``stimmen``.
+
+        Eine Geschichte liest immer ein Modell allein: Mittendrin zu wechseln
+        hoerte man.
+        """
+        for modell, naechstes in zip(modelle, [*modelle[1:], None], strict=True):
+            try:
+                gesprochen = [await self._stueck(s, stimme, modell) for s in stuecke]
+                break
+            except KontingentLeer:
+                if naechstes is None:
+                    raise
+                log.info("Geschichten: %s ist leer, weiter mit %s", modell, naechstes)
+        pcm = ton.setze_zusammen(gesprochen)
         mp3 = await asyncio.to_thread(ton.als_mp3, pcm)
         return mp3, round(ton.sekunden(pcm) * 1000)
 
-    async def _stueck(self, text: str, stimme: str) -> bytes:
+    async def _stueck(self, text: str, stimme: str, modell: str) -> bytes:
         for versuch in range(SPRECHVERSUCHE):
             daten = await self._frage(
                 "interactions",
                 {
-                    "model": STIMMMODELL,
+                    "model": modell,
                     "input": [
                         {
                             "type": "user_input",

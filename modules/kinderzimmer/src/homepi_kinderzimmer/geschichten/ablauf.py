@@ -4,6 +4,9 @@ Das Gratis-Kontingent von Gemini zaehlt Anfragen je Minute und je Tag. Wer
 alles auf einmal fragt, bekommt nichts; wer nacheinander fragt und bei leerem
 Kontingent wartet, bekommt alles - notfalls morgen. Zusehen muss niemand.
 
+Schreiben und Vorlesen haben getrennte Kontingente und pausieren deshalb
+getrennt: Ist das eine leer, geht das andere weiter.
+
 Was ansteht, steht in der Datenbank (``speicher.schlange``), jeder Schritt
 wird einzeln gespeichert, und welcher folgt, sagt ``dienst.naechster_schritt``.
 Nach einem Neustart geht es deshalb von selbst dort weiter, wo es aufhoerte.
@@ -18,7 +21,8 @@ import asyncio
 import datetime as dt
 import logging
 import uuid
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from typing import Literal
 
 from homepi_core import Aufgabe, ServiceError
 from homepi_core.service import ServiceContext
@@ -32,9 +36,24 @@ log = logging.getLogger(__name__)
 
 #: So oft wird nachgesehen, ob etwas liegen blieb.
 TAKT = dt.timedelta(minutes=2)
-#: So lange bleibt Google in Ruhe, nachdem es abgewinkt hat. Auch vergebliche
-#: Anfragen zaehlen.
+#: So lange bleibt Google in Ruhe, wenn es abwinkt, ohne zu sagen, bis wann.
 PAUSE = dt.timedelta(minutes=15)
+
+Arbeit = Literal["schreiben", "vorlesen"]
+WARTET: dict[Arbeit, str] = {
+    "schreiben": "Das Schreiben wartet.",
+    "vorlesen": "Das Vorlesen wartet.",
+}
+
+
+@dataclass(frozen=True, slots=True)
+class _Pause:
+    bis: dt.datetime
+    grund: str
+
+    @property
+    def laeuft(self) -> bool:
+        return dt.datetime.now(dt.UTC) < self.bis
 
 
 @dataclass(slots=True)
@@ -46,8 +65,7 @@ class _Werkbank:
     geschichte: uuid.UUID | None = None
     #: Kam etwas dazu, waehrend der Arbeiter schon beim Aufraeumen war?
     nochmal: bool = False
-    hindernis: str | None = None
-    pause_bis: dt.datetime | None = None
+    pausen: dict[Arbeit, _Pause] = field(default_factory=dict)
     #: Mit diesem Schluessel hat Google abgewinkt. Ein neuer darf sofort ran.
     pause_schluessel: str = ""
 
@@ -56,15 +74,13 @@ _bank = _Werkbank()
 
 
 def hindernis() -> str | None:
-    """Warum die Schlange steht, in einem Satz fuer die Eltern."""
-    return _bank.hindernis
+    """Was gerade wartet und warum, fuer die Eltern."""
+    return " ".join(p.grund for p in _bank.pausen.values() if p.laeuft) or None
 
 
 def wecke(kontext: ServiceContext) -> None:
     """Es gibt etwas zu tun. Erst nach dem Commit aufrufen - der Arbeiter liest
     mit eigener Sitzung."""
-    if _bank.pause_bis is not None and dt.datetime.now(dt.UTC) < _bank.pause_bis:
-        return
     _bank.nochmal = True
     if _bank.arbeiter is None or _bank.arbeiter.done():
         _bank.arbeiter = asyncio.create_task(_arbeite(kontext), name="geschichten-schlange")
@@ -100,7 +116,7 @@ async def _regelmaessig(kontext: ServiceContext) -> None:
         schlange = await speicher.schlange(sitzung)
         schluessel = await speicher.schluessel(sitzung)
     if schluessel != _bank.pause_schluessel:
-        _bank.pause_bis = None
+        _bank.pausen.clear()
     if not schluessel:
         return
     if schlange:
@@ -115,19 +131,33 @@ REGELMAESSIG = Aufgabe(name="geschichten", alle=TAKT, ausfuehren=_regelmaessig)
 async def _arbeite(kontext: ServiceContext) -> None:
     while _bank.nochmal:
         _bank.nochmal = False
-        while (geschichte_id := await _naechste(kontext)) is not None:
-            if not await _bearbeite(kontext, geschichte_id):
-                return
+        while (naechste := await _naechste(kontext)) is not None:
+            await _bearbeite(kontext, *naechste)
 
 
-async def _naechste(kontext: ServiceContext) -> uuid.UUID | None:
+async def _naechste(kontext: ServiceContext) -> tuple[uuid.UUID, Arbeit] | None:
+    """Die erste in der Schlange, deren Arbeit gerade nicht pausiert."""
     async with kontext.require_db().session() as sitzung:
         schlange = await speicher.schlange(sitzung)
-    return schlange[0] if schlange else None
+    for geschichte_id, freigegeben in schlange:
+        arbeit: Arbeit = "vorlesen" if freigegeben else "schreiben"
+        pause = _bank.pausen.get(arbeit)
+        if pause is None or not pause.laeuft:
+            return geschichte_id, arbeit
+    return None
 
 
-async def _bearbeite(kontext: ServiceContext, geschichte_id: uuid.UUID) -> bool:
-    """Alle Schritte einer Geschichte. False: Die Schlange muss warten."""
+def _pausiere(kontext: ServiceContext, arbeit: Arbeit, fehler: ServiceError) -> None:
+    grund = f"{WARTET[arbeit]} {fehler.detail}"
+    bis = dt.datetime.now(dt.UTC) + PAUSE
+    if isinstance(fehler, ki.Pause) and fehler.sekunden is not None:
+        bis = dt.datetime.now(dt.UTC) + dt.timedelta(seconds=fehler.sekunden + 5)
+        grund += f" Neues gibt es ab {bis.astimezone(kontext.settings.zone):%H:%M} Uhr."
+    _bank.pausen[arbeit] = _Pause(bis, grund)
+
+
+async def _bearbeite(kontext: ServiceContext, geschichte_id: uuid.UUID, arbeit: Arbeit) -> None:
+    """Alle Schritte einer Geschichte, bis die Eltern dran sind."""
     async with kontext.require_db().session() as sitzung:
         schluessel = await speicher.schluessel(sitzung)
     _bank.geschichte = geschichte_id
@@ -141,13 +171,12 @@ async def _bearbeite(kontext: ServiceContext, geschichte_id: uuid.UUID) -> bool:
                 # Geschichte beenden und nicht den Arbeiter.
                 await asyncio.wait({_bank.schritt})
                 weiter = not _bank.schritt.cancelled() and _bank.schritt.result()
-                _bank.hindernis = None
+                _bank.pausen.pop(arbeit, None)
     except (ki.Pause, dienst.NichtEingerichtet) as fehler:
         log.warning("Geschichten: Schlange wartet: %s", fehler.detail)
-        _bank.hindernis = fehler.detail
-        _bank.pause_bis, _bank.pause_schluessel = dt.datetime.now(dt.UTC) + PAUSE, schluessel
+        _bank.pause_schluessel = schluessel
+        _pausiere(kontext, arbeit, fehler)
         await _setze(kontext, geschichte_id, dienst.WARTET, None)
-        return False
     except ServiceError as fehler:
         log.warning("Geschichten: Lauf gescheitert: %s", fehler)
         await _setze(kontext, geschichte_id, "gescheitert", fehler.detail or fehler.title)
@@ -157,7 +186,6 @@ async def _bearbeite(kontext: ServiceContext, geschichte_id: uuid.UUID) -> bool:
         await _setze(kontext, geschichte_id, "gescheitert", grund)
     finally:
         _bank.geschichte = _bank.schritt = None
-    return True
 
 
 async def _setze(

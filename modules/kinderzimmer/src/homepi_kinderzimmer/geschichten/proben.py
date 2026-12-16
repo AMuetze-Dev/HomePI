@@ -1,8 +1,8 @@
 """Hoerproben: jede Stimme einmal, immer derselbe Satz.
 
-Eine Probe kostet genau eine Anfrage vom Gratis-Kontingent, danach liegt sie in
-der Datenbank. Was fehlt, holt der Server nach und nach selbst - wenige am Tag,
-damit fuer die Geschichten genug uebrig bleibt.
+Eine Probe kostet genau eine Anfrage, danach liegt sie in der Datenbank. Gefragt
+wird das kleinere Modell: Es kennt dieselben Stimmen, und das Kontingent, von dem
+die Geschichten leben, bleibt unberuehrt. Was fehlt, holt der Server selbst.
 """
 
 from __future__ import annotations
@@ -21,8 +21,9 @@ from .stimmen import STIMMEN
 log = logging.getLogger(__name__)
 
 SATZ = "Der Mond steht schon am Himmel. Alles wird leise. Schlaf gut und träum etwas Schönes."
-#: So viele holt der Server hoechstens in 24 Stunden von selbst.
-AM_TAG = 5
+#: So viele holt der Server hoechstens in 24 Stunden von selbst. Google erlaubt
+#: zehn; der Rest bleibt als Reserve, falls jemand klickt.
+AM_TAG = 8
 #: So lange sammelt er nicht weiter, nachdem eine gescheitert ist.
 RUHE = dt.timedelta(hours=6)
 
@@ -54,7 +55,7 @@ async def hole(kontext: ServiceContext, stimme: str) -> bytes:
             return ton
         dienst.pruefe_eingerichtet(schluessel)
         async with ki.Dienste(schluessel) as dienste:
-            ton, _ = await dienste.sprich([SATZ], stimme)
+            ton, _ = await dienste.sprich([SATZ], stimme, ki.PROBENMODELLE)
         async with db.session() as sitzung:
             await speicher.speichere_probe(sitzung, stimme, ton)
         return ton

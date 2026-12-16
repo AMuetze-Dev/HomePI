@@ -114,8 +114,12 @@ Was dabei gilt:
   Zuerst kommt, was schon begonnen war, dann Freigegebenes, dann Neues
   (`speicher.schlange`).
 - **Leeres Kontingent ist kein Fehler der Geschichte** (`ki.Pause`): Sie bleibt in
-  der Schlange, Google bekommt eine Viertelstunde Ruhe, und die Seite sagt,
-  warum es nicht weitergeht.
+  der Schlange, und die Seite sagt, bis wann. Die Minutengrenze wartet `ki.py`
+  selbst ab. Schreiben und Vorlesen pausieren getrennt, denn jedes Modell hat
+  sein eigenes Kontingent.
+- **Zwei Stimmmodelle** (`ki.STIMMMODELLE`): Das zweite liest, wenn das erste für
+  heute leer ist. Hörproben kommen immer vom zweiten, damit das Aussuchen der
+  Stimme keine Geschichte kostet.
 - **Neustart:** `naechster_schritt` liest den Stand aus der Datenbank, und die
   Aufgabe `geschichten` weckt die Schlange beim Start und alle zwei Minuten.
 - **Wenige, lange Anfragen beim Vorlesen** (`sprechstuecke`), denn jede zählt.

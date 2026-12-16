@@ -7,6 +7,7 @@ dependencies = [
     "homepi-core",
     "httpx>=0.28",
     "lameenc>=1.8",
+    "tzdata>=2026.6",
 ]
 
 # Die ganze Anmeldung. Das Gateway findet das Modul beim Start hierueber -
