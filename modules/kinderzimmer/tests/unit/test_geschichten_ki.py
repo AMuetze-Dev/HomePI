@@ -55,7 +55,7 @@ async def test_geschrieben_und_gegengelesen_wird_von_zwei_verschiedenen_modellen
 
     def bearbeite(anfrage: httpx.Request) -> httpx.Response:
         gesehen.append(anfrage)
-        schreibt = ki.SCHREIBER in str(anfrage.url)
+        schreibt = ki.SCHREIBER[0] in str(anfrage.url)
         return httpx.Response(200, json=antwort(TEXT if schreibt else GUTACHTEN))
 
     async with mit(bearbeite) as dienste:
@@ -64,10 +64,10 @@ async def test_geschrieben_und_gegengelesen_wird_von_zwei_verschiedenen_modellen
 
     assert (text.titel, gutachten.fazit) == ("Delfine", "Schön.")
     assert [str(a.url).rsplit("/", 1)[-1] for a in gesehen] == [
-        f"{ki.SCHREIBER}:generateContent",
-        f"{ki.PRUEFMODELL}:generateContent",
+        f"{ki.SCHREIBER[0]}:generateContent",
+        f"{ki.PRUEFMODELLE[0]}:generateContent",
     ]
-    assert ki.SCHREIBER != ki.PRUEFMODELL
+    assert ki.SCHREIBER[0] != ki.PRUEFMODELLE[0]
     koerper = json.loads(gesehen[0].content)
     assert koerper["contents"][0]["parts"][0]["text"] == "Schreibe über Delfine."
     assert "$ref" not in json.dumps(json.loads(gesehen[1].content))
@@ -164,6 +164,52 @@ async def test_bei_der_tagesgrenze_steht_fest_bis_wann() -> None:
         with pytest.raises(ki.Pause) as gefangen:
             await dienste.schreibe("x")
     assert gefangen.value.sekunden == 9092
+
+
+def _modell(anfrage: httpx.Request) -> str:
+    return anfrage.url.path.rsplit("/", 1)[-1].split(":")[0]
+
+
+async def test_ist_der_schreiber_ueberlastet_schreibt_die_reserve() -> None:
+    gefragt: list[str] = []
+
+    def bearbeite(anfrage: httpx.Request) -> httpx.Response:
+        gefragt.append(_modell(anfrage))
+        if gefragt[-1] == ki.SCHREIBER[0]:
+            return fehler(503, "This model is currently experiencing high demand.")
+        return httpx.Response(200, json=antwort(TEXT))
+
+    async with mit(bearbeite) as dienste:
+        assert (await dienste.schreibe("x")).titel == "Delfine"
+    assert gefragt == list(ki.SCHREIBER)
+
+
+async def test_eine_abgelehnte_anfrage_geht_nicht_an_die_reserve() -> None:
+    gefragt: list[str] = []
+
+    def bearbeite(anfrage: httpx.Request) -> httpx.Response:
+        gefragt.append(_modell(anfrage))
+        return fehler(400, "Invalid argument")
+
+    async with mit(bearbeite) as dienste:
+        with pytest.raises(ki.KiFehler):
+            await dienste.schreibe("x")
+    assert len(gefragt) == 1
+
+
+async def test_geht_kein_modell_zaehlt_das_das_zuerst_wieder_kann() -> None:
+    """Das eine ist ueberlastet, das andere bis morgen leer: Dann lohnt sich
+    der naechste Versuch bald und nicht erst morgen."""
+
+    def bearbeite(anfrage: httpx.Request) -> httpx.Response:
+        if _modell(anfrage) == ki.SCHREIBER[0]:
+            return fehler(503, "high demand")
+        return fehler(429, "Please retry in 2h31m32s")
+
+    async with mit(bearbeite) as dienste:
+        with pytest.raises(ki.Pause, match="überlastet") as gefangen:
+            await dienste.schreibe("x")
+    assert gefangen.value.sekunden is None
 
 
 # --- Vorlesen ------------------------------------------------------------------------------
@@ -272,7 +318,7 @@ async def test_pruefen_liest_nur_und_fragt_nach_jedem_modell() -> None:
 
     async with mit(bearbeite) as dienste:
         assert "gilt" in await dienste.pruefe()
-    assert gesehen == [ki.SCHREIBER, ki.PRUEFMODELL, *ki.STIMMMODELLE]
+    assert gesehen == [*ki.SCHREIBER, *ki.STIMMMODELLE]
 
 
 async def test_die_verwaltung_prueft_genau_einen_schluessel(

@@ -117,6 +117,10 @@ Was dabei gilt:
   der Schlange, und die Seite sagt, bis wann. Die Minutengrenze wartet `ki.py`
   selbst ab. Schreiben und Vorlesen pausieren getrennt, denn jedes Modell hat
   sein eigenes Kontingent.
+- **Ist ein Modell leer oder überlastet, springt das andere ein**
+  (`ki._mit_reserve`), beim Schreiben, Gegenlesen und Vorlesen. Nur eine
+  abgelehnte Anfrage geht nicht weiter. Im Normalfall lesen zwei verschiedene
+  Modelle; mit Reserve kann es dasselbe sein.
 - **Zwei Stimmmodelle** (`ki.STIMMMODELLE`): Das zweite liest, wenn das erste für
   heute leer ist. Hörproben kommen immer vom zweiten, damit das Aussuchen der
   Stimme keine Geschichte kostet.
@@ -129,6 +133,13 @@ Was dabei gilt:
   `geschichten` selbst, wenn keine Geschichte ansteht, höchstens `AM_TAG` in
   24 Stunden. Wer den Satz ändert, leert die Tabelle, sonst passt er nicht mehr
   bei allen.
+- **Selbst vorgelesen** (`kinderzimmer_geschichten_lesungen`): Die Familie liest
+  den Text ein oder lädt eine Datei hoch, ganz ohne Google. Umgerechnet wird im
+  Browser, der Pi macht ein MP3 daraus. Solche Aufnahmen löscht nur ein Mensch,
+  auch wenn der Text sich ändert: Googles Stimme lässt sich neu holen, Omas
+  nicht. Namen der Familie stehen in den Einstellungen, nie im Code.
+- **Gemma ist keine Reserve** (probiert am 16.12.2026): Das 26B-Modell schrieb
+  Wortsalat, das 31B-Modell antwortete nicht.
 - **Kein Name, kein Geburtsdatum an Google.** Nur Thema, Alter in Monaten, Text.
 - Ohne Schlüssel ausprobieren: `dev/geschichten_attrappe.py`.
 

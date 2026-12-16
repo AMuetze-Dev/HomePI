@@ -5,11 +5,13 @@ from __future__ import annotations
 import asyncio
 import dataclasses
 import datetime as dt
+import io
+import wave
 from collections.abc import AsyncIterator, Sequence
 from typing import Any
 
 import pytest
-from httpx import AsyncClient
+from httpx import AsyncClient, Response
 
 from homepi_kinderzimmer.geschichten import ablauf, dienst, ki, proben
 from homepi_kinderzimmer.geschichten.schemas import Geschichtstext, Gutachten, Urteil
@@ -314,7 +316,7 @@ async def test_bei_leerem_kontingent_wartet_die_schlange(
     await ablauf.REGELMAESSIG.ausfuehren(app.state.homepi)
     await ablauf.warte_auf_alle()
     daten = (await client.get(BASIS)).json()
-    assert "aufgebraucht" in daten["hindernis"]
+    assert "aufgebraucht. Nächster Versuch um " in daten["hindernis"]
     assert await zustaende(client) == {"Mond": ("wartet", 1), "Igel": ("wartet", 2)}
     # Auch vergebliche Anfragen zaehlen, also wird nicht weiter geklopft.
     assert len(buehne.auftraege) == 1
@@ -341,7 +343,12 @@ async def test_ist_das_vorlesen_leer_wird_trotzdem_geschrieben(
     await ablauf.warte_auf_alle()
     assert await zustaende(client) == {"Delfine": ("wartet", 1), "Mond": ("entwurf", None)}
     hindernis = (await client.get(BASIS)).json()["hindernis"]
-    assert hindernis.startswith("Das Vorlesen wartet. Aufgebraucht. Neues gibt es ab ")
+    assert hindernis.startswith("Das Vorlesen wartet. Aufgebraucht. Nächster Versuch um ")
+    # Auch in der Geschichte selbst steht, worauf sie wartet - und nur dort.
+    wartend = (await client.get(f"{BASIS}/{entwurf['id']}")).json()
+    assert wartend["hindernis"] == hindernis
+    mond = next(g for g in (await client.get(BASIS)).json()["geschichten"] if g["thema"] == "Mond")
+    assert (await client.get(f"{BASIS}/{mond['id']}")).json()["hindernis"] is None
     assert len(buehne.gesprochen) == 1
 
 
@@ -545,3 +552,105 @@ async def test_ohne_schluessel_werden_keine_proben_geholt(
     monkeypatch.delenv(dienst.SCHLUESSEL)
     await regelmaessig(client)
     assert buehne.gesprochen == []
+
+
+# --- Von der Familie vorgelesen -----------------------------------------------------
+
+
+def wav(sekunden: float = 2.0, rate: int = 24_000) -> bytes:
+    puffer = io.BytesIO()
+    with wave.open(puffer, "wb") as datei:
+        datei.setnchannels(1)
+        datei.setsampwidth(2)
+        datei.setframerate(rate)
+        datei.writeframes(b"\x01\x00" * int(sekunden * rate))
+    return puffer.getvalue()
+
+
+async def lies_ein(
+    client: AsyncClient, kennung: str, wer: str = "Oma", daten: bytes | None = None
+) -> Response:
+    return await client.post(
+        f"{BASIS}/{kennung}/lesungen",
+        params={"vorleser": wer},
+        content=wav() if daten is None else daten,
+        headers={"Content-Type": "audio/wav"},
+    )
+
+
+async def test_die_familie_liest_vor_ganz_ohne_google(client: AsyncClient, buehne: Buehne) -> None:
+    entwurf = await fertiger_entwurf(client)
+    assert entwurf["lesungen"] == []
+    await lies_ein(client, entwurf["id"], "Oma")
+    antwort = await lies_ein(client, entwurf["id"], " Papa ")
+    assert antwort.status_code == 201
+    lesungen = antwort.json()["lesungen"]
+    assert [(x["vorleser"], x["dauer_ms"]) for x in lesungen] == [("Oma", 2000), ("Papa", 2000)]
+
+    (kurz,) = (await client.get(BASIS)).json()["geschichten"]
+    assert kurz["vorleser"] == ["Oma", "Papa"]
+
+    ton = await client.get(
+        f"{BASIS}/{entwurf['id']}/lesungen/{lesungen[0]['id']}/datei",
+        headers={"Range": "bytes=0-9"},
+    )
+    assert (ton.status_code, ton.headers["content-type"]) == (206, "audio/mpeg")
+    assert buehne.gesprochen == []
+
+
+@pytest.mark.usefixtures("buehne")
+async def test_eine_lesung_bleibt_wenn_der_text_sich_aendert(client: AsyncClient) -> None:
+    """Googles Stimme laesst sich neu holen, Omas nicht."""
+    entwurf = await fertiger_entwurf(client)
+    await lies_ein(client, entwurf["id"])
+    neu = await client.put(f"{BASIS}/{entwurf['id']}", json={"titel": "Neu", "text": "Anders."})
+    assert [x["vorleser"] for x in neu.json()["lesungen"]] == ["Oma"]
+
+
+@pytest.mark.usefixtures("buehne")
+async def test_eine_lesung_laesst_sich_einzeln_loeschen(client: AsyncClient) -> None:
+    entwurf = await fertiger_entwurf(client)
+    await lies_ein(client, entwurf["id"], "Oma")
+    oma, papa = (await lies_ein(client, entwurf["id"], "Papa")).json()["lesungen"]
+    adresse = f"{BASIS}/{entwurf['id']}/lesungen/{oma['id']}"
+    assert (await client.delete(adresse)).status_code == 204
+    assert (await lies(client, entwurf["id"]))["lesungen"] == [papa]
+    assert (await client.get(f"{adresse}/datei")).status_code == 404
+    assert (await client.delete(adresse)).status_code == 404
+
+
+@pytest.mark.usefixtures("buehne")
+async def test_mit_der_geschichte_gehen_ihre_lesungen(client: AsyncClient) -> None:
+    entwurf = await fertiger_entwurf(client)
+    (oma,) = (await lies_ein(client, entwurf["id"])).json()["lesungen"]
+    assert (await client.delete(f"{BASIS}/{entwurf['id']}")).status_code == 204
+    adresse = f"{BASIS}/{entwurf['id']}/lesungen/{oma['id']}/datei"
+    assert (await client.get(adresse)).status_code == 404
+
+
+@pytest.mark.parametrize(
+    "daten",
+    [b"", b"kein Ton", wav(1, rate=22_050), wav(0)],
+    ids=["leer", "kein Ton", "falsche Rate", "null Sekunden"],
+)
+@pytest.mark.usefixtures("buehne")
+async def test_was_keine_lesung_ist_wird_abgelehnt(client: AsyncClient, daten: bytes) -> None:
+    entwurf = await fertiger_entwurf(client)
+    assert (await lies_ein(client, entwurf["id"], daten=daten)).status_code == 422
+    assert (await lies(client, entwurf["id"]))["lesungen"] == []
+
+
+async def test_ohne_text_gibt_es_nichts_vorzulesen(client: AsyncClient, buehne: Buehne) -> None:
+    await geburtsdatum(client)
+    buehne.fehler = ki.Pause("leer")
+    kennung = (await bestelle(client))["id"]
+    await ablauf.warte_auf_alle()
+    assert (await lies_ein(client, kennung)).status_code == 409
+
+
+async def test_wer_vorliest_steht_in_den_einstellungen(client: AsyncClient) -> None:
+    werte = (await client.get(BASIS)).json()["einstellungen"]
+    assert werte["vorleser"] == ["Mama", "Papa"]
+    werte["vorleser"] = [" Oma ", "Papa", "", "Oma"]
+    antwort = await client.put(f"{BASIS}/einstellungen", json=werte)
+    assert antwort.json()["vorleser"] == ["Oma", "Papa"]

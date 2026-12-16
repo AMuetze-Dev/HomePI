@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { meldung } from "../../api/client";
 import { Etikett, Feld, Hinweis, Knopf, Platzhalter } from "../../ui";
@@ -6,12 +6,14 @@ import { Auswahl, Rueckfrage, Textfeld } from "./bausteine";
 import {
   aendereGeschichte,
   entferneGeschichte,
+  entferneLesung,
   geschichteAdresse,
   gibFrei,
   inArbeit,
   ladeGeschichte,
   lasseGegenlesen,
   macheWeiter,
+  speichereLesung,
   type Bericht,
   type Geschichte,
   type Geschichteneinstellungen,
@@ -19,6 +21,7 @@ import {
   type Stimmwahl,
 } from "./geschichtenApi";
 import stil from "./KinderzimmerSeite.module.css";
+import { Lesungen, NeueLesung } from "./Lesungen";
 import { NACHFRAGE_MS, stimmoptionen } from "./texte";
 
 const FORTSCHRITT: Partial<Record<Geschichtenzustand, string>> = {
@@ -55,6 +58,8 @@ export function GeschichteAnsicht({
   const [laeuft, setLaeuft] = useState(false);
   const [bearbeiten, setBearbeiten] = useState(false);
   const [loeschfrage, setLoeschfrage] = useState(false);
+  const [liestEin, setLiestEin] = useState(false);
+  const textanfang = useRef<HTMLDivElement>(null);
   const arbeitet = geschichte !== null && inArbeit(geschichte);
 
   // Fragt selbst nach, solange gearbeitet wird. Nur auf `stand` zu hören
@@ -120,7 +125,12 @@ export function GeschichteAnsicht({
   return (
     <div className={`${stil.ausklappung} ${stil.geschichte}`}>
       {fehlerband}
-      {arbeitet && <Hinweis>{FORTSCHRITT[g.zustand]}</Hinweis>}
+      {arbeitet &&
+        (g.hindernis ? (
+          <Hinweis ton="warnung">{g.hindernis} Es geht von selbst weiter.</Hinweis>
+        ) : (
+          <Hinweis>{FORTSCHRITT[g.zustand]}</Hinweis>
+        ))}
       {gescheitert && <Hinweis ton="fehler">{g.fehler}</Hinweis>}
       {gescheitert && darfAendern && (
         <div className={stil.handlungen}>
@@ -134,6 +144,12 @@ export function GeschichteAnsicht({
         </div>
       )}
 
+      {g.zustand === "fertig" && g.lesungen.length > 0 && (
+        <span>
+          {einstellungen[g.stimme === "a" ? "stimme_a" : "stimme_b"].name} (Google) liest
+          vor
+        </span>
+      )}
       {g.zustand === "fertig" && (
         <audio
           controls
@@ -142,6 +158,17 @@ export function GeschichteAnsicht({
           aria-label={`${g.titel} anhören`}
         />
       )}
+      <Lesungen
+        geschichte={g}
+        darfAendern={darfAendern && !bearbeiten}
+        laeuft={laeuft}
+        onEntfernen={(lesung) =>
+          void tue(async () => {
+            await entferneLesung(g.id, lesung.id);
+            return ladeGeschichte(g.id);
+          })
+        }
+      />
 
       {g.text !== null && bearbeiten && (
         <Textformular
@@ -156,7 +183,7 @@ export function GeschichteAnsicht({
 
       {g.text !== null && !bearbeiten && (
         <>
-          <div className={stil.geschichtentext}>
+          <div className={stil.geschichtentext} ref={textanfang}>
             {g.text.split(/\n\s*\n/).map((absatz, i) => (
               <p key={i}>{absatz}</p>
             ))}
@@ -164,11 +191,25 @@ export function GeschichteAnsicht({
           {g.botschaft && (
             <p className={stil.nebensache}>Was hängen bleiben kann: {g.botschaft}</p>
           )}
-          {bericht && <Pruefbericht geschichte={g} bericht={bericht} />}
+          {bericht && !liestEin && <Pruefbericht geschichte={g} bericht={bericht} />}
         </>
       )}
 
-      {darfAendern && !arbeitet && !bearbeiten && g.text !== null && (
+      {liestEin && (
+        <NeueLesung
+          vorleser={einstellungen.vorleser}
+          laeuft={laeuft}
+          onStart={() => textanfang.current?.scrollIntoView({ block: "start" })}
+          onAbbrechen={() => setLiestEin(false)}
+          onSpeichern={(wer, wav) =>
+            void tue(() => speichereLesung(g.id, wer, wav)).then((geklappt) => {
+              if (geklappt) setLiestEin(false);
+            })
+          }
+        />
+      )}
+
+      {darfAendern && !arbeitet && !bearbeiten && !liestEin && g.text !== null && (
         <>
           {bericht && (
             <Freigabe
@@ -179,6 +220,9 @@ export function GeschichteAnsicht({
             />
           )}
           <div className={stil.handlungen}>
+            <Knopf groesse="sm" disabled={laeuft} onClick={() => setLiestEin(true)}>
+              Selbst vorlesen
+            </Knopf>
             <Knopf groesse="sm" disabled={laeuft} onClick={() => setBearbeiten(true)}>
               Text ändern
             </Knopf>
@@ -195,15 +239,15 @@ export function GeschichteAnsicht({
         </>
       )}
 
-      {darfAendern && !bearbeiten && loeschfrage && (
+      {darfAendern && !bearbeiten && !liestEin && loeschfrage && (
         <Rueckfrage
-          frage={`„${g.titel ?? g.thema}“ löschen? Text und Ton sind danach weg.`}
+          frage={`„${g.titel ?? g.thema}“ löschen? Text und Ton sind danach weg${g.vorleser.length > 0 ? `, auch was ${g.vorleser.join(", ")} vorgelesen hat` : ""}.`}
           bestaetigung="Ja, löschen"
           onJa={() => void tue(() => entferneGeschichte(g.id))}
           onNein={() => setLoeschfrage(false)}
         />
       )}
-      {darfAendern && !bearbeiten && !loeschfrage && (
+      {darfAendern && !bearbeiten && !liestEin && !loeschfrage && (
         <div className={stil.handlungen}>
           <Knopf
             groesse="sm"
@@ -258,6 +302,11 @@ function Textformular({
       {geschichte.zustand === "fertig" && (
         <p className={stil.nebensache}>
           Der Ton gehört zum alten Text und fällt mit dem Speichern weg.
+        </p>
+      )}
+      {geschichte.lesungen.length > 0 && (
+        <p className={stil.nebensache}>
+          Was ihr selbst vorgelesen habt, bleibt, auch wenn der Text sich ändert.
         </p>
       )}
       <div className={stil.formularfuss}>

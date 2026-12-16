@@ -27,6 +27,8 @@ export interface Geschichteneinstellungen {
   geburtsdatum: string | null;
   stimme_a: Stimme;
   stimme_b: Stimme;
+  /** Wer aus der Familie vorliest. */
+  vorleser: string[];
 }
 
 export interface GeschichteKurz {
@@ -43,6 +45,16 @@ export interface GeschichteKurz {
   fehler: string | null;
   bestanden: boolean | null;
   dauer_ms: number | null;
+  /** Wer sie schon vorgelesen hat. */
+  vorleser: string[];
+  angelegt: string;
+}
+
+/** Jemand aus der Familie hat die Geschichte vorgelesen. */
+export interface Lesung {
+  id: string;
+  vorleser: string;
+  dauer_ms: number;
   angelegt: string;
 }
 
@@ -70,6 +82,9 @@ export interface Geschichte extends GeschichteKurz {
   ueberarbeitungen: number;
   von_hand: boolean;
   geprueft: boolean;
+  /** Worauf sie gerade wartet. */
+  hindernis: string | null;
+  lesungen: Lesung[];
 }
 
 export interface Geschichtenuebersicht {
@@ -133,15 +148,36 @@ export function entferneGeschichte(id: string): Promise<void> {
   return sende<void>("DELETE", pfad(id));
 }
 
+export function speichereLesung(
+  id: string,
+  vorleser: string,
+  wav: Blob,
+): Promise<Geschichte> {
+  const suche = new URLSearchParams({ vorleser });
+  return anfrage<Geschichte>(`${pfad(id)}/lesungen?${suche.toString()}`, {
+    method: "POST",
+    headers: { "Content-Type": "audio/wav" },
+    body: wav,
+  });
+}
+
+export function entferneLesung(id: string, lesung: string): Promise<void> {
+  return sende<void>("DELETE", `${pfad(id)}/lesungen${pfad(lesung)}`);
+}
+
 export function speichereGeschichteneinstellungen(
   werte: Geschichteneinstellungen,
 ): Promise<Geschichteneinstellungen> {
   return sende<Geschichteneinstellungen>("PUT", "/einstellungen", werte);
 }
 
-/** Beides für `<audio src>` - der Browser lädt selbst. */
+/** Alles für `<audio src>` - der Browser lädt selbst. */
 export function geschichteAdresse(id: string): string {
   return adresse(`${pfad(id)}/datei`);
+}
+
+export function lesungAdresse(id: string, lesung: string): string {
+  return adresse(`${pfad(id)}/lesungen${pfad(lesung)}/datei`);
 }
 
 export function stimmprobeAdresse(google: string): string {

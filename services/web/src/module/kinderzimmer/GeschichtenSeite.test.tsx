@@ -4,6 +4,7 @@ import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ApiError } from "../../api/client";
+import * as audio from "./audio";
 import * as api from "./geschichtenApi";
 import { GeschichtenSeite } from "./GeschichtenSeite";
 import { NACHFRAGE_MS } from "./texte";
@@ -18,6 +19,7 @@ const BERICHT: api.Bericht = {
 };
 
 const EINSTELLUNGEN: api.Geschichteneinstellungen = {
+  vorleser: ["Mama", "Papa"],
   geburtsdatum: "2026-06-10",
   stimme_a: { name: "Fee", google: "Sulafat" },
   stimme_b: { name: "Bär", google: "Charon" },
@@ -45,6 +47,9 @@ function geschichte(rest: Partial<api.Geschichte> = {}): api.Geschichte {
     ueberarbeitungen: 0,
     von_hand: false,
     geprueft: true,
+    hindernis: null,
+    vorleser: [],
+    lesungen: [],
     ...rest,
   };
 }
@@ -245,6 +250,21 @@ describe("Warteschlange", () => {
     ).toHaveTextContent("von selbst weiter");
   });
 
+  it("nennt den Grund auch in der geöffneten Geschichte", async () => {
+    liste(
+      geschichte({
+        zustand: "wartet",
+        platz: 1,
+        text: null,
+        berichte: [],
+        hindernis: "Google ist gerade überlastet. Nächster Versuch um 07:40 Uhr.",
+      }),
+    );
+    zeige();
+    await oeffne();
+    expect(await screen.findByText(/Nächster Versuch um 07:40/)).toBeInTheDocument();
+  });
+
   it("lässt auch eine wartende Geschichte löschen", async () => {
     liste(geschichte({ zustand: "wartet", platz: 1, text: null, berichte: [] }));
     const loeschen = vi.spyOn(api, "entferneGeschichte").mockResolvedValue();
@@ -428,5 +448,114 @@ describe("Danach", () => {
     for (const name of [/Neue Geschichte/, /Freigeben/, /Text ändern/, /löschen/]) {
       expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
     }
+  });
+});
+
+describe("Von der Familie vorgelesen", () => {
+  const OMA = {
+    id: "l1",
+    vorleser: "Oma",
+    dauer_ms: 95000,
+    angelegt: "2026-12-16T10:00:00Z",
+  };
+  const wav = new Blob([new Uint8Array(44 + 48000)], { type: "audio/wav" });
+
+  beforeEach(() => {
+    vi.spyOn(audio, "bereiteAuf").mockResolvedValue(wav);
+    vi.stubGlobal(
+      "URL",
+      Object.assign(URL, {
+        createObjectURL: () => "blob:ton",
+        revokeObjectURL: () => {},
+      }),
+    );
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  async function waehleDatei() {
+    await userEvent.click(await screen.findByRole("button", { name: "Selbst vorlesen" }));
+    await userEvent.upload(
+      screen.getByLabelText(/Tondatei wählen/),
+      new File(["x"], "oma.m4a", { type: "audio/mp4" }),
+    );
+    await screen.findByLabelText("Vorschau anhören");
+  }
+
+  it("nimmt eine Datei in der Länge einer Geschichte und speichert sie mit Namen", async () => {
+    liste(geschichte());
+    const speichern = vi
+      .spyOn(api, "speichereLesung")
+      .mockResolvedValue(geschichte({ vorleser: ["Oma"], lesungen: [OMA] }));
+    zeige();
+    await oeffne();
+    await waehleDatei();
+    expect(audio.bereiteAuf).toHaveBeenCalledWith(expect.anything(), audio.GESCHICHTE);
+
+    await userEvent.selectOptions(screen.getByLabelText("Wer liest vor?"), "Papa");
+    await userEvent.click(screen.getByRole("button", { name: "Aufnahme speichern" }));
+
+    expect(speichern).toHaveBeenCalledWith("g1", "Papa", wav);
+    const liest = await screen.findByRole("list", { name: "Von der Familie vorgelesen" });
+    expect(liest).toHaveTextContent("Oma liest vor 1:35 min");
+  });
+
+  it("lässt auch jemanden vorlesen, der nicht in der Liste steht", async () => {
+    liste(geschichte());
+    const speichern = vi
+      .spyOn(api, "speichereLesung")
+      .mockResolvedValue(geschichte({ vorleser: ["Oma"], lesungen: [OMA] }));
+    zeige();
+    await oeffne();
+    await waehleDatei();
+    await userEvent.selectOptions(screen.getByLabelText("Wer liest vor?"), "");
+    await userEvent.type(screen.getByLabelText("Name"), "Tante");
+    await userEvent.click(screen.getByRole("button", { name: "Aufnahme speichern" }));
+    expect(speichern).toHaveBeenCalledWith("g1", "Tante", wav);
+  });
+
+  it("behält die Aufnahme, wenn das Speichern scheitert", async () => {
+    liste(geschichte());
+    vi.spyOn(api, "speichereLesung").mockRejectedValue(new Error("Keine Verbindung"));
+    zeige();
+    await oeffne();
+    await waehleDatei();
+    await userEvent.click(screen.getByRole("button", { name: "Aufnahme speichern" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Keine Verbindung");
+    expect(screen.getByLabelText("Vorschau anhören")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Aufnahme speichern" })).toBeEnabled();
+  });
+
+  it("gilt ohne Googles Stimme als fertig und fragt vor dem Löschen", async () => {
+    liste(geschichte({ vorleser: ["Oma"], lesungen: [OMA] }));
+    const loeschen = vi.spyOn(api, "entferneLesung").mockResolvedValue();
+    zeige();
+    const zeile = await screen.findByRole("button", { name: /Der leise Delfin/ });
+    expect(zeile).toHaveTextContent("zum Anhören bereit");
+    expect(zeile).toHaveTextContent("vorgelesen von Oma");
+    await oeffne();
+    await userEvent.click(
+      await screen.findByRole("button", { name: /Aufnahme von Oma löschen/ }),
+    );
+    expect(loeschen).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: "Ja, löschen" }));
+    expect(loeschen).toHaveBeenCalledWith("g1", "l1");
+  });
+
+  it("speichert die Namen einzeln", async () => {
+    liste(geschichte());
+    const speichern = vi
+      .spyOn(api, "speichereGeschichteneinstellungen")
+      .mockImplementation((w) => Promise.resolve(w));
+    zeige();
+    await userEvent.click(
+      await screen.findByRole("button", { name: /Alter und Stimmen/ }),
+    );
+    const feld = screen.getByLabelText(/Wer liest selbst vor/);
+    await userEvent.clear(feld);
+    await userEvent.type(feld, "Oma, Papa , ");
+    await userEvent.click(screen.getByRole("button", { name: "Speichern" }));
+    expect(speichern).toHaveBeenCalledWith(
+      expect.objectContaining({ vorleser: ["Oma", "Papa"] }),
+    );
   });
 });

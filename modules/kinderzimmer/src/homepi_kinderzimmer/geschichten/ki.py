@@ -33,11 +33,13 @@ from .schemas import Geschichtstext, Gutachten
 log = logging.getLogger(__name__)
 
 URL = "https://generativelanguage.googleapis.com/v1beta"
-#: Geschrieben und gegengelesen wird mit zwei verschiedenen Modellen, damit
-#: nicht dasselbe seine eigenen Fehler durchwinkt.
-SCHREIBER = "gemini-4-hydrogen"
-PRUEFMODELL = "gemini-3.8-flash"
-#: Vorgelesen wird mit dem ersten; ist sein Kontingent leer, mit dem zweiten.
+#: Jeweils das erste; ist es leer oder ueberlastet, das zweite.
+#: Geschrieben und gegengelesen wird im Normalfall mit verschiedenen Modellen,
+#: damit nicht dasselbe seine eigenen Fehler durchwinkt. Springt die Reserve
+#: ein, kann es dasselbe sein - besser als gar keine Geschichte, und freigeben
+#: muessen ohnehin die Eltern.
+SCHREIBER = ("gemini-4-hydrogen", "gemini-3.8-flash")
+PRUEFMODELLE = SCHREIBER[::-1]
 #: Beide kennen dieselben Stimmen. Gratis sind je 10 Anfragen am Tag, beim
 #: Schreiben und Gegenlesen je 20 (abgelesen am 16.12.2026 in AI Studio).
 STIMMMODELLE = ("gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts")
@@ -123,7 +125,7 @@ def _fehler(status: int, grund: str) -> ServiceError:
             "Das Gratis-Kontingent bei Google ist gerade aufgebraucht.", sekunden=wartezeit(grund)
         )
     if status >= 500:
-        return Pause("Google ist gerade überlastet.")
+        return Pause("Google ist gerade überlastet. Mit eurem Kontingent hat das nichts zu tun.")
     if status in (401, 403) or "API key" in grund:
         return KiFehler(
             "Google nimmt den Schlüssel für Gemini nicht an. Er steht in der Verwaltung "
@@ -193,9 +195,23 @@ class Dienste:
 
     async def pruefe(self) -> str:
         """Fragt nach allen Modellen. Das verbraucht nichts vom Kontingent."""
-        for modell in (SCHREIBER, PRUEFMODELL, *STIMMMODELLE):
+        for modell in (*SCHREIBER, *STIMMMODELLE):
             await self._frage(f"models/{modell}", zeitlimit=PRUEFLIMIT_S)
         return "Der Schlüssel gilt zum Schreiben, Gegenlesen und Vorlesen."
+
+    async def _mit_reserve[T](
+        self, modelle: Sequence[str], frage: Callable[[str], Awaitable[T]]
+    ) -> T:
+        """Der Reihe nach, bis eines liefert. Kann keines, zaehlt das, das als
+        erstes wieder kann; ohne Angabe ist das bald."""
+        pausen: list[Pause] = []
+        for modell in modelle:
+            try:
+                return await frage(modell)
+            except Pause as fehler:
+                log.info("Geschichten: %s kann gerade nicht", modell)
+                pausen.append(fehler)
+        raise min(pausen, key=lambda p: p.sekunden or 0)
 
     # --- Schreiben und Gegenlesen ------------------------------------------------------
 
@@ -235,10 +251,15 @@ class Dienste:
 
     async def schreibe(self, auftrag: str) -> Geschichtstext:
         """Schreiben und Ueberarbeiten: derselbe Aufruf, ein anderer Auftrag."""
-        return await self._antworte(SCHREIBER, dienst.SCHREIBROLLE, auftrag, Geschichtstext)
+        return await self._mit_reserve(
+            SCHREIBER,
+            lambda m: self._antworte(m, dienst.SCHREIBROLLE, auftrag, Geschichtstext),
+        )
 
     async def lies_gegen(self, auftrag: str) -> Gutachten:
-        return await self._antworte(PRUEFMODELL, dienst.PRUEFROLLE, auftrag, Gutachten)
+        return await self._mit_reserve(
+            PRUEFMODELLE, lambda m: self._antworte(m, dienst.PRUEFROLLE, auftrag, Gutachten)
+        )
 
     # --- Vorlesen ------------------------------------------------------------------------
 
@@ -250,15 +271,11 @@ class Dienste:
         Eine Geschichte liest immer ein Modell allein: Mittendrin zu wechseln
         hoerte man.
         """
-        for modell, naechstes in zip(modelle, [*modelle[1:], None], strict=True):
-            try:
-                gesprochen = [await self._stueck(s, stimme, modell) for s in stuecke]
-                break
-            except KontingentLeer:
-                if naechstes is None:
-                    raise
-                log.info("Geschichten: %s ist leer, weiter mit %s", modell, naechstes)
-        pcm = ton.setze_zusammen(gesprochen)
+
+        async def lies(modell: str) -> list[bytes]:
+            return [await self._stueck(s, stimme, modell) for s in stuecke]
+
+        pcm = ton.setze_zusammen(await self._mit_reserve(modelle, lies))
         mp3 = await asyncio.to_thread(ton.als_mp3, pcm)
         return mp3, round(ton.sekunden(pcm) * 1000)
 

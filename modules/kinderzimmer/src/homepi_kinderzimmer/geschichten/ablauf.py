@@ -78,6 +78,18 @@ def hindernis() -> str | None:
     return " ".join(p.grund for p in _bank.pausen.values() if p.laeuft) or None
 
 
+def hindernis_fuer(g: Geschichte) -> str | None:
+    """Worauf genau diese Geschichte wartet."""
+    if g.zustand != dienst.WARTET:
+        return None
+    pause = _bank.pausen.get(_arbeit(g.freigegeben_am is not None))
+    return pause.grund if pause is not None and pause.laeuft else None
+
+
+def _arbeit(freigegeben: bool) -> Arbeit:
+    return "vorlesen" if freigegeben else "schreiben"
+
+
 def wecke(kontext: ServiceContext) -> None:
     """Es gibt etwas zu tun. Erst nach dem Commit aufrufen - der Arbeiter liest
     mit eigener Sitzung."""
@@ -140,7 +152,7 @@ async def _naechste(kontext: ServiceContext) -> tuple[uuid.UUID, Arbeit] | None:
     async with kontext.require_db().session() as sitzung:
         schlange = await speicher.schlange(sitzung)
     for geschichte_id, freigegeben in schlange:
-        arbeit: Arbeit = "vorlesen" if freigegeben else "schreiben"
+        arbeit = _arbeit(freigegeben)
         pause = _bank.pausen.get(arbeit)
         if pause is None or not pause.laeuft:
             return geschichte_id, arbeit
@@ -148,11 +160,14 @@ async def _naechste(kontext: ServiceContext) -> tuple[uuid.UUID, Arbeit] | None:
 
 
 def _pausiere(kontext: ServiceContext, arbeit: Arbeit, fehler: ServiceError) -> None:
-    grund = f"{WARTET[arbeit]} {fehler.detail}"
-    bis = dt.datetime.now(dt.UTC) + PAUSE
+    dauer = PAUSE
     if isinstance(fehler, ki.Pause) and fehler.sekunden is not None:
-        bis = dt.datetime.now(dt.UTC) + dt.timedelta(seconds=fehler.sekunden + 5)
-        grund += f" Neues gibt es ab {bis.astimezone(kontext.settings.zone):%H:%M} Uhr."
+        dauer = dt.timedelta(seconds=fehler.sekunden + 5)
+    bis = dt.datetime.now(dt.UTC) + dauer
+    # Nachgesehen wird nur im TAKT. Die spaeteste Zeit nennen, damit um die
+    # genannte Uhrzeit wirklich etwas geschehen ist.
+    uhrzeit = (bis + TAKT).astimezone(kontext.settings.zone)
+    grund = f"{WARTET[arbeit]} {fehler.detail} Nächster Versuch um {uhrzeit:%H:%M} Uhr."
     _bank.pausen[arbeit] = _Pause(bis, grund)
 
 

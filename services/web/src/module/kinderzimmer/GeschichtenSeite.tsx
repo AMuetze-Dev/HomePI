@@ -47,7 +47,10 @@ const TON: Partial<Record<Geschichtenzustand, "gut" | "fehler" | "warnung">> = {
 };
 
 function Standetikett({ geschichte }: { geschichte: GeschichteKurz }) {
-  const { zustand, platz } = geschichte;
+  const { zustand, platz, vorleser } = geschichte;
+  // Hat jemand sie vorgelesen, braucht es Googles Stimme nicht mehr.
+  if (zustand === "entwurf" && vorleser.length > 0)
+    return <Etikett ton="gut">{STAND.fertig}</Etikett>;
   return (
     <Etikett ton={TON[zustand] ?? "neutral"}>
       {platz === null
@@ -233,7 +236,7 @@ export function GeschichtenSeite({ darfAendern }: { darfAendern: boolean }) {
               key={g.id}
               onKlick={() => setOffen(offen === g.id ? null : g.id)}
               offen={offen === g.id}
-              betont={g.zustand === "entwurf"}
+              betont={g.zustand === "entwurf" && g.vorleser.length === 0}
               ausklappung={
                 offen === g.id && (
                   <GeschichteAnsicht
@@ -246,7 +249,14 @@ export function GeschichtenSeite({ darfAendern }: { darfAendern: boolean }) {
                 )
               }
             >
-              <Zelle>{g.titel ?? g.thema}</Zelle>
+              <Zelle>
+                {g.titel ?? g.thema}
+                {g.vorleser.length > 0 && (
+                  <span className={stil.vorleser}>
+                    vorgelesen von {g.vorleser.join(", ")}
+                  </span>
+                )}
+              </Zelle>
               <Zelle leise>{arten.find((a) => a.id === g.art)?.titel ?? g.art}</Zelle>
               <Zelle leise>
                 {g.dauer_ms === null

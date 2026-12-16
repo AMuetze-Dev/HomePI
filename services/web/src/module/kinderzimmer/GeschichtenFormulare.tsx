@@ -161,6 +161,7 @@ export function AlterUndStimmen({
   const vorhanden = angebot.filter((a) => a.probe).length;
   const merke = (google: string) => setGehoert((bisher) => [...bisher, google]);
   const [laeuft, setLaeuft] = useState(false);
+  const [vorleser, setVorleser] = useState(werte.vorleser.join(", "));
 
   const grund =
     entwurf.geburtsdatum === null
@@ -177,7 +178,13 @@ export function AlterUndStimmen({
           e.preventDefault();
           if (grund !== undefined || laeuft) return;
           setLaeuft(true);
-          void onSpeichern(entwurf).finally(() => setLaeuft(false));
+          void onSpeichern({
+            ...entwurf,
+            vorleser: vorleser
+              .split(",")
+              .map((name) => name.trim())
+              .filter((name) => name !== ""),
+          }).finally(() => setLaeuft(false));
         }}
       >
         <div className={stil.zweispaltig}>
@@ -189,6 +196,13 @@ export function AlterUndStimmen({
             onChange={(e) =>
               setEntwurf({ ...entwurf, geburtsdatum: e.target.value || null })
             }
+          />
+          <Feld
+            beschriftung="Wer liest selbst vor? Namen mit Komma trennen"
+            value={vorleser}
+            placeholder="Mama, Papa, Oma"
+            autoComplete="off"
+            onChange={(e) => setVorleser(e.target.value)}
           />
         </div>
         <Stimmfeld

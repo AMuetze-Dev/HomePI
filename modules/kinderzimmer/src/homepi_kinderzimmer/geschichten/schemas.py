@@ -27,6 +27,7 @@ KriteriumId = Literal["alter", "sprache", "geborgenheit", "fakten", "wert", "aus
 Thema = Annotated[str, BeforeValidator(_trimmen), Field(min_length=2, max_length=80)]
 Titel = Annotated[str, BeforeValidator(_trimmen), Field(min_length=1, max_length=120)]
 Stimmenname = Annotated[str, BeforeValidator(_trimmen), Field(min_length=1, max_length=30)]
+Vorlesername = Annotated[str, BeforeValidator(_trimmen), Field(min_length=1, max_length=40)]
 Stimmwahl = Literal["a", "b"]
 
 
@@ -113,6 +114,16 @@ class Geschichteneinstellungen(BaseModel):
     geburtsdatum: dt.date | None = None
     stimme_a: Stimme = Stimme(name="Stimme A", google="Sulafat")
     stimme_b: Stimme = Stimme(name="Stimme B", google="Charon")
+    #: Wer aus der Familie vorliest - die Auswahl beim Aufnehmen.
+    vorleser: list[Vorlesername] = Field(default=["Mama", "Papa"], max_length=30)
+
+    @field_validator("vorleser", mode="before")
+    @classmethod
+    def _ohne_leere_und_doppelte(cls, wert: object) -> object:
+        if not isinstance(wert, list):
+            return wert
+        namen = [n.strip() if isinstance(n, str) else n for n in wert]
+        return list(dict.fromkeys(n for n in namen if n != ""))
 
 
 # --- Anfragen -----------------------------------------------------------------------
@@ -163,6 +174,17 @@ class GeschichteKurz(BaseModel):
     #: Urteil des letzten Gegenlesens; None, solange keins vorliegt.
     bestanden: bool | None
     dauer_ms: int | None
+    #: Wer sie schon vorgelesen hat.
+    vorleser: list[str]
+    angelegt: dt.datetime
+
+
+class LesungAusgabe(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    vorleser: str
+    dauer_ms: int
     angelegt: dt.datetime
 
 
@@ -176,6 +198,9 @@ class GeschichteAusgabe(GeschichteKurz):
     von_hand: bool
     #: Der Text, der hier steht, wurde gegengelesen - nicht ein aelterer.
     geprueft: bool
+    #: Worauf sie gerade wartet; None, wenn nichts im Weg steht.
+    hindernis: str | None
+    lesungen: list[LesungAusgabe]
 
 
 class Altersstufe(BaseModel):

@@ -7,13 +7,13 @@ import uuid
 from collections.abc import Sequence
 
 from homepi_core.fremddienste import speicher as fremddienste
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..dienst import Unbekannt
 from . import dienst
-from .modelle import Geschichte, GeschichteneinstellungenZeile, Stimmprobe
+from .modelle import Geschichte, GeschichteneinstellungenZeile, Lesung, Stimmprobe
 from .schemas import Geschichteneinstellungen
 
 
@@ -94,6 +94,47 @@ async def ton(sitzung: AsyncSession, geschichte_id: uuid.UUID) -> bytes:
     if daten is None:
         raise Unbekannt("Diese Geschichte ist noch nicht vertont.")
     return daten
+
+
+async def vorleser(sitzung: AsyncSession) -> dict[uuid.UUID, list[str]]:
+    """Je Geschichte, wer sie vorgelesen hat. Ohne den Ton."""
+    ergebnis = await sitzung.execute(
+        select(Lesung.geschichte_id, Lesung.vorleser).order_by(Lesung.angelegt)
+    )
+    namen: dict[uuid.UUID, list[str]] = {}
+    for zeile in ergebnis:
+        namen.setdefault(zeile.geschichte_id, []).append(zeile.vorleser)
+    return {i: list(dict.fromkeys(n)) for i, n in namen.items()}
+
+
+async def lesungen(sitzung: AsyncSession, geschichte_id: uuid.UUID) -> list[Lesung]:
+    ergebnis = await sitzung.execute(
+        select(Lesung).where(Lesung.geschichte_id == geschichte_id).order_by(Lesung.angelegt)
+    )
+    return list(ergebnis.scalars())
+
+
+async def lesungston(
+    sitzung: AsyncSession, geschichte_id: uuid.UUID, lesung_id: uuid.UUID
+) -> bytes:
+    daten = await sitzung.scalar(
+        select(Lesung.ton).where(Lesung.id == lesung_id, Lesung.geschichte_id == geschichte_id)
+    )
+    if daten is None:
+        raise Unbekannt("Diese Aufnahme gibt es nicht (mehr).")
+    return daten
+
+
+async def loesche_lesung(
+    sitzung: AsyncSession, geschichte_id: uuid.UUID, lesung_id: uuid.UUID
+) -> None:
+    geloescht = await sitzung.scalar(
+        delete(Lesung)
+        .where(Lesung.id == lesung_id, Lesung.geschichte_id == geschichte_id)
+        .returning(Lesung.id)
+    )
+    if geloescht is None:
+        raise Unbekannt("Diese Aufnahme gibt es nicht (mehr).")
 
 
 async def probe(sitzung: AsyncSession, stimme: str) -> bytes | None:

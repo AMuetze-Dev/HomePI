@@ -538,15 +538,47 @@
   padding: var(--raum-3) var(--raum-2) var(--raum-5);
 }
 
+.lesungen {
+  display: grid;
+  gap: var(--raum-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lesungen li {
+  display: grid;
+  gap: var(--raum-2);
+}
+
+.vorleser {
+  display: block;
+  font-size: var(--text-sm);
+  color: var(--farbe-text-gedaempft);
+}
+
 /* Zum Vorlesen am Bett: größer als die übrige Oberfläche, mit Luft zwischen
    den Absätzen. */
 .geschichtentext {
   display: grid;
   gap: var(--raum-4);
   max-width: var(--breite-text);
+  /* Unter der Kopfleiste und nicht dahinter, wenn die Aufnahme beginnt. */
+  scroll-margin-top: calc(var(--raum-8) * 2);
   font-size: var(--text-lg);
   line-height: var(--zeile-weit);
   color: var(--farbe-text);
+}
+
+/* Beim Vorlesen rollt der Text, der Knopf zum Beenden nicht. */
+.leseleiste {
+  position: fixed;
+  inset: auto 0 0;
+  z-index: var(--ebene-klebend);
+  justify-content: center;
+  padding: var(--raum-3) var(--raum-4);
+  border-top: 1px solid var(--farbe-linie);
+  background: var(--farbe-grund);
 }
 
 .geschichtentext p {

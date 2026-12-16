@@ -1,8 +1,7 @@
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 
 import {
   Feld,
-  Hinweis,
   Karte,
   Knopf,
   Leerzustand,
@@ -22,6 +21,7 @@ import * as audio from "./audio";
 import { Auswahl, Rueckfrage } from "./bausteine";
 import stil from "./KinderzimmerSeite.module.css";
 import { dauer, verwendungen } from "./texte";
+import { Tonaufnahme } from "./Tonaufnahme";
 
 interface Props {
   aufnahmen: readonly Aufnahme[];
@@ -201,11 +201,6 @@ function Ausklappung({
   );
 }
 
-type Aufnehmer =
-  | { zustand: "bereit" }
-  | { zustand: "nimmt-auf"; rekorder: MediaRecorder }
-  | { zustand: "rechnet" };
-
 function NeueAufnahme({
   onAbbrechen,
   onHochladen,
@@ -215,71 +210,14 @@ function NeueAufnahme({
 }) {
   const [titel, setTitel] = useState("");
   const [art, setArt] = useState<AufnahmeArt>("stimme");
-  const [aufnehmer, setAufnehmer] = useState<Aufnehmer>({ zustand: "bereit" });
-  const [wav, setWav] = useState<{ blob: Blob; url: string; sekunden: number } | null>(
-    null,
-  );
-  const [problem, setProblem] = useState("");
+  const [wav, setWav] = useState<Blob | null>(null);
   const [laeuft, setLaeuft] = useState(false);
-  const stuecke = useRef<Blob[]>([]);
-
-  const kannAufnehmen =
-    typeof navigator !== "undefined" &&
-    // Ohne HTTPS gibt es mediaDevices gar nicht.
-    navigator.mediaDevices !== undefined &&
-    typeof MediaRecorder !== "undefined";
-
-  // Die Vorschau hält einen Verweis auf den Speicher des Browsers. Ohne
-  // Aufräumen bleibt jede verworfene Aufnahme bis zum Neuladen liegen.
-  useEffect(
-    () => () => {
-      if (wav) URL.revokeObjectURL(wav.url);
-    },
-    [wav],
-  );
-
-  async function verarbeite(roh: Blob) {
-    setAufnehmer({ zustand: "rechnet" });
-    setProblem("");
-    try {
-      const fertig = await audio.bereiteAuf(roh);
-      setWav({
-        blob: fertig,
-        url: URL.createObjectURL(fertig),
-        sekunden: (fertig.size - 44) / 2 / audio.ABTASTRATE,
-      });
-    } catch (fehler) {
-      setProblem(fehler instanceof Error ? fehler.message : String(fehler));
-    } finally {
-      setAufnehmer({ zustand: "bereit" });
-    }
-  }
-
-  async function starte() {
-    setProblem("");
-    try {
-      const strom = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const rekorder = new MediaRecorder(strom);
-      stuecke.current = [];
-      rekorder.ondataavailable = (e) => stuecke.current.push(e.data);
-      rekorder.onstop = () => {
-        strom.getTracks().forEach((spur) => spur.stop());
-        void verarbeite(new Blob(stuecke.current, { type: rekorder.mimeType }));
-      };
-      rekorder.start();
-      setAufnehmer({ zustand: "nimmt-auf", rekorder });
-    } catch {
-      setProblem(
-        "Das Mikrofon ist nicht freigegeben. Der Browser fragt danach - oder es ist in seinen Einstellungen für diese Seite gesperrt.",
-      );
-    }
-  }
 
   async function speichere(ereignis: React.FormEvent) {
     ereignis.preventDefault();
     if (!wav || laeuft) return;
     setLaeuft(true);
-    const geklappt = await onHochladen(titel.trim(), art, wav.blob);
+    const geklappt = await onHochladen(titel.trim(), art, wav);
     setLaeuft(false);
     if (geklappt) onAbbrechen();
   }
@@ -303,64 +241,7 @@ function NeueAufnahme({
           />
         </div>
 
-        <div className={stil.aufnahme}>
-          {kannAufnehmen ? (
-            aufnehmer.zustand === "nimmt-auf" ? (
-              <Knopf auspraegung="primaer" onClick={() => aufnehmer.rekorder.stop()}>
-                Aufnahme beenden
-              </Knopf>
-            ) : (
-              <Knopf
-                onClick={() => void starte()}
-                disabled={aufnehmer.zustand === "rechnet"}
-              >
-                {wav ? "Neu aufnehmen" : "Aufnahme starten"}
-              </Knopf>
-            )
-          ) : (
-            <p className={stil.nebensache}>
-              Aufnehmen geht hier nicht – der Browser erlaubt das Mikrofon nur über HTTPS.
-              Eine Datei geht trotzdem.
-            </p>
-          )}
-          {aufnehmer.zustand === "nimmt-auf" && (
-            <span role="status" className={stil.nebensache}>
-              Nimmt auf …
-            </span>
-          )}
-          {aufnehmer.zustand === "rechnet" && (
-            <span role="status" className={stil.nebensache}>
-              Wird aufbereitet …
-            </span>
-          )}
-        </div>
-
-        <label className={stil.dateiwahl}>
-          Oder eine Tondatei wählen
-          <input
-            type="file"
-            accept="audio/*"
-            onChange={(e) => {
-              const datei = e.target.files?.[0];
-              if (datei) void verarbeite(datei);
-            }}
-          />
-        </label>
-
-        {problem && (
-          <Hinweis ton="fehler" dringend>
-            {problem}
-          </Hinweis>
-        )}
-
-        {wav && (
-          <div className={stil.aufnahme}>
-            <audio controls src={wav.url} aria-label="Vorschau anhören" />
-            <span className={stil.nebensache}>
-              {dauer(wav.sekunden * 1000)}, Stille abgeschnitten, Lautstärke angeglichen
-            </span>
-          </div>
-        )}
+        <Tonaufnahme format={audio.GERAET} onTon={setWav} />
 
         <div className={stil.formularfuss}>
           <Knopf auspraegung="leise" onClick={onAbbrechen}>

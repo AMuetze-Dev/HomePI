@@ -6,18 +6,19 @@ Auftrag verbraucht vom Gratis-Kontingent.
 
 from __future__ import annotations
 
+import asyncio
 import datetime as dt
 import uuid
 from collections.abc import Mapping
 from typing import Annotated
 
-from fastapi import APIRouter, Header, Response, status
+from fastapi import APIRouter, Header, Query, Request, Response, status
 from homepi_core.auth import Rolle, erfordert
 from homepi_core.deps import DbSitzung, Kontext
 
 from ..dienst import Unbekannt
-from . import ablauf, dienst, proben, speicher
-from .modelle import Geschichte
+from . import ablauf, dienst, proben, speicher, ton
+from .modelle import Geschichte, Lesung
 from .schemas import (
     Altersstufe,
     ArtAusgabe,
@@ -37,7 +38,9 @@ SCHREIBEN = [erfordert("kinderzimmer", Rolle.NUTZER)]
 router = APIRouter(prefix="/geschichten")
 
 
-def _kurz(g: Geschichte, plaetze: Mapping[uuid.UUID, int]) -> dict[str, object]:
+def _kurz(
+    g: Geschichte, plaetze: Mapping[uuid.UUID, int], vorleser: list[str]
+) -> dict[str, object]:
     return {
         "id": g.id,
         "thema": g.thema,
@@ -51,13 +54,16 @@ def _kurz(g: Geschichte, plaetze: Mapping[uuid.UUID, int]) -> dict[str, object]:
         "fehler": g.fehler,
         "bestanden": g.berichte[-1]["bestanden"] if g.berichte else None,
         "dauer_ms": g.dauer_ms,
+        "vorleser": vorleser,
         "angelegt": g.angelegt,
     }
 
 
 async def _ganz(sitzung: DbSitzung, g: Geschichte) -> GeschichteAusgabe:
+    lesungen = await speicher.lesungen(sitzung, g.id)
+    namen = list(dict.fromkeys(x.vorleser for x in lesungen))
     return GeschichteAusgabe.model_validate(
-        _kurz(g, await speicher.plaetze(sitzung))
+        _kurz(g, await speicher.plaetze(sitzung), namen)
         | {
             "text": g.text,
             "botschaft": g.botschaft,
@@ -66,6 +72,8 @@ async def _ganz(sitzung: DbSitzung, g: Geschichte) -> GeschichteAusgabe:
             "ueberarbeitungen": g.ueberarbeitungen,
             "von_hand": g.von_hand,
             "geprueft": g.geprueft,
+            "hindernis": ablauf.hindernis_fuer(g),
+            "lesungen": lesungen,
         }
     )
 
@@ -102,6 +110,7 @@ async def uebersicht(sitzung: DbSitzung) -> Geschichtenuebersicht:
         )
     plaetze = await speicher.plaetze(sitzung)
     vorhanden = await speicher.proben(sitzung)
+    vorleser = await speicher.vorleser(sitzung)
     return Geschichtenuebersicht(
         einstellungen=werte,
         stufe=stufe,
@@ -115,7 +124,7 @@ async def uebersicht(sitzung: DbSitzung) -> Geschichtenuebersicht:
         eingerichtet=bool(await speicher.schluessel(sitzung)),
         hindernis=ablauf.hindernis(),
         geschichten=[
-            GeschichteKurz.model_validate(_kurz(g, plaetze))
+            GeschichteKurz.model_validate(_kurz(g, plaetze, vorleser.get(g.id, [])))
             for g in await speicher.geschichten(sitzung)
         ],
     )
@@ -262,6 +271,62 @@ async def datei(
     range_: Annotated[str | None, Header(alias="Range")] = None,
 ) -> Response:
     return _ton(await speicher.ton(sitzung, geschichte_id), range_)
+
+
+@router.post(
+    "/{geschichte_id}/lesungen",
+    status_code=status.HTTP_201_CREATED,
+    summary="Selbst vorgelesen: Aufnahme speichern (WAV, mono, 16 Bit, 24000 Hz)",
+    dependencies=SCHREIBEN,
+)
+async def lesung_speichern(
+    geschichte_id: uuid.UUID,
+    anfrage: Request,
+    sitzung: DbSitzung,
+    vorleser: Annotated[str, Query(min_length=1, max_length=40)],
+) -> GeschichteAusgabe:
+    # Erst rechnen, dann die Datenbank: Solange braucht es keine Verbindung.
+    pcm = ton.aufnahme(await anfrage.body())
+    mp3 = await asyncio.to_thread(ton.als_mp3, pcm)
+    g = await speicher.hole(sitzung, geschichte_id)
+    if g.text is None:
+        raise dienst.NichtAenderbar("Es gibt noch keinen Text zum Vorlesen.")
+    sitzung.add(
+        Lesung(
+            geschichte_id=g.id,
+            vorleser=vorleser.strip() or "Jemand",
+            dauer_ms=round(ton.sekunden(pcm) * 1000),
+            ton=mp3,
+        )
+    )
+    await sitzung.flush()
+    return await _ganz(sitzung, g)
+
+
+@router.get(
+    "/{geschichte_id}/lesungen/{lesung_id}/datei",
+    summary="Anhören, was jemand vorgelesen hat",
+    response_class=Response,
+)
+async def lesung_datei(
+    geschichte_id: uuid.UUID,
+    lesung_id: uuid.UUID,
+    sitzung: DbSitzung,
+    range_: Annotated[str | None, Header(alias="Range")] = None,
+) -> Response:
+    return _ton(await speicher.lesungston(sitzung, geschichte_id, lesung_id), range_)
+
+
+@router.delete(
+    "/{geschichte_id}/lesungen/{lesung_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Eine Aufnahme löschen",
+    dependencies=SCHREIBEN,
+)
+async def lesung_loeschen(
+    geschichte_id: uuid.UUID, lesung_id: uuid.UUID, sitzung: DbSitzung
+) -> None:
+    await speicher.loesche_lesung(sitzung, geschichte_id, lesung_id)
 
 
 def _ton(daten: bytes, bereich: str | None) -> Response:

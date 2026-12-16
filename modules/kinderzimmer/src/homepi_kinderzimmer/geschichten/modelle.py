@@ -7,7 +7,7 @@ import uuid
 from typing import Any
 
 from homepi_core import Base, ZeitstempelMixin
-from sqlalchemy import Boolean, DateTime, Integer, LargeBinary, String, Text
+from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, LargeBinary, String, Text
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, deferred, mapped_column
 
@@ -41,6 +41,20 @@ class Geschichte(Base, ZeitstempelMixin):
     # deferred: Listen brauchen den Ton nicht - siehe Aufnahme.daten.
     ton: Mapped[bytes | None] = deferred(mapped_column(LargeBinary))
     dauer_ms: Mapped[int | None] = mapped_column(Integer)
+
+
+class Lesung(Base, ZeitstempelMixin):
+    """Jemand aus der Familie hat die Geschichte vorgelesen."""
+
+    __tablename__ = "kinderzimmer_geschichten_lesungen"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    geschichte_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("kinderzimmer_geschichten.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    vorleser: Mapped[str] = mapped_column(String(40), nullable=False)
+    dauer_ms: Mapped[int] = mapped_column(Integer, nullable=False)
+    ton: Mapped[bytes] = deferred(mapped_column(LargeBinary, nullable=False))
 
 
 class GeschichteneinstellungenZeile(Base, ZeitstempelMixin):

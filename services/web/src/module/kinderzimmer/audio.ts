@@ -17,6 +17,16 @@
 export const ABTASTRATE = 22050;
 export const HOECHSTDAUER_S = 30;
 
+export interface Tonformat {
+  rate: number;
+  hoechstdauerS: number;
+}
+
+/** Was der ESP32 abspielt. */
+export const GERAET: Tonformat = { rate: ABTASTRATE, hoechstdauerS: HOECHSTDAUER_S };
+/** Eine ganze Geschichte. Der Pi macht daraus ein MP3. */
+export const GESCHICHTE: Tonformat = { rate: 24000, hoechstdauerS: 20 * 60 };
+
 export function zuMono(kanaele: readonly Float32Array[]): Float32Array {
   const [erster] = kanaele;
   if (kanaele.length === 1 && erster) return erster;
@@ -102,8 +112,13 @@ export function alsWav(werte: Float32Array, rate: number): Uint8Array {
  * Wirft mit einem Satz für Menschen, wenn nichts zu hören ist oder die
  * Aufnahme zu lang wird.
  */
-export async function bereiteAuf(roh: Blob): Promise<Blob> {
-  const kontext = new AudioContext();
+export async function bereiteAuf(
+  roh: Blob,
+  { rate, hoechstdauerS }: Tonformat = GERAET,
+): Promise<Blob> {
+  // Gleich in der Zielrate: Zwanzig Minuten in voller Auflösung sind einem
+  // Telefon zu viel.
+  const kontext = new AudioContext({ sampleRate: rate });
   let gelesen: AudioBuffer;
   try {
     gelesen = await kontext.decodeAudioData(await roh.arrayBuffer());
@@ -116,21 +131,23 @@ export async function bereiteAuf(roh: Blob): Promise<Blob> {
   // Ein Offline-Kontext mit einem Kanal und der Zielrate rechnet um und
   // mischt dabei auf mono - in der Qualität des Browsers, nicht in der einer
   // selbstgeschriebenen Interpolation.
-  const laenge = Math.ceil(gelesen.duration * ABTASTRATE);
-  const offline = new OfflineAudioContext(1, Math.max(1, laenge), ABTASTRATE);
+  const laenge = Math.ceil(gelesen.duration * rate);
+  const offline = new OfflineAudioContext(1, Math.max(1, laenge), rate);
   const quelle = offline.createBufferSource();
   quelle.buffer = gelesen;
   quelle.connect(offline.destination);
   quelle.start();
   const umgerechnet = await offline.startRendering();
 
-  const werte = angleichen(stilleKuerzen(umgerechnet.getChannelData(0), ABTASTRATE));
+  const werte = angleichen(stilleKuerzen(umgerechnet.getChannelData(0), rate));
   if (werte.length === 0) throw new Error("In der Aufnahme ist nichts zu hören.");
-  const sekunden = werte.length / ABTASTRATE;
-  if (sekunden > HOECHSTDAUER_S) {
+  const sekunden = werte.length / rate;
+  if (sekunden > hoechstdauerS) {
     throw new Error(
-      `Die Aufnahme ist ${Math.round(sekunden)} Sekunden lang, höchstens ${HOECHSTDAUER_S} passen.`,
+      hoechstdauerS < 120
+        ? `Die Aufnahme ist ${Math.round(sekunden)} Sekunden lang, höchstens ${hoechstdauerS} passen.`
+        : `Die Aufnahme ist ${Math.round(sekunden / 60)} Minuten lang, höchstens ${hoechstdauerS / 60} passen.`,
     );
   }
-  return new Blob([alsWav(werte, ABTASTRATE)], { type: "audio/wav" });
+  return new Blob([alsWav(werte, rate)], { type: "audio/wav" });
 }
