@@ -129,18 +129,11 @@ Geschichtentext = Annotated[
 ]
 
 
-class Wunsch(BaseModel):
-    """Worum es gehen soll - fuer Gemini oder zum Mitnehmen in einen Chat."""
-
+class GeschichteAnlegen(BaseModel):
     thema: Thema
     art: Art
     laenge_min: int = Field(ge=1, le=10)
-
-
-class GeschichteAnlegen(Wunsch):
     stimme: Stimmwahl = "a"
-    #: Schon geschrieben, etwa in Copilot. Dann wird nur noch gegengelesen.
-    text: Geschichtentext | None = None
 
 
 class GeschichteAendern(BaseModel):
@@ -179,7 +172,7 @@ class GeschichteAusgabe(GeschichteKurz):
     tatsachen: list[str]
     berichte: list[Bericht]
     ueberarbeitungen: int
-    #: Ihr habt den Text selbst geaendert oder eingefuegt.
+    #: Ihr habt den Text selbst geaendert.
     von_hand: bool
     #: Der Text, der hier steht, wurde gegengelesen - nicht ein aelterer.
     geprueft: bool
@@ -194,10 +187,8 @@ class Altersstufe(BaseModel):
 class Stimmangebot(BaseModel):
     google: str
     geschlecht: Literal["weiblich", "männlich"]
-
-
-class Kopierauftrag(BaseModel):
-    text: str
+    #: Die Hoerprobe liegt schon hier und kostet keine Anfrage mehr.
+    probe: bool
 
 
 class ArtAusgabe(BaseModel):

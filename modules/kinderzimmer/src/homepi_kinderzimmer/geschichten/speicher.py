@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import datetime as dt
 import uuid
 from collections.abc import Sequence
 
@@ -12,7 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..dienst import Unbekannt
 from . import dienst
-from .modelle import Geschichte, GeschichteneinstellungenZeile
+from .modelle import Geschichte, GeschichteneinstellungenZeile, Stimmprobe
 from .schemas import Geschichteneinstellungen
 
 
@@ -89,3 +90,19 @@ async def ton(sitzung: AsyncSession, geschichte_id: uuid.UUID) -> bytes:
     if daten is None:
         raise Unbekannt("Diese Geschichte ist noch nicht vertont.")
     return daten
+
+
+async def probe(sitzung: AsyncSession, stimme: str) -> bytes | None:
+    return await sitzung.scalar(select(Stimmprobe.ton).where(Stimmprobe.google == stimme))
+
+
+async def proben(sitzung: AsyncSession) -> dict[str, dt.datetime]:
+    """Welche Stimmen schon eine Probe haben, und seit wann. Ohne den Ton."""
+    ergebnis = await sitzung.execute(select(Stimmprobe.google, Stimmprobe.angelegt))
+    return {zeile.google: zeile.angelegt for zeile in ergebnis}
+
+
+async def speichere_probe(sitzung: AsyncSession, stimme: str, ton: bytes) -> None:
+    await sitzung.execute(
+        insert(Stimmprobe).values(google=stimme, ton=ton).on_conflict_do_nothing()
+    )

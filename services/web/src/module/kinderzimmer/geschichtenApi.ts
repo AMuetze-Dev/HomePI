@@ -76,7 +76,12 @@ export interface Geschichtenuebersicht {
   einstellungen: Geschichteneinstellungen;
   stufe: { alter: string; empfehlung: string; laenge_min: number } | null;
   arten: { id: GeschichtenArt; titel: string; beschreibung: string }[];
-  stimmenangebot: { google: string; geschlecht: "weiblich" | "männlich" }[];
+  stimmenangebot: {
+    google: string;
+    geschlecht: "weiblich" | "männlich";
+    /** Die Hörprobe liegt schon auf dem Server. */
+    probe: boolean;
+  }[];
   /** Der Schlüssel für Gemini ist hinterlegt. */
   eingerichtet: boolean;
   /** Warum die Warteschlange gerade steht. */
@@ -84,16 +89,11 @@ export interface Geschichtenuebersicht {
   geschichten: GeschichteKurz[];
 }
 
-export interface Geschichtenwunsch {
+export interface GeschichteEingabe {
   thema: string;
   art: GeschichtenArt;
   laenge_min: number;
-}
-
-export interface GeschichteEingabe extends Geschichtenwunsch {
   stimme: Stimmwahl;
-  /** Schon geschrieben, etwa in Copilot. */
-  text?: string;
 }
 
 const pfad = (id: string) => `/${encodeURIComponent(id)}`;
@@ -108,11 +108,6 @@ export function ladeGeschichte(id: string, signal?: AbortSignal): Promise<Geschi
 
 export function bestelleGeschichte(werte: GeschichteEingabe): Promise<Geschichte> {
   return sende<Geschichte>("POST", "", werte);
-}
-
-/** Derselbe Auftrag, den Gemini bekäme, zum Einfügen in einen Chat. */
-export function holeAuftrag(wunsch: Geschichtenwunsch): Promise<{ text: string }> {
-  return sende<{ text: string }>("POST", "/auftrag", wunsch);
 }
 
 export function aendereGeschichte(

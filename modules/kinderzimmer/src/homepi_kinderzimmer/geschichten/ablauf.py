@@ -23,7 +23,7 @@ from dataclasses import dataclass
 from homepi_core import Aufgabe, ServiceError
 from homepi_core.service import ServiceContext
 
-from . import dienst, ki, speicher
+from . import dienst, ki, proben, speicher
 from .dienst import Schritt
 from .modelle import Geschichte
 from .schemas import Bericht
@@ -90,17 +90,23 @@ async def halt_an() -> None:
         aufgabe.cancel()
     await asyncio.gather(*aufgaben, return_exceptions=True)
     _bank = _Werkbank()
+    proben.vergiss()
 
 
 async def _regelmaessig(kontext: ServiceContext) -> None:
-    """Beim Start und dann alle paar Minuten: Liegt noch etwas an?"""
+    """Beim Start und dann alle paar Minuten: Liegt noch etwas an? Wenn nicht,
+    ist Zeit fuer eine fehlende Hoerprobe."""
     async with kontext.require_db().session() as sitzung:
         schlange = await speicher.schlange(sitzung)
         schluessel = await speicher.schluessel(sitzung)
     if schluessel != _bank.pause_schluessel:
         _bank.pause_bis = None
-    if schlange and schluessel:
+    if not schluessel:
+        return
+    if schlange:
         wecke(kontext)
+    else:
+        await proben.sammle(kontext)
 
 
 REGELMAESSIG = Aufgabe(name="geschichten", alle=TAKT, ausfuehren=_regelmaessig)

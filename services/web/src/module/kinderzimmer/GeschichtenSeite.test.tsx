@@ -60,8 +60,8 @@ function uebersicht(
       { id: "fantasie", titel: "Fantasie", beschreibung: "Erfunden." },
     ],
     stimmenangebot: [
-      { google: "Sulafat", geschlecht: "weiblich" },
-      { google: "Charon", geschlecht: "männlich" },
+      { google: "Sulafat", geschlecht: "weiblich", probe: true },
+      { google: "Charon", geschlecht: "männlich", probe: false },
     ],
     eingerichtet: true,
     hindernis: null,
@@ -136,6 +136,44 @@ describe("Erster Besuch", () => {
   });
 });
 
+describe("Hörproben", () => {
+  async function oeffneStimmen() {
+    zeige();
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Alter und Stimmen" }),
+    );
+  }
+
+  it("sagt, welche schon da sind, und merkt sich die gerade gehörte", async () => {
+    const abspielen = vi
+      .spyOn(HTMLMediaElement.prototype, "play")
+      .mockResolvedValue(undefined);
+    await oeffneStimmen();
+    expect(screen.getByText(/1 von 2 sind da/)).toBeInTheDocument();
+    const wahl = screen.getByLabelText("Zweite Stimme: Google-Stimme");
+    expect(wahl).toHaveDisplayValue("Charon (männlich, noch ohne Probe)");
+
+    await userEvent.click(
+      screen.getByRole("button", { name: "Zweite Stimme probehören" }),
+    );
+    expect(abspielen).toHaveBeenCalledTimes(1);
+    expect(await screen.findByText(/Alle sind da/)).toBeInTheDocument();
+    expect(wahl).toHaveDisplayValue("Charon (männlich)");
+  });
+
+  it("erklärt, warum eine fehlende Probe nicht kommt", async () => {
+    vi.spyOn(HTMLMediaElement.prototype, "play").mockRejectedValue(new Error("503"));
+    await oeffneStimmen();
+    await userEvent.click(
+      screen.getByRole("button", { name: "Zweite Stimme probehören" }),
+    );
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      /Kontingent für heute.*von selbst/,
+    );
+    expect(screen.getByText(/1 von 2 sind da/)).toBeInTheDocument();
+  });
+});
+
 describe("Neue Geschichte", () => {
   it("reiht mit Thema, Art, Länge und Stimme ein", async () => {
     const bestellen = vi
@@ -163,50 +201,6 @@ describe("Neue Geschichte", () => {
     expect(screen.getByLabelText("Stimme")).toHaveValue("b");
     await userEvent.click(screen.getByRole("button", { name: "Schließen" }));
     expect(screen.queryByLabelText("Thema")).not.toBeInTheDocument();
-  });
-
-  it("gibt den Auftrag für Copilot heraus und nimmt die Geschichte zurück", async () => {
-    const holen = vi
-      .spyOn(api, "holeAuftrag")
-      .mockResolvedValue({ text: "Du schreibst Gute-Nacht-Geschichten." });
-    const bestellen = vi
-      .spyOn(api, "bestelleGeschichte")
-      .mockResolvedValue(geschichte({ zustand: "wartet", platz: 1 }));
-    zeige();
-    await userEvent.click(await screen.findByRole("button", { name: "Neue Geschichte" }));
-    await userEvent.selectOptions(screen.getByLabelText("Wer schreibt"), "chat");
-    expect(screen.getByRole("button", { name: "Auftrag holen" })).toBeDisabled();
-
-    await userEvent.type(screen.getByLabelText("Thema"), "Mond");
-    await userEvent.click(screen.getByRole("button", { name: "Auftrag holen" }));
-    expect(holen).toHaveBeenCalledWith({ thema: "Mond", art: "fantasie", laenge_min: 1 });
-    expect(await screen.findByLabelText("Auftrag für Copilot")).toHaveValue(
-      "Du schreibst Gute-Nacht-Geschichten.",
-    );
-    expect(screen.getByRole("link", { name: "Copilot öffnen" })).toBeInTheDocument();
-
-    expect(screen.getByRole("button", { name: "Einreihen" })).toBeDisabled();
-    await userEvent.type(screen.getByLabelText(/^Geschichte, mit/), "Der Mond");
-    await userEvent.click(screen.getByRole("button", { name: "Einreihen" }));
-    expect(bestellen).toHaveBeenCalledWith({
-      thema: "Mond",
-      art: "fantasie",
-      laenge_min: 1,
-      stimme: "a",
-      text: "Der Mond",
-    });
-  });
-
-  it("nimmt einen alten Auftrag weg, sobald sich der Wunsch ändert", async () => {
-    vi.spyOn(api, "holeAuftrag").mockResolvedValue({ text: "Auftrag" });
-    zeige();
-    await userEvent.click(await screen.findByRole("button", { name: "Neue Geschichte" }));
-    await userEvent.selectOptions(screen.getByLabelText("Wer schreibt"), "chat");
-    await userEvent.type(screen.getByLabelText("Thema"), "Mond");
-    await userEvent.click(screen.getByRole("button", { name: "Auftrag holen" }));
-    await screen.findByLabelText("Auftrag für Copilot");
-    await userEvent.type(screen.getByLabelText("Thema"), "fisch");
-    expect(screen.queryByLabelText("Auftrag für Copilot")).not.toBeInTheDocument();
   });
 
   it("behält die Eingabe, wenn der Server ablehnt", async () => {

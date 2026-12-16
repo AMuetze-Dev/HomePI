@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import datetime as dt
 import re
-from collections.abc import Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from enum import StrEnum
 
@@ -205,7 +205,7 @@ keine Monster, keine Strafe.
 - Nichts, was ein Kind gefährlich nachmachen könnte, zum Beispiel allein ans Wasser gehen.
 - Sprich das Kind nicht mit Namen an."""
 
-_SCHREIBREGELN = f"""\
+SCHREIBROLLE = f"""\
 Du schreibst Gute-Nacht-Geschichten auf Deutsch für ein bestimmtes Kind. Eltern lesen sie \
 vorher und geben sie frei, danach werden sie vorgelesen oder vertont.
 
@@ -217,10 +217,7 @@ Regieanweisungen. Schreibe Zahlen aus. Trenne Absätze durch eine Leerzeile. Wö
 in diesen Zeichen: »Komm mit«, sagt der Igel.
 
 Schreibe einfaches, richtiges Deutsch. Benutze nur Wörter, die es gibt. \
-Geräusche klingen deutsch: plitsch, platsch, tropf, schsch, summ."""
-
-SCHREIBROLLE = f"""\
-{_SCHREIBREGELN}
+Geräusche klingen deutsch: plitsch, platsch, tropf, schsch, summ.
 
 Nenne in „tatsachen“ jede Aussage über die wirkliche Welt, die im Text steht, einzeln und \
 überprüfbar. Enthält der Text keine, bleibt die Liste leer. „botschaft“ ist ein Satz für die \
@@ -288,32 +285,6 @@ Schreibe eine Gute-Nacht-Geschichte.
 
 {_rahmen(auftrag)}
 Länge: etwa {zielwoerter(auftrag.laenge_min)} Wörter"""
-
-
-def kopierauftrag(auftrag: Auftrag) -> str:
-    """Derselbe Auftrag zum Einfuegen in Copilot oder einen anderen Chat. Dort
-    gibt es nur ein Textfeld, also steht alles in einem Stueck."""
-    return f"""\
-{_SCHREIBREGELN}
-
-{schreibauftrag(auftrag)}
-
-Antworte nur mit der Geschichte: in der ersten Zeile der Titel, dann eine Leerzeile, dann der \
-Text. Keine Einleitung, keine Rückfrage, keine Formatierung."""
-
-
-def lies_eingefuegtes(text: str) -> tuple[str | None, str]:
-    """Titel und Text aus dem, was der Chat geantwortet hat.
-
-    Eine kurze erste Zeile mit Leerzeile dahinter ist der Titel. Sonst bleibt
-    der Text ganz, und der Titel fehlt: Lieber keiner als ein halber Satz.
-    """
-    sauber = saeubere(re.sub(r"[*#_]|^\s*-{3,}\s*$", "", text.replace("\r\n", "\n"), flags=re.M))
-    erste, _, rest = sauber.partition("\n\n")
-    titel = re.sub(r"^Titel:\s*", "", erste).strip('„“" ')
-    if rest and "\n" not in erste and len(titel) <= 80 and titel[-1:] not in (".", ",", ":"):
-        return titel, rest
-    return None, sauber
 
 
 def _vorlage(titel: str, text: str) -> str:
@@ -561,3 +532,17 @@ def teilbereich(kopf: str | None, laenge: int) -> tuple[int, int] | None:
     if erstes >= laenge:
         raise BereichUngueltig("So lang ist die Aufnahme nicht.")
     return erstes, min(int(bis), laenge - 1) if bis else laenge - 1
+
+
+def naechste_probe(
+    stimmen: Iterable[str], vorhanden: Mapping[str, dt.datetime], jetzt: dt.datetime, am_tag: int
+) -> str | None:
+    """Welche Hoerprobe als naechste fehlt - keine, wenn es fuer heute reicht.
+
+    Gerechnet in 24 Stunden statt in Kalendertagen: Googles Tag beginnt nicht
+    um Mitternacht unserer Zeit.
+    """
+    frisch = sum(jetzt - seit < dt.timedelta(days=1) for seit in vorhanden.values())
+    if frisch >= am_tag:
+        return None
+    return next((s for s in stimmen if s not in vorhanden), None)

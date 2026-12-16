@@ -54,3 +54,12 @@ class GeschichteneinstellungenZeile(Base, ZeitstempelMixin):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, default=1)
     werte: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
+
+
+class Stimmprobe(Base, ZeitstempelMixin):
+    """Eine Google-Stimme mit dem Probesatz, einmal geholt."""
+
+    __tablename__ = "kinderzimmer_stimmproben"
+
+    google: Mapped[str] = mapped_column(String(40), primary_key=True)
+    ton: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)

@@ -10,7 +10,7 @@ from typing import Any
 import pytest
 from httpx import AsyncClient
 
-from homepi_kinderzimmer.geschichten import ablauf, dienst, ki
+from homepi_kinderzimmer.geschichten import ablauf, dienst, ki, proben
 from homepi_kinderzimmer.geschichten.schemas import Geschichtstext, Gutachten, Urteil
 
 pytestmark = pytest.mark.integration
@@ -335,52 +335,6 @@ async def test_ein_neuer_schluessel_beendet_die_pause(
     assert await zustaende(client) == {"Mond": ("entwurf", None)}
 
 
-# --- Aus Copilot mitgebracht -------------------------------------------------------------
-
-
-async def test_der_auftrag_fuer_copilot_verraet_kein_geburtsdatum(
-    client: AsyncClient, buehne: Buehne
-) -> None:
-    wunsch = {"thema": "Mond", "art": "reim", "laenge_min": 1}
-    assert (await client.post(f"{BASIS}/auftrag", json=wunsch)).status_code == 409
-    await geburtsdatum(client)
-    antwort = await client.post(f"{BASIS}/auftrag", json=wunsch)
-    assert antwort.status_code == 200, antwort.text
-    text = antwort.json()["text"]
-    assert "Mond" in text
-    assert "6 Monate" in text
-    assert (dt.date.today() - dt.timedelta(days=190)).isoformat() not in text
-
-
-async def test_eine_eingefuegte_geschichte_wird_gegengelesen_aber_nicht_umgeschrieben(
-    client: AsyncClient, buehne: Buehne
-) -> None:
-    await geburtsdatum(client)
-    buehne.urteile = [False]
-    antwort = await client.post(
-        BASIS,
-        json={
-            "thema": "Mond",
-            "art": "reim",
-            "laenge_min": 1,
-            "stimme": "b",
-            "text": "**Der Mond**\n\nEs war Abend.",
-        },
-    )
-    assert antwort.status_code == 202, antwort.text
-    await ablauf.warte_auf_alle()
-    entwurf = await lies(client, antwort.json()["id"])
-    assert (entwurf["titel"], entwurf["text"]) == ("Der Mond", "Es war Abend.")
-    assert (entwurf["zustand"], entwurf["bestanden"]) == ("entwurf", False)
-    assert buehne.auftraege == []
-    assert "Es war Abend." in buehne.gegengelesen[0]
-
-    await client.post(f"{BASIS}/{entwurf['id']}/freigeben", json={"stimme": "b"})
-    await ablauf.warte_auf_alle()
-    assert (await lies(client, entwurf["id"]))["zustand"] == "fertig"
-    assert buehne.gesprochen[0][1] == "Charon"
-
-
 async def test_loeschen_bricht_die_laufende_arbeit_ab_und_die_naechste_beginnt(
     client: AsyncClient, buehne: Buehne
 ) -> None:
@@ -489,6 +443,17 @@ async def test_eine_abgelehnte_freigabe_blockiert_die_geschichte_nicht(
 # --- Stimmen ---------------------------------------------------------------------------
 
 
+async def regelmaessig(client: AsyncClient) -> None:
+    app = client._transport.app  # type: ignore[attr-defined]
+    await ablauf.REGELMAESSIG.ausfuehren(app.state.homepi)
+    await ablauf.warte_auf_alle()
+
+
+async def vorraetig(client: AsyncClient) -> list[str]:
+    angebot = (await client.get(BASIS)).json()["stimmenangebot"]
+    return [s["google"] for s in angebot if s["probe"]]
+
+
 async def test_eine_stimme_wird_nur_einmal_vom_kontingent_bezahlt(
     client: AsyncClient, buehne: Buehne
 ) -> None:
@@ -496,5 +461,61 @@ async def test_eine_stimme_wird_nur_einmal_vom_kontingent_bezahlt(
         antwort = await client.get(f"{BASIS}/stimmen/Kore/probe")
         assert antwort.status_code == 200
         assert antwort.headers["content-type"] == "audio/mpeg"
+        assert antwort.content == MP3
+        # Auch nach einem Neustart: Die Probe liegt in der Datenbank.
+        await ablauf.halt_an()
     assert len(buehne.gesprochen) == 1
+    assert await vorraetig(client) == ["Kore"]
     assert (await client.get(f"{BASIS}/stimmen/Quatsch/probe")).status_code == 404
+
+
+async def test_zwei_klicks_zugleich_kosten_nur_eine_anfrage(
+    client: AsyncClient, buehne: Buehne
+) -> None:
+    adresse = f"{BASIS}/stimmen/Kore/probe"
+    antworten = await asyncio.gather(client.get(adresse), client.get(adresse))
+    assert [a.status_code for a in antworten] == [200, 200]
+    assert len(buehne.gesprochen) == 1
+
+
+async def test_proben_sammeln_sich_von_selbst_mit_demselben_satz(
+    client: AsyncClient, buehne: Buehne
+) -> None:
+    for _ in range(proben.AM_TAG + 3):
+        await regelmaessig(client)
+    stimmen = [stimme for _, stimme in buehne.gesprochen]
+    assert len(stimmen) == len(set(stimmen)) == proben.AM_TAG
+    assert {tuple(stuecke) for stuecke, _ in buehne.gesprochen} == {(proben.SATZ,)}
+    assert set(await vorraetig(client)) == set(stimmen)
+
+
+async def test_geschichten_gehen_vor(client: AsyncClient, buehne: Buehne) -> None:
+    await geburtsdatum(client)
+    buehne.warte = asyncio.Event()
+    await bestelle(client)
+    await buehne.begonnen.wait()
+    app = client._transport.app  # type: ignore[attr-defined]
+    await ablauf.REGELMAESSIG.ausfuehren(app.state.homepi)
+    assert buehne.gesprochen == []
+    buehne.warte.set()
+    await ablauf.warte_auf_alle()
+
+
+async def test_scheitert_eine_probe_ist_erst_einmal_ruhe(
+    client: AsyncClient, buehne: Buehne
+) -> None:
+    """Auch vergebliche Anfragen zaehlen."""
+    buehne.fehler = ki.Pause("leer")
+    for _ in range(3):
+        await regelmaessig(client)
+    assert len(buehne.gesprochen) == 1
+    assert (await client.get(BASIS)).json()["hindernis"] is None
+    assert await vorraetig(client) == []
+
+
+async def test_ohne_schluessel_werden_keine_proben_geholt(
+    client: AsyncClient, buehne: Buehne, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv(dienst.SCHLUESSEL)
+    await regelmaessig(client)
+    assert buehne.gesprochen == []

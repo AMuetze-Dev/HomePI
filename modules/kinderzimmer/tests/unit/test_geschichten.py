@@ -118,33 +118,6 @@ def test_beide_kis_wissen_wie_sie_zitieren_sollen() -> None:
     assert "»" in dienst.PRUEFROLLE
 
 
-# --- In Copilot schreiben lassen ------------------------------------------------------
-
-
-def test_der_auftrag_zum_mitnehmen_ist_vollstaendig() -> None:
-    auftrag = dienst.Auftrag("Delfine", "fantasie", 3, 6)
-    text = dienst.kopierauftrag(auftrag)
-    assert "Delfine" in text
-    assert "6 Monate" in text
-    assert "Keine Moral" in text
-    # Die Felder kennt nur die Schnittstelle, ein Chat schriebe sie dazu.
-    assert "tatsachen" not in text
-
-
-@pytest.mark.parametrize(
-    ("eingefuegt", "titel", "text"),
-    [
-        ("**Der Mond**\r\n\r\nEs war Abend.\r\n\r\nGut.", "Der Mond", "Es war Abend.\n\nGut."),
-        ("# Titel: Der Mond\n\n---\n\nEs war Abend.", "Der Mond", "Es war Abend."),
-        ("„Der Mond“\n\nEs war Abend.", "Der Mond", "Es war Abend."),
-        ("Es war Abend.\n\nAlles schlief.", None, "Es war Abend.\n\nAlles schlief."),
-        ("Es war Abend.", None, "Es war Abend."),
-    ],
-)
-def test_titel_und_text_werden_getrennt(eingefuegt: str, titel: str | None, text: str) -> None:
-    assert dienst.lies_eingefuegtes(eingefuegt) == (titel, text)
-
-
 # --- Pruefbericht ----------------------------------------------------------------
 
 
@@ -297,3 +270,17 @@ def test_ein_teilabruf(kopf: str | None, erwartet: tuple[int, int] | None) -> No
 def test_ein_teilabruf_hinter_dem_ende_geht_nicht() -> None:
     with pytest.raises(dienst.BereichUngueltig):
         dienst.teilbereich("bytes=100-", 100)
+
+
+# --- Hoerproben --------------------------------------------------------------------------
+
+
+def test_hoerproben_kommen_der_reihe_nach_und_nur_wenige_am_tag() -> None:
+    jetzt = dt.datetime(2026, 12, 16, 12, tzinfo=dt.UTC)
+    gestern, eben = jetzt - dt.timedelta(hours=25), jetzt - dt.timedelta(hours=1)
+    stimmen = ["Kore", "Puck", "Leda"]
+    assert dienst.naechste_probe(stimmen, {}, jetzt, 2) == "Kore"
+    assert dienst.naechste_probe(stimmen, {"Kore": eben}, jetzt, 2) == "Puck"
+    assert dienst.naechste_probe(stimmen, {"Kore": eben, "Puck": eben}, jetzt, 2) is None
+    assert dienst.naechste_probe(stimmen, {"Kore": gestern, "Puck": eben}, jetzt, 2) == "Leda"
+    assert dienst.naechste_probe(stimmen, dict.fromkeys(stimmen, gestern), jetzt, 2) is None

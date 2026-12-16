@@ -16,7 +16,7 @@ from homepi_core.auth import Rolle, erfordert
 from homepi_core.deps import DbSitzung, Kontext
 
 from ..dienst import Unbekannt
-from . import ablauf, dienst, ki, speicher
+from . import ablauf, dienst, proben, speicher
 from .modelle import Geschichte
 from .schemas import (
     Altersstufe,
@@ -28,17 +28,11 @@ from .schemas import (
     GeschichteKurz,
     Geschichteneinstellungen,
     Geschichtenuebersicht,
-    Kopierauftrag,
     Stimmangebot,
-    Wunsch,
 )
 from .stimmen import STIMMEN
 
 SCHREIBEN = [erfordert("kinderzimmer", Rolle.NUTZER)]
-
-PROBESATZ = "Der Mond steht schon am Himmel. Alles wird leise. Schlaf gut und träum etwas Schönes."
-#: Jede Hoerprobe verbraucht eine Anfrage, deshalb nur einmal je Stimme.
-_proben: dict[str, bytes] = {}
 
 router = APIRouter(prefix="/geschichten")
 
@@ -107,6 +101,7 @@ async def uebersicht(sitzung: DbSitzung) -> Geschichtenuebersicht:
             laenge_min=s.laenge_min,
         )
     plaetze = await speicher.plaetze(sitzung)
+    vorhanden = await speicher.proben(sitzung)
     return Geschichtenuebersicht(
         einstellungen=werte,
         stufe=stufe,
@@ -114,7 +109,9 @@ async def uebersicht(sitzung: DbSitzung) -> Geschichtenuebersicht:
             ArtAusgabe(id=i, titel=a.titel, beschreibung=a.beschreibung)
             for i, a in dienst.ARTEN.items()
         ],
-        stimmenangebot=[Stimmangebot(google=n, geschlecht=g) for n, g in STIMMEN.items()],
+        stimmenangebot=[
+            Stimmangebot(google=n, geschlecht=g, probe=n in vorhanden) for n, g in STIMMEN.items()
+        ],
         eingerichtet=bool(await speicher.schluessel(sitzung)),
         hindernis=ablauf.hindernis(),
         geschichten=[
@@ -140,16 +137,11 @@ async def einstellungen_aendern(
     dependencies=SCHREIBEN,
 )
 async def stimmprobe(
-    stimme: str, sitzung: DbSitzung, range_: Annotated[str | None, Header(alias="Range")] = None
+    stimme: str, kontext: Kontext, range_: Annotated[str | None, Header(alias="Range")] = None
 ) -> Response:
     if stimme not in STIMMEN:
         raise Unbekannt("Diese Stimme gibt es nicht.")
-    if stimme not in _proben:
-        schluessel = await speicher.schluessel(sitzung)
-        dienst.pruefe_eingerichtet(schluessel)
-        async with ki.Dienste(schluessel) as dienste:
-            _proben[stimme], _ = await dienste.sprich([PROBESATZ], stimme)
-    return _ton(_proben[stimme], range_)
+    return _ton(await proben.hole(kontext, stimme), range_)
 
 
 async def _alter(sitzung: DbSitzung) -> int:
@@ -159,16 +151,6 @@ async def _alter(sitzung: DbSitzung) -> int:
             "Tragt zuerst das Geburtsdatum ein, damit die Geschichte zum Alter passt."
         )
     return dienst.alter_in_monaten(geburt, dt.date.today())
-
-
-@router.post(
-    "/auftrag",
-    summary="Den Auftrag zum Einfügen in Copilot oder einen anderen Chat",
-    dependencies=SCHREIBEN,
-)
-async def kopierauftrag(werte: Wunsch, sitzung: DbSitzung) -> Kopierauftrag:
-    auftrag = dienst.Auftrag(werte.thema, werte.art, werte.laenge_min, await _alter(sitzung))
-    return Kopierauftrag(text=dienst.kopierauftrag(auftrag))
 
 
 @router.post(
@@ -183,15 +165,10 @@ async def anlegen(
     dienst.pruefe_eingerichtet(await speicher.schluessel(sitzung))
     g = Geschichte(
         id=uuid.uuid4(),
-        **werte.model_dump(exclude={"text"}),
+        **werte.model_dump(),
         alter_monate=await _alter(sitzung),
         zustand=dienst.WARTET,
     )
-    if werte.text is not None:
-        titel, g.text = dienst.lies_eingefuegtes(werte.text)
-        g.titel = titel or werte.thema
-        # Wie von Hand geschrieben: Gemini liest gegen, schreibt aber nichts um.
-        g.von_hand = True
     sitzung.add(g)
     return await _reihe_ein(kontext, sitzung, g)
 

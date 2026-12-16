@@ -1,27 +1,18 @@
 import { useRef, useState } from "react";
 
-import { meldung } from "../../api/client";
-import { Feld, Hinweis, Karte, Knopf } from "../../ui";
-import { Auswahl, Kopierknopf, Textfeld } from "./bausteine";
+import { Feld, Karte, Knopf } from "../../ui";
+import { Auswahl } from "./bausteine";
 import {
-  holeAuftrag,
   stimmprobeAdresse,
   type GeschichteEingabe,
   type GeschichtenArt,
   type Geschichteneinstellungen,
   type Geschichtenuebersicht,
-  type Geschichtenwunsch,
   type Stimme,
   type Stimmwahl,
 } from "./geschichtenApi";
 import stil from "./KinderzimmerSeite.module.css";
 import { anzahl, heute, stimmoptionen } from "./texte";
-
-type Schreiber = "gemini" | "chat";
-const SCHREIBER: readonly (readonly [Schreiber, string])[] = [
-  ["gemini", "Gemini, von selbst"],
-  ["chat", "Copilot, zum Einfügen"],
-];
 
 const LAENGEN = [1, 2, 3, 5, 8, 10];
 
@@ -52,21 +43,14 @@ export function NeueGeschichte({
   const [laenge, setLaenge] = useState(stufe.laenge_min);
   const [stimme, setStimme] = useState<Stimmwahl>("a");
   const [eingereiht, setEingereiht] = useState("");
-  const [schreiber, setSchreiber] = useState<Schreiber>("gemini");
-  const [text, setText] = useState("");
   const themenfeld = useRef<HTMLDivElement>(null);
   const [laeuft, setLaeuft] = useState(false);
 
-  const selbst = schreiber === "chat";
-  const ohneThema = thema.trim().length < 2;
   const grund = gesperrt
     ? "Der Schlüssel für Gemini fehlt noch"
-    : ohneThema
+    : thema.trim().length < 2
       ? "Das Thema fehlt"
-      : selbst && text.trim() === ""
-        ? "Die Geschichte fehlt"
-        : undefined;
-  const wunsch = { thema: thema.trim(), art, laenge_min: laenge };
+      : undefined;
 
   return (
     <Karte>
@@ -76,12 +60,12 @@ export function NeueGeschichte({
           e.preventDefault();
           if (grund !== undefined || laeuft) return;
           setLaeuft(true);
-          void onEinreihen({ ...wunsch, stimme, ...(selbst && { text: text.trim() }) })
+          const bestellt = thema.trim();
+          void onEinreihen({ thema: bestellt, art, laenge_min: laenge, stimme })
             .then((geklappt) => {
               if (!geklappt) return;
-              setEingereiht(wunsch.thema);
+              setEingereiht(bestellt);
               setThema("");
-              setText("");
               themenfeld.current?.querySelector("input")?.focus();
             })
             .finally(() => setLaeuft(false));
@@ -124,12 +108,6 @@ export function NeueGeschichte({
             optionen={stimmoptionen(einstellungen)}
             beiWahl={setStimme}
           />
-          <Auswahl
-            beschriftung="Wer schreibt"
-            wert={schreiber}
-            optionen={SCHREIBER}
-            beiWahl={setSchreiber}
-          />
         </div>
         <p className={stil.nebensache}>{arten.find((a) => a.id === art)?.beschreibung}</p>
         <p className={stil.nebensache}>
@@ -137,23 +115,6 @@ export function NeueGeschichte({
           {stufe.alter.replace("Monate", "Monaten").replace("Jahre", "Jahren")}:{" "}
           {stufe.empfehlung}
         </p>
-        {selbst && (
-          <AusDemChat
-            // Anderer Wunsch, anderer Auftrag: Der alte verschwindet.
-            key={JSON.stringify(wunsch)}
-            wunsch={wunsch}
-            ohneThema={ohneThema}
-          />
-        )}
-        {selbst && (
-          <Textfeld
-            beschriftung="Geschichte, mit dem Titel in der ersten Zeile"
-            rows={8}
-            maxLength={20_000}
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-          />
-        )}
         <p className={stil.nebensache} role="status">
           {eingereiht &&
             `„${eingereiht}“ ist eingereiht. Ihr könnt gleich das nächste Thema eingeben.`}
@@ -176,74 +137,10 @@ export function NeueGeschichte({
   );
 }
 
-/**
- * Der Umweg über Copilot: Auftrag mitnehmen, Geschichte zurückbringen.
- *
- * Von Hand, weil Copilot für Privatkonten keine Schnittstelle hat und
- * Programme dort nicht erlaubt sind.
- */
-function AusDemChat({
-  wunsch,
-  ohneThema,
-}: {
-  wunsch: Geschichtenwunsch;
-  ohneThema: boolean;
-}) {
-  const [auftrag, setAuftrag] = useState("");
-  const [fehler, setFehler] = useState("");
-
-  if (auftrag === "") {
-    return (
-      <>
-        <p className={stil.nebensache}>
-          Holt euch den Auftrag, fügt ihn in Copilot ein und bringt die Geschichte hierher
-          zurück. Gemini liest sie gegen, und vertont wird wie sonst auch.
-        </p>
-        {fehler && (
-          <Hinweis ton="fehler" dringend>
-            {fehler}
-          </Hinweis>
-        )}
-        <div className={stil.handlungen}>
-          <Knopf
-            disabled={ohneThema}
-            grund={ohneThema ? "Das Thema fehlt" : undefined}
-            onClick={() => {
-              setFehler("");
-              holeAuftrag(wunsch).then(
-                (a) => setAuftrag(a.text),
-                (grund: unknown) => setFehler(meldung(grund)),
-              );
-            }}
-          >
-            Auftrag holen
-          </Knopf>
-        </div>
-      </>
-    );
-  }
-  return (
-    <>
-      <Textfeld beschriftung="Auftrag für Copilot" rows={5} readOnly value={auftrag} />
-      <div className={stil.handlungen}>
-        <Kopierknopf was="Auftrag" wert={auftrag} />
-        <a
-          className={stil.verweis}
-          href="https://copilot.microsoft.com/"
-          target="_blank"
-          rel="noreferrer"
-        >
-          Copilot öffnen
-        </a>
-      </div>
-    </>
-  );
-}
-
 /** Geburtsdatum und die beiden Stimmen mit Hörprobe. */
 export function AlterUndStimmen({
   werte,
-  angebot,
+  angebot: geladen,
   stimmeFehlt,
   onAbbrechen,
   onSpeichern,
@@ -255,6 +152,14 @@ export function AlterUndStimmen({
   onSpeichern: (werte: Geschichteneinstellungen) => Promise<void>;
 }) {
   const [entwurf, setEntwurf] = useState(werte);
+  // Was hier gerade zum ersten Mal erklang, liegt seitdem auch auf dem Server.
+  const [gehoert, setGehoert] = useState<string[]>([]);
+  const angebot = geladen.map((a) => ({
+    ...a,
+    probe: a.probe || gehoert.includes(a.google),
+  }));
+  const vorhanden = angebot.filter((a) => a.probe).length;
+  const merke = (google: string) => setGehoert((bisher) => [...bisher, google]);
   const [laeuft, setLaeuft] = useState(false);
 
   const grund =
@@ -292,6 +197,7 @@ export function AlterUndStimmen({
           angebot={angebot}
           stimmeFehlt={stimmeFehlt}
           beiAenderung={(stimme_a) => setEntwurf({ ...entwurf, stimme_a })}
+          beiProbe={merke}
         />
         <Stimmfeld
           wort="Zweite Stimme"
@@ -299,10 +205,14 @@ export function AlterUndStimmen({
           angebot={angebot}
           stimmeFehlt={stimmeFehlt}
           beiAenderung={(stimme_b) => setEntwurf({ ...entwurf, stimme_b })}
+          beiProbe={merke}
         />
         <p className={stil.nebensache}>
-          Jede Hörprobe zählt im Tageskontingent bei Google. Alle Stimmen in Ruhe
-          durchhören könnt ihr auf aistudio.google.com.
+          Alle Stimmen sprechen denselben Satz. Jede Probe wird nur einmal von Google
+          geholt und bleibt dann hier.{" "}
+          {vorhanden === angebot.length
+            ? "Alle sind da."
+            : `${vorhanden} von ${angebot.length} sind da, die übrigen kommen in den nächsten Tagen von selbst dazu.`}
         </p>
         <div className={stil.formularfuss}>
           {onAbbrechen && (
@@ -330,12 +240,14 @@ function Stimmfeld({
   angebot,
   stimmeFehlt,
   beiAenderung,
+  beiProbe,
 }: {
   wort: string;
   stimme: Stimme;
   angebot: Geschichtenuebersicht["stimmenangebot"];
   stimmeFehlt: boolean;
   beiAenderung: (stimme: Stimme) => void;
+  beiProbe: (google: string) => void;
 }) {
   const klang = useRef<HTMLAudioElement>(null);
   // Die erste Probe einer Stimme entsteht erst beim Drücken und dauert ein,
@@ -350,6 +262,7 @@ function Stimmfeld({
       element.currentTime = 0;
       await element.play();
       setProbe("bereit");
+      beiProbe(stimme.google);
     } catch {
       setProbe("geht-nicht");
     }
@@ -369,7 +282,11 @@ function Stimmfeld({
           beschriftung={`${wort}: Google-Stimme`}
           wert={stimme.google}
           optionen={angebot.map(
-            (a) => [a.google, `${a.google} (${a.geschlecht})`] as const,
+            (a) =>
+              [
+                a.google,
+                `${a.google} (${a.geschlecht}${a.probe ? "" : ", noch ohne Probe"})`,
+              ] as const,
           )}
           beiWahl={(google) => {
             setProbe("bereit");
@@ -390,7 +307,9 @@ function Stimmfeld({
       </div>
       {probe === "geht-nicht" && (
         <p className={stil.nebensache} role="status">
-          Die Probe von {stimme.google} ließ sich nicht abspielen.
+          {angebot.find((a) => a.google === stimme.google)?.probe
+            ? `Die Probe von ${stimme.google} ließ sich nicht abspielen.`
+            : `Die Probe von ${stimme.google} kam nicht von Google. Vielleicht ist das Kontingent für heute aufgebraucht. Sie wird später von selbst geholt.`}
         </p>
       )}
     </div>

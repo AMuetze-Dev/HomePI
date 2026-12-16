@@ -81,15 +81,12 @@ beiden Prüfungen. Ein neuer Endpunkt ohne Prüfung lässt den Test scheitern.
 Stichwort, Art, Länge und Stimme hinein, Geschichte zum Lesen oder Hören
 heraus. Der Weg ist fest:
 
-1. **Gemini schreibt** nach Altersstufe (`STUFEN`) und Art (`ARTEN`). Oder ihr
-   bringt den Text aus Copilot mit: Die Seite gibt den fertigen Auftrag heraus
-   (`kopierauftrag`) und nimmt die Antwort an (`lies_eingefuegtes`).
+1. **Gemini schreibt** nach Altersstufe (`STUFEN`) und Art (`ARTEN`).
 2. **Ein zweites Gemini-Modell liest gegen**, sechs Punkte, jeder mit Urteil.
    Ein anderes, damit nicht dasselbe seine eigenen Fehler durchwinkt. Die Länge
    zählt der Code.
 3. Ist etwas offen, **überarbeitet** das erste, und das zweite liest erneut,
-   höchstens zweimal. Was dann noch offen ist, steht im Bericht. Mitgebrachte
-   Texte schreibt keine KI um.
+   höchstens zweimal. Was dann noch offen ist, steht im Bericht.
 4. **Ihr lest, ändert, gebt frei.** Ohne Freigabe wird nichts vertont. Wer den
    Text ändert, nimmt Freigabe und Ton zurück.
 5. **Vertont wird** einmal, der Ton liegt als MP3 in der Datenbank.
@@ -103,6 +100,7 @@ Gratis-Kontingent, und am Google-Projekt hängt keine Abrechnung.
 | `geschichten/dienst.py` | Pädagogik, Aufträge an die KIs, nächster Schritt |
 | `geschichten/ki.py` | Gespräch mit Gemini |
 | `geschichten/stimmen.py` | Die dreißig Stimmen |
+| `geschichten/proben.py` | Hörproben: jede Stimme einmal |
 | `geschichten/ton.py` | Gesprochene Stücke, Pausen, MP3 |
 | `geschichten/ablauf.py` | Die Warteschlange |
 | `geschichten/zugang.py` | Der Schlüssel für „Schlüssel & Dienste“ |
@@ -122,9 +120,12 @@ Was dabei gilt:
   Aufgabe `geschichten` weckt die Schlange beim Start und alle zwei Minuten.
 - **Wenige, lange Anfragen beim Vorlesen** (`sprechstuecke`), denn jede zählt.
   `klingt_vollstaendig` misst, ob die Länge zum Text passt.
+- **Jede Hörprobe kostet genau eine Anfrage**, alle Stimmen sprechen `proben.SATZ`
+  und liegen danach in `kinderzimmer_stimmproben`. Fehlende holt die Aufgabe
+  `geschichten` selbst, wenn keine Geschichte ansteht, höchstens `AM_TAG` in
+  24 Stunden. Wer den Satz ändert, leert die Tabelle, sonst passt er nicht mehr
+  bei allen.
 - **Kein Name, kein Geburtsdatum an Google.** Nur Thema, Alter in Monaten, Text.
-- Copilot nur von Hand: Für Privatkonten gibt es keine Schnittstelle, und die
-  Nutzungsbedingungen verbieten Programme.
 - Ohne Schlüssel ausprobieren: `dev/geschichten_attrappe.py`.
 
 **Offen (Teil 2):** die Figur „Gute Nacht". Die ausgewählte Geschichte kommt

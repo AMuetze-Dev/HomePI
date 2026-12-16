@@ -222,7 +222,6 @@ export function GeschichtenSeite({ darfAendern }: { darfAendern: boolean }) {
         <Leerzustand titel="Noch keine Geschichte">
           Gebt ein Thema vor, etwa „Delfine“ oder „Prinzessin“. Gemini schreibt, ein
           zweites Gemini-Modell liest gegen, und ihr gebt frei. Erst danach wird vertont.
-          Ihr könnt auch eine Geschichte aus Copilot mitbringen.
         </Leerzustand>
       )}
 
