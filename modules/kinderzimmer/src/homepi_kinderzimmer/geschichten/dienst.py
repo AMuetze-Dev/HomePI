@@ -4,7 +4,7 @@ REIN: keine Datenbank, kein Netz, kein await. Hier steht, was paedagogisch
 gelten soll, was den KIs aufgetragen wird und welcher Schritt als naechster
 kommt.
 
-Der Weg einer Geschichte: Claude schreibt, Gemini liest gegen, Claude
+Der Weg einer Geschichte: Eine KI schreibt, eine zweite liest gegen, die erste
 ueberarbeitet (hoechstens zweimal), ihr lest und gebt frei, erst dann wird
 vertont. ``naechster_schritt`` leitet das allein aus dem gespeicherten Stand
 ab - ein Lauf, den ein Neustart abreisst, geht deshalb dort weiter, wo er war.
@@ -14,13 +14,13 @@ from __future__ import annotations
 
 import datetime as dt
 import re
-from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, field
+from collections.abc import Sequence
+from dataclasses import dataclass
 from enum import StrEnum
 
 from homepi_core import ServiceError
 
-from .schemas import Art, Bericht, Gutachten, Kriterium, KriteriumId, Zustand
+from .schemas import Art, Bericht, Gutachten, Kriterium, KriteriumId
 
 # --- Fehler ------------------------------------------------------------------------
 
@@ -35,9 +35,9 @@ class GeburtsdatumFehlt(ServiceError):
     title = "Geburtsdatum fehlt"
 
 
-class ZugangFehlt(ServiceError):
+class NichtEingerichtet(ServiceError):
     status = 503
-    title = "Zugang fehlt"
+    title = "Schlüssel fehlt"
 
 
 class NichtFreigebbar(ServiceError):
@@ -53,11 +53,6 @@ class NichtAenderbar(ServiceError):
 class LaeuftSchon(ServiceError):
     status = 409
     title = "Daran wird gerade gearbeitet"
-
-
-class TonUngueltig(ServiceError):
-    status = 502
-    title = "Ton passt nicht"
 
 
 class BereichUngueltig(ServiceError):
@@ -185,15 +180,17 @@ ARTEN: dict[Art, ArtInfo] = {
     "reim": ArtInfo(
         "Reim",
         "Ein ruhiger gereimter Text mit viel Wiederholung.",
-        "Schreibe einen gereimten Text mit gleichmäßigem, wiegendem Rhythmus. Die Reime sind "
-        "sauber und klingen beim Vorlesen natürlich. Ein kurzer Kehrvers kehrt wieder.",
+        "Schreibe kurze Strophen aus vier Zeilen mit gleichmäßigem, wiegendem Rhythmus. Je zwei "
+        "aufeinanderfolgende Zeilen reimen sich rein, wie Haus und Maus oder Nacht und sacht. "
+        "Nimm einfache, häufige Reimwörter, verkürze und verbiege keine Wörter. Passt kein Reim, "
+        "schreibe die Zeile um. Nach jeder zweiten Strophe kehrt derselbe Kehrvers wieder.",
     ),
 }
 
 
 # --- Auftraege an die KIs ------------------------------------------------------------
 
-#: Ruhiges Vorlesen mit Pausen. Geschaetzt - die echte Dauer steht nachher im MP3.
+#: Ruhiges Vorlesen mit Pausen. Geschaetzt, die echte Dauer wird nachher gemessen.
 WOERTER_JE_MINUTE = 120
 #: So weit darf die Wortzahl danebenliegen.
 SPIELRAUM = 0.25
@@ -208,7 +205,7 @@ keine Monster, keine Strafe.
 - Nichts, was ein Kind gefährlich nachmachen könnte, zum Beispiel allein ans Wasser gehen.
 - Sprich das Kind nicht mit Namen an."""
 
-SCHREIBROLLE = f"""\
+_SCHREIBREGELN = f"""\
 Du schreibst Gute-Nacht-Geschichten auf Deutsch für ein bestimmtes Kind. Eltern lesen sie \
 vorher und geben sie frei, danach werden sie vorgelesen oder vertont.
 
@@ -216,7 +213,14 @@ Das gilt immer:
 {GRUNDSAETZE}
 
 Der Text wird gehört, nicht gelesen: keine Überschriften, Aufzählungen, Klammern, Emojis oder \
-Regieanweisungen. Schreibe Zahlen aus. Trenne Absätze durch eine Leerzeile.
+Regieanweisungen. Schreibe Zahlen aus. Trenne Absätze durch eine Leerzeile. Wörtliche Rede steht \
+in diesen Zeichen: »Komm mit«, sagt der Igel.
+
+Schreibe einfaches, richtiges Deutsch. Benutze nur Wörter, die es gibt. \
+Geräusche klingen deutsch: plitsch, platsch, tropf, schsch, summ."""
+
+SCHREIBROLLE = f"""\
+{_SCHREIBREGELN}
 
 Nenne in „tatsachen“ jede Aussage über die wirkliche Welt, die im Text steht, einzeln und \
 überprüfbar. Enthält der Text keine, bleibt die Liste leer. „botschaft“ ist ein Satz für die \
@@ -232,7 +236,7 @@ Maßstab für jede Geschichte:
 
 Beurteile jeden Punkt einzeln:
 - alter: Passen Thema, Handlung und Menge an Neuem zum Alter?
-- sprache: Passen Wortwahl und Satzlänge zum Alter? Ist das Deutsch richtig und gut vorlesbar?
+- sprache: Passt die Wortwahl zum Alter? Ist das Deutsch richtig und gut vorlesbar?
 - geborgenheit: Gibt es nichts, was das Kind ängstigen, beschämen oder zu Gefährlichem verleiten \
 könnte?
 - fakten: Stimmt jede Aussage über die wirkliche Welt? Prüfe auch Aussagen, die nicht in der \
@@ -241,11 +245,18 @@ Liste stehen. Bei einer Fantasiegeschichte zählt nur, was als wahr gemeint ist.
 Rollenbildern?
 - ausklang: Wird der Text zum Ende hin ruhiger und endet geborgen?
 
+Alter, Thema, Art und Umfang haben die Eltern gewählt, auch bei einem Baby. Stelle davon nichts \
+infrage und verlange nicht, den Text stark zu kürzen oder anders aufzubauen. Miss ihn an dem, was \
+im Auftrag zu Sprache und Inhalt in diesem Alter steht.
+
 Setze „ok“ auf false, sobald etwas geändert werden sollte, und sage in „anmerkung“, welche \
 Stelle und warum. Ist ein Punkt in Ordnung, genügt dort ein kurzer Satz. „aenderungen“ enthält \
 konkrete Änderungen, jede für sich umsetzbar; ist nichts zu ändern, bleibt die Liste leer. \
-„fazit“ sind ein bis zwei Sätze für die Eltern. Die Länge zählt jemand anderes, beurteile sie \
-nicht."""
+Beanstande, was falsch, beängstigend, holprig oder unverständlich ist, nicht, was du nur anders \
+formuliert hättest. Verlange nie Bruchstücke statt ganzer Sätze. \
+„fazit“ sind ein bis zwei Sätze für die Eltern. Wörter und Sätze zählt jemand \
+anderes: Beurteile weder die Länge des Textes noch die der Sätze. Zitiere \
+Stellen aus dem Text immer in diesen Zeichen: »so«."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -277,6 +288,32 @@ Schreibe eine Gute-Nacht-Geschichte.
 
 {_rahmen(auftrag)}
 Länge: etwa {zielwoerter(auftrag.laenge_min)} Wörter"""
+
+
+def kopierauftrag(auftrag: Auftrag) -> str:
+    """Derselbe Auftrag zum Einfuegen in Copilot oder einen anderen Chat. Dort
+    gibt es nur ein Textfeld, also steht alles in einem Stueck."""
+    return f"""\
+{_SCHREIBREGELN}
+
+{schreibauftrag(auftrag)}
+
+Antworte nur mit der Geschichte: in der ersten Zeile der Titel, dann eine Leerzeile, dann der \
+Text. Keine Einleitung, keine Rückfrage, keine Formatierung."""
+
+
+def lies_eingefuegtes(text: str) -> tuple[str | None, str]:
+    """Titel und Text aus dem, was der Chat geantwortet hat.
+
+    Eine kurze erste Zeile mit Leerzeile dahinter ist der Titel. Sonst bleibt
+    der Text ganz, und der Titel fehlt: Lieber keiner als ein halber Satz.
+    """
+    sauber = saeubere(re.sub(r"[*#_]|^\s*-{3,}\s*$", "", text.replace("\r\n", "\n"), flags=re.M))
+    erste, _, rest = sauber.partition("\n\n")
+    titel = re.sub(r"^Titel:\s*", "", erste).strip('„“" ')
+    if rest and "\n" not in erste and len(titel) <= 80 and titel[-1:] not in (".", ",", ":"):
+        return titel, rest
+    return None, sauber
 
 
 def _vorlage(titel: str, text: str) -> str:
@@ -313,8 +350,8 @@ Was nicht passt:
 Vorgeschlagene Änderungen:
 {chr(10).join(wuensche) or "keine"}
 
-Behebe, was nicht passt, und lass den Rest, wie er ist. Ist ein Einwand sachlich falsch, \
-folge ihm nicht. Gib die ganze Geschichte zurück."""
+Behebe, was nicht passt, und lass den Rest, wie er ist, auch in der Länge. \
+Ist ein Einwand sachlich falsch, folge ihm nicht. Gib die ganze Geschichte zurück."""
 
 
 # --- Pruefbericht ----------------------------------------------------------------------
@@ -328,6 +365,19 @@ KRITERIEN: dict[KriteriumId, str] = {
     "ausklang": "Ruhiges Ende",
     "laenge": "Länge",
 }
+
+
+def saeubere(text: str) -> str:
+    """Anfuehrungszeichen wie im Buch und genau eine Leerzeile zwischen Absaetzen.
+
+    Die KI antwortet in JSON, und dort beendet ein gerades Anfuehrungszeichen
+    den Text. Deshalb soll sie »so« schreiben, und hier wird „so“ daraus.
+    """
+    deutsch = text.translate(str.maketrans("»«", "„“"))
+    absaetze = (
+        re.sub(r"[ \t]+$", "", a, flags=re.M).strip() for a in re.split(r"\n\s*\n", deutsch)
+    )
+    return "\n\n".join(a for a in absaetze if a)
 
 
 def wortzahl(text: str) -> int:
@@ -354,17 +404,20 @@ def baue_bericht(
         "ausklang": gutachten.ausklang,
     }
     kriterien = [
-        Kriterium(id=i, titel=titel, ok=urteile[i].ok, anmerkung=urteile[i].anmerkung)
+        Kriterium(id=i, titel=titel, ok=urteile[i].ok, anmerkung=saeubere(urteile[i].anmerkung))
         for i, titel in KRITERIEN.items()
         if i in urteile
     ] + [_laenge(text, laenge_min)]
+    aenderungen = [a for a in map(saeubere, gutachten.aenderungen) if a]
     return Bericht(
         pruefer=pruefer,
         zeit=zeit,
         kriterien=kriterien,
-        aenderungen=gutachten.aenderungen,
-        fazit=gutachten.fazit,
-        bestanden=all(k.ok for k in kriterien),
+        aenderungen=aenderungen,
+        fazit=saeubere(gutachten.fazit),
+        # Manchmal heisst ein Punkt "ok", und die Korrektur dazu steht trotzdem
+        # in der Liste. Dann zaehlt die Korrektur.
+        bestanden=all(k.ok for k in kriterien) and not aenderungen,
     )
 
 
@@ -410,12 +463,30 @@ def naechster_schritt(stand: Stand) -> Schritt | None:
     return None
 
 
-def sichtbarer_zustand(zustand: str, *, laeuft: bool) -> Zustand:
-    """Steht ein Arbeitsschritt in der Datenbank, aber niemand arbeitet daran,
-    hat ein Neustart ihn abgerissen."""
-    if zustand in set(Schritt) and not laeuft:
-        return "unterbrochen"
-    return zustand  # type: ignore[return-value]
+#: Steht in der Schlange. Wer gerade dran ist, traegt den Schritt als Zustand.
+WARTET = "wartet"
+#: Alles, was die Warteschlange noch anfasst. Ein Schritt ohne laufenden
+#: Prozess ist ein Rest von vor einem Neustart und kommt zuerst wieder dran.
+OFFEN = (WARTET, *Schritt)
+
+
+def pruefe_ruhend(zustand: str) -> None:
+    if zustand == WARTET:
+        raise LaeuftSchon("Die Geschichte steht noch in der Warteschlange.")
+    if zustand in OFFEN:
+        raise LaeuftSchon("Wartet, bis der laufende Schritt fertig ist.")
+
+
+#: Unter diesem Namen liegt der Schluessel in der Verwaltung oder der .env.
+SCHLUESSEL = "KINDERZIMMER_GEMINI_SCHLUESSEL"
+
+
+def pruefe_eingerichtet(schluessel: str) -> None:
+    if not schluessel:
+        raise NichtEingerichtet(
+            "Es fehlt der Schlüssel für Gemini. Eintragen lässt er sich in der Verwaltung "
+            "unter „Schlüssel & Dienste“."
+        )
 
 
 def pruefe_freigabe(*, hat_text: bool, berichte: int) -> None:
@@ -427,62 +498,51 @@ def pruefe_freigabe(*, hat_text: bool, berichte: int) -> None:
 
 # --- Vertonen ------------------------------------------------------------------------------
 
-#: Google nimmt hoechstens 5000 Byte je Anfrage. Umlaute zaehlen doppelt.
-HOECHSTENS_BYTES = 4500
-SPRECHTEMPO = 0.9
-PAUSE = " [pause long] "
+#: Rund fuenf Minuten. Das Modell schafft doppelt so viel am Stueck, und jede
+#: Anfrage zaehlt im Gratis-Kontingent - also lieber wenige lange.
+HOECHSTENS_ZEICHEN = 4_000
+#: Spitze Klammern versteht das Stimmmodell als Regieanweisung.
+PAUSE = " <long pause> "
 
 
-def _stuecke(text: str) -> list[str]:
-    """Absaetze; ein zu langer wird an Satzenden geteilt, notfalls an Woertern."""
+def _buendel(teile: Sequence[str], dazwischen: str) -> list[str]:
+    """Fasst Teile zu Stuecken zusammen, die nicht zu lang sind."""
     ergebnis: list[str] = []
-    for absatz in re.split(r"\n\s*\n", text):
-        sauber = " ".join(absatz.split())
-        if not sauber:
-            continue
-        if len(sauber.encode()) <= HOECHSTENS_BYTES:
-            ergebnis.append(sauber)
-            continue
-        saetze = re.split(r"(?<=[.!?…“])\s+", sauber)
-        for satz in saetze:
-            ergebnis.extend([satz] if len(satz.encode()) <= HOECHSTENS_BYTES else satz.split())
+    for teil in teile:
+        if ergebnis and len(ergebnis[-1] + dazwischen + teil) <= HOECHSTENS_ZEICHEN:
+            ergebnis[-1] += dazwischen + teil
+        else:
+            ergebnis.append(teil)
     return ergebnis
 
 
+def _teile(absatz: str) -> list[str]:
+    """Ein zu langer Absatz wird an Satzenden geteilt, notfalls an Woertern."""
+    if len(absatz) <= HOECHSTENS_ZEICHEN:
+        return [absatz]
+    saetze = re.split(r"(?<=[.!?…“])\s+(?=\S)", absatz)
+    kurz = [t for x in saetze for t in ([x] if len(x) <= HOECHSTENS_ZEICHEN else x.split())]
+    return _buendel(kurz, " ")
+
+
 def sprechstuecke(titel: str, text: str) -> list[str]:
-    """Der Text in Happen, die Google annimmt, mit Pausen zwischen den Absaetzen.
-
-    Eckige Klammern sind bei Google Regieanweisungen und fallen deshalb aus
-    dem Text heraus.
-    """
-    ohne_klammern = re.sub(r"[\[\]]", "", f"{titel}\n\n{text}")
-    happen: list[str] = []
-    for stueck in _stuecke(ohne_klammern):
-        if happen and len((happen[-1] + PAUSE + stueck).encode()) <= HOECHSTENS_BYTES:
-            happen[-1] += PAUSE + stueck
-        else:
-            happen.append(stueck)
-    return happen
+    """Titel und Text zum Vorlesen, mit Pausen zwischen den Absaetzen."""
+    titel = titel.strip(" .*#_")
+    absaetze = [f"{titel}." if titel[-1:].isalnum() else titel, *re.split(r"\n\s*\n", text)]
+    sauber = (" ".join(re.sub(r"[\[\]<>*#_]", "", a).split()) for a in absaetze)
+    return _buendel([t for a in sauber if a for t in _teile(a)], PAUSE)
 
 
-_BITRATEN_V1 = (0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320)
-_BITRATEN_V2 = (0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160)
+def sprechdauer_s(text: str) -> tuple[float, float]:
+    """Zwischen diesen Laengen klingt der Text glaubhaft. Ruhig vorgelesen sind
+    es 12 bis 15 Zeichen je Sekunde; kurze Ausrufe brauchen laenger."""
+    return len(text) / 25, len(text) / 6 + 3
 
 
-def mp3_dauer_ms(daten: bytes) -> int:
-    """Aus dem Kopf des ersten Blocks. Google liefert feste 32 kbit/s, deshalb
-    genuegt die Dateigroesse."""
-    start = 0
-    if daten[:3] == b"ID3" and len(daten) > 10:
-        a, b, c, d = daten[6:10]
-        start = 10 + (a << 21 | b << 14 | c << 7 | d)
-    kopf = daten[start : start + 4]
-    ist_layer3 = len(kopf) == 4 and kopf[0] == 0xFF and kopf[1] & 0xE6 == 0xE2
-    stelle = kopf[2] >> 4 if ist_layer3 else 0
-    if not 0 < stelle < 15:
-        raise TonUngueltig("Google hat keinen abspielbaren Ton geliefert.")
-    bitraten = _BITRATEN_V1 if kopf[1] & 0x18 == 0x18 else _BITRATEN_V2
-    return (len(daten) - start) * 8 // bitraten[stelle]
+def klingt_vollstaendig(text: str, sekunden: float) -> bool:
+    """Sprachmodelle brechen manchmal ab oder wiederholen sich endlos."""
+    kuerzeste, laengste = sprechdauer_s(text)
+    return kuerzeste <= sekunden <= laengste
 
 
 def teilbereich(kopf: str | None, laenge: int) -> tuple[int, int] | None:
@@ -501,46 +561,3 @@ def teilbereich(kopf: str | None, laenge: int) -> tuple[int, int] | None:
     if erstes >= laenge:
         raise BereichUngueltig("So lang ist die Aufnahme nicht.")
     return erstes, min(int(bis), laenge - 1) if bis else laenge - 1
-
-
-# --- Zugaenge -------------------------------------------------------------------------------
-
-CLAUDE = "KINDERZIMMER_CLAUDE_SCHLUESSEL"
-GEMINI = "KINDERZIMMER_GEMINI_SCHLUESSEL"
-STIMMEN = "KINDERZIMMER_STIMMEN_SCHLUESSEL"
-
-#: Wie sie auf der Seite heissen.
-WORT = {CLAUDE: "Claude", GEMINI: "Gemini", STIMMEN: "die Google-Stimmen"}
-
-
-@dataclass(frozen=True, slots=True)
-class Zugaenge:
-    claude: str = field(repr=False)
-    gemini: str = field(repr=False)
-    stimmen: str = field(repr=False)
-
-    def fehlende(self) -> list[str]:
-        paare = ((CLAUDE, self.claude), (GEMINI, self.gemini), (STIMMEN, self.stimmen))
-        return [name for name, wert in paare if not wert]
-
-
-def zugaenge_aus(umgebung: Mapping[str, str]) -> Zugaenge:
-    return Zugaenge(*(umgebung.get(n, "").strip() for n in (CLAUDE, GEMINI, STIMMEN)))
-
-
-def _verlange(zugaenge: Zugaenge, namen: Sequence[str]) -> None:
-    fehlt = [n for n in zugaenge.fehlende() if n in namen]
-    if fehlt:
-        raise ZugangFehlt(
-            f"Es fehlt der Schlüssel für {' und '.join(WORT[n] for n in fehlt)}. "
-            "Eintragen lässt er sich in der Verwaltung unter „Schlüssel & Dienste“."
-        )
-
-
-def pruefe_schreibzugang(zugaenge: Zugaenge) -> None:
-    """Ohne Gegenlesen wird gar nicht erst geschrieben."""
-    _verlange(zugaenge, (CLAUDE, GEMINI))
-
-
-def pruefe_stimmzugang(zugaenge: Zugaenge) -> None:
-    _verlange(zugaenge, (STIMMEN,))

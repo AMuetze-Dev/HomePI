@@ -22,7 +22,7 @@ einer davon dreht, liest zuerst hier.
    Spiel für ein Elternteil daneben gebaut.
 2. **Eure Stimmen statt Sprachsynthese.** Im Spiel gibt es keine eingebaute
    Stimme, nur Aufnahmen. **Einzige Ausnahme: Gute-Nacht-Geschichten.** Die
-   liest eine Google-Stimme, und erst, nachdem ihr den Text gelesen und
+   liest eine künstliche Stimme, und erst, nachdem ihr den Text gelesen und
    freigegeben habt. Figuren, Knöpfe und Rituale bekommen keine.
 3. **Kein Bildschirm für das Kind.** Das Display ist für die Eltern.
 4. **Fehler werden benannt, nicht bestraft.** Kein Summer, kein „falsch".
@@ -81,34 +81,51 @@ beiden Prüfungen. Ein neuer Endpunkt ohne Prüfung lässt den Test scheitern.
 Stichwort, Art, Länge und Stimme hinein, Geschichte zum Lesen oder Hören
 heraus. Der Weg ist fest:
 
-1. **Claude schreibt** nach Altersstufe (`STUFEN`) und Art (`ARTEN`).
-2. **Gemini liest gegen**, sechs Punkte, jeder mit Urteil. Zwei Anbieter, damit
-   nicht eine KI ihre eigenen Fehler durchwinkt. Die Länge zählt der Code.
-3. Ist etwas offen, **überarbeitet** Claude und Gemini liest erneut, höchstens
-   zweimal. Was dann noch offen ist, steht im Bericht.
+1. **Gemini schreibt** nach Altersstufe (`STUFEN`) und Art (`ARTEN`). Oder ihr
+   bringt den Text aus Copilot mit: Die Seite gibt den fertigen Auftrag heraus
+   (`kopierauftrag`) und nimmt die Antwort an (`lies_eingefuegtes`).
+2. **Ein zweites Gemini-Modell liest gegen**, sechs Punkte, jeder mit Urteil.
+   Ein anderes, damit nicht dasselbe seine eigenen Fehler durchwinkt. Die Länge
+   zählt der Code.
+3. Ist etwas offen, **überarbeitet** das erste, und das zweite liest erneut,
+   höchstens zweimal. Was dann noch offen ist, steht im Bericht. Mitgebrachte
+   Texte schreibt keine KI um.
 4. **Ihr lest, ändert, gebt frei.** Ohne Freigabe wird nichts vertont. Wer den
    Text ändert, nimmt Freigabe und Ton zurück.
-5. **Google vertont** einmal, der Ton liegt als MP3 in der Datenbank.
+5. **Vertont wird** einmal, der Ton liegt als MP3 in der Datenbank.
+
+**Keine Geschichte kostet Geld.** Das ist Vorgabe: Dienste, die je Aufruf
+abrechnen, kommen hier nicht hinein. Alle drei Gemini-Modelle haben ein
+Gratis-Kontingent, und am Google-Projekt hängt keine Abrechnung.
 
 | Datei | Inhalt |
 |---|---|
 | `geschichten/dienst.py` | Pädagogik, Aufträge an die KIs, nächster Schritt |
-| `geschichten/ki.py` | Claude, Gemini, Google-Stimmen: nur Netz |
-| `geschichten/ablauf.py` | Lauf im Hintergrund, ein Schritt nach dem anderen |
+| `geschichten/ki.py` | Gespräch mit Gemini |
+| `geschichten/stimmen.py` | Die dreißig Stimmen |
+| `geschichten/ton.py` | Gesprochene Stücke, Pausen, MP3 |
+| `geschichten/ablauf.py` | Die Warteschlange |
+| `geschichten/zugang.py` | Der Schlüssel für „Schlüssel & Dienste“ |
 
 Was dabei gilt:
 
-- **Kein Name, kein Geburtsdatum nach draußen.** An die Dienste gehen Thema,
-  Alter in Monaten und Text.
-- `naechster_schritt` liest den Stand aus der Datenbank. Reißt ein Neustart den
-  Lauf ab, heißt die Geschichte „unterbrochen" und geht auf Knopfdruck dort
-  weiter. Es startet nichts von selbst, denn jeder Schritt kostet Geld.
-- Das SDK von Anthropic kostet rund 60 MB und wird deshalb erst beim ersten
-  Schreiben geladen.
-- Zugänge: `KINDERZIMMER_CLAUDE_SCHLUESSEL`, `…_GEMINI_…`, `…_STIMMEN_…`,
-  einzutragen in der Verwaltung unter „Schlüssel & Dienste“
-  (`geschichten/zugang.py`) oder in der `.env`. Ohne Schlüssel ausprobieren:
-  `dev/geschichten_attrappe.py`.
+- **Ein Schlüssel für alles**, aus Google AI Studio. Er beginnt mit `AQ.` und gilt
+  nur für Gemini. „Cloud Text-to-Speech“ weist ihn mit 401 ab, auch wenn die
+  Stimmen dort gleich heißen.
+- **Eine Geschichte nach der anderen.** Bestellen heißt einreihen (`wartet`).
+  Zuerst kommt, was schon begonnen war, dann Freigegebenes, dann Neues
+  (`speicher.schlange`).
+- **Leeres Kontingent ist kein Fehler der Geschichte** (`ki.Pause`): Sie bleibt in
+  der Schlange, Google bekommt eine Viertelstunde Ruhe, und die Seite sagt,
+  warum es nicht weitergeht.
+- **Neustart:** `naechster_schritt` liest den Stand aus der Datenbank, und die
+  Aufgabe `geschichten` weckt die Schlange beim Start und alle zwei Minuten.
+- **Wenige, lange Anfragen beim Vorlesen** (`sprechstuecke`), denn jede zählt.
+  `klingt_vollstaendig` misst, ob die Länge zum Text passt.
+- **Kein Name, kein Geburtsdatum an Google.** Nur Thema, Alter in Monaten, Text.
+- Copilot nur von Hand: Für Privatkonten gibt es keine Schnittstelle, und die
+  Nutzungsbedingungen verbieten Programme.
+- Ohne Schlüssel ausprobieren: `dev/geschichten_attrappe.py`.
 
 **Offen (Teil 2):** die Figur „Gute Nacht". Die ausgewählte Geschichte kommt
 dann als MP3 auf das Gerät, das ist `format: 2`.

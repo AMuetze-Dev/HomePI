@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+
 import { Link } from "react-router-dom";
 
 import { useDarf } from "../../anmeldung/kontext";
@@ -28,16 +29,8 @@ import { AlterUndStimmen, NeueGeschichte } from "./GeschichtenFormulare";
 import stil from "./KinderzimmerSeite.module.css";
 import { NACHFRAGE_MS, spieldauer } from "./texte";
 
-const DIENSTWORT: Record<string, string> = {
-  KINDERZIMMER_CLAUDE_SCHLUESSEL: "Claude",
-  KINDERZIMMER_GEMINI_SCHLUESSEL: "Gemini",
-  KINDERZIMMER_STIMMEN_SCHLUESSEL: "die Google-Stimmen",
-};
-
-/** „A, B und C" */
-const AUFZAEHLUNG = new Intl.ListFormat("de");
-
 const STAND: Record<Geschichtenzustand, string> = {
+  wartet: "in der Warteschlange",
   schreiben: "wird geschrieben",
   pruefen: "wird gegengelesen",
   ueberarbeiten: "wird überarbeitet",
@@ -45,26 +38,33 @@ const STAND: Record<Geschichtenzustand, string> = {
   entwurf: "wartet auf eure Freigabe",
   fertig: "zum Anhören bereit",
   gescheitert: "nicht geklappt",
-  unterbrochen: "unterbrochen",
 };
 
 const TON: Partial<Record<Geschichtenzustand, "gut" | "fehler" | "warnung">> = {
   fertig: "gut",
   gescheitert: "fehler",
   entwurf: "warnung",
-  unterbrochen: "warnung",
 };
 
 function Standetikett({ geschichte }: { geschichte: GeschichteKurz }) {
-  const { zustand } = geschichte;
-  return <Etikett ton={TON[zustand] ?? "neutral"}>{STAND[zustand]}</Etikett>;
+  const { zustand, platz } = geschichte;
+  return (
+    <Etikett ton={TON[zustand] ?? "neutral"}>
+      {platz === null
+        ? STAND[zustand]
+        : platz === 1
+          ? "kommt als Nächste dran"
+          : `Platz ${platz} in der Warteschlange`}
+    </Etikett>
+  );
 }
 
 type Formular = "keins" | "neu" | "einstellungen";
 
 /**
  * Gute-Nacht-Geschichten: Stichwort hinein, Geschichte zum Lesen oder Hören
- * heraus.
+ * heraus. Mehrere auf einmal stellen sich an, der Server schreibt eine nach
+ * der anderen.
  *
  * Lädt für sich und nicht mit den übrigen Bereichen: Solange eine Geschichte
  * entsteht, fragt diese Fläche alle paar Sekunden nach, und dafür sollen
@@ -134,9 +134,7 @@ export function GeschichtenSeite({ darfAendern }: { darfAendern: boolean }) {
     );
   }
 
-  const { stufe, geschichten, einstellungen, arten } = daten;
-  const stimmeFehlt = daten.fehlende_zugaenge.some((z) => z.includes("STIMMEN"));
-  const schreibenFehlt = daten.fehlende_zugaenge.some((z) => !z.includes("STIMMEN"));
+  const { stufe, geschichten, einstellungen, arten, eingerichtet } = daten;
 
   return (
     <Tafel
@@ -167,15 +165,9 @@ export function GeschichtenSeite({ darfAendern }: { darfAendern: boolean }) {
           {aktionsfehler}
         </Hinweis>
       )}
-      {daten.fehlende_zugaenge.length > 0 && (
+      {!eingerichtet && (
         <Hinweis ton="warnung">
-          {schreibenFehlt
-            ? "Noch kann keine Geschichte geschrieben werden."
-            : "Schreiben geht schon, vertonen noch nicht."}{" "}
-          {daten.fehlende_zugaenge.length === 1
-            ? "Es fehlt der Schlüssel für "
-            : "Es fehlen die Schlüssel für "}
-          {AUFZAEHLUNG.format(daten.fehlende_zugaenge.map((z) => DIENSTWORT[z] ?? z))}.{" "}
+          Noch kann keine Geschichte entstehen. Es fehlt der Schlüssel für Gemini.{" "}
           {darfVerwalten ? (
             <>
               Eintragen unter{" "}
@@ -189,19 +181,25 @@ export function GeschichtenSeite({ darfAendern }: { darfAendern: boolean }) {
           )}
         </Hinweis>
       )}
+      {eingerichtet && daten.hindernis && arbeitet && (
+        <Hinweis ton="warnung">
+          Die Warteschlange steht: {daten.hindernis} Alle paar Minuten wird es neu
+          versucht, und dann geht es von selbst weiter.
+        </Hinweis>
+      )}
 
       {darfAendern && stufe === null && (
         <p className={stil.nebensache}>
           Tragt zuerst das Geburtsdatum ein. Daraus ergibt sich, wie lang und wie einfach
-          eine Geschichte wird, und sie wächst mit. Das Datum bleibt auf dem Pi. An die
-          KI-Dienste geht nur das Alter.
+          eine Geschichte wird, und sie wächst mit. Das Datum bleibt auf dem Pi. An Gemini
+          geht nur das Alter.
         </p>
       )}
       {darfAendern && (formular === "einstellungen" || stufe === null) && (
         <AlterUndStimmen
           werte={einstellungen}
           angebot={daten.stimmenangebot}
-          stimmeFehlt={stimmeFehlt}
+          stimmeFehlt={!eingerichtet}
           onAbbrechen={stufe === null ? undefined : () => setFormular("keins")}
           onSpeichern={async (werte) => {
             if (await aktion(() => speichereGeschichteneinstellungen(werte)))
@@ -214,21 +212,17 @@ export function GeschichtenSeite({ darfAendern }: { darfAendern: boolean }) {
           stufe={stufe}
           arten={arten}
           einstellungen={einstellungen}
-          gesperrt={schreibenFehlt}
-          onAbbrechen={() => setFormular("keins")}
-          onBestellen={async (werte) => {
-            const geklappt = await aktion(async () => {
-              setOffen((await bestelleGeschichte(werte)).id);
-            });
-            if (geklappt) setFormular("keins");
-          }}
+          gesperrt={!eingerichtet}
+          onSchliessen={() => setFormular("keins")}
+          onEinreihen={(werte) => aktion(() => bestelleGeschichte(werte))}
         />
       )}
 
       {geschichten.length === 0 && stufe !== null && formular !== "neu" && (
         <Leerzustand titel="Noch keine Geschichte">
-          Gebt ein Thema vor, etwa „Delfine“ oder „Prinzessin“. Claude schreibt, Gemini
-          liest gegen, und ihr gebt frei. Erst danach wird vertont.
+          Gebt ein Thema vor, etwa „Delfine“ oder „Prinzessin“. Gemini schreibt, ein
+          zweites Gemini-Modell liest gegen, und ihr gebt frei. Erst danach wird vertont.
+          Ihr könnt auch eine Geschichte aus Copilot mitbringen.
         </Leerzustand>
       )}
 
@@ -251,7 +245,6 @@ export function GeschichtenSeite({ darfAendern }: { darfAendern: boolean }) {
                     stand={g.zustand}
                     einstellungen={einstellungen}
                     darfAendern={darfAendern}
-                    stimmeFehlt={stimmeFehlt}
                     onGeaendert={() => void laden()}
                   />
                 )

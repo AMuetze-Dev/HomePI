@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import uuid
+from collections.abc import Sequence
 
 from homepi_core.fremddienste import speicher as fremddienste
 from sqlalchemy import select
@@ -15,10 +16,11 @@ from .modelle import Geschichte, GeschichteneinstellungenZeile
 from .schemas import Geschichteneinstellungen
 
 
-async def zugaenge(sitzung: AsyncSession) -> dienst.Zugaenge:
+async def schluessel(sitzung: AsyncSession) -> str:
     """Aus der Verwaltung, sonst aus der .env. Jedes Mal frisch: Ein neuer
     Schluessel gilt damit ohne Neustart."""
-    return dienst.zugaenge_aus(await fremddienste.werte(sitzung, tuple(dienst.WORT)))
+    werte = await fremddienste.werte(sitzung, (dienst.SCHLUESSEL,))
+    return werte.get(dienst.SCHLUESSEL, "").strip()
 
 
 async def einstellungen(sitzung: AsyncSession) -> Geschichteneinstellungen:
@@ -42,12 +44,40 @@ async def geschichten(sitzung: AsyncSession) -> list[Geschichte]:
     return list(ergebnis.scalars())
 
 
-async def finde(sitzung: AsyncSession, geschichte_id: uuid.UUID) -> Geschichte | None:
-    return await sitzung.get(Geschichte, geschichte_id)
+async def schlange(sitzung: AsyncSession) -> list[uuid.UUID]:
+    """Alles Offene in der Reihenfolge, in der es drankommt: zuerst, was schon
+    begonnen war, dann Freigegebenes - darauf wartet jemand -, dann Neues."""
+    return await _in_reihenfolge(sitzung, dienst.OFFEN)
 
 
-async def hole(sitzung: AsyncSession, geschichte_id: uuid.UUID) -> Geschichte:
-    geschichte = await finde(sitzung, geschichte_id)
+async def plaetze(sitzung: AsyncSession) -> dict[uuid.UUID, int]:
+    """Wer wartet, und als Wievielter."""
+    return {i: platz for platz, i in enumerate(await _in_reihenfolge(sitzung, (dienst.WARTET,)), 1)}
+
+
+async def _in_reihenfolge(sitzung: AsyncSession, zustaende: Sequence[str]) -> list[uuid.UUID]:
+    ergebnis = await sitzung.execute(
+        select(Geschichte.id)
+        .where(Geschichte.zustand.in_(zustaende))
+        .order_by(
+            Geschichte.zustand == dienst.WARTET,
+            Geschichte.freigegeben_am.asc().nulls_last(),
+            Geschichte.angelegt,
+        )
+    )
+    return list(ergebnis.scalars())
+
+
+async def finde(
+    sitzung: AsyncSession, geschichte_id: uuid.UUID, *, sperre: bool = False
+) -> Geschichte | None:
+    return await sitzung.get(Geschichte, geschichte_id, with_for_update=sperre or None)
+
+
+async def hole(
+    sitzung: AsyncSession, geschichte_id: uuid.UUID, *, sperre: bool = False
+) -> Geschichte:
+    geschichte = await finde(sitzung, geschichte_id, sperre=sperre)
     if geschichte is None:
         raise Unbekannt("Diese Geschichte gibt es nicht (mehr).")
     return geschichte

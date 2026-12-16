@@ -4,7 +4,6 @@ import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ApiError } from "../../api/client";
-import { mitAnmeldung } from "../../testhilfen";
 import * as api from "./geschichtenApi";
 import { GeschichtenSeite } from "./GeschichtenSeite";
 import { NACHFRAGE_MS } from "./texte";
@@ -18,6 +17,12 @@ const BERICHT: api.Bericht = {
   bestanden: true,
 };
 
+const EINSTELLUNGEN: api.Geschichteneinstellungen = {
+  geburtsdatum: "2026-06-10",
+  stimme_a: { name: "Fee", google: "Sulafat" },
+  stimme_b: { name: "Bär", google: "Charon" },
+};
+
 function geschichte(rest: Partial<api.Geschichte> = {}): api.Geschichte {
   return {
     id: "g1",
@@ -28,6 +33,7 @@ function geschichte(rest: Partial<api.Geschichte> = {}): api.Geschichte {
     alter: "6 Monate",
     titel: "Der leise Delfin",
     zustand: "entwurf",
+    platz: null,
     fehler: null,
     bestanden: true,
     dauer_ms: null,
@@ -47,11 +53,7 @@ function uebersicht(
   rest: Partial<api.Geschichtenuebersicht> = {},
 ): api.Geschichtenuebersicht {
   return {
-    einstellungen: {
-      geburtsdatum: "2026-06-10",
-      stimme_a: { name: "Wolke", google: "Sulafat" },
-      stimme_b: { name: "Bär", google: "Charon" },
-    },
+    einstellungen: EINSTELLUNGEN,
     stufe: { alter: "6 Monate", empfehlung: "Kurze Texte.", laenge_min: 1 },
     arten: [
       { id: "fachwissen", titel: "Fachwissen", beschreibung: "Erklärt echte Dinge." },
@@ -61,7 +63,8 @@ function uebersicht(
       { google: "Sulafat", geschlecht: "weiblich" },
       { google: "Charon", geschlecht: "männlich" },
     ],
-    fehlende_zugaenge: [],
+    eingerichtet: true,
+    hindernis: null,
     geschichten: [],
     ...rest,
   };
@@ -95,7 +98,7 @@ describe("Erster Besuch", () => {
     vi.spyOn(api, "ladeGeschichten").mockResolvedValue(
       uebersicht({
         stufe: null,
-        einstellungen: { ...uebersicht().einstellungen, geburtsdatum: null },
+        einstellungen: { ...EINSTELLUNGEN, geburtsdatum: null },
       }),
     );
     const speichern = vi
@@ -111,46 +114,19 @@ describe("Erster Besuch", () => {
 
     await userEvent.type(datum, "2026-06-10");
     await userEvent.click(screen.getByRole("button", { name: "Speichern" }));
-    expect(speichern).toHaveBeenCalledWith(
-      expect.objectContaining({ geburtsdatum: "2026-06-10" }),
-    );
+    expect(speichern).toHaveBeenCalledWith(EINSTELLUNGEN);
   });
 
-  it("nennt die fehlenden Schlüssel und sperrt das Schreiben", async () => {
+  it("sagt, wenn der Schlüssel fehlt, und sperrt das Einreihen", async () => {
     vi.spyOn(api, "ladeGeschichten").mockResolvedValue(
-      uebersicht({ fehlende_zugaenge: ["KINDERZIMMER_CLAUDE_SCHLUESSEL"] }),
+      uebersicht({ eingerichtet: false }),
     );
     zeige();
 
-    expect(await screen.findByText(/fehlt der Schlüssel für Claude/)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Schlüssel & Dienste" })).toHaveAttribute(
-      "href",
-      "/modul/verwaltung/dienste",
-    );
+    expect(await screen.findByText(/fehlt der Schlüssel für Gemini/)).toBeVisible();
     await userEvent.click(screen.getByRole("button", { name: "Neue Geschichte" }));
     await userEvent.type(screen.getByLabelText("Thema"), "Mond");
-    expect(screen.getByRole("button", { name: "Schreiben lassen" })).toBeDisabled();
-  });
-
-  it("schickt ohne Recht auf die Verwaltung niemanden dorthin", async () => {
-    vi.spyOn(api, "ladeGeschichten").mockResolvedValue(
-      uebersicht({
-        fehlende_zugaenge: [
-          "KINDERZIMMER_CLAUDE_SCHLUESSEL",
-          "KINDERZIMMER_GEMINI_SCHLUESSEL",
-        ],
-      }),
-    );
-    render(
-      <MemoryRouter>
-        {mitAnmeldung(<GeschichtenSeite darfAendern={true} />)}
-      </MemoryRouter>,
-    );
-
-    expect(
-      await screen.findByText(/fehlen die Schlüssel für Claude und Gemini/),
-    ).toHaveTextContent("wer die Verwaltung bedient");
-    expect(screen.queryByRole("link", { name: "Schlüssel & Dienste" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Einreihen" })).toBeDisabled();
   });
 
   it("meldet wörtlich, wenn nichts geladen werden kann", async () => {
@@ -161,17 +137,17 @@ describe("Erster Besuch", () => {
 });
 
 describe("Neue Geschichte", () => {
-  it("bestellt mit Thema, Art, Länge und Stimme", async () => {
+  it("reiht mit Thema, Art, Länge und Stimme ein", async () => {
     const bestellen = vi
       .spyOn(api, "bestelleGeschichte")
-      .mockResolvedValue(geschichte({ zustand: "schreiben" }));
+      .mockResolvedValue(geschichte({ zustand: "wartet", platz: 1 }));
     zeige();
 
     await userEvent.click(await screen.findByRole("button", { name: "Neue Geschichte" }));
     await userEvent.type(screen.getByLabelText("Thema"), " Delfine ");
     await userEvent.selectOptions(screen.getByLabelText("Art"), "Fachwissen");
     await userEvent.selectOptions(screen.getByLabelText("Stimme"), "Bär");
-    await userEvent.click(screen.getByRole("button", { name: "Schreiben lassen" }));
+    await userEvent.click(screen.getByRole("button", { name: "Einreihen" }));
 
     expect(bestellen).toHaveBeenCalledWith({
       thema: "Delfine",
@@ -179,7 +155,58 @@ describe("Neue Geschichte", () => {
       laenge_min: 1,
       stimme: "b",
     });
-    await waitFor(() => expect(screen.queryByLabelText("Thema")).not.toBeInTheDocument());
+
+    // Gleich bereit für die nächste - dafür ist die Warteschlange da.
+    expect(await screen.findByText(/„Delfine“ ist eingereiht/)).toBeInTheDocument();
+    expect(screen.getByLabelText("Thema")).toHaveValue("");
+    expect(screen.getByLabelText("Thema")).toHaveFocus();
+    expect(screen.getByLabelText("Stimme")).toHaveValue("b");
+    await userEvent.click(screen.getByRole("button", { name: "Schließen" }));
+    expect(screen.queryByLabelText("Thema")).not.toBeInTheDocument();
+  });
+
+  it("gibt den Auftrag für Copilot heraus und nimmt die Geschichte zurück", async () => {
+    const holen = vi
+      .spyOn(api, "holeAuftrag")
+      .mockResolvedValue({ text: "Du schreibst Gute-Nacht-Geschichten." });
+    const bestellen = vi
+      .spyOn(api, "bestelleGeschichte")
+      .mockResolvedValue(geschichte({ zustand: "wartet", platz: 1 }));
+    zeige();
+    await userEvent.click(await screen.findByRole("button", { name: "Neue Geschichte" }));
+    await userEvent.selectOptions(screen.getByLabelText("Wer schreibt"), "chat");
+    expect(screen.getByRole("button", { name: "Auftrag holen" })).toBeDisabled();
+
+    await userEvent.type(screen.getByLabelText("Thema"), "Mond");
+    await userEvent.click(screen.getByRole("button", { name: "Auftrag holen" }));
+    expect(holen).toHaveBeenCalledWith({ thema: "Mond", art: "fantasie", laenge_min: 1 });
+    expect(await screen.findByLabelText("Auftrag für Copilot")).toHaveValue(
+      "Du schreibst Gute-Nacht-Geschichten.",
+    );
+    expect(screen.getByRole("link", { name: "Copilot öffnen" })).toBeInTheDocument();
+
+    expect(screen.getByRole("button", { name: "Einreihen" })).toBeDisabled();
+    await userEvent.type(screen.getByLabelText(/^Geschichte, mit/), "Der Mond");
+    await userEvent.click(screen.getByRole("button", { name: "Einreihen" }));
+    expect(bestellen).toHaveBeenCalledWith({
+      thema: "Mond",
+      art: "fantasie",
+      laenge_min: 1,
+      stimme: "a",
+      text: "Der Mond",
+    });
+  });
+
+  it("nimmt einen alten Auftrag weg, sobald sich der Wunsch ändert", async () => {
+    vi.spyOn(api, "holeAuftrag").mockResolvedValue({ text: "Auftrag" });
+    zeige();
+    await userEvent.click(await screen.findByRole("button", { name: "Neue Geschichte" }));
+    await userEvent.selectOptions(screen.getByLabelText("Wer schreibt"), "chat");
+    await userEvent.type(screen.getByLabelText("Thema"), "Mond");
+    await userEvent.click(screen.getByRole("button", { name: "Auftrag holen" }));
+    await screen.findByLabelText("Auftrag für Copilot");
+    await userEvent.type(screen.getByLabelText("Thema"), "fisch");
+    expect(screen.queryByLabelText("Auftrag für Copilot")).not.toBeInTheDocument();
   });
 
   it("behält die Eingabe, wenn der Server ablehnt", async () => {
@@ -189,10 +216,51 @@ describe("Neue Geschichte", () => {
     zeige();
     await userEvent.click(await screen.findByRole("button", { name: "Neue Geschichte" }));
     await userEvent.type(screen.getByLabelText("Thema"), "Mond");
-    await userEvent.click(screen.getByRole("button", { name: "Schreiben lassen" }));
+    await userEvent.click(screen.getByRole("button", { name: "Einreihen" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Geht gerade nicht");
     expect(screen.getByLabelText("Thema")).toHaveValue("Mond");
+  });
+});
+
+describe("Warteschlange", () => {
+  it("zeigt, was gerade entsteht und was als Wievieltes wartet", async () => {
+    liste(
+      geschichte({ id: "g1", titel: "Eins", zustand: "schreiben" }),
+      geschichte({ id: "g2", titel: "Zwei", zustand: "wartet", platz: 1 }),
+      geschichte({ id: "g3", titel: "Drei", zustand: "wartet", platz: 2 }),
+    );
+    zeige();
+
+    const zeile = async (name: RegExp) => screen.findByRole("button", { name });
+    expect(await zeile(/Eins/)).toHaveTextContent("wird geschrieben");
+    expect(await zeile(/Zwei/)).toHaveTextContent("kommt als Nächste dran");
+    expect(await zeile(/Drei/)).toHaveTextContent("Platz 2 in der Warteschlange");
+  });
+
+  it("sagt, warum sie steht, und dass es von selbst weitergeht", async () => {
+    vi.spyOn(api, "ladeGeschichten").mockResolvedValue(
+      uebersicht({
+        hindernis: "Das Gratis-Kontingent ist aufgebraucht.",
+        geschichten: [geschichte({ zustand: "wartet", platz: 1 })],
+      }),
+    );
+    zeige();
+    expect(
+      await screen.findByText(/Gratis-Kontingent ist aufgebraucht/),
+    ).toHaveTextContent("von selbst weiter");
+  });
+
+  it("lässt auch eine wartende Geschichte löschen", async () => {
+    liste(geschichte({ zustand: "wartet", platz: 1, text: null, berichte: [] }));
+    const loeschen = vi.spyOn(api, "entferneGeschichte").mockResolvedValue();
+    zeige();
+    await oeffne();
+    await userEvent.click(
+      await screen.findByRole("button", { name: /Geschichte löschen/ }),
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Ja, löschen" }));
+    expect(loeschen).toHaveBeenCalledWith("g1");
   });
 });
 
@@ -246,6 +314,19 @@ describe("Entwurf", () => {
     expect(screen.getByText(/zweimal überarbeitet/)).toBeInTheDocument();
   });
 
+  it("zeigt Änderungswünsche auch dann, wenn jeder Punkt in Ordnung heißt", async () => {
+    const bericht = {
+      ...BERICHT,
+      bestanden: false,
+      aenderungen: ["Der Mond umkreist die Erde, nicht die Sonne."],
+    };
+    liste(geschichte({ bestanden: false, berichte: [bericht] }));
+    zeige();
+    await oeffne();
+    expect(await screen.findByText(/Änderungen vorgeschlagen/)).toBeInTheDocument();
+    expect(screen.getByText(/umkreist die Erde/)).toBeVisible();
+  });
+
   it("lässt den Text ändern und sagt, dass das Urteil nicht mehr dazu gehört", async () => {
     liste(geschichte());
     const aendern = vi
@@ -284,13 +365,13 @@ describe("Danach", () => {
   });
 
   it("zeigt den Fehler und macht dort weiter", async () => {
-    liste(geschichte({ zustand: "gescheitert", fehler: "Claude ist ausgelastet." }));
+    liste(geschichte({ zustand: "gescheitert", fehler: "Die Antwort war unlesbar." }));
     const weiter = vi
       .spyOn(api, "macheWeiter")
       .mockResolvedValue(geschichte({ zustand: "pruefen" }));
     zeige();
     await oeffne();
-    expect(await screen.findByText("Claude ist ausgelastet.")).toBeInTheDocument();
+    expect(await screen.findByText("Die Antwort war unlesbar.")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Dort weitermachen" }));
     expect(weiter).toHaveBeenCalledWith("g1");
   });
@@ -330,7 +411,7 @@ describe("Danach", () => {
       () => expect(screen.queryByText("Gemini liest gegen.")).not.toBeInTheDocument(),
       { timeout: NACHFRAGE_MS + 1500 },
     );
-  }, 10_000);
+  }, 15_000);
 
   it("fragt vor dem Löschen", async () => {
     liste(geschichte());

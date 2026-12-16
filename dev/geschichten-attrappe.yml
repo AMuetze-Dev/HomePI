@@ -1,6 +1,9 @@
-# Nachgestellte KIs fuer die Geschichten - siehe geschichten_attrappe.py.
+# Nachgestelltes Gemini fuer die Geschichten - siehe geschichten_attrappe.py.
 services:
   gateway:
     command: ["uv", "run", "python", "/app/dev/geschichten_attrappe.py"]
+    environment:
+      # Nur damit die Seite ihn fuer hinterlegt haelt - benutzt wird er nie.
+      KINDERZIMMER_GEMINI_SCHLUESSEL: nachgestellt
     volumes:
       - ./dev:/app/dev:ro

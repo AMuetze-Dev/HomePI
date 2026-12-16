@@ -9,14 +9,14 @@ const { anfrage, sende, adresse } = schnittstelle("/kinderzimmer/geschichten");
 export type GeschichtenArt = "fachwissen" | "fantasie" | "alltag" | "reim";
 export type Stimmwahl = "a" | "b";
 export type Geschichtenzustand =
+  | "wartet"
   | "schreiben"
   | "pruefen"
   | "ueberarbeiten"
   | "vertonen"
   | "entwurf"
   | "fertig"
-  | "gescheitert"
-  | "unterbrochen";
+  | "gescheitert";
 
 export interface Stimme {
   name: string;
@@ -38,6 +38,8 @@ export interface GeschichteKurz {
   alter: string;
   titel: string | null;
   zustand: Geschichtenzustand;
+  /** Der wievielte in der Warteschlange. */
+  platz: number | null;
   fehler: string | null;
   bestanden: boolean | null;
   dauer_ms: number | null;
@@ -75,15 +77,23 @@ export interface Geschichtenuebersicht {
   stufe: { alter: string; empfehlung: string; laenge_min: number } | null;
   arten: { id: GeschichtenArt; titel: string; beschreibung: string }[];
   stimmenangebot: { google: string; geschlecht: "weiblich" | "männlich" }[];
-  fehlende_zugaenge: string[];
+  /** Der Schlüssel für Gemini ist hinterlegt. */
+  eingerichtet: boolean;
+  /** Warum die Warteschlange gerade steht. */
+  hindernis: string | null;
   geschichten: GeschichteKurz[];
 }
 
-export interface GeschichteEingabe {
+export interface Geschichtenwunsch {
   thema: string;
   art: GeschichtenArt;
   laenge_min: number;
+}
+
+export interface GeschichteEingabe extends Geschichtenwunsch {
   stimme: Stimmwahl;
+  /** Schon geschrieben, etwa in Copilot. */
+  text?: string;
 }
 
 const pfad = (id: string) => `/${encodeURIComponent(id)}`;
@@ -98,6 +108,11 @@ export function ladeGeschichte(id: string, signal?: AbortSignal): Promise<Geschi
 
 export function bestelleGeschichte(werte: GeschichteEingabe): Promise<Geschichte> {
   return sende<Geschichte>("POST", "", werte);
+}
+
+/** Derselbe Auftrag, den Gemini bekäme, zum Einfügen in einen Chat. */
+export function holeAuftrag(wunsch: Geschichtenwunsch): Promise<{ text: string }> {
+  return sende<{ text: string }>("POST", "/auftrag", wunsch);
 }
 
 export function aendereGeschichte(
@@ -139,12 +154,14 @@ export function stimmprobeAdresse(google: string): string {
 }
 
 const IN_ARBEIT: ReadonlySet<Geschichtenzustand> = new Set([
+  "wartet",
   "schreiben",
   "pruefen",
   "ueberarbeiten",
   "vertonen",
 ]);
 
+/** In Arbeit oder in der Warteschlange: Es lohnt sich, wieder nachzusehen. */
 export function inArbeit(geschichte: { zustand: Geschichtenzustand }): boolean {
   return IN_ARBEIT.has(geschichte.zustand);
 }

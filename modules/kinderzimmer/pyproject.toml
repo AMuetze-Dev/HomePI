@@ -4,10 +4,9 @@ version = "0.1.0"
 description = "HomePI-Artefakt: Kinderzimmer"
 requires-python = ">=3.12"
 dependencies = [
-    "anthropic>=2.21",
     "homepi-core",
     "httpx>=0.28",
-    "httpx2>=2.18",
+    "lameenc>=1.8",
 ]
 
 # Die ganze Anmeldung. Das Gateway findet das Modul beim Start hierueber -
@@ -35,7 +34,6 @@ dev = [
     "pytest-cov>=6.0",
     "pytest-watcher>=0.4",
     "httpx>=0.28",
-    "httpx2>=2.18",
     "ruff>=0.9",
     "mypy>=1.14",
 ]
@@ -81,3 +79,8 @@ packages = ["homepi_kinderzimmer"]
 [[tool.mypy.overrides]]
 module = "tests.*"
 disallow_untyped_defs = false
+
+# Ein kompiliertes Modul ohne Typangaben.
+[[tool.mypy.overrides]]
+module = "lameenc"
+ignore_missing_imports = true

@@ -1,6 +1,6 @@
-"""Die Stimmen von Google (Chirp 3 HD). Alle dreissig koennen Deutsch.
+"""Die eingebauten Stimmen von Gemini. Alle dreissig koennen Deutsch.
 
-Quelle: https://docs.cloud.google.com/text-to-speech/docs/chirp3-hd,
+Quelle: https://ai.google.dev/gemini-api/docs/speech-generation,
 gelesen am 15.12.2026.
 """
 
@@ -47,7 +47,3 @@ STIMMEN: dict[str, Literal["weiblich", "männlich"]] = {
     **dict.fromkeys(_WEIBLICH, "weiblich"),
     **dict.fromkeys(_MAENNLICH, "männlich"),
 }
-
-
-def google_name(stimme: str) -> str:
-    return f"de-DE-Chirp3-HD-{stimme}"

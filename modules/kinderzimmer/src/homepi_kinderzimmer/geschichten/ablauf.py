@@ -1,12 +1,14 @@
-"""Der Lauf im Hintergrund: schreiben, gegenlesen, ueberarbeiten, vertonen.
+"""Die Warteschlange: eine Geschichte nach der anderen.
 
-Ein Durchgang dauert eine bis einige Minuten. So lange wartet keine
-Browseranfrage, deshalb laeuft er als Aufgabe im Gateway, und die Seite fragt
-nach dem Stand. Jeder Schritt wird einzeln gespeichert; welcher folgt, sagt
-``dienst.naechster_schritt`` aus der Datenbank. Reisst ein Neustart den Lauf
-ab, steht die Geschichte als "unterbrochen" da und laesst sich fortsetzen.
+Das Gratis-Kontingent von Gemini zaehlt Anfragen je Minute und je Tag. Wer
+alles auf einmal fragt, bekommt nichts; wer nacheinander fragt und bei leerem
+Kontingent wartet, bekommt alles - notfalls morgen. Zusehen muss niemand.
 
-Das Gateway hat genau einen Prozess, deshalb genuegt eine Menge im Speicher,
+Was ansteht, steht in der Datenbank (``speicher.schlange``), jeder Schritt
+wird einzeln gespeichert, und welcher folgt, sagt ``dienst.naechster_schritt``.
+Nach einem Neustart geht es deshalb von selbst dort weiter, wo es aufhoerte.
+
+Das Gateway hat genau einen Prozess, deshalb genuegen Variablen im Speicher,
 um zu wissen, woran gerade gearbeitet wird.
 """
 
@@ -16,8 +18,9 @@ import asyncio
 import datetime as dt
 import logging
 import uuid
+from dataclasses import dataclass
 
-from homepi_core import ServiceError
+from homepi_core import Aufgabe, ServiceError
 from homepi_core.service import ServiceContext
 
 from . import dienst, ki, speicher
@@ -27,69 +30,138 @@ from .schemas import Bericht
 
 log = logging.getLogger(__name__)
 
-_reserviert: set[uuid.UUID] = set()
-# asyncio haelt Aufgaben nur schwach. Ohne diesen Verweis duerfte der
-# Speicherbereiniger eine laufende einsammeln.
-_aufgaben: set[asyncio.Task[None]] = set()
+#: So oft wird nachgesehen, ob etwas liegen blieb.
+TAKT = dt.timedelta(minutes=2)
+#: So lange bleibt Google in Ruhe, nachdem es abgewinkt hat. Auch vergebliche
+#: Anfragen zaehlen.
+PAUSE = dt.timedelta(minutes=15)
 
 
-def laeuft(geschichte_id: uuid.UUID) -> bool:
-    return geschichte_id in _reserviert
+@dataclass(slots=True)
+class _Werkbank:
+    #: asyncio haelt Aufgaben nur schwach; ohne diese Verweise duerfte der
+    #: Speicherbereiniger eine laufende einsammeln.
+    arbeiter: asyncio.Task[None] | None = None
+    schritt: asyncio.Task[bool] | None = None
+    geschichte: uuid.UUID | None = None
+    #: Kam etwas dazu, waehrend der Arbeiter schon beim Aufraeumen war?
+    nochmal: bool = False
+    hindernis: str | None = None
+    pause_bis: dt.datetime | None = None
+    #: Mit diesem Schluessel hat Google abgewinkt. Ein neuer darf sofort ran.
+    pause_schluessel: str = ""
 
 
-def pruefe_frei(geschichte_id: uuid.UUID) -> None:
-    if laeuft(geschichte_id):
-        raise dienst.LaeuftSchon("Wartet kurz, bis der laufende Schritt fertig ist.")
+_bank = _Werkbank()
 
 
-def reserviere(geschichte_id: uuid.UUID) -> None:
-    """Pruefen und belegen ohne await dazwischen: Zwei Klicks, ein Lauf."""
-    pruefe_frei(geschichte_id)
-    _reserviert.add(geschichte_id)
+def hindernis() -> str | None:
+    """Warum die Schlange steht, in einem Satz fuer die Eltern."""
+    return _bank.hindernis
 
 
-def gib_frei(geschichte_id: uuid.UUID) -> None:
-    _reserviert.discard(geschichte_id)
+def wecke(kontext: ServiceContext) -> None:
+    """Es gibt etwas zu tun. Erst nach dem Commit aufrufen - der Arbeiter liest
+    mit eigener Sitzung."""
+    if _bank.pause_bis is not None and dt.datetime.now(dt.UTC) < _bank.pause_bis:
+        return
+    _bank.nochmal = True
+    if _bank.arbeiter is None or _bank.arbeiter.done():
+        _bank.arbeiter = asyncio.create_task(_arbeite(kontext), name="geschichten-schlange")
 
 
-def starte(kontext: ServiceContext, geschichte_id: uuid.UUID) -> None:
-    """Erst nach dem Commit aufrufen - der Lauf liest mit eigener Sitzung."""
-    aufgabe = asyncio.create_task(
-        _laufe(kontext, geschichte_id), name=f"geschichte-{geschichte_id}"
-    )
-    _aufgaben.add(aufgabe)
-    aufgabe.add_done_callback(_aufgaben.discard)
+def brich_ab(geschichte_id: uuid.UUID) -> None:
+    """Wird gerade an dieser Geschichte gearbeitet, hoert das sofort auf."""
+    if _bank.geschichte == geschichte_id and _bank.schritt is not None:
+        _bank.schritt.cancel()
 
 
 async def warte_auf_alle() -> None:
-    """Nur fuer Tests: bis kein Lauf mehr unterwegs ist."""
-    while _aufgaben:
-        await asyncio.gather(*_aufgaben)
+    """Nur fuer Tests: bis die Schlange leer ist oder steht."""
+    if _bank.arbeiter is not None:
+        await _bank.arbeiter
 
 
-async def _laufe(kontext: ServiceContext, geschichte_id: uuid.UUID) -> None:
+async def halt_an() -> None:
+    """Nur fuer Tests: als waere das Gateway beendet worden."""
+    global _bank
+    aufgaben = [a for a in (_bank.arbeiter, _bank.schritt) if a is not None]
+    for aufgabe in aufgaben:
+        aufgabe.cancel()
+    await asyncio.gather(*aufgaben, return_exceptions=True)
+    _bank = _Werkbank()
+
+
+async def _regelmaessig(kontext: ServiceContext) -> None:
+    """Beim Start und dann alle paar Minuten: Liegt noch etwas an?"""
+    async with kontext.require_db().session() as sitzung:
+        schlange = await speicher.schlange(sitzung)
+        schluessel = await speicher.schluessel(sitzung)
+    if schluessel != _bank.pause_schluessel:
+        _bank.pause_bis = None
+    if schlange and schluessel:
+        wecke(kontext)
+
+
+REGELMAESSIG = Aufgabe(name="geschichten", alle=TAKT, ausfuehren=_regelmaessig)
+
+
+async def _arbeite(kontext: ServiceContext) -> None:
+    while _bank.nochmal:
+        _bank.nochmal = False
+        while (geschichte_id := await _naechste(kontext)) is not None:
+            if not await _bearbeite(kontext, geschichte_id):
+                return
+
+
+async def _naechste(kontext: ServiceContext) -> uuid.UUID | None:
+    async with kontext.require_db().session() as sitzung:
+        schlange = await speicher.schlange(sitzung)
+    return schlange[0] if schlange else None
+
+
+async def _bearbeite(kontext: ServiceContext, geschichte_id: uuid.UUID) -> bool:
+    """Alle Schritte einer Geschichte. False: Die Schlange muss warten."""
+    async with kontext.require_db().session() as sitzung:
+        schluessel = await speicher.schluessel(sitzung)
+    _bank.geschichte = geschichte_id
     try:
-        async with kontext.require_db().session() as sitzung:
-            zugaenge = await speicher.zugaenge(sitzung)
-        async with ki.Dienste(zugaenge) as dienste:
-            while await _ein_schritt(kontext, geschichte_id, dienste):
-                pass
+        dienst.pruefe_eingerichtet(schluessel)
+        async with ki.Dienste(schluessel) as dienste:
+            weiter = True
+            while weiter:
+                _bank.schritt = asyncio.create_task(_ein_schritt(kontext, geschichte_id, dienste))
+                # wait statt await: Ein abgebrochener Schritt soll nur diese
+                # Geschichte beenden und nicht den Arbeiter.
+                await asyncio.wait({_bank.schritt})
+                weiter = not _bank.schritt.cancelled() and _bank.schritt.result()
+                _bank.hindernis = None
+    except (ki.Pause, dienst.NichtEingerichtet) as fehler:
+        log.warning("Geschichten: Schlange wartet: %s", fehler.detail)
+        _bank.hindernis = fehler.detail
+        _bank.pause_bis, _bank.pause_schluessel = dt.datetime.now(dt.UTC) + PAUSE, schluessel
+        await _setze(kontext, geschichte_id, dienst.WARTET, None)
+        return False
     except ServiceError as fehler:
         log.warning("Geschichten: Lauf gescheitert: %s", fehler)
-        await _scheitere(kontext, geschichte_id, fehler.detail or fehler.title)
+        await _setze(kontext, geschichte_id, "gescheitert", fehler.detail or fehler.title)
     except Exception:
         log.exception("Geschichten: Lauf unerwartet abgebrochen")
-        await _scheitere(kontext, geschichte_id, "Unerwarteter Fehler. Er steht im Protokoll.")
+        grund = "Unerwarteter Fehler. Er steht im Protokoll."
+        await _setze(kontext, geschichte_id, "gescheitert", grund)
     finally:
-        gib_frei(geschichte_id)
+        _bank.geschichte = _bank.schritt = None
+    return True
 
 
-async def _scheitere(kontext: ServiceContext, geschichte_id: uuid.UUID, grund: str) -> None:
+async def _setze(
+    kontext: ServiceContext, geschichte_id: uuid.UUID, zustand: str, fehler: str | None
+) -> None:
     async with kontext.require_db().session() as sitzung:
         geschichte = await speicher.finde(sitzung, geschichte_id)
         if geschichte is not None:
-            geschichte.zustand = "gescheitert"
-            geschichte.fehler = grund
+            geschichte.zustand = zustand
+            geschichte.fehler = fehler
 
 
 def _stand(g: Geschichte) -> dienst.Stand:
@@ -120,10 +192,10 @@ async def _ein_schritt(
             return False
         g.zustand = schritt
         g.fehler = None
-        stimmen = await speicher.einstellungen(sitzung)
+        einstellungen = await speicher.einstellungen(sitzung)
 
     auftrag = dienst.Auftrag(g.thema, g.art, g.laenge_min, g.alter_monate)  # type: ignore[arg-type]
-    titel, text = g.titel or "", g.text or ""
+    titel, text = g.titel or g.thema, g.text or ""
     neu: dict[str, object]
 
     if schritt in (Schritt.SCHREIBEN, Schritt.UEBERARBEITEN):
@@ -134,9 +206,9 @@ async def _ein_schritt(
             auftragstext = dienst.ueberarbeitungsauftrag(auftrag, titel, text, letzter)
         fassung = await dienste.schreibe(auftragstext)
         neu = {
-            "titel": fassung.titel.strip()[:120],
-            "text": fassung.text.strip(),
-            "botschaft": fassung.botschaft.strip(),
+            "titel": dienst.saeubere(fassung.titel)[:120],
+            "text": dienst.saeubere(fassung.text),
+            "botschaft": dienst.saeubere(fassung.botschaft),
             "tatsachen": fassung.tatsachen,
             "geprueft": False,
             "ueberarbeitungen": g.ueberarbeitungen + (schritt is Schritt.UEBERARBEITEN),
@@ -152,9 +224,9 @@ async def _ein_schritt(
         )
         neu = {"berichte": [*g.berichte, bericht.model_dump(mode="json")], "geprueft": True}
     else:
-        stimme = stimmen.stimme_a if g.stimme == "a" else stimmen.stimme_b
-        ton = await dienste.sprich(dienst.sprechstuecke(titel, text), stimme.google)
-        neu = {"ton": ton, "dauer_ms": dienst.mp3_dauer_ms(ton)}
+        stimme = einstellungen.stimme_a if g.stimme == "a" else einstellungen.stimme_b
+        mp3, dauer_ms = await dienste.sprich(dienst.sprechstuecke(titel, text), stimme.google)
+        neu = {"ton": mp3, "dauer_ms": dauer_ms}
 
     async with db.session() as sitzung:
         aktuell = await speicher.finde(sitzung, geschichte_id)

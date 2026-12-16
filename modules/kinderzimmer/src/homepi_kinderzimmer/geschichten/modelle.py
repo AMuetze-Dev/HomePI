@@ -44,7 +44,7 @@ class Geschichte(Base, ZeitstempelMixin):
 
 
 class GeschichteneinstellungenZeile(Base, ZeitstempelMixin):
-    """Genau eine Zeile: Geburtsdatum und die beiden Stimmen.
+    """Genau eine Zeile: das Geburtsdatum.
 
     Nicht in ``kinderzimmer_einstellungen``: Die gehen ans Geraet, und das
     Geburtsdatum hat dort nichts zu suchen.

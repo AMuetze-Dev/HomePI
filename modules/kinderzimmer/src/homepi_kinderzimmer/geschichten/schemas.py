@@ -6,13 +6,14 @@ import datetime as dt
 import uuid
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, field_validator
+from pydantic import AfterValidator, BaseModel, BeforeValidator, ConfigDict, Field, field_validator
 
 from ..schemas import _trimmen
 from .stimmen import STIMMEN
 
 Art = Literal["fachwissen", "fantasie", "alltag", "reim"]
 Zustand = Literal[
+    "wartet",
     "schreiben",
     "pruefen",
     "ueberarbeiten",
@@ -20,20 +21,20 @@ Zustand = Literal[
     "entwurf",
     "fertig",
     "gescheitert",
-    "unterbrochen",
 ]
 KriteriumId = Literal["alter", "sprache", "geborgenheit", "fakten", "wert", "ausklang", "laenge"]
 
 Thema = Annotated[str, BeforeValidator(_trimmen), Field(min_length=2, max_length=80)]
 Titel = Annotated[str, BeforeValidator(_trimmen), Field(min_length=1, max_length=120)]
 Stimmenname = Annotated[str, BeforeValidator(_trimmen), Field(min_length=1, max_length=30)]
+Stimmwahl = Literal["a", "b"]
 
 
 # --- Was die KIs liefern --------------------------------------------------------
 
 
 class Geschichtstext(BaseModel):
-    """Die Antwort von Claude."""
+    """Die Antwort der schreibenden KI."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -48,8 +49,10 @@ class Geschichtstext(BaseModel):
 class Urteil(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    ok: bool
+    # In dieser Reihenfolge schreibt die KI: erst die Begruendung, dann das
+    # Urteil daraus, nicht umgekehrt.
     anmerkung: str
+    ok: bool
 
 
 class Gutachten(BaseModel):
@@ -106,35 +109,43 @@ class Stimme(BaseModel):
 
 
 class Geschichteneinstellungen(BaseModel):
-    #: Verlaesst den Pi nicht. An die KIs geht nur das Alter in Monaten.
+    #: Verlaesst den Pi nicht. An Gemini geht nur das Alter in Monaten.
     geburtsdatum: dt.date | None = None
     stimme_a: Stimme = Stimme(name="Stimme A", google="Sulafat")
     stimme_b: Stimme = Stimme(name="Stimme B", google="Charon")
 
 
-Stimmwahl = Literal["a", "b"]
-
-
 # --- Anfragen -----------------------------------------------------------------------
 
 
-class GeschichteAnlegen(BaseModel):
+def _nicht_leer(wert: str) -> str:
+    if not wert.strip():
+        raise ValueError("Der Text ist leer")
+    return wert.strip()
+
+
+Geschichtentext = Annotated[
+    str, Field(min_length=1, max_length=20_000), AfterValidator(_nicht_leer)
+]
+
+
+class Wunsch(BaseModel):
+    """Worum es gehen soll - fuer Gemini oder zum Mitnehmen in einen Chat."""
+
     thema: Thema
     art: Art
     laenge_min: int = Field(ge=1, le=10)
+
+
+class GeschichteAnlegen(Wunsch):
     stimme: Stimmwahl = "a"
+    #: Schon geschrieben, etwa in Copilot. Dann wird nur noch gegengelesen.
+    text: Geschichtentext | None = None
 
 
 class GeschichteAendern(BaseModel):
     titel: Titel
-    text: str = Field(min_length=1, max_length=20_000)
-
-    @field_validator("text")
-    @classmethod
-    def _nicht_leer(cls, wert: str) -> str:
-        if not wert.strip():
-            raise ValueError("Der Text ist leer")
-        return wert.strip()
+    text: Geschichtentext
 
 
 class Freigabe(BaseModel):
@@ -153,6 +164,8 @@ class GeschichteKurz(BaseModel):
     alter: str
     titel: str | None
     zustand: Zustand
+    #: Der wievielte in der Warteschlange; None, wenn nicht mehr wartend.
+    platz: int | None
     fehler: str | None
     #: Urteil des letzten Gegenlesens; None, solange keins vorliegt.
     bestanden: bool | None
@@ -166,7 +179,7 @@ class GeschichteAusgabe(GeschichteKurz):
     tatsachen: list[str]
     berichte: list[Bericht]
     ueberarbeitungen: int
-    #: Ihr habt den Text selbst geaendert.
+    #: Ihr habt den Text selbst geaendert oder eingefuegt.
     von_hand: bool
     #: Der Text, der hier steht, wurde gegengelesen - nicht ein aelterer.
     geprueft: bool
@@ -183,6 +196,10 @@ class Stimmangebot(BaseModel):
     geschlecht: Literal["weiblich", "männlich"]
 
 
+class Kopierauftrag(BaseModel):
+    text: str
+
+
 class ArtAusgabe(BaseModel):
     id: Art
     titel: str
@@ -195,6 +212,8 @@ class Geschichtenuebersicht(BaseModel):
     stufe: Altersstufe | None
     arten: list[ArtAusgabe]
     stimmenangebot: list[Stimmangebot]
-    #: Namen der Umgebungsvariablen, die auf dem Server noch fehlen.
-    fehlende_zugaenge: list[str]
+    #: Der Gemini-Schluessel ist hinterlegt.
+    eingerichtet: bool
+    #: Warum die Warteschlange gerade steht.
+    hindernis: str | None
     geschichten: list[GeschichteKurz]

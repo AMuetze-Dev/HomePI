@@ -46,11 +46,9 @@ services:
       EINKAUFSLISTE_HA_URL: ${EINKAUFSLISTE_HA_URL:-}
       EINKAUFSLISTE_HA_TOKEN: ${EINKAUFSLISTE_HA_TOKEN:-}
       EINKAUFSLISTE_HA_LISTE: ${EINKAUFSLISTE_HA_LISTE:-}
-      # Gute-Nacht-Geschichten im Kinderzimmer. Fehlt einer, sagt die Seite,
-      # welcher. Woher sie kommen, steht in .env.example.
-      KINDERZIMMER_CLAUDE_SCHLUESSEL: ${KINDERZIMMER_CLAUDE_SCHLUESSEL:-}
+      # Gute-Nacht-Geschichten im Kinderzimmer. Woher der Schluessel kommt,
+      # steht in .env.example.
       KINDERZIMMER_GEMINI_SCHLUESSEL: ${KINDERZIMMER_GEMINI_SCHLUESSEL:-}
-      KINDERZIMMER_STIMMEN_SCHLUESSEL: ${KINDERZIMMER_STIMMEN_SCHLUESSEL:-}
       # In Produktion aus: ein Schema aendert man mit einer Migration, nicht
       # beim Start. Siehe docs/04-runbook.md.
       DB_SCHEMA_ANLEGEN: "false"

@@ -1,58 +1,64 @@
-"""Claude, Gemini und die Google-Stimmen. Hier faellt Netz an, sonst nichts.
+"""Gemini: schreibt, liest gegen und liest vor. Hier faellt Netz an, sonst nichts.
 
-Geschrieben wird mit Claude, gegengelesen mit Gemini: zwei Anbieter, damit
-nicht dieselbe KI ihre eigenen Fehler durchwinkt.
+Ein Schluessel aus Google AI Studio genuegt fuer alles. Er gilt NICHT fuer
+"Cloud Text-to-Speech" - das ist ein anderer Dienst, der ihn mit 401 abweist.
 
-An die Dienste gehen Thema, Alter in Monaten und Text. Kein Name, kein
-Geburtsdatum. Die Schluessel stehen nur in Kopfzeilen, nie in Adressen -
-Adressen landen in Protokollen.
+Alle drei Modelle haben ein Gratis-Kontingent. Solange am Projekt keine
+Abrechnung haengt, kann nichts etwas kosten; ist das Kontingent leer, sagt
+Google 429, und die Warteschlange wartet (``Pause``).
+
+An Google gehen Thema, Alter in Monaten und Text. Kein Name, kein
+Geburtsdatum. Der Schluessel steht nur in einer Kopfzeile, nie in der
+Adresse - Adressen landen in Protokollen.
 """
 
 from __future__ import annotations
 
 import asyncio
 import base64
-import binascii
-import importlib
 import logging
-from collections.abc import AsyncIterator, Sequence
-from contextlib import asynccontextmanager
 from types import TracebackType
-from typing import TYPE_CHECKING, Any, Self
+from typing import Any, Self
 
 import httpx
-import httpx2
 from homepi_core import ServiceError
 from pydantic import BaseModel, ValidationError
 
-from .dienst import PRUEFROLLE, SCHREIBROLLE, SPRECHTEMPO, Zugaenge
+from . import dienst, ton
 from .schemas import Geschichtstext, Gutachten
-from .stimmen import google_name
-
-if TYPE_CHECKING:
-    from anthropic import AsyncAnthropic
 
 log = logging.getLogger(__name__)
 
-CLAUDE_MODELL = "claude-opus-5-5"
-GEMINI_MODELL = "gemini-3.8-flash"
+URL = "https://generativelanguage.googleapis.com/v1beta"
+#: Geschrieben und gegengelesen wird mit zwei verschiedenen Modellen, damit
+#: nicht dasselbe seine eigenen Fehler durchwinkt.
+SCHREIBER = "gemini-4-hydrogen"
+PRUEFMODELL = "gemini-3.8-flash"
+STIMMMODELL = "gemini-3.8-flash-tts"
 #: So heisst der Pruefer im Bericht.
 PRUEFER = "Gemini"
 
-GEMINI_URL = f"https://generativelanguage.googleapis.com/v1beta/models/{GEMINI_MODELL}"
-#: Der europaeische Endpunkt; der Text wird dort verarbeitet.
-STIMMEN_URL = "https://eu-texttospeech.googleapis.com/v1"
-
-ZEITLIMIT_S = 180.0
-#: Beim Pruefen eines Schluessels wartet jemand vor dem Knopf.
+ZEITLIMIT_S = 300.0
+#: Beim Pruefen des Schluessels wartet jemand vor dem Knopf.
 PRUEFLIMIT_S = 20.0
+#: Jeder Versuch zaehlt im Kontingent.
+SPRECHVERSUCHE = 2
+VORTRAG = "warm, ruhig und langsam, wie beim Vorlesen am Bett"
 
 
 class KiFehler(ServiceError):
-    """Der Dienst hat nicht geliefert. Die Meldung geht woertlich an die Eltern."""
+    """Google hat nicht geliefert. Die Meldung geht woertlich an die Eltern."""
 
     status = 502
-    title = "Der Dienst hat nicht geliefert"
+    title = "Gemini hat nicht geliefert"
+
+
+class Pause(ServiceError):
+    """Kontingent leer oder Google nicht da. Die Geschichte kann nichts dafuer,
+    deshalb bleibt sie in der Schlange."""
+
+    status = 503
+    title = "Gemini macht gerade Pause"
 
 
 def _schema(modell: type[BaseModel]) -> dict[str, Any]:
@@ -74,29 +80,34 @@ def _schema(modell: type[BaseModel]) -> dict[str, Any]:
     return dict(aufloesen(roh))
 
 
-def _lies[M: BaseModel](modell: type[M], text: str, wer: str) -> M:
-    try:
-        return modell.model_validate_json(text)
-    except ValidationError as fehler:
-        log.warning("Geschichten: unlesbare Antwort von %s: %s", wer, fehler.error_count())
-        raise KiFehler(
-            f"Die Antwort von {wer} war unlesbar. Ein neuer Versuch hilft oft."
-        ) from None
+def _fehler(status: int, grund: str) -> ServiceError:
+    """Was Google meldet, als Satz fuer die Eltern."""
+    if status == 429:
+        if "limit: 0" in grund:
+            # Kein leeres Kontingent, sondern gar keins: Warten hilft nie.
+            return KiFehler("Euer Google-Projekt hat für dieses Modell kein Gratis-Kontingent.")
+        return Pause("Das Gratis-Kontingent bei Google ist gerade aufgebraucht.")
+    if status >= 500:
+        return Pause("Google ist gerade überlastet.")
+    if status in (401, 403) or "API key" in grund:
+        return KiFehler(
+            "Google nimmt den Schlüssel für Gemini nicht an. Er steht in der Verwaltung "
+            "unter „Schlüssel & Dienste“."
+        )
+    return KiFehler(f"Gemini meldet {status}. {grund}".strip())
 
 
 class Dienste:
-    """Die drei Dienste mit ihren Verbindungen. Als ``async with`` benutzen."""
+    """Die Verbindung zu Gemini. Als ``async with`` benutzen."""
 
     def __init__(
-        self,
-        zugaenge: Zugaenge,
-        *,
-        claude_transport: httpx2.AsyncBaseTransport | None = None,
-        google_transport: httpx.AsyncBaseTransport | None = None,
+        self, schluessel: str, *, transport: httpx.AsyncBaseTransport | None = None
     ) -> None:
-        self._zugaenge = zugaenge
-        self._claude_transport = claude_transport
-        self._google = httpx.AsyncClient(timeout=ZEITLIMIT_S, transport=google_transport)
+        self._client = httpx.AsyncClient(
+            headers={"x-goog-api-key": schluessel},
+            timeout=httpx.Timeout(ZEITLIMIT_S, connect=10),
+            transport=transport,
+        )
 
     async def __aenter__(self) -> Self:
         return self
@@ -107,160 +118,131 @@ class Dienste:
         fehler: BaseException | None,
         spur: TracebackType | None,
     ) -> None:
-        await self._google.aclose()
+        await self._client.aclose()
 
-    # --- Claude ---------------------------------------------------------------------
-
-    @asynccontextmanager
-    async def _claude(self, *, zeitlimit: float = ZEITLIMIT_S) -> AsyncIterator[AsyncAnthropic]:
-        """Der Client - und seine Fehler als Saetze fuer die Eltern."""
-        # Erst hier laden: Das SDK kostet rund 60 MB und einige Sekunden, und
-        # die zahlte sonst jeder Start des Gateways. Im Thread, damit die
-        # anderen Artefakte so lange weiter antworten.
-        await asyncio.to_thread(importlib.import_module, "anthropic")
-        import anthropic
-
-        client = anthropic.AsyncAnthropic(
-            api_key=self._zugaenge.claude,
-            timeout=zeitlimit,
-            http_client=anthropic.DefaultAsyncHttpxClient(transport=self._claude_transport)
-            if self._claude_transport
-            else None,
-        )
-        try:
-            async with client:
-                yield client
-        except (anthropic.AuthenticationError, anthropic.PermissionDeniedError):
-            raise KiFehler("Der Schlüssel für Claude wird nicht angenommen.") from None
-        except anthropic.RateLimitError:
-            raise KiFehler(
-                "Claude ist gerade ausgelastet. Versucht es später noch einmal."
-            ) from None
-        except anthropic.APIStatusError as fehler:
-            raise KiFehler(f"Claude meldet {fehler.status_code}: {fehler.message}") from None
-        except anthropic.APIConnectionError:
-            raise KiFehler("Claude ist nicht erreichbar.") from None
-
-    async def schreibe(self, auftrag: str) -> Geschichtstext:
-        """Schreiben und Ueberarbeiten: derselbe Aufruf, ein anderer Auftrag."""
-        async with self._claude() as client:
-            antwort = await client.beta.messages.create(
-                model=CLAUDE_MODELL,
-                max_tokens=16_000,
-                system=SCHREIBROLLE,
-                messages=[{"role": "user", "content": auftrag}],
-                output_config={
-                    "effort": "medium",
-                    "format": {"type": "json_schema", "schema": _schema(Geschichtstext)},
-                },
-                # Lehnt ein Filter faelschlich ab, uebernimmt ein anderes
-                # Claude-Modell denselben Auftrag.
-                betas=["server-side-fallback-2026-07-01"],
-                fallbacks="default",
-            )
-
-        if antwort.stop_reason == "refusal":
-            raise KiFehler("Claude hat dieses Thema abgelehnt. Versucht ein anderes Stichwort.")
-        if antwort.stop_reason == "max_tokens":
-            raise KiFehler("Die Geschichte wurde zu lang. Wählt eine kürzere Länge.")
-        text = "".join(b.text for b in antwort.content if b.type == "text")
-        return _lies(Geschichtstext, text, "Claude")
-
-    async def pruefe_claude(self) -> str:
-        """Fragt nach dem Modell. Das kostet nichts, sagt aber auch nichts
-        ueber das Guthaben."""
-        async with self._claude(zeitlimit=PRUEFLIMIT_S) as client:
-            await client.models.retrieve(CLAUDE_MODELL)
-        return "Der Schlüssel gilt. Ob Guthaben da ist, zeigt erst die erste Geschichte."
-
-    # --- Google ----------------------------------------------------------------------
-
-    async def _frage_google(
-        self, wer: str, url: str, schluessel: str, koerper: dict[str, Any] | None
+    async def _frage(
+        self, pfad: str, koerper: dict[str, Any] | None = None, *, zeitlimit: float = ZEITLIMIT_S
     ) -> dict[str, Any]:
         """Ohne ``koerper`` wird nur gelesen - so prueft die Verwaltung."""
-        kopf = {"x-goog-api-key": schluessel}
         try:
-            if koerper is None:
-                antwort = await self._google.get(url, headers=kopf, timeout=PRUEFLIMIT_S)
-            else:
-                antwort = await self._google.post(url, json=koerper, headers=kopf)
+            antwort = await self._client.request(
+                "GET" if koerper is None else "POST",
+                f"{URL}/{pfad}",
+                json=koerper,
+                timeout=httpx.Timeout(zeitlimit, connect=10),
+            )
         except httpx.HTTPError:
-            raise KiFehler(f"{wer} ist nicht erreichbar.") from None
+            raise Pause("Google ist gerade nicht erreichbar.") from None
         try:
             daten = antwort.json()
         except ValueError:
             daten = {}
         if antwort.is_error or not isinstance(daten, dict):
             fehler = daten.get("error") if isinstance(daten, dict) else None
-            grund = fehler.get("message", "") if isinstance(fehler, dict) else ""
-            raise KiFehler(f"{wer}: Fehler {antwort.status_code}. {grund}".strip())
+            grund = str(fehler.get("message", "")) if isinstance(fehler, dict) else ""
+            log.warning("Geschichten: Gemini meldet %s: %s", antwort.status_code, grund[:300])
+            raise _fehler(antwort.status_code, grund)
         return daten
 
-    async def lies_gegen(self, auftrag: str) -> Gutachten:
-        daten = await self._frage_google(
-            "Gemini",
-            f"{GEMINI_URL}:generateContent",
-            self._zugaenge.gemini,
+    async def pruefe(self) -> str:
+        """Fragt nach den drei Modellen. Das verbraucht nichts vom Kontingent."""
+        for modell in (SCHREIBER, PRUEFMODELL, STIMMMODELL):
+            await self._frage(f"models/{modell}", zeitlimit=PRUEFLIMIT_S)
+        return "Der Schlüssel gilt zum Schreiben, Gegenlesen und Vorlesen."
+
+    # --- Schreiben und Gegenlesen ------------------------------------------------------
+
+    async def _antworte[M: BaseModel](
+        self, modell: str, rolle: str, auftrag: str, als: type[M]
+    ) -> M:
+        daten = await self._frage(
+            f"models/{modell}:generateContent",
             {
-                "systemInstruction": {"parts": [{"text": PRUEFROLLE}]},
+                "systemInstruction": {"parts": [{"text": rolle}]},
                 "contents": [{"role": "user", "parts": [{"text": auftrag}]}],
                 "generationConfig": {
                     "responseMimeType": "application/json",
-                    "responseJsonSchema": _schema(Gutachten),
+                    "responseJsonSchema": _schema(als),
                 },
             },
         )
         kandidaten = daten.get("candidates") or []
         if not kandidaten:
             grund = (daten.get("promptFeedback") or {}).get("blockReason", "ohne Angabe")
-            raise KiFehler(f"Gemini hat das Gegenlesen abgelehnt ({grund}).")
+            raise KiFehler(f"Gemini hat das abgelehnt ({grund}). Versucht ein anderes Stichwort.")
         ende = kandidaten[0].get("finishReason", "STOP")
         if ende != "STOP":
-            raise KiFehler(f"Gemini hat das Gegenlesen abgebrochen ({ende}).")
+            raise KiFehler(f"Gemini hat mittendrin aufgehört ({ende}).")
         teile = (kandidaten[0].get("content") or {}).get("parts") or []
         # Teile mit "thought" sind Zwischengedanken, nicht die Antwort.
         text = "".join(t.get("text", "") for t in teile if not t.get("thought"))
-        return _lies(Gutachten, text, "Gemini")
+        try:
+            return als.model_validate_json(text)
+        except ValidationError as fehler:
+            # Der Inhalt bleibt draussen: Er kann lang sein, und im Protokoll
+            # hat er nichts zu suchen.
+            log.warning("Geschichten: unlesbare Antwort von %s: %s", modell, fehler.error_count())
+            raise KiFehler(
+                "Die Antwort von Gemini war unlesbar. Ein neuer Versuch hilft oft."
+            ) from None
 
-    async def sprich(self, stuecke: Sequence[str], stimme: str) -> bytes:
-        """Ein MP3 aus allen Happen. MP3-Bloecke stehen fuer sich, deshalb
-        lassen sich die Antworten aneinanderhaengen."""
-        ton = b""
-        for stueck in stuecke:
-            daten = await self._frage_google(
-                "Die Google-Stimme",
-                f"{STIMMEN_URL}/text:synthesize",
-                self._zugaenge.stimmen,
+    async def schreibe(self, auftrag: str) -> Geschichtstext:
+        """Schreiben und Ueberarbeiten: derselbe Aufruf, ein anderer Auftrag."""
+        return await self._antworte(SCHREIBER, dienst.SCHREIBROLLE, auftrag, Geschichtstext)
+
+    async def lies_gegen(self, auftrag: str) -> Gutachten:
+        return await self._antworte(PRUEFMODELL, dienst.PRUEFROLLE, auftrag, Gutachten)
+
+    # --- Vorlesen ------------------------------------------------------------------------
+
+    async def sprich(self, stuecke: list[str], stimme: str) -> tuple[bytes, int]:
+        """MP3 und Dauer in Millisekunden. ``stimme`` ist ein Name aus ``stimmen``."""
+        pcm = ton.setze_zusammen([await self._stueck(s, stimme) for s in stuecke])
+        mp3 = await asyncio.to_thread(ton.als_mp3, pcm)
+        return mp3, round(ton.sekunden(pcm) * 1000)
+
+    async def _stueck(self, text: str, stimme: str) -> bytes:
+        for versuch in range(SPRECHVERSUCHE):
+            daten = await self._frage(
+                "interactions",
                 {
-                    "input": {"markup": stueck},
-                    "voice": {"languageCode": "de-DE", "name": google_name(stimme)},
-                    "audioConfig": {"audioEncoding": "MP3", "speakingRate": SPRECHTEMPO},
+                    "model": STIMMMODELL,
+                    "input": [
+                        {
+                            "type": "user_input",
+                            "content": [
+                                {
+                                    "type": "text",
+                                    "text": text,
+                                    "annotations": [{"type": "speech_metadata", "style": VORTRAG}],
+                                }
+                            ],
+                        }
+                    ],
+                    "response_format": {"type": "audio", "mime_type": "audio/l16"},
+                    "generation_config": {"speech_config": [{"voice": stimme}]},
+                    # Sonst hebt Google jede Anfrage auf.
+                    "store": False,
                 },
             )
-            try:
-                happen = base64.b64decode(daten.get("audioContent", ""), validate=True)
-            except (binascii.Error, TypeError, ValueError):
-                happen = b""
-            if not happen:
-                raise KiFehler("Google hat keinen Ton geliefert.")
-            ton += happen
-        return ton
+            pcm = _ton_aus(daten)
+            if dienst.klingt_vollstaendig(text, ton.sekunden(pcm)):
+                return pcm
+            log.info("Geschichten: Ton unvollstaendig, Versuch %s", versuch + 1)
+        raise KiFehler("Google hat den Text nicht vollständig vorgelesen. Versucht es noch einmal.")
 
-    async def pruefe_gemini(self) -> str:
-        await self._frage_google("Gemini", GEMINI_URL, self._zugaenge.gemini, None)
-        return "Der Schlüssel gilt."
 
-    async def pruefe_stimmen(self) -> str:
-        daten = await self._frage_google(
-            "Die Google-Stimme",
-            f"{STIMMEN_URL}/voices?languageCode=de-DE",
-            self._zugaenge.stimmen,
-            None,
-        )
-        namen = [str(s.get("name", "")) for s in daten.get("voices") or []]
-        anzahl = sum(n.startswith(google_name("")) for n in namen)
-        return (
-            f"Der Schlüssel gilt, {anzahl} {'Stimme steht' if anzahl == 1 else 'Stimmen stehen'} "
-            "zur Wahl."
-        )
+def _ton_aus(daten: dict[str, Any]) -> bytes:
+    """Der letzte Ton der Antwort, ohne WAV-Kopf."""
+    toene = [
+        inhalt.get("data", "")
+        for schritt in daten.get("steps") or []
+        if schritt.get("type") == "model_output"
+        for inhalt in schritt.get("content") or []
+        if inhalt.get("type") == "audio"
+    ]
+    try:
+        roh = base64.b64decode(toene[-1], validate=True)
+        return ton.rohdaten(roh)
+    except (IndexError, TypeError, ValueError):
+        raise KiFehler("Google hat keinen Ton geliefert.") from None

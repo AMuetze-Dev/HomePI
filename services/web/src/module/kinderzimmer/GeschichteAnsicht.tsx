@@ -22,14 +22,15 @@ import stil from "./KinderzimmerSeite.module.css";
 import { NACHFRAGE_MS, stimmoptionen } from "./texte";
 
 const FORTSCHRITT: Partial<Record<Geschichtenzustand, string>> = {
-  schreiben: "Claude schreibt die Geschichte. Ihr könnt die Seite schließen.",
+  wartet: "Die Geschichte steht in der Warteschlange und kommt von selbst dran.",
+  schreiben: "Die Geschichte wird geschrieben. Ihr könnt die Seite schließen.",
   pruefen: "Gemini liest gegen.",
-  ueberarbeiten: "Claude überarbeitet, was beim Gegenlesen aufgefallen ist.",
+  ueberarbeiten: "Überarbeitet wird, was beim Gegenlesen aufgefallen ist.",
   vertonen: "Die Geschichte wird vertont.",
 };
 
 /**
- * Eine Geschichte: lesen, was die zweite KI dazu sagt, ändern, freigeben,
+ * Eine Geschichte: lesen, was beim Gegenlesen auffiel, ändern, freigeben,
  * anhören.
  *
  * Der Text steht vor dem Urteil: Freigeben sollt ihr, was ihr gelesen habt,
@@ -40,7 +41,6 @@ export function GeschichteAnsicht({
   stand,
   einstellungen,
   darfAendern,
-  stimmeFehlt,
   onGeaendert,
 }: {
   id: string;
@@ -48,7 +48,6 @@ export function GeschichteAnsicht({
   stand: Geschichtenzustand;
   einstellungen: Geschichteneinstellungen;
   darfAendern: boolean;
-  stimmeFehlt: boolean;
   onGeaendert: () => void;
 }) {
   const [geschichte, setGeschichte] = useState<Geschichte | null>(null);
@@ -116,18 +115,14 @@ export function GeschichteAnsicht({
 
   const g = geschichte;
   const bericht = g.berichte.at(-1);
-  const haengt = g.zustand === "gescheitert" || g.zustand === "unterbrochen";
+  const gescheitert = g.zustand === "gescheitert";
 
   return (
     <div className={`${stil.ausklappung} ${stil.geschichte}`}>
       {fehlerband}
       {arbeitet && <Hinweis>{FORTSCHRITT[g.zustand]}</Hinweis>}
-      {haengt && (
-        <Hinweis ton={g.zustand === "gescheitert" ? "fehler" : "warnung"}>
-          {g.fehler ?? "Der Server wurde neu gestartet, während daran gearbeitet wurde."}
-        </Hinweis>
-      )}
-      {haengt && darfAendern && (
+      {gescheitert && <Hinweis ton="fehler">{g.fehler}</Hinweis>}
+      {gescheitert && darfAendern && (
         <div className={stil.handlungen}>
           <Knopf
             groesse="sm"
@@ -179,7 +174,6 @@ export function GeschichteAnsicht({
             <Freigabe
               geschichte={g}
               einstellungen={einstellungen}
-              stimmeFehlt={stimmeFehlt}
               laeuft={laeuft}
               onFreigeben={(stimme) => void tue(() => gibFrei(g.id, stimme))}
             />
@@ -298,9 +292,11 @@ function Pruefbericht({
     <details className={stil.bericht} open={!bericht.bestanden}>
       <summary>
         Gegengelesen von {bericht.pruefer}:{" "}
-        {offen === 0
+        {bericht.bestanden
           ? "nichts zu beanstanden"
-          : `${offen} von ${bericht.kriterien.length} Punkten offen`}
+          : offen === 0
+            ? "Änderungen vorgeschlagen"
+            : `${offen} von ${bericht.kriterien.length} Punkten offen`}
       </summary>
       {!geschichte.geprueft && (
         <p className={stil.nebensache}>
@@ -323,6 +319,16 @@ function Pruefbericht({
           </li>
         ))}
       </ul>
+      {bericht.aenderungen.length > 0 && (
+        <>
+          <p className={stil.nebensache}>Vorgeschlagene Änderungen:</p>
+          <ul className={stil.tatsachen}>
+            {bericht.aenderungen.map((a) => (
+              <li key={a}>{a}</li>
+            ))}
+          </ul>
+        </>
+      )}
       {geschichte.tatsachen.length > 0 && (
         <>
           <p className={stil.nebensache}>Das behauptet der Text über die Welt:</p>
@@ -340,13 +346,11 @@ function Pruefbericht({
 function Freigabe({
   geschichte,
   einstellungen,
-  stimmeFehlt,
   laeuft,
   onFreigeben,
 }: {
   geschichte: Geschichte;
   einstellungen: Geschichteneinstellungen;
-  stimmeFehlt: boolean;
   laeuft: boolean;
   onFreigeben: (stimme: Stimmwahl) => void;
 }) {
@@ -363,8 +367,7 @@ function Freigabe({
       />
       <Knopf
         auspraegung={fertig ? "sekundaer" : "primaer"}
-        disabled={stimmeFehlt || laeuft}
-        grund={stimmeFehlt ? "Der Schlüssel für die Stimmen fehlt noch" : undefined}
+        disabled={laeuft}
         onClick={() => onFreigeben(stimme)}
       >
         {fertig ? "Neu vertonen" : "Freigeben und vertonen"}

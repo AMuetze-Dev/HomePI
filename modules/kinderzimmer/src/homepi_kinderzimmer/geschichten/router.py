@@ -1,15 +1,14 @@
 """Endpunkte der Geschichten, eingehaengt unter /kinderzimmer/geschichten.
 
 Lesen und Anhoeren darf ``leser``, alles andere braucht ``nutzer``: Jeder
-Auftrag kostet Geld bei den KI-Diensten.
+Auftrag verbraucht vom Gratis-Kontingent.
 """
 
 from __future__ import annotations
 
 import datetime as dt
 import uuid
-from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
+from collections.abc import Mapping
 from typing import Annotated
 
 from fastapi import APIRouter, Header, Response, status
@@ -29,20 +28,22 @@ from .schemas import (
     GeschichteKurz,
     Geschichteneinstellungen,
     Geschichtenuebersicht,
+    Kopierauftrag,
     Stimmangebot,
+    Wunsch,
 )
 from .stimmen import STIMMEN
 
 SCHREIBEN = [erfordert("kinderzimmer", Rolle.NUTZER)]
+
 PROBESATZ = "Der Mond steht schon am Himmel. Alles wird leise. Schlaf gut und träum etwas Schönes."
+#: Jede Hoerprobe verbraucht eine Anfrage, deshalb nur einmal je Stimme.
+_proben: dict[str, bytes] = {}
 
 router = APIRouter(prefix="/geschichten")
 
-#: Hoerproben kosten je Stimme genau einmal Geld. Dreissig mal rund 25 KB.
-_proben: dict[str, bytes] = {}
 
-
-def _kurz(g: Geschichte) -> dict[str, object]:
+def _kurz(g: Geschichte, plaetze: Mapping[uuid.UUID, int]) -> dict[str, object]:
     return {
         "id": g.id,
         "thema": g.thema,
@@ -51,7 +52,8 @@ def _kurz(g: Geschichte) -> dict[str, object]:
         "stimme": g.stimme,
         "alter": dienst.alter_in_worten(g.alter_monate),
         "titel": g.titel,
-        "zustand": dienst.sichtbarer_zustand(g.zustand, laeuft=ablauf.laeuft(g.id)),
+        "zustand": g.zustand,
+        "platz": plaetze.get(g.id),
         "fehler": g.fehler,
         "bestanden": g.berichte[-1]["bestanden"] if g.berichte else None,
         "dauer_ms": g.dauer_ms,
@@ -59,9 +61,9 @@ def _kurz(g: Geschichte) -> dict[str, object]:
     }
 
 
-def _ganz(g: Geschichte) -> GeschichteAusgabe:
+async def _ganz(sitzung: DbSitzung, g: Geschichte) -> GeschichteAusgabe:
     return GeschichteAusgabe.model_validate(
-        _kurz(g)
+        _kurz(g, await speicher.plaetze(sitzung))
         | {
             "text": g.text,
             "botschaft": g.botschaft,
@@ -74,19 +76,22 @@ def _ganz(g: Geschichte) -> GeschichteAusgabe:
     )
 
 
-@asynccontextmanager
-async def _lauf(
-    kontext: Kontext, sitzung: DbSitzung, geschichte_id: uuid.UUID
-) -> AsyncIterator[None]:
-    """Belegen, aendern, festschreiben, loslaufen - in dieser Reihenfolge."""
-    ablauf.reserviere(geschichte_id)
-    try:
-        yield
-        await sitzung.commit()
-    except BaseException:
-        ablauf.gib_frei(geschichte_id)
-        raise
-    ablauf.starte(kontext, geschichte_id)
+async def _reihe_ein(kontext: Kontext, sitzung: DbSitzung, g: Geschichte) -> GeschichteAusgabe:
+    """Hinten anstellen, festschreiben, den Arbeiter wecken - in dieser Reihenfolge."""
+    g.zustand, g.fehler = dienst.WARTET, None
+    await sitzung.flush()
+    await sitzung.refresh(g)
+    ausgabe = await _ganz(sitzung, g)
+    await sitzung.commit()
+    ablauf.wecke(kontext)
+    return ausgabe
+
+
+async def _ruhende(sitzung: DbSitzung, geschichte_id: uuid.UUID) -> Geschichte:
+    """Zum Aendern. Gesperrt, damit sie nicht zugleich in die Schlange rutscht."""
+    g = await speicher.hole(sitzung, geschichte_id, sperre=True)
+    dienst.pruefe_ruhend(g.zustand)
+    return g
 
 
 @router.get("", summary="Geschichten, Altersstufe, Stimmen")
@@ -101,6 +106,7 @@ async def uebersicht(sitzung: DbSitzung) -> Geschichtenuebersicht:
             empfehlung=s.empfehlung,
             laenge_min=s.laenge_min,
         )
+    plaetze = await speicher.plaetze(sitzung)
     return Geschichtenuebersicht(
         einstellungen=werte,
         stufe=stufe,
@@ -109,9 +115,11 @@ async def uebersicht(sitzung: DbSitzung) -> Geschichtenuebersicht:
             for i, a in dienst.ARTEN.items()
         ],
         stimmenangebot=[Stimmangebot(google=n, geschlecht=g) for n, g in STIMMEN.items()],
-        fehlende_zugaenge=(await speicher.zugaenge(sitzung)).fehlende(),
+        eingerichtet=bool(await speicher.schluessel(sitzung)),
+        hindernis=ablauf.hindernis(),
         geschichten=[
-            GeschichteKurz.model_validate(_kurz(g)) for g in await speicher.geschichten(sitzung)
+            GeschichteKurz.model_validate(_kurz(g, plaetze))
+            for g in await speicher.geschichten(sitzung)
         ],
     )
 
@@ -137,52 +145,67 @@ async def stimmprobe(
     if stimme not in STIMMEN:
         raise Unbekannt("Diese Stimme gibt es nicht.")
     if stimme not in _proben:
-        zugaenge = await speicher.zugaenge(sitzung)
-        dienst.pruefe_stimmzugang(zugaenge)
-        async with ki.Dienste(zugaenge) as dienste:
-            _proben[stimme] = await dienste.sprich([PROBESATZ], stimme)
+        schluessel = await speicher.schluessel(sitzung)
+        dienst.pruefe_eingerichtet(schluessel)
+        async with ki.Dienste(schluessel) as dienste:
+            _proben[stimme], _ = await dienste.sprich([PROBESATZ], stimme)
     return _ton(_proben[stimme], range_)
 
 
-@router.post(
-    "",
-    status_code=status.HTTP_202_ACCEPTED,
-    summary="Geschichte schreiben und gegenlesen lassen",
-    dependencies=SCHREIBEN,
-)
-async def anlegen(
-    werte: GeschichteAnlegen, sitzung: DbSitzung, kontext: Kontext
-) -> GeschichteAusgabe:
-    dienst.pruefe_schreibzugang(await speicher.zugaenge(sitzung))
+async def _alter(sitzung: DbSitzung) -> int:
     geburt = (await speicher.einstellungen(sitzung)).geburtsdatum
     if geburt is None:
         raise dienst.GeburtsdatumFehlt(
             "Tragt zuerst das Geburtsdatum ein, damit die Geschichte zum Alter passt."
         )
+    return dienst.alter_in_monaten(geburt, dt.date.today())
+
+
+@router.post(
+    "/auftrag",
+    summary="Den Auftrag zum Einfügen in Copilot oder einen anderen Chat",
+    dependencies=SCHREIBEN,
+)
+async def kopierauftrag(werte: Wunsch, sitzung: DbSitzung) -> Kopierauftrag:
+    auftrag = dienst.Auftrag(werte.thema, werte.art, werte.laenge_min, await _alter(sitzung))
+    return Kopierauftrag(text=dienst.kopierauftrag(auftrag))
+
+
+@router.post(
+    "",
+    status_code=status.HTTP_202_ACCEPTED,
+    summary="Geschichte einreihen: schreiben und gegenlesen",
+    dependencies=SCHREIBEN,
+)
+async def anlegen(
+    werte: GeschichteAnlegen, sitzung: DbSitzung, kontext: Kontext
+) -> GeschichteAusgabe:
+    dienst.pruefe_eingerichtet(await speicher.schluessel(sitzung))
     g = Geschichte(
         id=uuid.uuid4(),
-        **werte.model_dump(),
-        alter_monate=dienst.alter_in_monaten(geburt, dt.date.today()),
-        zustand=dienst.Schritt.SCHREIBEN,
+        **werte.model_dump(exclude={"text"}),
+        alter_monate=await _alter(sitzung),
+        zustand=dienst.WARTET,
     )
-    async with _lauf(kontext, sitzung, g.id):
-        sitzung.add(g)
-        await sitzung.flush()
-        await sitzung.refresh(g)
-    return _ganz(g)
+    if werte.text is not None:
+        titel, g.text = dienst.lies_eingefuegtes(werte.text)
+        g.titel = titel or werte.thema
+        # Wie von Hand geschrieben: Gemini liest gegen, schreibt aber nichts um.
+        g.von_hand = True
+    sitzung.add(g)
+    return await _reihe_ein(kontext, sitzung, g)
 
 
 @router.get("/{geschichte_id}", summary="Eine Geschichte mit Text und Prüfberichten")
 async def lesen(geschichte_id: uuid.UUID, sitzung: DbSitzung) -> GeschichteAusgabe:
-    return _ganz(await speicher.hole(sitzung, geschichte_id))
+    return await _ganz(sitzung, await speicher.hole(sitzung, geschichte_id))
 
 
 @router.put("/{geschichte_id}", summary="Text von Hand ändern", dependencies=SCHREIBEN)
 async def aendern(
     geschichte_id: uuid.UUID, werte: GeschichteAendern, sitzung: DbSitzung
 ) -> GeschichteAusgabe:
-    g = await speicher.hole(sitzung, geschichte_id)
-    ablauf.pruefe_frei(geschichte_id)
+    g = await _ruhende(sitzung, geschichte_id)
     if g.text is None:
         raise dienst.NichtAenderbar("Es gibt noch keinen Text.")
     g.titel, g.text = werte.titel, werte.text
@@ -191,7 +214,7 @@ async def aendern(
     g.freigegeben_am = g.ton = g.dauer_ms = None
     g.zustand, g.fehler = "entwurf", None
     await sitzung.flush()
-    return _ganz(g)
+    return await _ganz(sitzung, g)
 
 
 @router.post(
@@ -203,14 +226,12 @@ async def aendern(
 async def gegenlesen(
     geschichte_id: uuid.UUID, sitzung: DbSitzung, kontext: Kontext
 ) -> GeschichteAusgabe:
-    dienst.pruefe_schreibzugang(await speicher.zugaenge(sitzung))
-    async with _lauf(kontext, sitzung, geschichte_id):
-        g = await speicher.hole(sitzung, geschichte_id)
-        if g.text is None or g.freigegeben_am is not None:
-            raise dienst.NichtAenderbar("Gegenlesen geht nur bei einem Entwurf.")
-        g.geprueft = False
-        g.zustand = dienst.Schritt.PRUEFEN
-    return _ganz(g)
+    dienst.pruefe_eingerichtet(await speicher.schluessel(sitzung))
+    g = await _ruhende(sitzung, geschichte_id)
+    if g.text is None or g.freigegeben_am is not None:
+        raise dienst.NichtAenderbar("Gegenlesen geht nur bei einem Entwurf.")
+    g.geprueft = False
+    return await _reihe_ein(kontext, sitzung, g)
 
 
 @router.post(
@@ -222,30 +243,26 @@ async def gegenlesen(
 async def freigeben(
     geschichte_id: uuid.UUID, werte: Freigabe, sitzung: DbSitzung, kontext: Kontext
 ) -> GeschichteAusgabe:
-    dienst.pruefe_stimmzugang(await speicher.zugaenge(sitzung))
-    async with _lauf(kontext, sitzung, geschichte_id):
-        g = await speicher.hole(sitzung, geschichte_id)
-        dienst.pruefe_freigabe(hat_text=g.text is not None, berichte=len(g.berichte))
-        g.stimme = werte.stimme
-        g.freigegeben_am = dt.datetime.now(dt.UTC)
-        g.ton = g.dauer_ms = None
-        g.zustand = dienst.Schritt.VERTONEN
-    return _ganz(g)
+    dienst.pruefe_eingerichtet(await speicher.schluessel(sitzung))
+    g = await _ruhende(sitzung, geschichte_id)
+    dienst.pruefe_freigabe(hat_text=g.text is not None, berichte=len(g.berichte))
+    g.stimme = werte.stimme
+    g.freigegeben_am = dt.datetime.now(dt.UTC)
+    g.ton = g.dauer_ms = None
+    return await _reihe_ein(kontext, sitzung, g)
 
 
 @router.post(
     "/{geschichte_id}/weiter",
     status_code=status.HTTP_202_ACCEPTED,
-    summary="Nach Fehler oder Neustart dort weitermachen, wo es aufhörte",
+    summary="Nach einem Fehler dort weitermachen, wo es aufhörte",
     dependencies=SCHREIBEN,
 )
 async def weiter(
     geschichte_id: uuid.UUID, sitzung: DbSitzung, kontext: Kontext
 ) -> GeschichteAusgabe:
-    async with _lauf(kontext, sitzung, geschichte_id):
-        g = await speicher.hole(sitzung, geschichte_id)
-        g.fehler = None
-    return _ganz(g)
+    dienst.pruefe_eingerichtet(await speicher.schluessel(sitzung))
+    return await _reihe_ein(kontext, sitzung, await _ruhende(sitzung, geschichte_id))
 
 
 @router.delete(
@@ -256,6 +273,9 @@ async def weiter(
 )
 async def loeschen(geschichte_id: uuid.UUID, sitzung: DbSitzung) -> None:
     await sitzung.delete(await speicher.hole(sitzung, geschichte_id))
+    # Erst weg, dann abbrechen: Sonst finge der Arbeiter noch einmal damit an.
+    await sitzung.commit()
+    ablauf.brich_ab(geschichte_id)
 
 
 @router.get("/{geschichte_id}/datei", summary="Geschichte anhören", response_class=Response)

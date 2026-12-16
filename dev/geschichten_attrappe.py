@@ -1,14 +1,11 @@
-"""Das Gateway mit nachgestellten KIs - zum Ausprobieren der Geschichten.
+"""Das Gateway mit nachgestelltem Gemini - zum Ausprobieren ohne Schluessel.
 
-Ohne Schluessel, ohne Kosten, ohne Netz. Claude liefert immer denselben Text,
-Gemini beanstandet die erste Fassung und lobt die zweite, und statt der
-Google-Stimme kommt ein kurzer Satz vom Band.
+Geschrieben wird immer derselbe Text, das Gegenlesen beanstandet die erste
+Fassung und lobt die zweite, und statt der Stimme kommt ein kurzer Satz vom
+Band. Jeder Schritt dauert ein paar Sekunden, damit man die Warteschlange
+arbeiten sieht.
 
     docker compose -f compose.dev.yml -f dev/geschichten-attrappe.yml up -d
-
-Die Schluessel fehlen zuerst, wie auf einem frischen Server. In der Verwaltung
-unter "Schluessel & Dienste" gilt dann jeder erfundene, ausser es steht
-"falsch" darin.
 
 Was man hier NICHT sieht: wie gut die echten Geschichten und Stimmen sind.
 """
@@ -16,14 +13,15 @@ Was man hier NICHT sieht: wie gut die echten Geschichten und Stimmen sind.
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Sequence
 from pathlib import Path
+from typing import Self
 
 import uvicorn
-from homepi_kinderzimmer.geschichten import dienst, ki
+from homepi_kinderzimmer.geschichten import ki
 from homepi_kinderzimmer.geschichten.schemas import Geschichtstext, Gutachten, Urteil
 
 TON = Path(__file__).with_name("geschichten_attrappe.mp3").read_bytes()
+TON_MS = len(TON) * 8 // 32  # 32 kbit/s
 #: So lange "denkt" jede KI - damit man die Zwischenstaende sieht.
 DENKZEIT_S = 5
 
@@ -40,14 +38,17 @@ GUT = Urteil(ok=True, anmerkung="Passt.")
 
 
 class Attrappe:
-    def __init__(self, zugaenge: dienst.Zugaenge) -> None:
-        self._zugaenge = zugaenge
+    def __init__(self, schluessel: str) -> None:
+        pass
 
-    async def __aenter__(self) -> Attrappe:
+    async def __aenter__(self) -> Self:
         return self
 
     async def __aexit__(self, *_: object) -> None:
         return None
+
+    async def pruefe(self) -> str:
+        return "Nachgestellt: Hier gilt jeder Schlüssel."
 
     async def schreibe(self, auftrag: str) -> Geschichtstext:
         await asyncio.sleep(DENKZEIT_S)
@@ -78,25 +79,9 @@ class Attrappe:
             fazit="Nachgestelltes Urteil. Hier steht sonst, was Gemini den Eltern sagt.",
         )
 
-    async def sprich(self, stuecke: Sequence[str], stimme: str) -> bytes:
-        await asyncio.sleep(1)
-        return TON
-
-    async def pruefe_claude(self) -> str:
-        return await self._pruefe(self._zugaenge.claude)
-
-    async def pruefe_gemini(self) -> str:
-        return await self._pruefe(self._zugaenge.gemini)
-
-    async def pruefe_stimmen(self) -> str:
-        return await self._pruefe(self._zugaenge.stimmen)
-
-    async def _pruefe(self, schluessel: str) -> str:
-        """Alles gilt, ausser es steht "falsch" darin - so sieht man beides."""
-        await asyncio.sleep(1)
-        if "falsch" in schluessel:
-            raise ki.KiFehler("Der Schlüssel wird nicht angenommen (nachgestellt).")
-        return "Der Schlüssel gilt (nachgestellt)."
+    async def sprich(self, stuecke: list[str], stimme: str) -> tuple[bytes, int]:
+        await asyncio.sleep(DENKZEIT_S)
+        return TON, TON_MS
 
 
 if __name__ == "__main__":

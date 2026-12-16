@@ -13,17 +13,7 @@ import type {
 import type { Geschichteneinstellungen, Stimmwahl } from "./geschichtenApi";
 
 /** So oft fragt die Seite nach, solange eine Geschichte entsteht. */
-export const NACHFRAGE_MS = 3000;
-
-/** Die beiden ausgesuchten Stimmen unter dem Namen, den ihr ihnen gegeben habt. */
-export function stimmoptionen(
-  einstellungen: Geschichteneinstellungen,
-): [Stimmwahl, string][] {
-  return [
-    ["a", einstellungen.stimme_a.name],
-    ["b", einstellungen.stimme_b.name],
-  ];
-}
+export const NACHFRAGE_MS = 5000;
 
 export const ARTEN: readonly [Art, string][] = [
   ["familie", "Familie"],
@@ -181,3 +171,13 @@ export const LEERE_FIGUR: FigurEingabe = {
   stimme: null,
   klang: null,
 };
+
+/** Die beiden ausgesuchten Stimmen unter dem Namen, den ihr ihnen gegeben habt. */
+export function stimmoptionen(
+  einstellungen: Geschichteneinstellungen,
+): [Stimmwahl, string][] {
+  return [
+    ["a", einstellungen.stimme_a.name],
+    ["b", einstellungen.stimme_b.name],
+  ];
+}

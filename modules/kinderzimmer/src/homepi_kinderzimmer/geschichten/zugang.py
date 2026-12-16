@@ -1,4 +1,4 @@
-"""Die drei Dienste der Geschichten fuer "Schlüssel & Dienste" in der Verwaltung."""
+"""Der Gemini-Schluessel der Geschichten fuer "Schlüssel & Dienste" in der Verwaltung."""
 
 from __future__ import annotations
 
@@ -9,61 +9,24 @@ from homepi_core import Einstellwert, Fremddienst
 from . import dienst, ki
 
 
-async def _claude(werte: Mapping[str, str]) -> str:
-    async with ki.Dienste(dienst.zugaenge_aus(werte)) as dienste:
-        return await dienste.pruefe_claude()
+async def _pruefe(werte: Mapping[str, str]) -> str:
+    async with ki.Dienste(werte.get(dienst.SCHLUESSEL, "").strip()) as dienste:
+        return await dienste.pruefe()
 
-
-async def _gemini(werte: Mapping[str, str]) -> str:
-    async with ki.Dienste(dienst.zugaenge_aus(werte)) as dienste:
-        return await dienste.pruefe_gemini()
-
-
-async def _stimmen(werte: Mapping[str, str]) -> str:
-    async with ki.Dienste(dienst.zugaenge_aus(werte)) as dienste:
-        return await dienste.pruefe_stimmen()
-
-
-_LIMIT = "Jeder Aufruf kostet, deshalb dort auch ein Ausgabenlimit setzen."
 
 FREMDDIENSTE = (
-    Fremddienst(
-        id="claude",
-        titel="Claude",
-        werte=(
-            Einstellwert(
-                dienst.CLAUDE, "API-Schlüssel", "Auf platform.claude.com unter „API keys“."
-            ),
-        ),
-        pruefen=_claude,
-        beschreibung=f"Schreibt die Gute-Nacht-Geschichten. {_LIMIT}",
-    ),
     Fremddienst(
         id="gemini",
         titel="Gemini",
         werte=(
             Einstellwert(
-                dienst.GEMINI,
+                dienst.SCHLUESSEL,
                 "API-Schlüssel",
-                "Auf aistudio.google.com. Mit hinterlegter Abrechnung verwendet Google die "
-                "Texte nicht zur Verbesserung der eigenen Produkte.",
+                "Auf aistudio.google.com unter „Get API key“. Dort keine Abrechnung hinterlegen: "
+                "Ohne sie gilt das Gratis-Kontingent, und es kann nichts kosten.",
             ),
         ),
-        pruefen=_gemini,
-        beschreibung=f"Liest die Gute-Nacht-Geschichten gegen. {_LIMIT}",
-    ),
-    Fremddienst(
-        id="stimmen",
-        titel="Google-Stimmen",
-        werte=(
-            Einstellwert(
-                dienst.STIMMEN,
-                "API-Schlüssel",
-                "Auf console.cloud.google.com die „Cloud Text-to-Speech API“ einschalten, dann "
-                "unter „Anmeldedaten“ einen Schlüssel nur für diese API anlegen.",
-            ),
-        ),
-        pruefen=_stimmen,
-        beschreibung=f"Liest die Gute-Nacht-Geschichten vor. {_LIMIT}",
+        pruefen=_pruefe,
+        beschreibung="Schreibt die Gute-Nacht-Geschichten, liest sie gegen und liest sie vor.",
     ),
 )

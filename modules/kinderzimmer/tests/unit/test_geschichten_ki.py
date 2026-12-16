@@ -1,24 +1,19 @@
-"""Was an Claude, Gemini und Google geht und was bei Fehlern beim Benutzer ankommt.
-
-Gegen nachgestellte Antworten, nie gegen die echten Dienste: Jeder Aufruf
-kostet Geld.
-"""
+"""Was an Gemini geht und was bei Fehlern beim Benutzer ankommt."""
 
 from __future__ import annotations
 
 import base64
+import io
 import json
+import wave
 from collections.abc import Callable
 from typing import Any
 
 import httpx
-import httpx2
 import pytest
 
-from homepi_kinderzimmer.geschichten import ki, zugang
-from homepi_kinderzimmer.geschichten.dienst import Zugaenge
+from homepi_kinderzimmer.geschichten import dienst, ki, ton, zugang
 
-ZUGAENGE = Zugaenge(claude="schluessel-c", gemini="schluessel-g", stimmen="schluessel-s")
 TEXT = {"titel": "Delfine", "text": "Es war Abend.", "botschaft": "Ruhe.", "tatsachen": []}
 URTEIL = {"ok": True, "anmerkung": "Passt."}
 GUTACHTEN = {
@@ -26,205 +21,197 @@ GUTACHTEN = {
     "aenderungen": [],
     "fazit": "Schön.",
 }
-MP3 = (b"\xff\xf3\x44\xc4" + b"\x00" * 92) * 10
+SATZ = "Der kleine Delfin schwimmt übers Meer und freut sich auf den Abend."
 
 
-def claude_antwort(text: str, stop: str = "end_turn") -> dict[str, Any]:
-    return {
-        "id": "msg_1",
-        "type": "message",
-        "role": "assistant",
-        "model": "claude-opus-5-5",
-        "content": [{"type": "text", "text": text}] if text else [],
-        "stop_reason": stop,
-        "stop_sequence": None,
-        "usage": {"input_tokens": 1, "output_tokens": 1},
-    }
+def antwort(inhalt: object, ende: str = "STOP") -> dict[str, Any]:
+    teile = [{"text": "Ich überlege.", "thought": True}, {"text": json.dumps(inhalt)}]
+    return {"candidates": [{"content": {"parts": teile}, "finishReason": ende}]}
 
 
-def mit_claude(antwort: Callable[[httpx2.Request], httpx2.Response]) -> ki.Dienste:
-    return ki.Dienste(ZUGAENGE, claude_transport=httpx2.MockTransport(antwort))
+def gesprochen(daten: bytes) -> dict[str, Any]:
+    inhalt = {"type": "audio", "data": base64.b64encode(daten).decode()}
+    return {"steps": [{"type": "model_output", "content": [inhalt]}]}
 
 
-def mit_google(antwort: Callable[[httpx.Request], httpx.Response]) -> ki.Dienste:
-    return ki.Dienste(ZUGAENGE, google_transport=httpx.MockTransport(antwort))
+def fehler(status: int, meldung: str) -> httpx.Response:
+    return httpx.Response(status, json={"error": {"code": status, "message": meldung}})
 
 
-# --- Claude -------------------------------------------------------------------------
+def mit(bearbeiter: Callable[[httpx.Request], httpx.Response]) -> ki.Dienste:
+    return ki.Dienste("geheim", transport=httpx.MockTransport(bearbeiter))
 
 
-async def test_claude_schreibt_nach_auftrag() -> None:
-    gesehen: list[httpx2.Request] = []
-
-    def antwort(anfrage: httpx2.Request) -> httpx2.Response:
-        gesehen.append(anfrage)
-        return httpx2.Response(200, json=claude_antwort(json.dumps(TEXT)))
-
-    async with mit_claude(antwort) as dienste:
-        text = await dienste.schreibe("Schreibe über Delfine.")
-
-    assert text.titel == "Delfine"
-    koerper = json.loads(gesehen[0].content)
-    assert koerper["model"] == ki.CLAUDE_MODELL
-    assert koerper["messages"][0]["content"] == "Schreibe über Delfine."
-    assert koerper["output_config"]["format"]["type"] == "json_schema"
-    assert koerper["output_config"]["format"]["schema"]["additionalProperties"] is False
+def pcm(sekunden: float) -> bytes:
+    return b"\x10\x00" * int(ton.RATE * sekunden)
 
 
-@pytest.mark.parametrize(
-    ("antwort", "meldung"),
-    [
-        (httpx2.Response(401, json={"error": {"message": "x"}}), "Schlüssel für Claude"),
-        (
-            httpx2.Response(400, json={"error": {"message": "credit balance is too low"}}),
-            "credit balance is too low",
-        ),
-        (httpx2.Response(200, json=claude_antwort("", "refusal")), "abgelehnt"),
-        (httpx2.Response(200, json=claude_antwort('{"titel": "x', "max_tokens")), "zu lang"),
-        (httpx2.Response(200, json=claude_antwort('{"titel": "x"}')), "unlesbar"),
-    ],
-)
-async def test_was_bei_claude_schiefgeht_steht_in_worten_da(
-    antwort: httpx2.Response, meldung: str
-) -> None:
-    async with mit_claude(lambda _: antwort) as dienste:
-        with pytest.raises(ki.KiFehler, match=meldung) as fehler:
-            await dienste.schreibe("x")
-    assert "schluessel-c" not in str(fehler.value)
+# --- Schreiben und Gegenlesen ----------------------------------------------------------
 
 
-# --- Gemini -------------------------------------------------------------------------
-
-
-def gemini_antwort(text: str, grund: str = "STOP") -> dict[str, Any]:
-    return {"candidates": [{"content": {"parts": [{"text": text}]}, "finishReason": grund}]}
-
-
-async def test_gemini_liest_gegen_und_der_schluessel_steht_nicht_in_der_adresse() -> None:
+async def test_geschrieben_und_gegengelesen_wird_von_zwei_verschiedenen_modellen() -> None:
+    """Sonst winkte dasselbe Modell seine eigenen Fehler durch."""
     gesehen: list[httpx.Request] = []
 
-    def antwort(anfrage: httpx.Request) -> httpx.Response:
+    def bearbeite(anfrage: httpx.Request) -> httpx.Response:
         gesehen.append(anfrage)
-        return httpx.Response(200, json=gemini_antwort(json.dumps(GUTACHTEN)))
+        schreibt = ki.SCHREIBER in str(anfrage.url)
+        return httpx.Response(200, json=antwort(TEXT if schreibt else GUTACHTEN))
 
-    async with mit_google(antwort) as dienste:
+    async with mit(bearbeite) as dienste:
+        text = await dienste.schreibe("Schreibe über Delfine.")
         gutachten = await dienste.lies_gegen("Lies das.")
 
-    assert gutachten.fazit == "Schön."
-    assert gesehen[0].headers["x-goog-api-key"] == "schluessel-g"
-    assert "schluessel" not in str(gesehen[0].url)
+    assert (text.titel, gutachten.fazit) == ("Delfine", "Schön.")
+    assert [str(a.url).rsplit("/", 1)[-1] for a in gesehen] == [
+        f"{ki.SCHREIBER}:generateContent",
+        f"{ki.PRUEFMODELL}:generateContent",
+    ]
+    assert ki.SCHREIBER != ki.PRUEFMODELL
     koerper = json.loads(gesehen[0].content)
-    assert koerper["generationConfig"]["responseMimeType"] == "application/json"
-    assert "$ref" not in json.dumps(koerper)
+    assert koerper["contents"][0]["parts"][0]["text"] == "Schreibe über Delfine."
+    assert "$ref" not in json.dumps(json.loads(gesehen[1].content))
+
+
+async def test_der_schluessel_steht_nicht_in_der_adresse() -> None:
+    def bearbeite(anfrage: httpx.Request) -> httpx.Response:
+        assert "geheim" not in str(anfrage.url)
+        assert anfrage.headers["x-goog-api-key"] == "geheim"
+        return httpx.Response(200, json=antwort(TEXT))
+
+    async with mit(bearbeite) as dienste:
+        await dienste.schreibe("x")
 
 
 @pytest.mark.parametrize(
-    ("antwort", "meldung"),
+    ("wie", "meldung"),
     [
-        (httpx.Response(400, json={"error": {"message": "API key not valid."}}), "API key not"),
-        (httpx.Response(503, text="weg"), "503"),
-        (httpx.Response(200, json={"promptFeedback": {"blockReason": "SAFETY"}}), "SAFETY"),
-        (httpx.Response(200, json=gemini_antwort("{", "MAX_TOKENS")), "MAX_TOKENS"),
-        (httpx.Response(200, json=gemini_antwort("{}")), "unlesbar"),
+        (httpx.Response(200, json=antwort(TEXT, "SAFETY")), "SAFETY"),
+        (httpx.Response(200, json={"promptFeedback": {"blockReason": "OTHER"}}), "Stichwort"),
+        (httpx.Response(200, json=antwort({"titel": "x"})), "unlesbar"),
+        (fehler(400, "API key not valid. Please pass a valid API key."), "Schlüssel"),
+        (fehler(401, "API key not valid."), "Schlüssel"),
+        (fehler(404, "model not found"), "404"),
+        (fehler(429, "Quota exceeded, limit: 0, model: x"), "kein Gratis-Kontingent"),
     ],
 )
-async def test_was_bei_gemini_schiefgeht_steht_in_worten_da(
-    antwort: httpx.Response, meldung: str
-) -> None:
-    async with mit_google(lambda _: antwort) as dienste:
+async def test_was_schiefgeht_steht_in_worten_da(wie: httpx.Response, meldung: str) -> None:
+    async with mit(lambda _: wie) as dienste:
         with pytest.raises(ki.KiFehler, match=meldung):
-            await dienste.lies_gegen("x")
+            await dienste.schreibe("x")
 
 
-async def test_ohne_netz_gibt_es_eine_meldung() -> None:
-    def antwort(anfrage: httpx.Request) -> httpx.Response:
+@pytest.mark.parametrize(
+    ("status", "meldung"), [(429, "aufgebraucht"), (503, "überlastet"), (500, "überlastet")]
+)
+async def test_leeres_kontingent_heisst_warten_nicht_scheitern(status: int, meldung: str) -> None:
+    async with mit(lambda _: fehler(status, "limit: 20")) as dienste:
+        with pytest.raises(ki.Pause, match=meldung):
+            await dienste.schreibe("x")
+
+
+async def test_ohne_netz_wird_gewartet() -> None:
+    def bearbeite(anfrage: httpx.Request) -> httpx.Response:
         raise httpx.ConnectError("weg", request=anfrage)
 
-    async with mit_google(antwort) as dienste:
-        with pytest.raises(ki.KiFehler, match="nicht erreichbar"):
-            await dienste.lies_gegen("x")
+    async with mit(bearbeite) as dienste:
+        with pytest.raises(ki.Pause, match="nicht erreichbar"):
+            await dienste.schreibe("x")
 
 
-# --- Stimmen -----------------------------------------------------------------------
+# --- Vorlesen ------------------------------------------------------------------------------
 
 
-async def test_jeder_happen_wird_gesprochen_und_angehaengt() -> None:
-    gesehen: list[httpx.Request] = []
+async def test_vorgelesen_wird_mit_der_gewaehlten_stimme_und_mit_pausen() -> None:
+    gesehen: list[dict[str, Any]] = []
 
-    def antwort(anfrage: httpx.Request) -> httpx.Response:
-        gesehen.append(anfrage)
-        return httpx.Response(200, json={"audioContent": base64.b64encode(MP3).decode()})
+    def bearbeite(anfrage: httpx.Request) -> httpx.Response:
+        assert str(anfrage.url) == f"{ki.URL}/interactions"
+        gesehen.append(json.loads(anfrage.content))
+        return httpx.Response(200, json=gesprochen(pcm(5)))
 
-    async with mit_google(antwort) as dienste:
-        ton = await dienste.sprich(["Eins.", "Zwei."], "Kore")
+    async with mit(bearbeite) as dienste:
+        mp3, dauer_ms = await dienste.sprich([SATZ, SATZ], "Sulafat")
 
-    assert ton == MP3 * 2
-    # Der Server in Europa, nicht der weltweite.
-    assert {a.url.host for a in gesehen} == {"eu-texttospeech.googleapis.com"}
-    koerper = json.loads(gesehen[1].content)
-    assert koerper["input"] == {"markup": "Zwei."}
-    assert koerper["voice"]["name"] == "de-DE-Chirp3-HD-Kore"
-    assert koerper["audioConfig"]["audioEncoding"] == "MP3"
+    assert dauer_ms == 10_000 + ton.PAUSE_STUECK_MS + ton.PAUSE_ENDE_MS
+    assert mp3[0] == 0xFF
+    assert len(gesehen) == 2
+    assert gesehen[0]["model"] == ki.STIMMMODELL
+    assert gesehen[0]["generation_config"]["speech_config"] == [{"voice": "Sulafat"}]
+    assert gesehen[0]["input"][0]["content"][0]["text"] == SATZ
+    assert gesehen[0]["store"] is False
 
 
-async def test_eine_leere_tonantwort_ist_ein_fehler() -> None:
-    async with mit_google(lambda _: httpx.Response(200, json={})) as dienste:
+async def test_ein_wav_statt_rohdaten_knackt_nicht() -> None:
+    puffer = io.BytesIO()
+    with wave.open(puffer, "wb") as datei:
+        datei.setnchannels(1)
+        datei.setsampwidth(2)
+        datei.setframerate(ton.RATE)
+        datei.writeframes(pcm(5))
+    async with mit(lambda _: httpx.Response(200, json=gesprochen(puffer.getvalue()))) as dienste:
+        _, dauer_ms = await dienste.sprich([SATZ], "Kore")
+    assert dauer_ms == 5_000 + ton.PAUSE_ENDE_MS
+
+
+async def test_abgebrochenes_vorlesen_wird_wiederholt() -> None:
+    laengen = iter([0.5, 5.0])
+    async with mit(lambda _: httpx.Response(200, json=gesprochen(pcm(next(laengen))))) as dienste:
+        _, dauer_ms = await dienste.sprich([SATZ], "Kore")
+    assert dauer_ms == 5_000 + ton.PAUSE_ENDE_MS
+
+
+async def test_was_nie_vollstaendig_ist_kommt_nicht_ans_kind() -> None:
+    versuche = 0
+
+    def bearbeite(_: httpx.Request) -> httpx.Response:
+        nonlocal versuche
+        versuche += 1
+        return httpx.Response(200, json=gesprochen(pcm(0.5)))
+
+    async with mit(bearbeite) as dienste:
+        with pytest.raises(ki.KiFehler, match="nicht vollständig"):
+            await dienste.sprich([SATZ], "Kore")
+    assert versuche == ki.SPRECHVERSUCHE
+
+
+@pytest.mark.parametrize("daten", [{}, {"steps": []}, gesprochen(b"RIFFkaputt")])
+async def test_ohne_ton_gibt_es_eine_meldung(daten: dict[str, Any]) -> None:
+    async with mit(lambda _: httpx.Response(200, json=daten)) as dienste:
         with pytest.raises(ki.KiFehler, match="keinen Ton"):
-            await dienste.sprich(["Eins."], "Kore")
+            await dienste.sprich([SATZ], "Kore")
 
 
-# --- Pruefen, ob ein Schluessel gilt ------------------------------------------------
+# --- Schluessel pruefen ---------------------------------------------------------------------
 
 
-async def test_claude_pruefen_fragt_nur_nach_dem_modell() -> None:
-    """Eine Geschichte zum Ausprobieren kostete jedes Mal Geld."""
-    gesehen: list[httpx2.Request] = []
+async def test_pruefen_liest_nur_und_fragt_nach_jedem_modell() -> None:
+    gesehen: list[str] = []
 
-    def antwort(anfrage: httpx2.Request) -> httpx2.Response:
-        gesehen.append(anfrage)
-        modell = {"id": ki.CLAUDE_MODELL, "type": "model", "display_name": "x"}
-        return httpx2.Response(200, json={**modell, "created_at": "2026-01-01T00:00:00Z"})
+    def bearbeite(anfrage: httpx.Request) -> httpx.Response:
+        assert anfrage.method == "GET"
+        gesehen.append(str(anfrage.url).rsplit("/", 1)[-1])
+        return httpx.Response(200, json={"name": "x"})
 
-    async with mit_claude(antwort) as dienste:
-        assert "gilt" in await dienste.pruefe_claude()
-    assert [(a.method, a.url.path) for a in gesehen] == [("GET", f"/v1/models/{ki.CLAUDE_MODELL}")]
-
-
-async def test_claude_pruefen_meldet_einen_falschen_schluessel() -> None:
-    async with mit_claude(lambda _: httpx2.Response(401, json={})) as dienste:
-        with pytest.raises(ki.KiFehler, match="nicht angenommen"):
-            await dienste.pruefe_claude()
+    async with mit(bearbeite) as dienste:
+        assert "gilt" in await dienste.pruefe()
+    assert gesehen == [ki.SCHREIBER, ki.PRUEFMODELL, ki.STIMMMODELL]
 
 
-async def test_google_pruefen_liest_nur() -> None:
-    gesehen: list[httpx.Request] = []
-
-    def antwort(anfrage: httpx.Request) -> httpx.Response:
-        gesehen.append(anfrage)
-        namen = ("de-DE-Chirp3-HD-Aoede", "de-DE-Standard-A")
-        return httpx.Response(200, json={"voices": [{"name": n} for n in namen]})
-
-    async with mit_google(antwort) as dienste:
-        assert "gilt" in await dienste.pruefe_gemini()
-        assert "1 Stimme" in await dienste.pruefe_stimmen()
-    assert [a.method for a in gesehen] == ["GET", "GET"]
-    assert [a.headers["x-goog-api-key"] for a in gesehen] == ["schluessel-g", "schluessel-s"]
-    assert all("schluessel" not in str(a.url) for a in gesehen)
-
-
-async def test_jeder_schluessel_wird_bei_seinem_dienst_geprueft(
+async def test_die_verwaltung_prueft_genau_einen_schluessel(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    class Attrappe(ki.Dienste):
-        async def pruefe_claude(self) -> str:
-            return f"claude {self._zugaenge.claude}"
+    gesehen: list[str] = []
 
-        async def pruefe_gemini(self) -> str:
-            return f"gemini {self._zugaenge.gemini}"
+    class Dienste(ki.Dienste):
+        def __init__(self, schluessel: str) -> None:
+            gesehen.append(schluessel)
+            super().__init__(
+                schluessel, transport=httpx.MockTransport(lambda _: httpx.Response(200, json={}))
+            )
 
-        async def pruefe_stimmen(self) -> str:
-            return f"stimmen {self._zugaenge.stimmen}"
-
-    monkeypatch.setattr(ki, "Dienste", Attrappe)
-    antworten = [await d.pruefen({d.namen[0]: "wert"}) for d in zugang.FREMDDIENSTE]
-    assert antworten == ["claude wert", "gemini wert", "stimmen wert"]
+    monkeypatch.setattr(ki, "Dienste", Dienste)
+    (gemini,) = zugang.FREMDDIENSTE
+    assert [w.name for w in gemini.werte] == [dienst.SCHLUESSEL]
+    await gemini.pruefen({dienst.SCHLUESSEL: " abc "})
+    assert gesehen == ["abc"]

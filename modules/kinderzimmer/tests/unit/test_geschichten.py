@@ -108,6 +108,43 @@ def test_die_ueberarbeitung_nennt_nur_die_offenen_punkte() -> None:
     assert "Alter Text" in text
 
 
+def test_woertliche_rede_bekommt_deutsche_anfuehrungszeichen() -> None:
+    """Die KI schreibt »so«: Ein gerades Zeichen beendete ihr den ganzen Text."""
+    assert dienst.saeubere("»Psst«, sagt sie.  \n\n\n\nStille. ") == "„Psst“, sagt sie.\n\nStille."
+
+
+def test_beide_kis_wissen_wie_sie_zitieren_sollen() -> None:
+    assert "»" in dienst.SCHREIBROLLE
+    assert "»" in dienst.PRUEFROLLE
+
+
+# --- In Copilot schreiben lassen ------------------------------------------------------
+
+
+def test_der_auftrag_zum_mitnehmen_ist_vollstaendig() -> None:
+    auftrag = dienst.Auftrag("Delfine", "fantasie", 3, 6)
+    text = dienst.kopierauftrag(auftrag)
+    assert "Delfine" in text
+    assert "6 Monate" in text
+    assert "Keine Moral" in text
+    # Die Felder kennt nur die Schnittstelle, ein Chat schriebe sie dazu.
+    assert "tatsachen" not in text
+
+
+@pytest.mark.parametrize(
+    ("eingefuegt", "titel", "text"),
+    [
+        ("**Der Mond**\r\n\r\nEs war Abend.\r\n\r\nGut.", "Der Mond", "Es war Abend.\n\nGut."),
+        ("# Titel: Der Mond\n\n---\n\nEs war Abend.", "Der Mond", "Es war Abend."),
+        ("„Der Mond“\n\nEs war Abend.", "Der Mond", "Es war Abend."),
+        ("Es war Abend.\n\nAlles schlief.", None, "Es war Abend.\n\nAlles schlief."),
+        ("Es war Abend.", None, "Es war Abend."),
+    ],
+)
+def test_titel_und_text_werden_getrennt(eingefuegt: str, titel: str | None, text: str) -> None:
+    assert dienst.lies_eingefuegtes(eingefuegt) == (titel, text)
+
+
 # --- Pruefbericht ----------------------------------------------------------------
 
 
@@ -122,6 +159,14 @@ def test_bestanden_ist_nur_wenn_jeder_punkt_stimmt() -> None:
     assert bericht(gutachten(), passend).bestanden  # type: ignore[attr-defined]
     schlecht = gutachten(fakten=Urteil(ok=False, anmerkung="Delfine sind keine Fische."))
     assert not bericht(schlecht, passend).bestanden  # type: ignore[attr-defined]
+
+
+def test_offene_aenderungen_heissen_nicht_bestanden() -> None:
+    """Manchmal nennt die KI einen Punkt in Ordnung und verlangt trotzdem eine
+    Korrektur. Dann zaehlt die Korrektur."""
+    passend = "wort " * dienst.zielwoerter(3)
+    g = gutachten().model_copy(update={"aenderungen": ["Der Mond umkreist die Erde."]})
+    assert not bericht(g, passend).bestanden  # type: ignore[attr-defined]
 
 
 def test_die_laenge_zaehlt_der_code_und_nicht_die_ki() -> None:
@@ -179,42 +224,54 @@ def test_ohne_gegenlesen_gibt_es_keine_freigabe() -> None:
     dienst.pruefe_freigabe(hat_text=True, berichte=1)
 
 
-def test_ein_abgerissener_lauf_heisst_unterbrochen() -> None:
-    assert dienst.sichtbarer_zustand("pruefen", laeuft=True) == "pruefen"
-    assert dienst.sichtbarer_zustand("pruefen", laeuft=False) == "unterbrochen"
-    assert dienst.sichtbarer_zustand("entwurf", laeuft=False) == "entwurf"
+# --- Warteschlange --------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("zustand", ["wartet", *Schritt])
+def test_was_in_der_schlange_steht_fasst_niemand_an(zustand: str) -> None:
+    with pytest.raises(dienst.LaeuftSchon):
+        dienst.pruefe_ruhend(zustand)
+
+
+@pytest.mark.parametrize("zustand", ["entwurf", "fertig", "gescheitert"])
+def test_was_ruht_darf_man_aendern(zustand: str) -> None:
+    dienst.pruefe_ruhend(zustand)
 
 
 # --- Vertonen ------------------------------------------------------------------------
 
 
-def test_der_sprechtext_wird_an_absaetzen_und_saetzen_geteilt() -> None:
-    absatz = "Der kleine Delfin schwimmt übers Meer. " * 40
-    stuecke = dienst.sprechstuecke("Titel", "\n\n".join([absatz] * 6))
-    assert len(stuecke) > 1
-    assert all(len(s.encode()) <= dienst.HOECHSTENS_BYTES for s in stuecke)
-    assert all(s.rstrip().endswith((".", "]")) for s in stuecke)
-    assert stuecke[0].startswith("Titel")
+def test_zwischen_titel_und_absaetzen_wird_pause_gemacht() -> None:
+    assert dienst.sprechstuecke("Der Mond", "Es war Abend.\n\nAlles\nschlief.") == [
+        "Der Mond. <long pause> Es war Abend. <long pause> Alles schlief."
+    ]
 
 
-def test_eckige_klammern_im_text_werden_keine_regieanweisung() -> None:
-    (stueck,) = dienst.sprechstuecke("Titel", "Er rief [pause] laut.")
-    assert "[pause]" not in stueck
+def test_eine_lange_geschichte_wird_an_absaetzen_geteilt() -> None:
+    absatz = "Der kleine Delfin schwimmt übers Meer. " * 25
+    stuecke = dienst.sprechstuecke("Titel", "\n\n".join([absatz] * 10))
+    assert 2 < len(stuecke) < 5
+    assert all(len(s) <= dienst.HOECHSTENS_ZEICHEN and s.endswith(".") for s in stuecke)
 
 
-def mp3(bloecke: int) -> bytes:
-    # MPEG-2 Layer III, 32 kbit/s, 24 kHz, mono: 96 Byte je Block.
-    return (b"\xff\xf3\x44\xc4" + b"\x00" * 92) * bloecke
+def test_ein_absatz_ohne_ende_wird_an_woertern_geteilt() -> None:
+    stuecke = dienst.sprechstuecke("Titel", "wort " * 2000)
+    assert all(len(s) <= dienst.HOECHSTENS_ZEICHEN for s in stuecke)
+    assert " ".join(stuecke).split().count("wort") == 2000
 
 
-def test_die_dauer_steht_im_mp3() -> None:
-    # 1000 Bloecke zu 96 Byte bei 32 kbit/s sind 24 Sekunden.
-    assert dienst.mp3_dauer_ms(mp3(1000)) == 24_000
+def test_regieanweisungen_im_text_fallen_weg() -> None:
+    (stueck,) = dienst.sprechstuecke("*Mond*", "Er rief <laugh> # laut.")
+    assert stueck == "Mond. <long pause> Er rief laugh laut."
 
 
-def test_was_kein_mp3_ist_wird_nicht_gespeichert() -> None:
-    with pytest.raises(dienst.TonUngueltig):
-        dienst.mp3_dauer_ms(b"<html>kaputt</html>")
+def test_wer_sich_verhaspelt_faellt_auf() -> None:
+    """Sprachmodelle wiederholen sich manchmal endlos oder brechen ab."""
+    satz = "Der kleine Delfin schwimmt übers Meer und freut sich auf den Abend."
+    assert dienst.klingt_vollstaendig(satz, 5.0)
+    assert not dienst.klingt_vollstaendig(satz, 0.8)
+    assert not dienst.klingt_vollstaendig(satz, 38.0)
+    assert dienst.klingt_vollstaendig("Psst.", 1.4)
 
 
 # --- Ausliefern in Teilen ----------------------------------------------------------------
@@ -240,15 +297,3 @@ def test_ein_teilabruf(kopf: str | None, erwartet: tuple[int, int] | None) -> No
 def test_ein_teilabruf_hinter_dem_ende_geht_nicht() -> None:
     with pytest.raises(dienst.BereichUngueltig):
         dienst.teilbereich("bytes=100-", 100)
-
-
-# --- Zugaenge ---------------------------------------------------------------------------
-
-
-def test_fehlende_zugaenge_werden_benannt_und_nie_gezeigt() -> None:
-    zugaenge = dienst.zugaenge_aus({"KINDERZIMMER_CLAUDE_SCHLUESSEL": " geheim "})
-    assert zugaenge.claude == "geheim"
-    assert not zugaenge.gemini
-    assert "geheim" not in repr(zugaenge)
-    with pytest.raises(dienst.ZugangFehlt, match=r"Gemini.*Verwaltung"):
-        dienst.pruefe_schreibzugang(zugaenge)
