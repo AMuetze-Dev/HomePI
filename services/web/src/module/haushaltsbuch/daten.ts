@@ -22,13 +22,15 @@ export interface Daten {
 }
 
 /**
- * Die Titel der vier Bereiche - dieselben Wörter wie im Register.
+ * Die Titel der Bereiche - dieselben Wörter wie im Register.
  *
  * Hier und nicht aus dem Register gelesen: Das Register importiert diese
  * Oberfläche, der Weg zurück wäre ein Zyklus. Dass es damit an zwei Stellen
  * steht, hält ein Test im Register fest.
  */
 export const BEREICHSTITEL = {
+  ueberblick: "Überblick",
+  buchungen: "Buchungen",
   uebersicht: "Monatsplan",
   fluss: "Geldfluss",
   posten: "Posten",
@@ -36,7 +38,7 @@ export const BEREICHSTITEL = {
 } as const;
 
 /**
- * Der Titel zu einer Bereichskennung, mit dem Monatsplan als Rückfall.
+ * Der Titel zu einer Bereichskennung, mit dem Überblick als Rückfall.
  *
  * Ohne Bereich steht man auf der Startfläche - und ein erfundener Bereich
  * landet dort ebenfalls, weil die Modulseite ihn dorthin umleitet.
@@ -45,7 +47,7 @@ export function bereichstitel(unterseite: string | undefined): string {
   if (unterseite !== undefined && unterseite in BEREICHSTITEL) {
     return BEREICHSTITEL[unterseite as keyof typeof BEREICHSTITEL];
   }
-  return BEREICHSTITEL.uebersicht;
+  return BEREICHSTITEL.ueberblick;
 }
 
 export interface Zeitraum {

@@ -1,0 +1,429 @@
+/* Überblick und Buchungen. Grau und ein Akzent - Rot nur für "drüber",
+   Gelb nur für "zügig". Eine Fläche, auf der jede Kategorie ihre eigene
+   Farbe hat, sagt nicht mehr, welche davon gerade Aufmerksamkeit braucht. */
+
+.flaeche {
+  display: flex;
+  flex-direction: column;
+  gap: var(--raum-6);
+}
+
+.laden {
+  display: flex;
+  flex-direction: column;
+  gap: var(--raum-4);
+}
+
+.leise {
+  color: var(--farbe-text-leise);
+  font-size: var(--text-sm);
+}
+
+.satz {
+  color: var(--farbe-text-gedaempft);
+  font-size: var(--text-md);
+  line-height: var(--zeile-normal);
+}
+
+.name {
+  font-weight: var(--gewicht-mittel);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.zahl {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
+/* --- Werkzeugzeile: Ansicht und Zahlen --- */
+.werkzeug {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--raum-3);
+}
+
+.schalterzeile {
+  display: flex;
+  align-items: center;
+  gap: var(--raum-2);
+  color: var(--farbe-text-gedaempft);
+  font-size: var(--text-sm);
+}
+
+/* --- Einfach --- */
+.held {
+  display: flex;
+  flex-direction: column;
+  gap: var(--raum-4);
+}
+
+.heldsatz {
+  font-size: var(--text-xl);
+  line-height: var(--zeile-eng);
+  color: var(--farbe-text-gedaempft);
+}
+
+.heldsatz strong {
+  display: block;
+  margin-bottom: var(--raum-1);
+  font-size: var(--text-3xl);
+  font-weight: var(--gewicht-halbfett);
+  letter-spacing: var(--laufweite-enger);
+  color: var(--farbe-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.lage {
+  font-size: var(--text-md);
+  color: var(--farbe-text);
+}
+
+.fortschritt {
+  display: flex;
+  flex-direction: column;
+  gap: var(--raum-2);
+}
+
+.bahn,
+.bahnDuenn {
+  position: relative;
+  overflow: visible;
+  border-radius: var(--rundung-voll);
+  background: var(--farbe-flaeche-gedaempft);
+}
+
+.bahn {
+  height: var(--raum-3);
+}
+
+.bahnDuenn {
+  height: var(--raum-1);
+}
+
+.fuellung,
+.fuellungDrueber {
+  display: block;
+  height: 100%;
+  border-radius: var(--rundung-voll);
+  transition: width var(--dauer-normal) ease-out;
+}
+
+.fuellung {
+  background: var(--farbe-akzent);
+}
+
+.fuellungDrueber {
+  background: var(--signal-fehler);
+}
+
+/* Der Strich, wo der Monat heute steht: ist der Balken länger, wird
+   schneller ausgegeben, als der Monat vergeht. */
+.heute {
+  position: absolute;
+  top: calc(var(--raum-1) * -1);
+  bottom: calc(var(--raum-1) * -1);
+  width: 2px;
+  margin-left: -1px;
+  background: var(--farbe-text);
+  border-radius: var(--rundung-voll);
+}
+
+.zweispaltig {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr));
+  gap: var(--raum-6);
+}
+
+.balkenliste {
+  display: flex;
+  flex-direction: column;
+  gap: var(--raum-4);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.balkenzeile {
+  display: flex;
+  flex-direction: column;
+  gap: var(--raum-2);
+}
+
+.balkenkopf {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--raum-2);
+}
+
+.kurzliste {
+  display: flex;
+  flex-direction: column;
+  gap: var(--raum-2);
+  list-style: none;
+  margin: var(--raum-3) 0;
+  padding: 0;
+}
+
+.kurzliste li {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--raum-3);
+}
+
+.status_im_rahmen {
+  color: var(--farbe-text-gedaempft);
+}
+
+.status_zuegig {
+  color: var(--signal-warnung);
+  font-weight: var(--gewicht-mittel);
+}
+
+.status_drueber {
+  color: var(--signal-fehler);
+  font-weight: var(--gewicht-mittel);
+}
+
+.status_ohne_budget {
+  color: var(--farbe-text-leise);
+}
+
+/* --- Detailliert --- */
+.kennzahlen {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
+  gap: var(--raum-4);
+}
+
+.kennzahl {
+  display: flex;
+  flex-direction: column;
+  gap: var(--raum-1);
+}
+
+.kennname {
+  font-size: var(--text-xs);
+  font-weight: var(--gewicht-mittel);
+  letter-spacing: var(--laufweite-weit);
+  text-transform: uppercase;
+  color: var(--farbe-text-leise);
+}
+
+.kennwert {
+  font-size: var(--text-2xl);
+  font-weight: var(--gewicht-halbfett);
+  letter-spacing: var(--laufweite-eng);
+  font-variant-numeric: tabular-nums;
+}
+
+.raster {
+  display: flex;
+  flex-direction: column;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.raster > li {
+  padding: var(--raum-3) 0;
+  border-bottom: 1px solid var(--farbe-linie);
+}
+
+.raster > li:last-child {
+  border-bottom: none;
+}
+
+.rasterkopf,
+.rasterzeile {
+  display: grid;
+  grid-template-columns: 1.6fr repeat(4, minmax(5rem, 1fr)) 6rem;
+  align-items: baseline;
+  gap: var(--raum-3);
+}
+
+.rasterkopf {
+  font-size: var(--text-xs);
+  font-weight: var(--gewicht-mittel);
+  letter-spacing: var(--laufweite-weit);
+  text-transform: uppercase;
+  color: var(--farbe-text-leise);
+}
+
+.rasterkopf > span:not(:first-child):not(:last-child) {
+  text-align: right;
+}
+
+.rasterzeileKurz {
+  display: grid;
+  grid-template-columns: 1.6fr 5rem repeat(2, minmax(5rem, 1fr)) 6rem;
+  align-items: baseline;
+  gap: var(--raum-3);
+}
+
+.rasterzeileBuchung {
+  display: grid;
+  grid-template-columns: 3.5rem 1.6fr 1fr 1fr minmax(6rem, auto);
+  align-items: baseline;
+  gap: var(--raum-3);
+}
+
+/* --- Buchungen --- */
+.einlesen {
+  display: flex;
+  flex-direction: column;
+  gap: var(--raum-4);
+}
+
+.einlesezeile {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr auto;
+  align-items: end;
+  gap: var(--raum-4);
+}
+
+.dateifeld {
+  display: flex;
+  flex-direction: column;
+  gap: var(--raum-2);
+  min-width: 0;
+  font-size: var(--text-sm);
+}
+
+.bericht {
+  padding: var(--raum-3) var(--raum-4);
+  border-radius: var(--rundung-md);
+  background: var(--farbe-akzent-fuellung);
+  color: var(--farbe-text);
+  font-size: var(--text-md);
+}
+
+.offenzeile {
+  display: flex;
+  flex-direction: column;
+  gap: var(--raum-3);
+}
+
+.offenkopf {
+  display: grid;
+  grid-template-columns: 3.5rem 1.4fr 1.6fr minmax(6rem, auto);
+  align-items: baseline;
+  gap: var(--raum-3);
+  width: 100%;
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.offenkopf:disabled {
+  cursor: default;
+}
+
+.offenkopf:focus-visible {
+  outline: 2px solid var(--farbe-fokus);
+  outline-offset: var(--raum-1);
+  border-radius: var(--rundung-sm);
+}
+
+.offenkopf > span:nth-child(3) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.zuordnen {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
+  align-items: end;
+  gap: var(--raum-3);
+  padding: var(--raum-4);
+  border-radius: var(--rundung-md);
+  background: var(--farbe-flaeche-gedaempft);
+}
+
+.budgetraster {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
+  gap: var(--raum-4);
+  margin: var(--raum-4) 0;
+}
+
+.knopfzeile {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.kontozeile {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr auto;
+  align-items: center;
+  gap: var(--raum-4);
+}
+
+.kontokopf,
+.kontostand {
+  display: flex;
+  flex-direction: column;
+  gap: var(--raum-1);
+  min-width: 0;
+}
+
+.kontostand {
+  align-items: flex-end;
+}
+
+.kontoaktionen {
+  display: flex;
+  align-items: end;
+  gap: var(--raum-3);
+}
+
+.regelzeile {
+  display: grid;
+  grid-template-columns: 7rem 1.6fr 1fr auto;
+  align-items: baseline;
+  gap: var(--raum-3);
+}
+
+/* Unter 48 rem: alles untereinander. Die Zahl bleibt rechts in der Zeile
+   des Namens - sie ist das, weswegen man hinsieht. */
+@media (width < 48rem) {
+  .rasterkopf {
+    display: none;
+  }
+
+  .rasterzeile,
+  .rasterzeileKurz,
+  .rasterzeileBuchung,
+  .offenkopf,
+  .regelzeile {
+    grid-template-columns: 1fr auto;
+    row-gap: var(--raum-1);
+  }
+
+  .einlesezeile,
+  .zuordnen,
+  .kontozeile {
+    grid-template-columns: 1fr;
+  }
+
+  .kontostand {
+    align-items: flex-start;
+  }
+
+  .kontoaktionen {
+    flex-wrap: wrap;
+  }
+
+  .heldsatz strong {
+    font-size: var(--text-2xl);
+  }
+}

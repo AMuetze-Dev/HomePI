@@ -327,7 +327,7 @@ describe("Haushaltsbuch", () => {
     alles();
     vi.spyOn(api, "ladeUebersicht").mockReturnValue(new Promise(() => {}));
 
-    zeige(<HaushaltsbuchSeite />);
+    zeige(<HaushaltsbuchSeite unterseite="uebersicht" />);
 
     expect(screen.getByRole("status")).toBeInTheDocument();
   });
@@ -336,7 +336,7 @@ describe("Haushaltsbuch", () => {
     alles();
     vi.spyOn(api, "ladeUebersicht").mockRejectedValue(new ApiError("Gateway weg", 503));
 
-    zeige(<HaushaltsbuchSeite />);
+    zeige(<HaushaltsbuchSeite unterseite="uebersicht" />);
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Gateway weg");
   });
@@ -347,7 +347,7 @@ describe("Haushaltsbuch", () => {
       uebersicht: uebersicht({ personen: [], faellig: [], alle: [] }),
     });
 
-    zeige(<HaushaltsbuchSeite />);
+    zeige(<HaushaltsbuchSeite unterseite="uebersicht" />);
 
     expect(await screen.findByText(/Noch kein Posten erfasst/)).toBeInTheDocument();
   });
@@ -506,7 +506,7 @@ describe("Umbuchungen", () => {
       }),
     });
 
-    zeige(<HaushaltsbuchSeite />);
+    zeige(<HaushaltsbuchSeite unterseite="uebersicht" />);
 
     const aaron = await screen.findByRole("list", { name: "Umbuchungen von Aaron" });
     const zeilen = within(aaron)
@@ -524,7 +524,7 @@ describe("Umbuchungen", () => {
   it("erklärt, warum nichts umzubuchen ist, statt einen leeren Block zu zeigen", async () => {
     alles();
 
-    zeige(<HaushaltsbuchSeite />);
+    zeige(<HaushaltsbuchSeite unterseite="uebersicht" />);
 
     expect(await screen.findByText(/Es ist nichts umzubuchen/)).toBeInTheDocument();
   });
@@ -541,7 +541,7 @@ describe("Umbuchungen", () => {
       }),
     });
 
-    zeige(<HaushaltsbuchSeite />);
+    zeige(<HaushaltsbuchSeite unterseite="uebersicht" />);
 
     expect(
       await screen.findByText(/Umbuchen lässt sich erst, wenn die gemeinsamen Posten/),
@@ -556,7 +556,7 @@ describe("Umbuchungen", () => {
       }),
     });
 
-    zeige(<HaushaltsbuchSeite />);
+    zeige(<HaushaltsbuchSeite unterseite="uebersicht" />);
 
     expect(await screen.findByText("ohne eigenes Konto → DKB1")).toBeInTheDocument();
     expect(screen.getByText(/Jessi hat kein eigenes Konto/)).toBeInTheDocument();
@@ -1173,7 +1173,7 @@ describe("Wer nur benutzt", () => {
       uebersicht: uebersicht({ personen: [], faellig: [], alle: [] }),
     });
 
-    alsNutzer(<HaushaltsbuchSeite />);
+    alsNutzer(<HaushaltsbuchSeite unterseite="uebersicht" />);
 
     expect(
       await screen.findByText(/wer das Haushaltsbuch verwaltet/),
@@ -1230,7 +1230,7 @@ describe("Der Erstzustand führt weiter", () => {
       uebersicht: uebersicht({ personen: [], faellig: [], alle: [] }),
     });
 
-    zeige(<HaushaltsbuchSeite />);
+    zeige(<HaushaltsbuchSeite unterseite="uebersicht" />);
 
     const weiter = await screen.findByRole("link", {
       name: /Konten & Personen einrichten/,
@@ -1242,7 +1242,7 @@ describe("Der Erstzustand führt weiter", () => {
   it("zu den Posten, sobald Konten da sind", async () => {
     alles({ posten: [], uebersicht: uebersicht({ faellig: [], alle: [] }) });
 
-    zeige(<HaushaltsbuchSeite />);
+    zeige(<HaushaltsbuchSeite unterseite="uebersicht" />);
 
     expect(
       await screen.findByRole("link", { name: /Ersten Posten eintragen/ }),

@@ -7,11 +7,21 @@ wer teilt (Person), wo liegt das Geld (Konto), wofuer geht es weg
 
 from __future__ import annotations
 
+import datetime as dt
 import uuid
 from decimal import Decimal
 
 from homepi_core import Base, ZeitstempelMixin
-from sqlalchemy import Boolean, ForeignKey, Integer, Numeric, String, UniqueConstraint
+from sqlalchemy import (
+    Boolean,
+    Date,
+    ForeignKey,
+    Index,
+    Integer,
+    Numeric,
+    String,
+    UniqueConstraint,
+)
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -135,3 +145,120 @@ class Anteil(Base):
         index=True,
     )
     gewicht: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+
+
+# ============================================================ Buchungen
+#
+# Fünf neue Tabellen, keine Änderung an den vier alten. `homepi schema
+# anlegen` legt sie im Betrieb an; eine Migration ist dafür nicht nötig.
+
+
+class Bankkonto(Base, ZeitstempelMixin):
+    """Ein Konto, wie die Bank es kennt - mit IBAN und echtem Stand.
+
+    Getrennt vom ``Konto`` des Plans: Der Plan kennt "Gemeinschaftskonto",
+    die Bank kennt eine IBAN. Die Zuordnung ist eine Spalte, keine Annahme.
+    """
+
+    __tablename__ = "haushaltsbuch_bankkonten"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    name: Mapped[str] = mapped_column(String(80), nullable=False, unique=True)
+    bank: Mapped[str] = mapped_column(String(40), nullable=False, default="")
+    iban: Mapped[str] = mapped_column(String(34), nullable=False, default="", index=True)
+    konto_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("haushaltsbuch_konten.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    saldo: Mapped[Decimal | None] = mapped_column(Numeric(14, 2), nullable=True)
+    saldo_am: Mapped[dt.date | None] = mapped_column(Date, nullable=True)
+
+
+class Buchung(Base, ZeitstempelMixin):
+    """Ein Umsatz, wie er auf dem Auszug steht. Wird nie geändert - nur zugeordnet."""
+
+    __tablename__ = "haushaltsbuch_buchungen"
+    __table_args__ = (
+        # Derselbe Auszug zweimal eingelesen ergibt keine Dubletten.
+        UniqueConstraint("bankkonto_id", "fingerabdruck", name="uq_buchung_je_konto"),
+        Index("ix_buchung_konto_tag", "bankkonto_id", "tag"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    bankkonto_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("haushaltsbuch_bankkonten.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    tag: Mapped[dt.date] = mapped_column(Date, nullable=False, index=True)
+    betrag: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
+    name: Mapped[str] = mapped_column(String(140), nullable=False, default="")
+    iban: Mapped[str] = mapped_column(String(34), nullable=False, default="")
+    zweck: Mapped[str] = mapped_column(String(500), nullable=False, default="")
+    glaeubiger_id: Mapped[str] = mapped_column(String(35), nullable=False, default="")
+    mandat: Mapped[str] = mapped_column(String(35), nullable=False, default="")
+    fingerabdruck: Mapped[str] = mapped_column(String(64), nullable=False)
+    kategorie_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("haushaltsbuch_kategorien.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    posten_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("haushaltsbuch_posten.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    #: Warum sie dort steht - siehe schemas.Art.
+    zuordnung: Mapped[str] = mapped_column(String(12), nullable=False, default="offen")
+    #: datei heute, psd2 später.
+    quelle: Mapped[str] = mapped_column(String(12), nullable=False, default="datei")
+
+
+class Regel(Base, ZeitstempelMixin):
+    __tablename__ = "haushaltsbuch_regeln"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    feld: Mapped[str] = mapped_column(String(12), nullable=False)
+    muster: Mapped[str] = mapped_column(String(140), nullable=False)
+    mandat: Mapped[str] = mapped_column(String(35), nullable=False, default="")
+    # CASCADE: eine Regel auf einen gelöschten Posten hat nichts mehr zu sagen.
+    kategorie_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("haushaltsbuch_kategorien.id", ondelete="CASCADE"),
+        nullable=True,
+    )
+    posten_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("haushaltsbuch_posten.id", ondelete="CASCADE"),
+        nullable=True,
+    )
+
+
+class Budget(Base, ZeitstempelMixin):
+    """Was im Monat für eine Kategorie ausgegeben werden darf."""
+
+    __tablename__ = "haushaltsbuch_budgets"
+
+    kategorie_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("haushaltsbuch_kategorien.id", ondelete="CASCADE"),
+        primary_key=True,
+    )
+    betrag: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
+
+
+class Ansicht(Base, ZeitstempelMixin):
+    """Je Benutzer: einfach oder detailliert, mit oder ohne Zahlen.
+
+    Am Benutzer und nicht am Gerät: Wer am Telefon "einfach" gewählt hat,
+    will am Rechner nicht in der Statistik landen.
+    """
+
+    __tablename__ = "haushaltsbuch_ansichten"
+
+    benutzer_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("benutzer.id", ondelete="CASCADE"), primary_key=True
+    )
+    ansicht: Mapped[str] = mapped_column(String(12), nullable=False, default="einfach")
+    zahlen: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
