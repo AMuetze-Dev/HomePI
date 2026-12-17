@@ -78,14 +78,19 @@ async def _aufnahme(sitzung: AsyncSession, aufnahme_id: uuid.UUID) -> Aufnahme:
     return aufnahme
 
 
-async def aufnahme_daten(sitzung: AsyncSession, aufnahme_id: uuid.UUID) -> tuple[bytes, str]:
+async def aufnahme(sitzung: AsyncSession, aufnahme_id: uuid.UUID) -> AufnahmeAusgabe:
+    return _aufnahme_ausgabe(await _aufnahme(sitzung, aufnahme_id))
+
+
+async def aufnahme_daten(
+    sitzung: AsyncSession, aufnahme_id: uuid.UUID
+) -> tuple[bytes, str, str] | None:
+    """Bytes, Pruefsumme und Art - oder None, wenn es keine Aufnahme ist."""
     ergebnis = await sitzung.execute(
-        select(Aufnahme.daten, Aufnahme.sha256).where(Aufnahme.id == aufnahme_id)
+        select(Aufnahme.daten, Aufnahme.sha256, Aufnahme.art).where(Aufnahme.id == aufnahme_id)
     )
     zeile = ergebnis.one_or_none()
-    if zeile is None:
-        raise Unbekannt("Diese Aufnahme gibt es nicht (mehr).")
-    return zeile.daten, zeile.sha256
+    return None if zeile is None else (zeile.daten, zeile.sha256, zeile.art)
 
 
 async def _flush(sitzung: AsyncSession, meldung: str) -> None:

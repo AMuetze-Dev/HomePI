@@ -11,6 +11,7 @@ const char* const STIMMEN = "stimmen";
 const char* const KUCKUCK = "kuckuck";
 const char* const TIERLAUTE = "tierlaute";
 const char* const FINDEN = "finden";
+const char* const RITUALE = "rituale";
 constexpr size_t KUCKUCK_STELLEN_MAX = 32;
 }  // namespace
 
@@ -111,6 +112,9 @@ Ausgabe Spielgeraet::knopf(uint8_t nummer, uint32_t jetzt) {
         return a;
     }
     leuchte(nummer, *k, jetzt);
+    // Ein Ritual laeuft: Der Knopf leuchtet, aber er schneidet weder das
+    // Zaehneputzlied noch die Gute-Nacht-Geschichte ab.
+    if (ritual_laeuft_ && spielt_) return a;
     std::vector<std::string> ids;
     const std::string& id = belegung(*k, spiel);
     if (!id.empty() && !pult_.stumm) ids.push_back(id);
@@ -284,12 +288,51 @@ void Spielgeraet::kuckuck_merken(uint32_t jetzt) {
     kuckuck_stellen_[kuckuck_uid_] = stelle;
 }
 
+const std::string* Spielgeraet::ritualton(const Figur& f) const {
+    if (!stand_.spiel_aktiv(RITUALE)) return nullptr;
+    if (f.art == "geschichte") return &stand_.abend;
+    if (f.art == "ritual") return f.klang.empty() ? &f.stimme : &f.klang;
+    return nullptr;
+}
+
+void Spielgeraet::ritual_merken(uint32_t jetzt) {
+    if (!ritual_laeuft_) return;
+    ritual_laeuft_ = false;
+    uint32_t stelle = ritual_ab_ + (jetzt - ritual_seit_);
+    const Datei* d = stand_.datei(ritual_id_);
+    if (d != nullptr && d->dauer_ms > 0 && stelle >= d->dauer_ms) stelle = 0;
+    if (ritual_stellen_.size() >= KUCKUCK_STELLEN_MAX) ritual_stellen_.clear();
+    ritual_stellen_[ritual_id_] = stelle;
+}
+
 Ausgabe Spielgeraet::figur_auf(const std::string& uid, uint32_t jetzt) {
     Ausgabe a;
     handlung(jetzt);
     kuckuck_merken(jetzt);
+    ritual_merken(jetzt);
     figur_ = uid;
     const Figur* f = stand_.figur(uid);
+    const std::string* ritual = f != nullptr ? ritualton(*f) : nullptr;
+    if (ritual != nullptr) {
+        // In jedem Spiel, auch wenn am Pult etwas anderes gewaehlt ist: Zum
+        // Zaehneputzen und zum Schlafen soll niemand erst umschalten muessen.
+        spielwechsel(RITUALE, a);
+        a.meldungen.push_back({Art::figur_auf, 0, uid, "", ""});
+        if (ritual->empty() || pult_.stumm || stand_.datei(*ritual) == nullptr) {
+            ton_starten({}, -1, a);
+            return a;
+        }
+        auto gemerkt = ritual_stellen_.find(*ritual);
+        uint32_t ab = gemerkt == ritual_stellen_.end() ? 0 : gemerkt->second;
+        ton_starten({*ritual}, -1, a);
+        a.ton_ab_ms = ab;
+        ritual_laeuft_ = true;
+        ritual_uid_ = uid;
+        ritual_id_ = *ritual;
+        ritual_ab_ = ab;
+        ritual_seit_ = jetzt;
+        return a;
+    }
     const char* spiel = f != nullptr ? figurenspiel(*f) : nullptr;
     if (spiel != nullptr) spielwechsel(spiel, a);
     a.meldungen.push_back({Art::figur_auf, 0, uid, "", ""});
@@ -337,6 +380,11 @@ Ausgabe Spielgeraet::figur_ab(uint32_t jetzt) {
         kuckuck_merken(jetzt);
         ton_stoppen(a);
     }
+    // Rituale ebenso: Figur weg, Lied oder Geschichte haelt an.
+    if (ritual_laeuft_ && ritual_uid_ == figur_) {
+        ritual_merken(jetzt);
+        ton_stoppen(a);
+    }
     a.meldungen.push_back({Art::figur_ab, 0, figur_, "", ""});
     figur_.clear();
     return a;
@@ -345,6 +393,13 @@ Ausgabe Spielgeraet::figur_ab(uint32_t jetzt) {
 void Spielgeraet::wiedergabe_ende(uint32_t ton_nr, uint32_t jetzt) {
     if (!spielt_ || ton_nr != ton_nr_) return;
     spielt_ = false;
+    if (ritual_laeuft_) {
+        // Zu Ende gehoert: Das naechste Mal beginnt es von vorn. Und die Ruhe
+        // zaehlt ab hier - eine Geschichte ist keine Zeit ohne Handlung.
+        ritual_laeuft_ = false;
+        ritual_stellen_.erase(ritual_id_);
+        letzte_handlung_ = jetzt;
+    }
     if (led_zum_ton_ >= 0) halten_bis_[led_zum_ton_] = jetzt + NACHLEUCHTEN_MS;
 }
 
@@ -355,7 +410,8 @@ Ausgabe Spielgeraet::tick(uint32_t jetzt) {
     letzter_takt_ = jetzt;
 
     uint32_t ruhe_ms = static_cast<uint32_t>(stand_.ruhe_nach_min) * 60000u;
-    if (hatte_handlung_ && !ruht_ && jetzt - letzte_handlung_ >= ruhe_ms) {
+    bool ritual_klingt = ritual_laeuft_ && spielt_;
+    if (hatte_handlung_ && !ruht_ && !ritual_klingt && jetzt - letzte_handlung_ >= ruhe_ms) {
         ruht_ = true;
         frage_ = 0;
         a.meldungen.push_back({Art::ruhe, 0, "", "", ""});
@@ -390,7 +446,10 @@ void Spielgeraet::alles_abblenden(uint32_t dauer_ms) {
 
 Ausgabe Spielgeraet::pult(Pultvorgaben vorgaben, uint32_t jetzt) {
     Ausgabe a;
-    if (vorgaben.stumm && !pult_.stumm) kuckuck_merken(jetzt);
+    if (vorgaben.stumm && !pult_.stumm) {
+        kuckuck_merken(jetzt);
+        ritual_merken(jetzt);
+    }
     if (vorgaben.lautstaerke > 100) vorgaben.lautstaerke = 100;
     bool neue_lautstaerke = vorgaben.lautstaerke != pult_.lautstaerke;
     if (vorgaben.lautstaerke > 100) vorgaben.lautstaerke = 100;
@@ -421,6 +480,7 @@ Ausgabe Spielgeraet::jetzt_ruhe(uint32_t jetzt) {
     ruht_ = true;
     frage_ = 0;
     kuckuck_merken(jetzt);
+    ritual_merken(jetzt);
     a.meldungen.push_back({Art::ruhe, 0, "", "", ""});
     ton_stoppen(a);
     a.ton_stoppen = true;

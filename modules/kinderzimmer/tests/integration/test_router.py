@@ -69,7 +69,11 @@ async def test_uebersicht_nennt_alle_spiele(client: AsyncClient) -> None:
     assert antwort.status_code == 200
     daten = antwort.json()
     assert len(daten["spiele"]) == 13
-    assert [s["id"] for s in daten["spiele"] if s["aktiv"]] == ["licht-und-klang", "stimmen"]
+    assert [s["id"] for s in daten["spiele"] if s["aktiv"]] == [
+        "licht-und-klang",
+        "stimmen",
+        "rituale",
+    ]
     assert len(daten["phasen"]) == 4
     assert len(daten["stand"]) == 16
     assert daten["zahlen"] == {"figuren": 0, "aufnahmen": 0, "geraete": 0}
@@ -563,3 +567,79 @@ async def test_plaettchen_vom_elternpult_wird_umgesteckt(client: AsyncClient) ->
     # Das Lob ist in Gebrauch und laesst sich nicht loeschen.
     weg = await client.delete(f"/kinderzimmer/aufnahmen/{lob['id']}")
     assert weg.status_code == 409
+
+
+# --- Lieder ---------------------------------------------------------------------
+
+
+async def test_ein_lied_wird_zum_mp3_und_geht_so_aufs_geraet(client: AsyncClient) -> None:
+    roh = wav(2.0, rate=24000)
+
+    antwort = await hochladen(client, "Zähneputzlied", "lied", roh)
+
+    assert antwort.status_code == 201, antwort.text
+    lied = antwort.json()
+    assert (lied["art"], lied["dauer_ms"]) == ("lied", 2000)
+    assert lied["bytes"] < len(roh) / 4
+    ton = await client.get(f"/kinderzimmer/aufnahmen/{lied['id']}/datei")
+    assert ton.headers["content-type"] == "audio/mpeg"
+    assert len(ton.content) == lied["bytes"]
+
+    token = (await geraet(client))["token"]
+    manifest = (await client.get("/kinderzimmer/geraet/stand", headers=bearer(token))).json()
+    (datei,) = manifest["dateien"]
+    assert (datei["typ"], datei["sha256"]) == ("mp3", lied["sha256"])
+    holen = await client.get(f"/kinderzimmer/geraet/dateien/{lied['id']}", headers=bearer(token))
+    assert holen.headers["content-type"] == "audio/mpeg"
+
+
+async def test_ein_lied_kommt_mit_24000_hz(client: AsyncClient) -> None:
+    antwort = await hochladen(client, "Zähneputzlied", "lied", wav(2.0, rate=22050))
+
+    assert antwort.status_code == 422
+
+
+async def test_ein_lied_bleibt_ein_lied(client: AsyncClient) -> None:
+    lied = (await hochladen(client, "Zähneputzlied", "lied", wav(1.0, rate=24000))).json()
+
+    antwort = await client.put(
+        f"/kinderzimmer/aufnahmen/{lied['id']}", json={"titel": "Putzen", "art": "klang"}
+    )
+
+    assert antwort.status_code == 422
+    assert "Lied" in antwort.json()["detail"]
+
+
+async def test_eine_figur_spielt_ein_lied(client: AsyncClient) -> None:
+    lied = (await hochladen(client, "Zähneputzlied", "lied", wav(1.0, rate=24000))).json()
+
+    antwort = await client.post(
+        "/kinderzimmer/figuren",
+        json={"uid": UID, "name": "Zahnbürste", "art": "ritual", "klang": lied["id"]},
+    )
+
+    assert antwort.status_code == 201, antwort.text
+    loeschen = await client.delete(f"/kinderzimmer/aufnahmen/{lied['id']}")
+    assert loeschen.status_code == 409
+
+
+# --- Abgleich ohne Download -----------------------------------------------------
+
+
+async def test_mit_aktuellem_stand_kommt_kein_manifest(client: AsyncClient) -> None:
+    token = (await geraet(client))["token"]
+    erstes = await client.get("/kinderzimmer/geraet/stand", headers=bearer(token))
+    stand = erstes.json()["stand"]
+    assert erstes.headers["etag"] == f'"{stand}"'
+
+    gleich = await client.get(
+        "/kinderzimmer/geraet/stand", headers={**bearer(token), "If-None-Match": f'"{stand}"'}
+    )
+    assert (gleich.status_code, gleich.content) == (304, b"")
+
+    await hochladen(client, "Muh", "klang")
+    neu = await client.get(
+        "/kinderzimmer/geraet/stand", headers={**bearer(token), "If-None-Match": f'"{stand}"'}
+    )
+    assert neu.status_code == 200
+    assert neu.json()["stand"] != stand

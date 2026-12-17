@@ -651,3 +651,36 @@
   color: inherit;
   text-decoration: underline;
 }
+
+/* ------------------------------------------------------- Heute Abend */
+
+/* Die ausgesuchte Geschichte: Titel vorn, darunter wer liest und ob die Box
+   sie schon hat. Kein Kasten - der Abschnitt ist schon einer. */
+.abend {
+  display: grid;
+  gap: var(--raum-1);
+}
+
+.abendtitel {
+  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: var(--gewicht-halbfett);
+}
+
+/* Auswahl und Knöpfe untereinander am Telefon, nebeneinander ab Tablet. */
+.abendwahl {
+  display: grid;
+  gap: var(--raum-3);
+  align-items: end;
+}
+
+@media (min-width: 40rem) {
+  .abendwahl {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+}
+
+/* Ein Knopf am Anfang eines Abschnitts, nicht über die ganze Breite. */
+.vorn {
+  justify-self: start;
+}

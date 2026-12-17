@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 
 import { meldung } from "../../api/client";
 import { useAnmeldung } from "../../anmeldung/kontext";
-import { Hinweis, Knopf, Platzhalter, Tafel } from "../../ui";
+import { Abschnitt, Hinweis, Knopf, Platzhalter, Tafel } from "../../ui";
 import type { ModulProps } from "../typen";
 import {
   aendereAufnahme,
@@ -13,6 +13,8 @@ import {
   entferneGeraet,
   entferneSymbol,
   entferneTagebuch,
+  ladeAbend,
+  ladeAbendangebot,
   ladeAufnahmeHoch,
   ladeAufnahmen,
   ladeEinstellungen,
@@ -30,6 +32,10 @@ import {
   schreibeTagebuch,
   speichereEinstellungen,
   stelleTokenAus,
+  vergissAbend,
+  waehleAbend,
+  type Abend,
+  type AbendAngebot,
   type Aufnahme,
   type Einstellungen,
   type Ereignis,
@@ -48,12 +54,12 @@ import { EinstellungenTafel } from "./EinstellungenTafel";
 import { FigurenTafel } from "./FigurenTafel";
 import { GeraeteTafel } from "./GeraeteTafel";
 import { GeschichtenSeite } from "./GeschichtenSeite";
+import { HeuteTafel } from "./HeuteTafel";
 import stil from "./KinderzimmerSeite.module.css";
 import { SpieleTafel } from "./SpieleTafel";
 import { SymboleTafel } from "./SymboleTafel";
 import { TagebuchTafel } from "./TagebuchTafel";
 import { anzahl, istEingerichtet, LEERE_FIGUR, LEERES_SYMBOL } from "./texte";
-import { UebersichtTafel } from "./UebersichtTafel";
 
 interface Daten {
   uebersicht: Uebersicht;
@@ -65,6 +71,8 @@ interface Daten {
   geraete: Geraet[];
   protokoll: Ereignis[];
   tagebuch: Tagebucheintrag[];
+  abend: Abend | null;
+  abendangebot: AbendAngebot[];
 }
 
 type Zustand =
@@ -75,14 +83,18 @@ type Zustand =
 /** Die Wörter stehen ein zweites Mal im Register - die Fläche braucht ihren
  *  Titel schon, solange sie lädt. */
 const TITEL: Record<string, string> = {
-  uebersicht: "Übersicht",
+  uebersicht: "Heute",
   spiele: "Spiele",
   figuren: "Figuren",
-  symbole: "Symbole",
-  aufnahmen: "Aufnahmen",
+  aufnahmen: "Klänge",
   tagebuch: "Tagebuch",
   einstellungen: "Einstellungen",
-  geraete: "Geräte",
+};
+
+/** Alte Adressen: Plättchen stehen bei den Figuren, Geräte in den Einstellungen. */
+const UMZUG: Record<string, string> = {
+  symbole: "figuren",
+  geraete: "einstellungen",
 };
 
 async function ladeAlles(signal?: AbortSignal): Promise<Daten> {
@@ -96,6 +108,8 @@ async function ladeAlles(signal?: AbortSignal): Promise<Daten> {
     geraete,
     protokoll,
     tagebuch,
+    abend,
+    abendangebot,
   ] = await Promise.all([
     ladeUebersicht(signal),
     ladeEinstellungen(signal),
@@ -106,6 +120,8 @@ async function ladeAlles(signal?: AbortSignal): Promise<Daten> {
     ladeGeraete(signal),
     ladeProtokoll(signal),
     ladeTagebuch(signal),
+    ladeAbend(signal),
+    ladeAbendangebot(signal),
   ]);
   return {
     uebersicht,
@@ -117,6 +133,8 @@ async function ladeAlles(signal?: AbortSignal): Promise<Daten> {
     geraete,
     protokoll,
     tagebuch,
+    abend,
+    abendangebot,
   };
 }
 
@@ -129,7 +147,8 @@ async function ladeAlles(signal?: AbortSignal): Promise<Daten> {
  * Moment bei den Figuren zur Wahl. Deshalb wird einmal alles geladen und
  * nicht je Bereich.
  */
-export function KinderzimmerSeite({ unterseite = "uebersicht" }: ModulProps) {
+export function KinderzimmerSeite({ unterseite: adresse = "uebersicht" }: ModulProps) {
+  const unterseite = UMZUG[adresse] ?? adresse;
   const { darf } = useAnmeldung();
   const [zustand, setZustand] = useState<Zustand>({ phase: "laedt" });
   // Getrennt vom Ladezustand: ein Fehler bei einer Aktion darf die Liste
@@ -270,52 +289,50 @@ export function KinderzimmerSeite({ unterseite = "uebersicht" }: ModulProps) {
           }}
           onEntfernen={(figur) => void aktion(() => entferneFigur(figur.id))}
         />
-      </Tafel>
-    );
-  }
-
-  if (unterseite === "symbole") {
-    return (
-      <Tafel
-        titel={titel}
-        beiwort={`${daten.symbole.length} angelegt`}
-        aktionen={
-          darfAendern &&
-          symbolFormular === null && (
-            <Knopf
-              auspraegung="primaer"
-              onClick={() => {
-                setSymbolBearbeitet(null);
-                setSymbolFormular(LEERES_SYMBOL);
+        {/* Dieselbe Frage wie bei den Figuren - welches Bild macht welches
+            Geräusch? -, nur für die Knöpfe statt für den Leser. */}
+        <Abschnitt
+          id="kz-plaettchen"
+          titel="Plättchen für die Knöpfe"
+          beiwort={`${daten.symbole.length} angelegt`}
+          regel
+        >
+          <div className={stil.formular}>
+            {darfAendern && symbolFormular === null && (
+              <Knopf
+                groesse="sm"
+                className={stil.vorn}
+                onClick={() => {
+                  setSymbolBearbeitet(null);
+                  setSymbolFormular(LEERES_SYMBOL);
+                }}
+              >
+                Plättchen anlegen
+              </Knopf>
+            )}
+            <SymboleTafel
+              symbole={daten.symbole}
+              aufnahmen={daten.aufnahmen}
+              knoepfe={daten.einstellungen.knoepfe}
+              darfAendern={darfAendern}
+              formular={symbolFormular}
+              bearbeitet={symbolBearbeitet}
+              onFormular={(werte, symbol = null) => {
+                setAktionsfehler("");
+                setSymbolBearbeitet(symbol);
+                setSymbolFormular(werte);
               }}
-            >
-              Symbol anlegen
-            </Knopf>
-          )
-        }
-      >
-        {fehlerband}
-        <SymboleTafel
-          symbole={daten.symbole}
-          aufnahmen={daten.aufnahmen}
-          knoepfe={daten.einstellungen.knoepfe}
-          darfAendern={darfAendern}
-          formular={symbolFormular}
-          bearbeitet={symbolBearbeitet}
-          onFormular={(werte, symbol = null) => {
-            setAktionsfehler("");
-            setSymbolBearbeitet(symbol);
-            setSymbolFormular(werte);
-          }}
-          onSpeichern={async (werte, id) => {
-            const geklappt = await aktion(() =>
-              id === null ? legeSymbolAn(werte) : aendereSymbol(id, werte),
-            );
-            if (geklappt) setSymbolFormular(null);
-            return geklappt;
-          }}
-          onEntfernen={(symbol) => void aktion(() => entferneSymbol(symbol.id))}
-        />
+              onSpeichern={async (werte, id) => {
+                const geklappt = await aktion(() =>
+                  id === null ? legeSymbolAn(werte) : aendereSymbol(id, werte),
+                );
+                if (geklappt) setSymbolFormular(null);
+                return geklappt;
+              }}
+              onEntfernen={(symbol) => void aktion(() => entferneSymbol(symbol.id))}
+            />
+          </div>
+        </Abschnitt>
       </Tafel>
     );
   }
@@ -376,43 +393,43 @@ export function KinderzimmerSeite({ unterseite = "uebersicht" }: ModulProps) {
           }}
           onMischen={() => aktion(() => mischeKnoepfe())}
         />
-      </Tafel>
-    );
-  }
-
-  if (unterseite === "geraete") {
-    return (
-      <Tafel
-        titel={titel}
-        aktionen={
-          darfVerwalten &&
-          !geraetOffen && (
-            <Knopf auspraegung="primaer" onClick={() => setGeraetOffen(true)}>
-              Gerät anlegen
-            </Knopf>
-          )
-        }
-      >
-        {fehlerband}
-        <GeraeteTafel
-          geraete={daten.geraete}
-          darfVerwalten={darfVerwalten}
-          formularOffen={geraetOffen}
-          neuesToken={neuesToken}
-          onFormular={setGeraetOffen}
-          onAnlegen={async (name) => {
-            const geklappt = await aktion(async () =>
-              setNeuesToken(await legeGeraetAn(name)),
-            );
-            if (geklappt) setGeraetOffen(false);
-            return geklappt;
-          }}
-          onNeuesToken={(geraet) =>
-            void aktion(async () => setNeuesToken(await stelleTokenAus(geraet.id)))
-          }
-          onEntfernen={(geraet) => void aktion(() => entferneGeraet(geraet.id))}
-          onTokenGelesen={() => setNeuesToken(null)}
-        />
+        <Abschnitt
+          id="kz-geraete"
+          titel="Geräte"
+          beiwort={anzahl(daten.geraete.length, "Gerät", "Geräte")}
+          regel
+        >
+          <div className={stil.formular}>
+            {darfVerwalten && !geraetOffen && (
+              <Knopf
+                groesse="sm"
+                className={stil.vorn}
+                onClick={() => setGeraetOffen(true)}
+              >
+                Gerät anlegen
+              </Knopf>
+            )}
+            <GeraeteTafel
+              geraete={daten.geraete}
+              darfVerwalten={darfVerwalten}
+              formularOffen={geraetOffen}
+              neuesToken={neuesToken}
+              onFormular={setGeraetOffen}
+              onAnlegen={async (name) => {
+                const geklappt = await aktion(async () =>
+                  setNeuesToken(await legeGeraetAn(name)),
+                );
+                if (geklappt) setGeraetOffen(false);
+                return geklappt;
+              }}
+              onNeuesToken={(geraet) =>
+                void aktion(async () => setNeuesToken(await stelleTokenAus(geraet.id)))
+              }
+              onEntfernen={(geraet) => void aktion(() => entferneGeraet(geraet.id))}
+              onTokenGelesen={() => setNeuesToken(null)}
+            />
+          </div>
+        </Abschnitt>
       </Tafel>
     );
   }
@@ -468,7 +485,7 @@ export function KinderzimmerSeite({ unterseite = "uebersicht" }: ModulProps) {
 
   return (
     <Tafel
-      titel={TITEL.uebersicht ?? "Übersicht"}
+      titel={TITEL.uebersicht ?? "Heute"}
       beiwort={
         istEingerichtet(daten)
           ? `${anzahl(daten.geraete.length, "Gerät", "Geräte")} angemeldet`
@@ -476,12 +493,30 @@ export function KinderzimmerSeite({ unterseite = "uebersicht" }: ModulProps) {
       }
     >
       {fehlerband}
-      <UebersichtTafel
-        uebersicht={daten.uebersicht}
-        einstellungen={einstellungsentwurf ?? daten.einstellungen}
+      <HeuteTafel
+        // Nach dem Speichern steht eine neue Wahl fest; die Auswahlliste
+        // fängt dann bei ihr an statt bei der alten.
+        key={daten.abend ? `${daten.abend.geschichte}|${daten.abend.lesung ?? ""}` : "-"}
+        einstellungen={daten.einstellungen}
         figuren={daten.figuren}
         aufnahmen={daten.aufnahmen}
         geraete={daten.geraete}
+        unbekannte={daten.unbekannte}
+        protokoll={daten.protokoll}
+        abend={daten.abend}
+        angebot={daten.abendangebot}
+        darfAendern={darfAendern}
+        onWaehlen={(wahl) => aktion(() => waehleAbend(wahl))}
+        onVergessen={() => aktion(() => vergissAbend())}
+        onRitualeEin={() =>
+          aktion(() =>
+            speichereEinstellungen({
+              ...daten.einstellungen,
+              spiele_aktiv: [...daten.einstellungen.spiele_aktiv, "rituale"],
+            }),
+          )
+        }
+        onFigurAnlegen={(werte) => aktion(() => legeFigurAn(werte))}
       />
     </Tafel>
   );

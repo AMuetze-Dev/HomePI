@@ -42,22 +42,21 @@ describe("Das Register der Oberflächen", () => {
     }
   });
 
-  it("stellt dem Kinderzimmer die Übersicht voran", () => {
-    // Die nötige Reihenfolge ist Gerät, Aufnahmen, Figuren, Grenzen - und die
-    // kennt niemand beim ersten Mal. Die Übersicht sagt sie, also steht sie
-    // vorn und ist die Fläche, auf der die Kachel landet.
-    expect(unterseitenFuer("kinderzimmer").map((u) => u.wort)).toEqual([
-      "Übersicht",
-      "Spiele",
+  it("fasst das Kinderzimmer in fünf Bereiche, die Startseite ohne eigenen Eintrag", () => {
+    // Neun Bereiche waren zu viele: Plättchen stehen bei den Figuren, Geräte
+    // in den Einstellungen. Die Startseite („Heute“) ist die Fläche, auf der
+    // die Kachel landet - ein Eintrag in der Leiste wäre doppelt.
+    expect(sichtbareUnterseiten("kinderzimmer").map((u) => u.wort)).toEqual([
       "Figuren",
-      "Symbole",
-      "Aufnahmen",
+      "Klänge",
       "Geschichten",
       "Tagebuch",
       "Einstellungen",
-      "Geräte",
     ]);
     expect(ersteUnterseite("kinderzimmer")).toBe("uebersicht");
+    // Alte Adressen führen weiter dorthin, wo es jetzt steht.
+    const alle = unterseitenFuer("kinderzimmer").map((u) => u.id);
+    for (const alt of ["spiele", "symbole", "geraete"]) expect(alle).toContain(alt);
   });
 
   it("nennt die Bereiche des Haushaltsbuchs so wie das Modul selbst", () => {

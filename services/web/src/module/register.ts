@@ -120,24 +120,39 @@ export const OBERFLAECHEN: readonly ModulOberflaeche[] = [
     breite: "normal",
     // Jeder Bereich baut seinen Kopf selbst: daneben steht die Zahl der
     // Figuren, der Stand, und die eine Handlung der Fläche.
+    //
+    // Neun Bereiche waren zu viele (Dezember 2026). Was dieselbe Frage
+    // beantwortet, steht zusammen: Figuren und Plättchen („welches Bild macht
+    // welches Geräusch?“), Einstellungen und Geräte. Die Startseite steht
+    // nicht in der Leiste - auf ihr landet die Kachel, ein Eintrag wäre doppelt.
     unterseiten: [
-      // Zuerst, weil die nötige Reihenfolge - Gerät, Aufnahmen, Figuren,
-      // Grenzen - niemand beim ersten Mal kennt. Diese Fläche sagt sie und
-      // zeigt danach nur noch den Zustand.
-      { id: "uebersicht", wort: "Übersicht", breite: "text", eigenerTitel: true },
-      // Danach, weil hier steht, warum es das alles gibt.
-      { id: "spiele", wort: "Spiele", eigenerTitel: true },
+      // Was heute ansteht: die Abendgeschichte, frisch aufgelegte Tags, was
+      // zuletzt an der Box war. Beim ersten Mal die Einrichtung.
+      {
+        id: "uebersicht",
+        wort: "Heute",
+        breite: "text",
+        eigenerTitel: true,
+        versteckt: true,
+      },
       { id: "figuren", wort: "Figuren", eigenerTitel: true },
-      // Plättchen für die Knöpfe. Neben den Figuren, weil es dieselbe Frage
-      // ist: Welches Bild macht welches Geräusch?
-      { id: "symbole", wort: "Symbole", eigenerTitel: true },
-      { id: "aufnahmen", wort: "Aufnahmen", eigenerTitel: true },
+      { id: "aufnahmen", wort: "Klänge", eigenerTitel: true },
       // Gute-Nacht-Geschichten: von einer KI geschrieben, von einer zweiten
       // gegengelesen, von euch freigegeben.
       { id: "geschichten", wort: "Geschichten", eigenerTitel: true },
       { id: "tagebuch", wort: "Tagebuch", eigenerTitel: true },
       { id: "einstellungen", wort: "Einstellungen", breite: "text", eigenerTitel: true },
-      { id: "geraete", wort: "Geräte", breite: "text", eigenerTitel: true },
+      // Warum es diese Spiele gibt - verlinkt aus den Einstellungen.
+      { id: "spiele", wort: "Spiele", eigenerTitel: true, versteckt: true },
+      // Alte Adressen: Sie zeigen jetzt die Fläche, in der das steht.
+      { id: "symbole", wort: "Plättchen", eigenerTitel: true, versteckt: true },
+      {
+        id: "geraete",
+        wort: "Geräte",
+        breite: "text",
+        eigenerTitel: true,
+        versteckt: true,
+      },
     ],
   },
   {

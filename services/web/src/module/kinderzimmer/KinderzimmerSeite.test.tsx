@@ -47,6 +47,8 @@ function daten(
     protokoll: api.Ereignis[];
     tagebuch: api.Tagebucheintrag[];
     einstellungen: api.Einstellungen;
+    abend: api.Abend | null;
+    abendangebot: api.AbendAngebot[];
   }> = {},
 ) {
   vi.spyOn(api, "ladeUebersicht").mockResolvedValue(uebersicht());
@@ -60,6 +62,8 @@ function daten(
   vi.spyOn(api, "ladeGeraete").mockResolvedValue(rest.geraete ?? []);
   vi.spyOn(api, "ladeProtokoll").mockResolvedValue(rest.protokoll ?? []);
   vi.spyOn(api, "ladeTagebuch").mockResolvedValue(rest.tagebuch ?? []);
+  vi.spyOn(api, "ladeAbend").mockResolvedValue(rest.abend ?? null);
+  vi.spyOn(api, "ladeAbendangebot").mockResolvedValue(rest.abendangebot ?? []);
 }
 
 beforeEach(() => {
@@ -88,63 +92,153 @@ describe("Laden", () => {
   });
 });
 
-describe("Übersicht", () => {
+describe("Heute (Startseite)", () => {
+  const DELFIN: api.AbendAngebot = {
+    geschichte: "g1",
+    lesung: null,
+    titel: "Der kleine Delfin",
+    vorleser: null,
+    dauer_ms: 480000,
+  };
+  const OMA_LIEST: api.AbendAngebot = {
+    geschichte: "g2",
+    lesung: "l1",
+    titel: "Mond und Stern",
+    vorleser: "Oma",
+    dauer_ms: 300000,
+  };
+  const GUTE_NACHT = figur({ id: "f9", name: "Mond", art: "geschichte", uid: "04AA" });
+
+  beforeEach(() => {
+    vi.spyOn(api, "waehleAbend").mockResolvedValue({
+      ...OMA_LIEST,
+      gewaehlt: "2026-12-17T17:30:00Z",
+    });
+    vi.spyOn(api, "vergissAbend").mockResolvedValue(undefined);
+    vi.spyOn(api, "legeFigurAn").mockResolvedValue(figur());
+    vi.spyOn(api, "speichereEinstellungen").mockResolvedValue(einstellungen());
+  });
+
   it("führt beim ersten Mal durch die Einrichtung", async () => {
     zeige("uebersicht");
 
-    expect(await screen.findByText(/noch nicht eingerichtet/)).toBeInTheDocument();
-    const schritte = screen.getByRole("list", { name: "Einrichtung" });
+    const schritte = await screen.findByRole("list", { name: "Einrichtung" });
     const ziel = (wort: string) =>
       within(schritte).getByRole("link", { name: wort }).getAttribute("href");
-    expect(ziel("Gerät anmelden")).toBe("/modul/kinderzimmer/geraete");
+    expect(ziel("Gerät anmelden")).toBe("/modul/kinderzimmer/einstellungen");
     expect(ziel("Stimmen aufnehmen")).toBe("/modul/kinderzimmer/aufnahmen");
     expect(ziel("Figuren anlernen")).toBe("/modul/kinderzimmer/figuren");
-    expect(ziel("Grenzen setzen")).toBe("/modul/kinderzimmer/einstellungen");
-    // Drei echte Schritte sind offen; die Grenzen gelten immer schon.
     expect(within(schritte).getAllByText("offen")).toHaveLength(3);
-    expect(screen.getByText(/Ohne Aufnahme bleibt das Gerät stumm/)).toBeInTheDocument();
   });
 
-  it("zeigt den Zustand, sobald alles steht", async () => {
+  it("wählt die Geschichte für heute Abend", async () => {
+    daten({ figuren: [GUTE_NACHT], abendangebot: [DELFIN, OMA_LIEST] });
+    zeige("uebersicht");
+
+    const abend = await screen.findByRole("region", { name: "Heute Abend" });
+    expect(
+      within(abend).getByText(/Noch keine Geschichte ausgesucht/),
+    ).toBeInTheDocument();
+    await userEvent.selectOptions(
+      within(abend).getByLabelText("Geschichte für heute Abend"),
+      "g2|l1",
+    );
+    expect(
+      within(abend).getByRole("option", { name: /Mond und Stern – liest Oma/ }),
+    ).toBeInTheDocument();
+    await userEvent.click(within(abend).getByRole("button", { name: "Für heute Abend" }));
+
+    expect(api.waehleAbend).toHaveBeenCalledWith({ geschichte: "g2", lesung: "l1" });
+  });
+
+  it("zeigt die Auswahl und ob die Box sie schon hat", async () => {
     daten({
+      figuren: [GUTE_NACHT],
+      abendangebot: [DELFIN],
+      abend: { ...DELFIN, gewaehlt: "2026-12-17T17:30:00Z" },
       geraete: [
-        geraet({
-          zuletzt_gesehen: "2026-11-20T08:00:00Z",
-          firmware: "0.1.0",
-          stand_aktuell: true,
-        }),
+        geraet({ stand_aktuell: false, zuletzt_gesehen: "2026-12-17T17:29:00Z" }),
       ],
-      aufnahmen: [aufnahme()],
-      figuren: [figur()],
     });
     zeige("uebersicht");
 
-    expect(await screen.findByText("aktuell")).toBeInTheDocument();
-    expect(screen.queryByRole("list", { name: "Einrichtung" })).not.toBeInTheDocument();
-    expect(screen.getByText(/1 Aufnahme, 1 Figur/)).toBeInTheDocument();
-    expect(screen.getByText(/höchstens 40 %/)).toBeInTheDocument();
-  });
-
-  it("nennt, was das Gerät gerade spielen kann", async () => {
-    zeige("uebersicht");
-
+    const abend = await screen.findByRole("region", { name: "Heute Abend" });
+    expect(within(abend).getByText("Der kleine Delfin")).toBeInTheDocument();
+    expect(within(abend).getByText("KI-Stimme · 8:00 min")).toBeInTheDocument();
     expect(
-      await screen.findByRole("heading", { name: /Was das Gerät gerade kann/ }),
+      within(abend).getByText(/holt sie in der nächsten Spielpause/),
     ).toBeInTheDocument();
-    expect(screen.getByText("Licht und Klang")).toBeInTheDocument();
-    expect(screen.getByText("Vertraute Stimmen")).toBeInTheDocument();
-    // Geplante Spiele gehören auf die Spieleseite, nicht in den Zustand.
-    expect(screen.queryByText("Kuckuck")).not.toBeInTheDocument();
-    expect(
-      screen.getByRole("link", { name: /Warum diese Spiele/ }).getAttribute("href"),
-    ).toBe("/modul/kinderzimmer/spiele");
+    expect(within(abend).getByText(/„Mond“ auflegen/)).toBeInTheDocument();
+
+    await userEvent.click(
+      within(abend).getByRole("button", { name: "Keine Geschichte" }),
+    );
+    expect(api.vergissAbend).toHaveBeenCalled();
   });
 
-  it("sagt es, wenn kein Spiel eingeschaltet ist", async () => {
-    daten({ einstellungen: einstellungen({ spiele_aktiv: [], startspiel: "" }) });
+  it("sagt, was zur Gute-Nacht-Geschichte noch fehlt", async () => {
+    daten({ abendangebot: [] });
     zeige("uebersicht");
 
-    expect(await screen.findByText("Kein Spiel eingeschaltet")).toBeInTheDocument();
+    const abend = await screen.findByRole("region", { name: "Heute Abend" });
+    expect(
+      within(abend).getByText(/Noch keine Geschichte zum Anhören/),
+    ).toBeInTheDocument();
+    expect(
+      within(abend).getByRole("link", { name: "Geschichten" }).getAttribute("href"),
+    ).toBe("/modul/kinderzimmer/geschichten");
+    expect(within(abend).getByText(/Noch keine Figur „Gute Nacht“/)).toBeInTheDocument();
+  });
+
+  it("schaltet ausgeschaltete Rituale mit einem Klick ein", async () => {
+    daten({
+      figuren: [GUTE_NACHT],
+      abendangebot: [DELFIN],
+      einstellungen: einstellungen({ spiele_aktiv: ["licht-und-klang"] }),
+    });
+    zeige("uebersicht");
+
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Rituale einschalten" }),
+    );
+
+    expect(api.speichereEinstellungen).toHaveBeenCalledWith(
+      expect.objectContaining({ spiele_aktiv: ["licht-und-klang", "rituale"] }),
+    );
+  });
+
+  it("lernt einen aufgelegten Tag gleich hier an", async () => {
+    daten({ unbekannte: [{ uid: "04FFEEDD", zuletzt: null }] });
+    zeige("uebersicht");
+
+    const neu = await screen.findByRole("region", { name: "Neu aufgelegt" });
+    await userEvent.click(
+      within(neu).getByRole("button", { name: "Tag 04:FF:EE:DD anlernen" }),
+    );
+    expect(screen.getByLabelText("UID des Tags")).toHaveValue("04FFEEDD");
+    await userEvent.type(screen.getByLabelText("Name"), "Mond");
+    await userEvent.selectOptions(
+      screen.getByLabelText("Was ist die Figur?"),
+      "geschichte",
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Figur anlegen" }));
+
+    expect(api.legeFigurAn).toHaveBeenCalledWith(
+      expect.objectContaining({ uid: "04FFEEDD", name: "Mond", art: "geschichte" }),
+    );
+  });
+
+  it("zeigt, was zuletzt an der Box war", async () => {
+    daten({ protokoll: [ereignis()] });
+    zeige("uebersicht");
+
+    const zuletzt = await screen.findByRole("region", { name: "Zuletzt an der Box" });
+    expect(within(zuletzt).getByText(ereignis().text)).toBeInTheDocument();
+    expect(
+      within(zuletzt)
+        .getByRole("link", { name: /Ganzes Tagebuch/ })
+        .getAttribute("href"),
+    ).toBe("/modul/kinderzimmer/tagebuch");
   });
 });
 
@@ -195,16 +289,18 @@ describe("Figuren", () => {
     );
     expect(screen.getByLabelText("UID des Tags")).toHaveValue("04FFEEDD");
     await userEvent.type(screen.getByLabelText("Name"), "Kuh");
-    await userEvent.selectOptions(screen.getByLabelText("Art"), "tier");
-    await userEvent.selectOptions(screen.getByLabelText("Farbe"), "rot");
+    await userEvent.selectOptions(screen.getByLabelText("Was ist die Figur?"), "form");
+    // Nur, was zur Art gehört: eine Form fragt nach der Form, nicht nach Farbe.
+    expect(screen.queryByLabelText("Farbe")).not.toBeInTheDocument();
+    await userEvent.selectOptions(screen.getByLabelText("Form"), "dreieck");
     await userEvent.click(screen.getByRole("button", { name: "Figur anlegen" }));
 
     expect(api.legeFigurAn).toHaveBeenCalledWith(
       expect.objectContaining({
         uid: "04FFEEDD",
         name: "Kuh",
-        art: "tier",
-        farbe: "rot",
+        art: "form",
+        form: "dreieck",
       }),
     );
     await waitFor(() => expect(screen.queryByLabelText("Name")).not.toBeInTheDocument());
@@ -277,6 +373,57 @@ describe("Figuren", () => {
     ).toBeInTheDocument();
   });
 
+  it("braucht für „Gute Nacht“ keinen Klang, sondern nennt die Abendgeschichte", async () => {
+    zeige("figuren");
+
+    await userEvent.click(await screen.findByRole("button", { name: "Figur anlegen" }));
+    await userEvent.selectOptions(
+      screen.getByLabelText("Was ist die Figur?"),
+      "geschichte",
+    );
+
+    expect(screen.queryByLabelText("Stimme beim Auflegen")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Klang beim Auflegen")).not.toBeInTheDocument();
+    expect(
+      screen.getByText(/spielt die Geschichte, die ihr für heute Abend/),
+    ).toBeInTheDocument();
+  });
+
+  it("gibt einem Ritual ein Lied, das in jedem Spiel läuft", async () => {
+    daten({
+      aufnahmen: [
+        aufnahme(),
+        aufnahme({ id: "l1", titel: "Zähneputzlied", art: "lied", dauer_ms: 180000 }),
+      ],
+    });
+    zeige("figuren");
+
+    await userEvent.click(await screen.findByRole("button", { name: "Figur anlegen" }));
+    await userEvent.selectOptions(screen.getByLabelText("Was ist die Figur?"), "ritual");
+    expect(screen.queryByLabelText("Stimme beim Auflegen")).not.toBeInTheDocument();
+    await userEvent.selectOptions(screen.getByLabelText("Lied oder Klang"), "l1");
+    await userEvent.type(screen.getByLabelText("Name"), "Zahnbürste");
+    await userEvent.type(screen.getByLabelText("UID des Tags"), "04A1B2C3");
+    await userEvent.click(screen.getByRole("button", { name: "Figur anlegen" }));
+
+    expect(api.legeFigurAn).toHaveBeenCalledWith(
+      expect.objectContaining({ art: "ritual", klang: "l1" }),
+    );
+  });
+
+  it("führt die Plättchen für die Knöpfe auf derselben Seite", async () => {
+    daten({ symbole: [symbol()] });
+    zeige("figuren");
+
+    const plaettchen = await screen.findByRole("region", {
+      name: "Plättchen für die Knöpfe",
+    });
+    expect(within(plaettchen).getByText(symbol().name)).toBeInTheDocument();
+    expect(
+      within(plaettchen).getByRole("button", { name: "Plättchen anlegen" }),
+    ).toBeInTheDocument();
+  });
+
   it("zeigt Lesern nur die Liste", async () => {
     daten({ figuren: [figur()], unbekannte: [{ uid: "04FFEEDD", zuletzt: null }] });
     zeige("figuren", OMA);
@@ -341,6 +488,24 @@ describe("Aufnahmen", () => {
         screen.queryByRole("button", { name: "Aufnahme speichern" }),
       ).not.toBeInTheDocument(),
     );
+  });
+
+  it("lädt ein langes Lied im Format für Lieder hoch", async () => {
+    const wav = new Blob([new Uint8Array(44 + 24000 * 2)], { type: "audio/wav" });
+    const aufbereiten = vi.spyOn(audio, "bereiteAuf").mockResolvedValue(wav);
+    zeige("aufnahmen");
+
+    await userEvent.click(await screen.findByRole("button", { name: "Neue Aufnahme" }));
+    await userEvent.type(screen.getByLabelText("Titel"), "Zähneputzlied");
+    await userEvent.click(screen.getByRole("radio", { name: "Lied" }));
+    expect(screen.getByText(/bis zu 10 Minuten/)).toBeInTheDocument();
+    const datei = new File(["roh"], "lied.mp3", { type: "audio/mpeg" });
+    await userEvent.upload(screen.getByLabelText("Oder eine Tondatei wählen"), datei);
+    await screen.findByText(/Stille abgeschnitten/);
+    await userEvent.click(screen.getByRole("button", { name: "Aufnahme speichern" }));
+
+    expect(aufbereiten).toHaveBeenCalledWith(expect.anything(), audio.LIED);
+    expect(api.ladeAufnahmeHoch).toHaveBeenCalledWith("Zähneputzlied", "lied", wav);
   });
 
   it("sagt, wenn in der Datei nichts zu hören ist", async () => {
@@ -409,10 +574,12 @@ describe("Symbole", () => {
     daten({ aufnahmen: [aufnahme({ id: "muh", titel: "Muh", art: "klang" })] });
     zeige("symbole");
 
-    await userEvent.click(await screen.findByRole("button", { name: "Symbol anlegen" }));
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Plättchen anlegen" }),
+    );
     await userEvent.type(screen.getByLabelText("Name"), "Kuh");
     await userEvent.selectOptions(screen.getByLabelText("Geräusch beim Drücken"), "muh");
-    await userEvent.click(screen.getByRole("button", { name: "Symbol anlegen" }));
+    await userEvent.click(screen.getByRole("button", { name: "Plättchen anlegen" }));
 
     expect(api.legeSymbolAn).toHaveBeenCalledWith({
       name: "Kuh",
@@ -780,6 +947,19 @@ describe("Einstellungen", () => {
     );
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Kuckuck");
+  });
+});
+
+describe("Geräte in den Einstellungen", () => {
+  it("stehen als eigener Abschnitt unter den Einstellungen", async () => {
+    daten({ geraete: [geraet()] });
+    zeige("einstellungen");
+
+    const geraete = await screen.findByRole("region", { name: "Geräte" });
+    expect(within(geraete).getByText(geraet().name)).toBeInTheDocument();
+    expect(
+      within(geraete).getByRole("button", { name: "Gerät anlegen" }),
+    ).toBeInTheDocument();
   });
 });
 

@@ -46,6 +46,7 @@ struct Datei {
     uint32_t dauer_ms = 0;
     std::string titel;    // fuers Elternpult
     bool stimme = false;  // sonst ein Klang
+    bool mp3 = false;     // Lieder und die Abendgeschichte; sonst WAV
 };
 
 struct Stand {
@@ -60,6 +61,9 @@ struct Stand {
     std::vector<Datei> dateien;
     std::vector<Plaettchen> symbole;
     std::string lob;  // Hoer und finde: nach dem richtigen Knopf, leer = nur Licht
+    // Die Gute-Nacht-Geschichte fuer heute Abend (eine Datei aus `dateien`),
+    // leer = keine ausgesucht. Die Figur der Art "geschichte" spielt sie.
+    std::string abend;
 
     bool spiel_aktiv(const std::string& id) const;
     const Knopf* knopf(uint8_t nummer) const;

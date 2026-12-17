@@ -20,7 +20,7 @@ import {
 import * as audio from "./audio";
 import { Auswahl, Rueckfrage } from "./bausteine";
 import stil from "./KinderzimmerSeite.module.css";
-import { dauer, verwendungen } from "./texte";
+import { laenge, verwendungen } from "./texte";
 import { Tonaufnahme } from "./Tonaufnahme";
 
 interface Props {
@@ -38,10 +38,15 @@ interface Props {
 const ARTEN: readonly [AufnahmeArt, string][] = [
   ["stimme", "Stimme"],
   ["klang", "Klang"],
+  ["lied", "Lied"],
 ];
 
+/** Zwischen Stimme und Klang wechselt man frei; ein Lied liegt als MP3 auf
+ *  dem Pi und bleibt eines - das Backend lehnt den Wechsel ab. */
+const KURZ = ARTEN.filter(([art]) => art !== "lied");
+
 /**
- * Eure Stimmen und Klänge.
+ * Eure Stimmen, Klänge und Lieder.
  *
  * Aufgenommen wird direkt hier im Browser, am Handy wie am Rechner. Eine
  * fertige Datei geht genauso - etwa ein Tiergeräusch. Beides wird vor dem
@@ -98,8 +103,8 @@ export function AufnahmenTafel({
                 }
               >
                 <Zelle>{aufnahme.titel}</Zelle>
-                <Zelle leise>{aufnahme.art === "stimme" ? "Stimme" : "Klang"}</Zelle>
-                <Zelle leise>{dauer(aufnahme.dauer_ms)}</Zelle>
+                <Zelle leise>{ARTEN.find(([a]) => a === aufnahme.art)?.[1]}</Zelle>
+                <Zelle leise>{laenge(aufnahme)}</Zelle>
                 <Zelle leise>{wo.length > 0 ? wo.join(", ") : "noch nichts"}</Zelle>
               </Reihe>
             );
@@ -150,7 +155,9 @@ function Ausklappung({
             onChange={(e) => setTitel(e.target.value)}
             autoComplete="off"
           />
-          <Auswahl beschriftung="Art" wert={art} optionen={ARTEN} beiWahl={setArt} />
+          {aufnahme.art !== "lied" && (
+            <Auswahl beschriftung="Art" wert={art} optionen={KURZ} beiWahl={setArt} />
+          )}
           <div className={stil.handlungen}>
             <Knopf
               type="submit"
@@ -241,7 +248,19 @@ function NeueAufnahme({
           />
         </div>
 
-        <Tonaufnahme format={audio.GERAET} onTon={setWav} />
+        {art === "lied" && (
+          <p className={stil.nebensache}>
+            Ein Lied darf bis zu 10 Minuten lang sein, etwa das Zähneputzlied. Es spielt,
+            wenn ihr ein Ritual damit auflegt – in jedem Spiel, bis es zu Ende ist.
+          </p>
+        )}
+        {/* Das Format hängt an der Art: Wechselt sie, fängt die Aufnahme neu
+            an, statt eine kurze Klangdatei als Lied hochzuladen. */}
+        <Tonaufnahme
+          key={art === "lied" ? "lied" : "kurz"}
+          format={art === "lied" ? audio.LIED : audio.GERAET}
+          onTon={setWav}
+        />
 
         <div className={stil.formularfuss}>
           <Knopf auspraegung="leise" onClick={onAbbrechen}>

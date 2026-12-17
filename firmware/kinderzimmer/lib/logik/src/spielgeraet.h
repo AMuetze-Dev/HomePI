@@ -133,6 +133,9 @@ class Spielgeraet {
     // Welches Spiel bedient eine aufgelegte Figur? nullptr = keines.
     const char* figurenspiel(const Figur& f) const;
     void kuckuck_merken(uint32_t jetzt);
+    // Rituale: Zahnbuerste und "Gute Nacht". nullptr = keine Ritualfigur.
+    const std::string* ritualton(const Figur& f) const;
+    void ritual_merken(uint32_t jetzt);
     void alles_abblenden(uint32_t dauer_ms);
     void spielwechsel(const char* spiel, Ausgabe& a);
     void ton_stoppen(Ausgabe& a);
@@ -158,6 +161,14 @@ class Spielgeraet {
     uint32_t kuckuck_seit_ = 0;
     uint32_t kuckuck_dauer_ = 0;
     std::map<std::string, uint32_t> kuckuck_stellen_;
+    // Rituale: wo Lied oder Geschichte stand, als die Figur ging. Je Datei,
+    // damit eine neue Abendgeschichte von vorn beginnt.
+    bool ritual_laeuft_ = false;
+    std::string ritual_uid_;
+    std::string ritual_id_;
+    uint32_t ritual_ab_ = 0;
+    uint32_t ritual_seit_ = 0;
+    std::map<std::string, uint32_t> ritual_stellen_;
     std::string aktuelles_spiel_;
     bool hatte_handlung_ = false;
     uint32_t letzte_handlung_ = 0;

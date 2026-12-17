@@ -4,8 +4,11 @@
 #include <LittleFS.h>
 #include <driver/i2s.h>
 
+#include <MP3DecoderHelix.h>
+
 #include <cstring>
 
+#include "mp3.h"
 #include "pegel.h"
 #include "pins.h"
 #include "verstaerker.h"
@@ -46,7 +49,87 @@ void stille() {
     i2s_zero_dma_buffer(PORT);
 }
 
+// WAV kommt mit 22 050 Hz, MP3 vom Pi mit 24 000. Umgestellt wird nur bei
+// einem Wechsel: jedes Umstellen setzt die DMA-Puffer zurueck.
+uint32_t rate_ = kz::ABTASTRATE;
+void rate(uint32_t hz) {
+    if (hz == 0 || hz == rate_) return;
+    i2s_set_sample_rates(PORT, hz);
+    rate_ = hz;
+}
+
+// Samples skalieren, weich einsetzen, auf beide Kanaele: fuer WAV und MP3 gleich.
+void ausgeben(int16_t* mono, size_t samples, uint16_t faktor, uint32_t& gespielt) {
+    int16_t stereo[BLOCK * 2];
+    kz::skaliere_puffer(mono, samples, faktor);
+    kz::einblenden(mono, samples, gespielt, RAMPE);
+    gespielt += static_cast<uint32_t>(samples);
+    // Beide Kanaele gleich: Der MAX98357A spielt so immer dasselbe,
+    // egal wie sein SD-Pin die Kanalwahl trifft.
+    for (size_t i = 0; i < samples; ++i) stereo[2 * i] = stereo[2 * i + 1] = mono[i];
+    size_t geschrieben = 0;
+    i2s_write(PORT, stereo, samples * 4, &geschrieben, portMAX_DELAY);
+}
+
+// --- MP3 (Lieder, Abendgeschichte) ----------------------------------------
+
+struct Mp3Lauf {
+    uint16_t faktor = 0;
+    uint32_t gespielt = 0;
+};
+Mp3Lauf mp3_lauf;
+
+// Helix ruft je dekodiertem Frame hierher. `len` zaehlt alle Kanaele.
+void mp3_pcm(MP3FrameInfo& info, short* pcm, size_t len, void*) {
+    rate(static_cast<uint32_t>(info.samprate));
+    size_t kanaele = info.nChans == 2 ? 2 : 1;
+    size_t frames = len / kanaele;
+    int16_t mono[BLOCK];
+    for (size_t ab = 0; ab < frames; ab += BLOCK) {
+        size_t n = frames - ab < BLOCK ? frames - ab : BLOCK;
+        for (size_t i = 0; i < n; ++i) {
+            const short* p = pcm + (ab + i) * kanaele;
+            mono[i] = kanaele == 2 ? static_cast<int16_t>((p[0] + p[1]) / 2) : p[0];
+        }
+        ausgeben(mono, n, mp3_lauf.faktor, mp3_lauf.gespielt);
+    }
+}
+
+libhelix::MP3DecoderHelix dekoder(mp3_pcm);
+
+Ergebnis mp3_spielen(File& f, const uint8_t* kopf, size_t n, uint16_t faktor, uint32_t ab_ms) {
+    kz::Mp3Info info;
+    if (!kz::mp3_lesen(kopf, n, info)) {
+        logbuch::schreibe("[ton] weder WAV noch MP3: %s\n", f.name());
+        return Ergebnis::fehlt;
+    }
+    // Konstante Bitrate (so schreibt der Pi): Die Stelle liegt im Verhaeltnis.
+    // Helix sucht ab dort den naechsten Frame selbst.
+    uint32_t start = info.daten_ab + kz::mp3_versatz(ab_ms, info.kbit);
+    if (start >= f.size()) return Ergebnis::fertig;
+    f.seek(start);
+    rate(info.rate);
+    mp3_lauf.faktor = faktor;
+    mp3_lauf.gespielt = 0;
+    dekoder.begin();
+    uint8_t puffer[512];
+    for (;;) {
+        Auftrag wartend;
+        if (xQueuePeek(auftraege, &wartend, 0) == pdTRUE) {
+            dekoder.end();
+            return Ergebnis::abgebrochen;
+        }
+        size_t gelesen = f.read(puffer, sizeof(puffer));
+        if (gelesen == 0) break;
+        dekoder.write(puffer, gelesen);
+    }
+    dekoder.end();
+    return Ergebnis::fertig;
+}
+
 // Spielt eine Datei ab `ab_ms`. abgebrochen = ein neuer Auftrag wartet.
+// WAV oder MP3 sagt der Anfang der Datei, nicht ihr Name: Beide liegen unter
+// ihrer Pruefsumme.
 Ergebnis datei_spielen(const char* pfad, uint16_t faktor, uint32_t ab_ms) {
     File f = LittleFS.open(pfad, "r");
     if (!f) {
@@ -55,33 +138,26 @@ Ergebnis datei_spielen(const char* pfad, uint16_t faktor, uint32_t ab_ms) {
     }
     uint8_t kopf[512];
     size_t n = f.read(kopf, sizeof(kopf));
+    if (!kz::ist_wav(kopf, n)) return mp3_spielen(f, kopf, n, faktor, ab_ms);
     kz::WavInfo info;
     kz::WavFehler fehler = kz::wav_lesen(kopf, n, info);
     if (fehler != kz::WavFehler::keiner) {
         logbuch::schreibe("[ton] kein WAV im Format 1: %s\n", pfad);
         return Ergebnis::fehlt;
     }
+    rate(kz::ABTASTRATE);
     uint32_t versatz = kz::bytes_ab_ms(ab_ms, info.daten_bytes);
     f.seek(info.daten_ab + versatz);
     uint32_t rest = info.daten_bytes - versatz;
     uint32_t gespielt = 0;
     int16_t mono[BLOCK];
-    int16_t stereo[BLOCK * 2];
     while (rest > 0) {
         Auftrag wartend;
         if (xQueuePeek(auftraege, &wartend, 0) == pdTRUE) return Ergebnis::abgebrochen;
         size_t wunsch = rest < sizeof(mono) ? rest : sizeof(mono);
         size_t gelesen = f.read(reinterpret_cast<uint8_t*>(mono), wunsch);
         if (gelesen < 2) break;
-        size_t samples = gelesen / 2;
-        kz::skaliere_puffer(mono, samples, faktor);
-        kz::einblenden(mono, samples, gespielt, RAMPE);
-        gespielt += static_cast<uint32_t>(samples);
-        // Beide Kanaele gleich: Der MAX98357A spielt so immer dasselbe,
-        // egal wie sein SD-Pin die Kanalwahl trifft.
-        for (size_t i = 0; i < samples; ++i) stereo[2 * i] = stereo[2 * i + 1] = mono[i];
-        size_t geschrieben = 0;
-        i2s_write(PORT, stereo, samples * 4, &geschrieben, portMAX_DELAY);
+        ausgeben(mono, gelesen / 2, faktor, gespielt);
         rest -= gelesen;
     }
     return Ergebnis::fertig;
@@ -90,7 +166,7 @@ Ergebnis datei_spielen(const char* pfad, uint16_t faktor, uint32_t ab_ms) {
 // Stille vorweg, waehrend der Verstaerker anlaeuft.
 void vorlauf(uint32_t ms) {
     int16_t null[BLOCK * 2] = {};
-    uint32_t frames = ms * kz::ABTASTRATE / 1000;
+    uint32_t frames = ms * rate_ / 1000;
     while (frames > 0) {
         uint32_t n = frames < BLOCK ? frames : BLOCK;
         size_t geschrieben = 0;
@@ -121,6 +197,7 @@ void aufgabe(void*) {
         verstaerker(true);
         if (vor > 0) vorlauf(vor);
         if (a.probe) {
+            rate(kz::ABTASTRATE);
             int16_t mono[BLOCK];
             int16_t stereo[BLOCK * 2];
             for (uint32_t ab = 0; ab < kz::probeton_samples(); ab += BLOCK) {
@@ -195,7 +272,8 @@ void beginnen() {
 
     auftraege = xQueueCreate(4, sizeof(Auftrag));
     enden = xQueueCreate(8, sizeof(uint32_t));
-    xTaskCreatePinnedToCore(aufgabe, "ton", 8192, nullptr, 5, nullptr, 1);
+    // 16 KB: Helix dekodiert auf diesem Stapel, dazu Lese- und Ausgabepuffer.
+    xTaskCreatePinnedToCore(aufgabe, "ton", 16384, nullptr, 5, nullptr, 1);
 }
 
 void spielen(uint32_t nr, const std::vector<std::string>& pfade, uint8_t lautstaerke,

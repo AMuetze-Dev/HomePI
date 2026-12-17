@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import dataclasses
 import datetime as dt
+import hashlib
 import io
 import wave
 from collections.abc import AsyncIterator, Sequence
@@ -654,3 +655,129 @@ async def test_wer_vorliest_steht_in_den_einstellungen(client: AsyncClient) -> N
     werte["vorleser"] = [" Oma ", "Papa", "", "Oma"]
     antwort = await client.put(f"{BASIS}/einstellungen", json=werte)
     assert antwort.json()["vorleser"] == ["Oma", "Papa"]
+
+
+# --- Heute Abend: die Figur "Gute Nacht" ----------------------------------------------
+
+ABEND = "/kinderzimmer/abend"
+
+
+async def geraet_token(client: AsyncClient) -> dict[str, str]:
+    antwort = await client.post("/kinderzimmer/geraete", json={"name": "Spielkiste"})
+    assert antwort.status_code == 201, antwort.text
+    return {"Authorization": f"Bearer {antwort.json()['token']}"}
+
+
+async def vertonte(client: AsyncClient) -> dict[str, Any]:
+    entwurf = await fertiger_entwurf(client)
+    await client.post(f"{BASIS}/{entwurf['id']}/freigeben", json={"stimme": "a"})
+    await ablauf.warte_auf_alle()
+    geschichte = await lies(client, entwurf["id"])
+    assert geschichte["dauer_ms"], geschichte
+    return geschichte
+
+
+async def test_ohne_auswahl_ist_heute_abend_nichts(client: AsyncClient) -> None:
+    antwort = await client.get(ABEND)
+    assert (antwort.status_code, antwort.json()) == (200, None)
+
+
+@pytest.mark.usefixtures("buehne")
+async def test_die_abendgeschichte_geht_aufs_geraet(client: AsyncClient) -> None:
+    geschichte = await vertonte(client)
+    kopf = await geraet_token(client)
+    vorher = (await client.get("/kinderzimmer/geraet/stand", headers=kopf)).json()
+
+    antwort = await client.put(ABEND, json={"geschichte": geschichte["id"]})
+
+    assert antwort.status_code == 200, antwort.text
+    gewaehlt = antwort.json()
+    assert (gewaehlt["titel"], gewaehlt["vorleser"], gewaehlt["lesung"]) == (
+        geschichte["titel"],
+        None,
+        None,
+    )
+    assert (await client.get(ABEND)).json() == gewaehlt
+    manifest = (await client.get("/kinderzimmer/geraet/stand", headers=kopf)).json()
+    assert manifest["stand"] != vorher["stand"]
+    (datei,) = manifest["dateien"]
+    assert manifest["abend"] == datei["id"]
+    assert (datei["typ"], datei["art"], datei["bytes"]) == ("mp3", "geschichte", len(MP3))
+    ton = await client.get(f"/kinderzimmer/geraet/dateien/{datei['id']}", headers=kopf)
+    assert (ton.status_code, ton.headers["content-type"]) == (200, "audio/mpeg")
+    assert ton.content == MP3
+    assert hashlib.sha256(ton.content).hexdigest() == datei["sha256"]
+
+
+@pytest.mark.usefixtures("buehne")
+async def test_abends_liest_auch_die_familie(client: AsyncClient) -> None:
+    entwurf = await fertiger_entwurf(client)
+    (oma,) = (await lies_ein(client, entwurf["id"], "Oma")).json()["lesungen"]
+
+    antwort = await client.put(ABEND, json={"geschichte": entwurf["id"], "lesung": oma["id"]})
+
+    assert antwort.status_code == 200, antwort.text
+    assert (antwort.json()["vorleser"], antwort.json()["dauer_ms"]) == ("Oma", 2000)
+    manifest = (
+        await client.get("/kinderzimmer/geraet/stand", headers=await geraet_token(client))
+    ).json()
+    assert manifest["abend"] == oma["id"]
+
+
+@pytest.mark.usefixtures("buehne")
+async def test_eine_unvertonte_geschichte_wird_keine_abendgeschichte(client: AsyncClient) -> None:
+    entwurf = await fertiger_entwurf(client)
+
+    antwort = await client.put(ABEND, json={"geschichte": entwurf["id"]})
+
+    assert antwort.status_code == 422
+    assert "noch nicht vertont" in antwort.json()["detail"]
+
+
+@pytest.mark.usefixtures("buehne")
+async def test_mit_der_lesung_geht_die_auswahl(client: AsyncClient) -> None:
+    entwurf = await fertiger_entwurf(client)
+    (oma,) = (await lies_ein(client, entwurf["id"], "Oma")).json()["lesungen"]
+    await client.put(ABEND, json={"geschichte": entwurf["id"], "lesung": oma["id"]})
+
+    await client.delete(f"{BASIS}/{entwurf['id']}/lesungen/{oma['id']}")
+
+    assert (await client.get(ABEND)).json() is None
+
+
+@pytest.mark.usefixtures("buehne")
+async def test_ein_neuer_text_nimmt_den_ton_und_die_abendgeschichte(client: AsyncClient) -> None:
+    geschichte = await vertonte(client)
+    await client.put(ABEND, json={"geschichte": geschichte["id"]})
+
+    await client.put(f"{BASIS}/{geschichte['id']}", json={"titel": "Neu", "text": "Anders."})
+
+    assert (await client.get(ABEND)).json() is None
+    manifest = (
+        await client.get("/kinderzimmer/geraet/stand", headers=await geraet_token(client))
+    ).json()
+    assert (manifest["abend"], manifest["dateien"]) == (None, [])
+
+
+@pytest.mark.usefixtures("buehne")
+async def test_die_auswahl_laesst_sich_zuruecknehmen(client: AsyncClient) -> None:
+    geschichte = await vertonte(client)
+    await client.put(ABEND, json={"geschichte": geschichte["id"]})
+
+    assert (await client.delete(ABEND)).status_code == 204
+    assert (await client.get(ABEND)).json() is None
+
+
+@pytest.mark.usefixtures("buehne")
+async def test_zur_wahl_steht_was_sich_anhoeren_laesst(client: AsyncClient) -> None:
+    vertont = await vertonte(client)
+    entwurf = await fertiger_entwurf(client)
+    (oma,) = (await lies_ein(client, entwurf["id"], "Oma")).json()["lesungen"]
+    await fertiger_entwurf(client)  # ohne Ton: steht nicht zur Wahl
+
+    antwort = await client.get(f"{ABEND}/angebot")
+
+    assert antwort.status_code == 200, antwort.text
+    angebot = {(a["geschichte"], a["lesung"], a["vorleser"]) for a in antwort.json()}
+    assert angebot == {(vertont["id"], None, None), (entwurf["id"], oma["id"], "Oma")}
+    assert all(a["dauer_ms"] > 0 and a["titel"] for a in antwort.json())

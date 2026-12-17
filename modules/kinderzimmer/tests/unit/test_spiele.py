@@ -50,7 +50,7 @@ def test_die_texte_bleiben_lesbar(eintrag) -> None:
 
 def test_bereit_sind_die_spiele_die_die_firmware_kann() -> None:
     """Bereit heisst: die Firmware kann es. Das sind Phase 1, aus Phase 2
-    Kuckuck und Wer macht was?, aus Phase 3 Hör und finde
+    Kuckuck und Wer macht was?, aus Phase 3 Hör und finde und Rituale
     (firmware/kinderzimmer, Spielgeraet)."""
     assert {s.id for s in SPIELE if s.bereit} == {
         "licht-und-klang",
@@ -58,7 +58,16 @@ def test_bereit_sind_die_spiele_die_die_firmware_kann() -> None:
         "kuckuck",
         "tierlaute",
         "finden",
+        "rituale",
     }
+
+
+def test_rituale_nennen_zahnbuerste_und_gute_nacht() -> None:
+    """Was die Eltern lesen, muss die Firmware tun - nicht mehr."""
+    ablauf = spiel("rituale").ablauf
+    assert "Zähneputzlied" in ablauf
+    assert "Gute Nacht" in ablauf
+    assert "Home Assistant" not in ablauf
 
 
 def test_jede_phase_ist_beschrieben() -> None:

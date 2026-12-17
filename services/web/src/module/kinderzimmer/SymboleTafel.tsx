@@ -240,7 +240,7 @@ function Symbolformular({
               ? "Wird gespeichert …"
               : bearbeitet
                 ? "Änderung speichern"
-                : "Symbol anlegen"}
+                : "Plättchen anlegen"}
           </Knopf>
         </div>
       </form>
