@@ -77,3 +77,26 @@ class Stimmprobe(Base, ZeitstempelMixin):
 
     google: Mapped[str] = mapped_column(String(40), primary_key=True)
     ton: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
+
+
+class Abend(Base, ZeitstempelMixin):
+    """Die Geschichte fuer heute Abend: Sie spielt die Figur "Gute Nacht".
+
+    Genau eine Zeile. Geht die Geschichte oder die gewaehlte Lesung, geht die
+    Auswahl mit. Pruefsumme und Groesse stehen hier, damit nicht jedes Manifest
+    einige Megabyte Ton durchrechnen muss - stimmt die Groesse nicht mehr,
+    wurde neu vertont, und es wird neu gerechnet.
+    """
+
+    __tablename__ = "kinderzimmer_abend"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, default=1)
+    geschichte_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("kinderzimmer_geschichten.id", ondelete="CASCADE"), nullable=False
+    )
+    #: Leer: die KI-Stimme liest.
+    lesung_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("kinderzimmer_geschichten_lesungen.id", ondelete="CASCADE")
+    )
+    sha256: Mapped[str | None] = mapped_column(String(64))
+    groesse: Mapped[int | None] = mapped_column("bytes", Integer)

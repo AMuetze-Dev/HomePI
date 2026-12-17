@@ -44,6 +44,12 @@ __all__ = ["UidUngueltig", "normalisiere_uid"]
 ABTASTRATE = 22050
 HOECHSTDAUER_S = 30
 
+#: Lieder kommen wie die selbst vorgelesenen Geschichten als WAV mit 24 000 Hz
+#: herein, und der Pi macht ein MP3 daraus. Als WAV fuellten drei Minuten
+#: schon 8 MB Flash, als MP3 sind es 1,4.
+LIEDRATE = 24000
+HOECHSTDAUER_LIED_MIN = 10
+
 
 class Unbekannt(ServiceError):
     status = 404
@@ -90,6 +96,11 @@ class SpielNichtVerfuegbar(ServiceError):
     title = "Spiel nicht verfügbar"
 
 
+class AbendNichtMoeglich(ServiceError):
+    status = 422
+    title = "Nicht als Abendgeschichte möglich"
+
+
 class GeraetNichtAngemeldet(ServiceError):
     status = 401
     title = "Gerät nicht angemeldet"
@@ -131,6 +142,33 @@ def pruefe_wav(daten: bytes) -> WavInfo:
             f"{HOECHSTDAUER_S} Sekunden passen."
         )
     return WavInfo(dauer_ms=dauer_ms, bytes=len(daten), sha256=hashlib.sha256(daten).hexdigest())
+
+
+def dateityp(art: str) -> str:
+    """Wie die Aufnahme auf dem Geraet liegt: Lieder als MP3, der Rest als WAV."""
+    return "mp3" if art == "lied" else "wav"
+
+
+def vermesse_lied(mp3: bytes, *, pcm_bytes: int) -> WavInfo:
+    """Die Laenge kommt aus dem PCM vor dem Umrechnen, Groesse und Pruefsumme
+    aus dem MP3, das auf dem Geraet landet."""
+    dauer_ms = round(pcm_bytes / 2 * 1000 / LIEDRATE)
+    if dauer_ms > HOECHSTDAUER_LIED_MIN * 60_000:
+        raise AufnahmeUngueltig(
+            f"Das Lied ist {dauer_ms // 60_000} Minuten lang, höchstens "
+            f"{HOECHSTDAUER_LIED_MIN} Minuten passen."
+        )
+    return WavInfo(dauer_ms=dauer_ms, bytes=len(mp3), sha256=hashlib.sha256(mp3).hexdigest())
+
+
+def pruefe_artwechsel(alt: str, neu: str) -> None:
+    """Stimme und Klang tauschen geht. Ein Lied liegt aber als MP3 vor - die
+    Art umzuschreiben machte daraus noch kein WAV, und umgekehrt."""
+    if (alt == "lied") != (neu == "lied"):
+        raise AufnahmeUngueltig(
+            "Ein Lied bleibt ein Lied: Es liegt anders vor als Stimmen und Klänge. "
+            "Bitte neu hochladen."
+        )
 
 
 def verwendungen(
@@ -225,6 +263,10 @@ def mische_symbole(knoepfe: Sequence[Knopf], zufall: random.Random) -> list[Knop
 # --- Einstellungen -------------------------------------------------------------
 
 
+#: Rituale sind kein Spiel am Pult, sondern laufen in jedem mit.
+RITUALE = "rituale"
+
+
 def pruefe_spielauswahl(einstellungen: Einstellungen) -> None:
     for kennung in einstellungen.spiele_aktiv:
         eintrag = finde_spiel(kennung)
@@ -236,6 +278,12 @@ def pruefe_spielauswahl(einstellungen: Einstellungen) -> None:
             )
     if einstellungen.startspiel not in einstellungen.spiele_aktiv:
         raise SpielNichtVerfuegbar("Das Startspiel muss eingeschaltet sein.")
+    if einstellungen.startspiel == RITUALE:
+        # Am Pult stehen Rituale nicht zur Wahl, die Box startet nie darin.
+        raise SpielNichtVerfuegbar(
+            "„Rituale“ läuft in jedem Spiel mit und ist kein Startspiel. "
+            "Schaltet ein Spiel dazu ein."
+        )
 
 
 # --- Manifest ------------------------------------------------------------------
@@ -250,6 +298,8 @@ def baue_manifest(
     figuren: Sequence[FigurAusgabe],
     aufnahmen: Sequence[AufnahmeAusgabe],
     symbole: Sequence[SymbolAusgabe] = (),
+    *,
+    abend: AbendDatei | None = None,
 ) -> Manifest:
     """Was das Geraet wissen muss - und eine Pruefsumme darueber.
 
@@ -297,9 +347,24 @@ def baue_manifest(
             dauer_ms=a.dauer_ms,
             titel=a.titel,
             art=a.art,
+            typ=dateityp(a.art),
         )
         for a in sorted(aufnahmen, key=lambda a: str(a.id))
     ]
+    # Die Abendgeschichte ist eine Datei wie jede andere: Das Geraet holt sie
+    # beim Abgleich und spielt sie, auch wenn danach das WLAN weg ist.
+    if abend is not None:
+        dateien.append(
+            ManifestDatei(
+                id=abend.id,
+                sha256=abend.sha256,
+                bytes=abend.bytes,
+                dauer_ms=abend.dauer_ms,
+                titel=abend.titel,
+                art="geschichte",
+                typ="mp3",
+            )
+        )
     teil = ManifestEinstellungen(
         lautstaerke_max=einstellungen.lautstaerke_max,
         helligkeit_max=einstellungen.helligkeit_max,
@@ -319,6 +384,7 @@ def baue_manifest(
         "figuren": [f.model_dump() for f in figurliste],
         "dateien": [d.model_dump() for d in dateien],
         "symbole": [p.model_dump() for p in plaettchen],
+        "abend": None if abend is None else abend.id,
     }
     roh = json.dumps(inhalt, sort_keys=True, ensure_ascii=False).encode()
     stand = hashlib.sha256(roh).hexdigest()[:16]
@@ -329,7 +395,52 @@ def baue_manifest(
         figuren=figurliste,
         dateien=dateien,
         symbole=plaettchen,
+        abend=None if abend is None else abend.id,
     )
+
+
+# --- Abendgeschichte -----------------------------------------------------------
+
+
+@dataclass(frozen=True, slots=True)
+class AbendDatei:
+    """Die ausgesuchte Geschichte, so wie sie aufs Geraet geht."""
+
+    id: str
+    sha256: str
+    bytes: int
+    dauer_ms: int
+    titel: str
+
+
+def pruefe_abendwahl(*, hat_ton: bool, lesung_passt: bool | None) -> None:
+    """Abends zaehlt nur, was sich anhoeren laesst.
+
+    ``lesung_passt``: None, wenn die KI-Stimme lesen soll; sonst, ob die
+    gewaehlte Lesung zu dieser Geschichte gehoert.
+    """
+    if lesung_passt is False:
+        raise AbendNichtMoeglich("Diese Aufnahme gehört zu einer anderen Geschichte.")
+    if lesung_passt is None and not hat_ton:
+        raise AbendNichtMoeglich(
+            "Diese Geschichte ist noch nicht vertont. Lest sie selbst ein oder gebt sie "
+            "zum Vorlesen frei."
+        )
+
+
+def stand_unveraendert(kopf: str | None, stand: str) -> bool:
+    """``If-None-Match`` vom Geraet: Hat es diesen Stand schon?
+
+    Das Geraet fragt jede Minute nach. Meist ist nichts neu, und dann
+    genuegt ein 304 statt des ganzen Manifests.
+    """
+    if not kopf:
+        return False
+    for teil in kopf.split(","):
+        wert = teil.strip().removeprefix("W/").strip('"')
+        if wert == stand:
+            return True
+    return False
 
 
 # --- Belegung vom Elternpult ---------------------------------------------------

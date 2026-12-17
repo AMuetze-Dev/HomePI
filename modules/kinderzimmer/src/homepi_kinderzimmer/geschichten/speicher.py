@@ -5,15 +5,17 @@ from __future__ import annotations
 import datetime as dt
 import uuid
 from collections.abc import Sequence
+from dataclasses import dataclass
+from typing import Any
 
 from homepi_core.fremddienste import speicher as fremddienste
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ..dienst import Unbekannt
+from ..dienst import AbendDatei, Unbekannt
 from . import dienst
-from .modelle import Geschichte, GeschichteneinstellungenZeile, Lesung, Stimmprobe
+from .modelle import Abend, Geschichte, GeschichteneinstellungenZeile, Lesung, Stimmprobe
 from .schemas import Geschichteneinstellungen
 
 
@@ -151,3 +153,160 @@ async def speichere_probe(sitzung: AsyncSession, stimme: str, ton: bytes) -> Non
     await sitzung.execute(
         insert(Stimmprobe).values(google=stimme, ton=ton).on_conflict_do_nothing()
     )
+
+
+# --- Heute Abend -------------------------------------------------------------------
+
+
+@dataclass(frozen=True, slots=True)
+class Abendstand:
+    geschichte_id: uuid.UUID
+    lesung_id: uuid.UUID | None
+    titel: str
+    vorleser: str | None
+    gewaehlt: dt.datetime
+    datei: AbendDatei
+
+
+def _abendquelle(zeile: Abend) -> tuple[Any, Any]:
+    """Die Tonspalte der Auswahl und die Bedingung, die genau ihre Zeile trifft."""
+    if zeile.lesung_id is None:
+        return Geschichte.ton, Geschichte.id == zeile.geschichte_id
+    return Lesung.ton, Lesung.id == zeile.lesung_id
+
+
+async def abend(sitzung: AsyncSession) -> Abendstand | None:
+    """Die Auswahl fuer heute Abend - None, solange sie nichts zum Anhoeren hat.
+
+    Ohne Ton (neuer Text, noch nicht wieder vertont) gibt es abends nichts.
+    Die Zeile bleibt trotzdem: Ist der Ton zurueck, ist es auch die Auswahl.
+    """
+    zeile = await sitzung.get(Abend, 1)
+    if zeile is None:
+        return None
+    spalte, bedingung = _abendquelle(zeile)
+    vorleser: str | None = None
+    if zeile.lesung_id is None:
+        frage = select(func.octet_length(spalte), Geschichte.dauer_ms).where(bedingung)
+    else:
+        frage = select(func.octet_length(spalte), Lesung.dauer_ms).where(bedingung)
+        vorleser = await sitzung.scalar(select(Lesung.vorleser).where(bedingung))
+    gefunden = (await sitzung.execute(frage)).one_or_none()
+    g = await sitzung.get(Geschichte, zeile.geschichte_id)
+    if gefunden is None or gefunden[0] is None or g is None:
+        return None
+    groesse, dauer_ms = gefunden
+    if zeile.sha256 is None or zeile.groesse != groesse:
+        # Postgres rechnet selbst: Der Ton muss dafuer nicht herueber.
+        zeile.sha256 = await sitzung.scalar(
+            select(func.encode(func.sha256(spalte), "hex")).where(bedingung)
+        )
+        zeile.groesse = groesse
+        await sitzung.flush()
+    titel = g.titel or g.thema
+    return Abendstand(
+        geschichte_id=zeile.geschichte_id,
+        lesung_id=zeile.lesung_id,
+        titel=titel,
+        vorleser=vorleser,
+        gewaehlt=zeile.geaendert,
+        datei=AbendDatei(
+            id=str(zeile.lesung_id or zeile.geschichte_id),
+            sha256=zeile.sha256 or "",
+            bytes=groesse,
+            dauer_ms=dauer_ms or 0,
+            titel=titel,
+        ),
+    )
+
+
+async def abendquelle(
+    sitzung: AsyncSession, geschichte_id: uuid.UUID, lesung_id: uuid.UUID | None
+) -> tuple[bool, bool | None]:
+    """Fuer dienst.pruefe_abendwahl: Hat die Geschichte Ton, gehoert die Lesung dazu?"""
+    ton = await sitzung.scalar(
+        select(func.octet_length(Geschichte.ton)).where(Geschichte.id == geschichte_id)
+    )
+    await hole(sitzung, geschichte_id)
+    if lesung_id is None:
+        return ton is not None, None
+    zu = await sitzung.scalar(select(Lesung.geschichte_id).where(Lesung.id == lesung_id))
+    return ton is not None, zu == geschichte_id
+
+
+async def waehle_abend(
+    sitzung: AsyncSession, geschichte_id: uuid.UUID, lesung_id: uuid.UUID | None
+) -> None:
+    werte = {
+        "geschichte_id": geschichte_id,
+        "lesung_id": lesung_id,
+        "sha256": None,
+        "groesse": None,
+    }
+    zeile = await sitzung.get(Abend, 1)
+    if zeile is None:
+        sitzung.add(Abend(id=1, **werte))
+    else:
+        for feld, wert in werte.items():
+            setattr(zeile, feld, wert)
+        zeile.geaendert = dt.datetime.now(dt.UTC)
+    await sitzung.flush()
+
+
+async def vergiss_abend(sitzung: AsyncSession) -> None:
+    await sitzung.execute(delete(Abend))
+
+
+async def abendton(sitzung: AsyncSession, datei_id: str) -> bytes | None:
+    """Der Ton der Abendgeschichte, wenn ``datei_id`` gerade die Auswahl ist."""
+    stand = await abend(sitzung)
+    if stand is None or stand.datei.id != datei_id:
+        return None
+    zeile = await sitzung.get(Abend, 1)
+    assert zeile is not None
+    spalte, bedingung = _abendquelle(zeile)
+    daten: bytes | None = await sitzung.scalar(select(spalte).where(bedingung))
+    return daten
+
+
+async def abendangebot(
+    sitzung: AsyncSession,
+) -> list[tuple[uuid.UUID, uuid.UUID | None, str, str | None, int]]:
+    """Alles, was Ton hat: je Geschichte die KI-Stimme, dann jede Lesung.
+
+    Neueste Geschichte zuerst - die von heute will man meist auch heute hoeren.
+    """
+    vertont = await sitzung.execute(
+        select(Geschichte.id, Geschichte.titel, Geschichte.thema, Geschichte.dauer_ms)
+        .where(Geschichte.ton.is_not(None))
+        .order_by(Geschichte.angelegt.desc())
+    )
+    gelesen = await sitzung.execute(
+        select(Lesung.geschichte_id, Lesung.id, Lesung.vorleser, Lesung.dauer_ms).order_by(
+            Lesung.angelegt
+        )
+    )
+    titel = {
+        g.id: g.titel or g.thema
+        for g in (await sitzung.execute(select(Geschichte.id, Geschichte.titel, Geschichte.thema)))
+    }
+    reihenfolge = {
+        g.id: i
+        for i, g in enumerate(
+            await sitzung.execute(select(Geschichte.id).order_by(Geschichte.angelegt.desc()))
+        )
+    }
+    angebot: list[tuple[int, int, tuple[uuid.UUID, uuid.UUID | None, str, str | None, int]]] = []
+    for g in vertont:
+        angebot.append(
+            (reihenfolge[g.id], 0, (g.id, None, g.titel or g.thema, None, g.dauer_ms or 0))
+        )
+    for n, x in enumerate(gelesen):
+        angebot.append(
+            (
+                reihenfolge[x.geschichte_id],
+                n + 1,
+                (x.geschichte_id, x.id, titel[x.geschichte_id], x.vorleser, x.dauer_ms),
+            )
+        )
+    return [eintrag for _, _, eintrag in sorted(angebot, key=lambda e: (e[0], e[1]))]

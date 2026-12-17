@@ -31,7 +31,8 @@ export type Farbwort =
   | "schwarz"
   | "braun";
 export type Formwort = "kreis" | "quadrat" | "dreieck" | "rechteck" | "stern" | "herz";
-export type AufnahmeArt = "stimme" | "klang";
+/** stimme und klang: kurz, als WAV. lied: lang (Zähneputzlied), als MP3. */
+export type AufnahmeArt = "stimme" | "klang" | "lied";
 
 export interface Phase {
   nummer: number;
@@ -197,6 +198,40 @@ export function entferneAufnahme(id: string): Promise<void> {
 /** Für `<audio src>` - der Browser lädt selbst und schickt das Cookie mit. */
 export function aufnahmeAdresse(id: string): string {
   return adresse(`/aufnahmen/${encodeURIComponent(id)}/datei`);
+}
+
+/** Was sich heute Abend spielen lässt: vertont oder selbst vorgelesen. */
+export interface AbendAngebot {
+  geschichte: string;
+  /** Leer: die KI-Stimme liest. */
+  lesung: string | null;
+  titel: string;
+  vorleser: string | null;
+  dauer_ms: number;
+}
+
+/** Die Geschichte, die die Figur „Gute Nacht“ heute spielt. */
+export interface Abend extends AbendAngebot {
+  gewaehlt: string;
+}
+
+export function ladeAbend(signal?: AbortSignal): Promise<Abend | null> {
+  return anfrage<Abend | null>("/abend", {}, signal);
+}
+
+export function ladeAbendangebot(signal?: AbortSignal): Promise<AbendAngebot[]> {
+  return anfrage<AbendAngebot[]>("/abend/angebot", {}, signal);
+}
+
+export function waehleAbend(werte: {
+  geschichte: string;
+  lesung: string | null;
+}): Promise<Abend> {
+  return sende<Abend>("PUT", "/abend", werte);
+}
+
+export function vergissAbend(): Promise<void> {
+  return sende<void>("DELETE", "/abend");
 }
 
 export function ladeFiguren(signal?: AbortSignal): Promise<Figur[]> {

@@ -21,11 +21,28 @@ export const ARTEN: readonly [Art, string][] = [
   ["farbe", "Farbe"],
   ["form", "Form"],
   ["menge", "Menge"],
-  ["ritual", "Ritual"],
   ["gefuehl", "Gefühl"],
-  ["geschichte", "Geschichte"],
+  ["ritual", "Ritual (Zähneputzen …)"],
+  ["geschichte", "Gute Nacht"],
   ["sonstiges", "Sonstiges"],
 ];
+
+/**
+ * Was beim Auflegen passiert, je Art der Figur.
+ *
+ * Die Box entscheidet genauso (firmware/kinderzimmer, Spielgeraet): Rituale
+ * und „Gute Nacht“ spielen in jedem Spiel, alle anderen nach dem Spiel.
+ */
+export function wirkung(art: Art): "abend" | "ritual" | "spiel" {
+  if (art === "geschichte") return "abend";
+  if (art === "ritual") return "ritual";
+  return "spiel";
+}
+
+/** Welches Merkmal zu einer Art gehört - eine Form fragt nach der Form. */
+export function merkmal(art: Art): "farbe" | "form" | "menge" | null {
+  return art === "farbe" || art === "form" || art === "menge" ? art : null;
+}
 
 export const FARBEN: readonly [Farbwort, string][] = [
   ["rot", "Rot"],
@@ -84,6 +101,13 @@ export function datum(iso: string): string {
 export function heute(jetzt: Date = new Date()): string {
   const zwei = (n: number) => String(n).padStart(2, "0");
   return `${jetzt.getFullYear()}-${zwei(jetzt.getMonth() + 1)}-${zwei(jetzt.getDate())}`;
+}
+
+/** Kurze Aufnahmen in Sekunden, Lieder in Minuten. */
+export function laenge(aufnahme: { art: string; dauer_ms: number }): string {
+  return aufnahme.art === "lied"
+    ? spieldauer(aufnahme.dauer_ms)
+    : dauer(aufnahme.dauer_ms);
 }
 
 export function dauer(ms: number): string {

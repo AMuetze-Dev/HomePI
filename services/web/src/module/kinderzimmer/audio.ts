@@ -26,6 +26,8 @@ export interface Tonformat {
 export const GERAET: Tonformat = { rate: ABTASTRATE, hoechstdauerS: HOECHSTDAUER_S };
 /** Eine ganze Geschichte. Der Pi macht daraus ein MP3. */
 export const GESCHICHTE: Tonformat = { rate: 24000, hoechstdauerS: 20 * 60 };
+/** Lieder wie das Zähneputzlied: wie eine Geschichte, der Pi macht ein MP3 daraus. */
+export const LIED: Tonformat = { rate: 24000, hoechstdauerS: 10 * 60 };
 
 export function zuMono(kanaele: readonly Float32Array[]): Float32Array {
   const [erster] = kanaele;

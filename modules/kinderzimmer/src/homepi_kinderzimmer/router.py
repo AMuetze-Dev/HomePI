@@ -13,21 +13,27 @@ Pruefung haengt deshalb an den beiden Routern statt am Modul -
 
 from __future__ import annotations
 
+import asyncio
 import datetime as dt
 import random
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Query, Request, Response, status
+from fastapi import APIRouter, Depends, Header, Query, Request, Response, status
 from homepi_core.auth import Rolle, erfordert
 from homepi_core.deps import DbSitzung
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from . import dienst, speicher
 from .geraet import AktuellesGeraet, aktuelles_geraet
+from .geschichten import speicher as geschichten_speicher
+from .geschichten import ton as tonwerk
 from .geschichten.router import router as geschichten_router
 from .modelle import Geraet
 from .schemas import (
+    AbendAngebot,
+    AbendAusgabe,
+    AbendWahl,
     AufnahmeAendern,
     AufnahmeArt,
     AufnahmeAusgabe,
@@ -61,6 +67,10 @@ ANLERNFENSTER = dt.timedelta(days=7)
 
 #: Groesser wird keine erlaubte Aufnahme: 30 s * 22050 Hz * 2 Byte + Kopf.
 HOECHSTE_UPLOADGROESSE = 1_400_000
+#: Ein Lied kommt laenger herein: 10 min * 24000 Hz * 2 Byte + Kopf.
+HOECHSTE_LIEDGROESSE = dienst.HOECHSTDAUER_LIED_MIN * 60 * dienst.LIEDRATE * 2 + 1_000
+
+MEDIENTYP = {"wav": "audio/wav", "mp3": "audio/mpeg"}
 
 router = APIRouter()
 eltern = APIRouter(dependencies=[erfordert(ID, Rolle.LESER)])
@@ -68,11 +78,21 @@ geraet_router = APIRouter(prefix="/geraet", dependencies=[Depends(aktuelles_gera
 
 
 async def _manifest(sitzung: AsyncSession) -> Manifest:
+    abend = await geschichten_speicher.abend(sitzung)
     return dienst.baue_manifest(
         await speicher.einstellungen(sitzung),
         await speicher.figuren(sitzung),
         await speicher.aufnahmen(sitzung),
         await speicher.symbole(sitzung),
+        abend=None if abend is None else abend.datei,
+    )
+
+
+def _ton(daten: bytes, sha: str, art: str) -> Response:
+    return Response(
+        content=daten,
+        media_type=MEDIENTYP[dienst.dateityp(art)],
+        headers={"ETag": f'"{sha}"'},
     )
 
 
@@ -168,10 +188,20 @@ async def aufnahme_hochladen(
     art: AufnahmeArt = "stimme",
 ) -> AufnahmeAusgabe:
     daten = await request.body()
+    sauber = AufnahmeAendern(titel=titel, art=art)
+    if art == "lied":
+        if len(daten) > HOECHSTE_LIEDGROESSE:
+            raise dienst.AufnahmeUngueltig(
+                f"Höchstens {dienst.HOECHSTDAUER_LIED_MIN} Minuten passen für ein Lied."
+            )
+        pcm = tonwerk.aufnahme(daten)
+        # Umrechnen dauert bei zehn Minuten einige Sekunden - nicht im Ereignisfluss.
+        mp3 = await asyncio.to_thread(tonwerk.als_mp3, pcm)
+        info = dienst.vermesse_lied(mp3, pcm_bytes=len(pcm))
+        return await speicher.lege_aufnahme_an(sitzung, sauber.titel, art, mp3, info)
     if len(daten) > HOECHSTE_UPLOADGROESSE:
         raise dienst.AufnahmeUngueltig("Die Datei ist zu groß für eine Aufnahme.")
     info = dienst.pruefe_wav(daten)
-    sauber = AufnahmeAendern(titel=titel, art=art)
     return await speicher.lege_aufnahme_an(sitzung, sauber.titel, sauber.art, daten, info)
 
 
@@ -181,14 +211,17 @@ async def aufnahme_hochladen(
     response_class=Response,
 )
 async def aufnahme_datei(aufnahme_id: uuid.UUID, sitzung: DbSitzung) -> Response:
-    daten, sha = await speicher.aufnahme_daten(sitzung, aufnahme_id)
-    return Response(content=daten, media_type="audio/wav", headers={"ETag": f'"{sha}"'})
+    gefunden = await speicher.aufnahme_daten(sitzung, aufnahme_id)
+    if gefunden is None:
+        raise dienst.Unbekannt("Diese Aufnahme gibt es nicht (mehr).")
+    return _ton(*gefunden)
 
 
 @eltern.put("/aufnahmen/{aufnahme_id}", summary="Aufnahme umbenennen", dependencies=SCHREIBEN)
 async def aufnahme_aendern(
     aufnahme_id: uuid.UUID, werte: AufnahmeAendern, sitzung: DbSitzung
 ) -> AufnahmeAusgabe:
+    dienst.pruefe_artwechsel((await speicher.aufnahme(sitzung, aufnahme_id)).art, werte.art)
     return await speicher.aendere_aufnahme(sitzung, aufnahme_id, werte)
 
 
@@ -307,6 +340,55 @@ async def symbol_loeschen(symbol_id: uuid.UUID, sitzung: DbSitzung) -> None:
     await speicher.loesche_symbol(sitzung, symbol_id)
 
 
+# --- Heute Abend ---------------------------------------------------------------
+
+
+def _abend_ausgabe(stand: geschichten_speicher.Abendstand | None) -> AbendAusgabe | None:
+    if stand is None:
+        return None
+    return AbendAusgabe(
+        geschichte=stand.geschichte_id,
+        lesung=stand.lesung_id,
+        titel=stand.titel,
+        vorleser=stand.vorleser,
+        dauer_ms=stand.datei.dauer_ms,
+        gewaehlt=stand.gewaehlt,
+    )
+
+
+@eltern.get("/abend", summary="Die Geschichte, die die Figur „Gute Nacht“ heute spielt")
+async def abend(sitzung: DbSitzung) -> AbendAusgabe | None:
+    return _abend_ausgabe(await geschichten_speicher.abend(sitzung))
+
+
+@eltern.get("/abend/angebot", summary="Was sich heute Abend spielen lässt")
+async def abend_angebot(sitzung: DbSitzung) -> list[AbendAngebot]:
+    return [
+        AbendAngebot(geschichte=g, lesung=lesung, titel=t, vorleser=v, dauer_ms=d)
+        for g, lesung, t, v, d in await geschichten_speicher.abendangebot(sitzung)
+    ]
+
+
+@eltern.put("/abend", summary="Geschichte für heute Abend aussuchen", dependencies=SCHREIBEN)
+async def abend_waehlen(werte: AbendWahl, sitzung: DbSitzung) -> AbendAusgabe | None:
+    hat_ton, lesung_passt = await geschichten_speicher.abendquelle(
+        sitzung, werte.geschichte, werte.lesung
+    )
+    dienst.pruefe_abendwahl(hat_ton=hat_ton, lesung_passt=lesung_passt)
+    await geschichten_speicher.waehle_abend(sitzung, werte.geschichte, werte.lesung)
+    return _abend_ausgabe(await geschichten_speicher.abend(sitzung))
+
+
+@eltern.delete(
+    "/abend",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Keine Geschichte für heute Abend",
+    dependencies=SCHREIBEN,
+)
+async def abend_vergessen(sitzung: DbSitzung) -> None:
+    await geschichten_speicher.vergiss_abend(sitzung)
+
+
 # --- Geraete -------------------------------------------------------------------
 
 
@@ -414,24 +496,44 @@ async def tagebuch_loeschen(eintrag_id: uuid.UUID, sitzung: DbSitzung) -> None:
 # --- Geraeteschnittstelle ------------------------------------------------------
 
 
-@geraet_router.get("/stand", summary="Gerät: Manifest mit Einstellungen, Figuren, Dateien")
-async def geraet_stand(geraet: AktuellesGeraet, sitzung: DbSitzung) -> Manifest:
+@geraet_router.get(
+    "/stand",
+    summary="Gerät: Manifest mit Einstellungen, Figuren, Dateien (304, wenn unverändert)",
+    response_model=Manifest,
+)
+async def geraet_stand(
+    geraet: AktuellesGeraet,
+    sitzung: DbSitzung,
+    antwort: Response,
+    hat: Annotated[str | None, Header(alias="If-None-Match")] = None,
+) -> Manifest | Response:
     # Den Stand traegt das Geraet erst nach dem Abgleich ein, mit dem
     # Ereignis "abgleich" - hier hat es ihn nur abgeholt.
     speicher.melde(geraet, dt.datetime.now(dt.UTC), firmware=None, stand=None)
-    return await _manifest(sitzung)
+    manifest = await _manifest(sitzung)
+    etag = f'"{manifest.stand}"'
+    if dienst.stand_unveraendert(hat, manifest.stand):
+        return Response(status_code=status.HTTP_304_NOT_MODIFIED, headers={"ETag": etag})
+    antwort.headers["ETag"] = etag
+    return manifest
 
 
 @geraet_router.get(
     "/dateien/{aufnahme_id}",
-    summary="Gerät: eine Aufnahme als WAV",
+    summary="Gerät: eine Aufnahme (WAV oder MP3) oder die Abendgeschichte",
     response_class=Response,
 )
 async def geraet_datei(
     aufnahme_id: uuid.UUID, geraet: AktuellesGeraet, sitzung: DbSitzung
 ) -> Response:
-    daten, sha = await speicher.aufnahme_daten(sitzung, aufnahme_id)
-    return Response(content=daten, media_type="audio/wav", headers={"ETag": f'"{sha}"'})
+    gefunden = await speicher.aufnahme_daten(sitzung, aufnahme_id)
+    if gefunden is not None:
+        return _ton(*gefunden)
+    # Sonst nur die Abendgeschichte, die gerade ausgesucht ist - keine andere.
+    abendton = await geschichten_speicher.abendton(sitzung, str(aufnahme_id))
+    if abendton is None:
+        raise dienst.Unbekannt("Diese Datei gibt es nicht (mehr).")
+    return Response(content=abendton, media_type=MEDIENTYP["mp3"])
 
 
 @geraet_router.post("/ereignisse", summary="Gerät: Ereignisse melden, live oder nachgereicht")

@@ -1,7 +1,8 @@
 #pragma once
-// Ton ueber I2S an den MAX98357A. Eine eigene Aufgabe liest die WAV-Dateien
-// aus dem Flash, deckelt die Lautstaerke und schiebt die Samples hinaus;
-// die Hauptschleife bleibt dabei frei fuer Knoepfe und Licht.
+// Ton ueber I2S an den MAX98357A. Eine eigene Aufgabe liest die Dateien aus
+// dem Flash, deckelt die Lautstaerke und schiebt die Samples hinaus; die
+// Hauptschleife bleibt dabei frei fuer Knoepfe und Licht. Kurze Aufnahmen
+// sind WAV (22 050 Hz), Lieder und die Abendgeschichte MP3 (24 000 Hz, Helix).
 
 #include <cstdint>
 #include <string>

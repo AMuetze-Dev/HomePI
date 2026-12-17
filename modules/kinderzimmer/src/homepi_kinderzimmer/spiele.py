@@ -223,10 +223,11 @@ SPIELE: tuple[Spiel, ...] = (
         titel="Rituale",
         alter="ab 1½ Jahren",
         ablauf=(
-            "Bestimmte Figuren gehören zu festen Momenten am Tag. Der Mond spielt das "
-            "Schlaflied, und auf Wunsch dimmt Home Assistant dabei das Licht. Die Zahnbürste "
-            "spielt ein Lied, das genau zwei Minuten dauert. Zuerst legt ihr die Figur auf, "
-            "später macht sie es selbst."
+            "Bestimmte Figuren gehören zu festen Momenten am Tag. Die Zahnbürste spielt das "
+            "Zähneputzlied, so lange wie geputzt wird. Die Figur „Gute Nacht“ spielt die "
+            "Geschichte, die ihr am Abend ausgesucht habt. Beide spielen in jedem Spiel. Wird "
+            "die Figur weggenommen, hält der Ton an, und zurückgelegt geht es weiter. Zuerst "
+            "legt ihr die Figur auf, später macht sie es selbst."
         ),
         foerdert=(
             "Sich im Tagesablauf zurechtfinden, leichtere Übergänge vom Spielen ins Bett und "
@@ -241,6 +242,7 @@ SPIELE: tuple[Spiel, ...] = (
             "Unterschied. Legt sie den Mond selbst auf, ist das Schlafengehen ihre eigene "
             "Handlung und keine Anweisung."
         ),
+        bereit=True,
     ),
     Spiel(
         id="hoerfiguren",

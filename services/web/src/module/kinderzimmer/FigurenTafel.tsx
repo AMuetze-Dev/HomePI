@@ -13,7 +13,17 @@ import {
 import type { Art, Aufnahme, Figur, FigurEingabe, UnbekannteFigur } from "./api";
 import { Auswahl, Hoerprobe, Rueckfrage } from "./bausteine";
 import stil from "./KinderzimmerSeite.module.css";
-import { ARTEN, FARBEN, FORMEN, LEERE_FIGUR, uidLesbar, wortFuer, zeit } from "./texte";
+import {
+  ARTEN,
+  FARBEN,
+  FORMEN,
+  LEERE_FIGUR,
+  merkmal,
+  uidLesbar,
+  wirkung,
+  wortFuer,
+  zeit,
+} from "./texte";
 
 interface Props {
   figuren: readonly Figur[];
@@ -109,9 +119,12 @@ export function FigurenTafel({
           spalten={["Figur", "Art", "Spielt ab", "UID"]}
         >
           {figuren.map((figur) => {
-            const spielt = [figur.stimme, figur.klang]
-              .filter((a): a is string => a !== null)
-              .map((a) => titel.get(a) ?? "?");
+            const spielt =
+              wirkung(figur.art) === "abend"
+                ? ["die Geschichte für heute Abend"]
+                : [figur.stimme, figur.klang]
+                    .filter((a): a is string => a !== null)
+                    .map((a) => titel.get(a) ?? "?");
             return (
               <Reihe
                 key={figur.id}
@@ -163,7 +176,14 @@ export function FigurenTafel({
   );
 }
 
-function Figurformular({
+/**
+ * Eine Figur anlegen oder ändern. Auch auf der Startseite, wo ein frisch
+ * aufgelegter Tag gleich angelernt wird.
+ *
+ * Gefragt wird nur, was zur Art gehört: „Gute Nacht“ braucht keinen Klang,
+ * ein Ritual ein Lied, eine Form ihre Form.
+ */
+export function Figurformular({
   anfang,
   bearbeitet,
   aufnahmen,
@@ -178,6 +198,8 @@ function Figurformular({
 }) {
   const [werte, setWerte] = useState<FigurEingabe>(anfang);
   const [laeuft, setLaeuft] = useState(false);
+  const was = wirkung(werte.art);
+  const welches = merkmal(werte.art);
 
   function setze<F extends keyof FigurEingabe>(feld: F, wert: FigurEingabe[F]) {
     setWerte((vorher) => ({ ...vorher, [feld]: wert }));
@@ -187,20 +209,30 @@ function Figurformular({
     ereignis.preventDefault();
     if (laeuft) return;
     setLaeuft(true);
-    // Schlägt es fehl, bleibt das Formular mit allen Eingaben stehen.
-    const { uid, name, art, farbe, form, menge, stimme, klang } = werte;
+    // Was zur Art nicht gehört, geht nicht mit: Eine versteckte Stimme an
+    // „Gute Nacht“ hielte sonst eine Aufnahme fest, die niemand mehr sieht.
+    const { uid, name, art } = werte;
     await onSpeichern(
-      { uid, name, art, farbe, form, menge, stimme, klang },
+      {
+        uid,
+        name,
+        art,
+        farbe: welches === "farbe" ? werte.farbe : null,
+        form: welches === "form" ? werte.form : null,
+        menge: welches === "menge" ? werte.menge : null,
+        stimme: was === "spiel" ? werte.stimme : null,
+        klang: was === "abend" ? null : werte.klang,
+      },
       bearbeitet?.id ?? null,
     );
     setLaeuft(false);
   }
 
-  const auswahl = (art: "stimme" | "klang"): (readonly [string, string])[] => [
-    [OHNE, "nichts"],
+  const auswahl = (arten: readonly string[], feld: "stimme" | "klang") => [
+    [OHNE, "nichts"] as const,
     ...aufnahmen
-      .filter((a) => a.art === art || a.id === werte[art])
-      .map((a) => [a.id, a.titel] as const),
+      .filter((a) => arten.includes(a.art) || a.id === werte[feld])
+      .map((a) => [a.id, a.art === "lied" ? `${a.titel} (Lied)` : a.titel] as const),
   ];
   const leer = werte.name.trim() === "" || werte.uid.trim() === "";
 
@@ -227,61 +259,93 @@ function Figurformular({
         </div>
         <div className={stil.zweispaltig}>
           <Auswahl
-            beschriftung="Art"
+            beschriftung="Was ist die Figur?"
             wert={werte.art}
             optionen={ARTEN}
             beiWahl={(w: Art) => setze("art", w)}
           />
-          {/* Mit Hörprobe daneben: Welche Aufnahme „Ton 2" ist, steht in
-              ihrem Titel nicht - und der Weg zum Nachhören führte bis
-              hierher aus dem halb gefüllten Formular heraus. */}
-          <div className={stil.klangwahl}>
+          {welches === "farbe" && (
             <Auswahl
-              beschriftung="Stimme beim Auflegen"
-              wert={werte.stimme ?? OHNE}
-              optionen={auswahl("stimme")}
-              beiWahl={(w) => setze("stimme", w === OHNE ? null : w)}
+              beschriftung="Farbe"
+              wert={werte.farbe ?? OHNE}
+              optionen={[[OHNE, "keine"], ...FARBEN]}
+              beiWahl={(w) => setze("farbe", w === OHNE ? null : w)}
             />
-            <Hoerprobe aufnahme={werte.stimme} was="Stimme beim Auflegen" />
-          </div>
-          <div className={stil.klangwahl}>
+          )}
+          {welches === "form" && (
             <Auswahl
-              beschriftung="Klang beim Auflegen"
-              wert={werte.klang ?? OHNE}
-              optionen={auswahl("klang")}
-              beiWahl={(w) => setze("klang", w === OHNE ? null : w)}
+              beschriftung="Form"
+              wert={werte.form ?? OHNE}
+              optionen={[[OHNE, "keine"], ...FORMEN]}
+              beiWahl={(w) => setze("form", w === OHNE ? null : w)}
             />
-            <Hoerprobe aufnahme={werte.klang} was="Klang beim Auflegen" />
+          )}
+          {welches === "menge" && (
+            <Feld
+              beschriftung="Menge (Punkte)"
+              type="number"
+              min={1}
+              max={10}
+              value={werte.menge ?? ""}
+              onChange={(e) =>
+                setze("menge", e.target.value === "" ? null : Number(e.target.value))
+              }
+            />
+          )}
+        </div>
+
+        {was === "abend" && (
+          <p className={stil.nebensache}>
+            Diese Figur spielt die Geschichte, die ihr für heute Abend aussucht – auf der
+            Startseite des Kinderzimmers. In jedem Spiel; wird sie weggenommen, hält die
+            Geschichte an, zurückgelegt geht es weiter.
+          </p>
+        )}
+        {was === "ritual" && (
+          <>
+            <div className={stil.klangwahl}>
+              <Auswahl
+                beschriftung="Lied oder Klang"
+                wert={werte.klang ?? OHNE}
+                optionen={auswahl(["lied", "klang"], "klang")}
+                beiWahl={(w) => setze("klang", w === OHNE ? null : w)}
+              />
+              <Hoerprobe aufnahme={werte.klang} was="Lied oder Klang" />
+            </div>
+            <p className={stil.nebensache}>
+              Spielt in jedem Spiel, etwa das Zähneputzlied. Ein Lied bis zu zehn Minuten
+              ladet ihr unter „Klänge“ hoch.
+            </p>
+          </>
+        )}
+        {was === "spiel" && (
+          // Mit Hörprobe daneben: Welche Aufnahme „Ton 2" ist, steht in ihrem
+          // Titel nicht - und der Weg zum Nachhören führte bis hierher aus dem
+          // halb gefüllten Formular heraus.
+          <div className={stil.zweispaltig}>
+            <div className={stil.klangwahl}>
+              <Auswahl
+                beschriftung="Stimme beim Auflegen"
+                wert={werte.stimme ?? OHNE}
+                optionen={auswahl(["stimme"], "stimme")}
+                beiWahl={(w) => setze("stimme", w === OHNE ? null : w)}
+              />
+              <Hoerprobe aufnahme={werte.stimme} was="Stimme beim Auflegen" />
+            </div>
+            <div className={stil.klangwahl}>
+              <Auswahl
+                beschriftung={
+                  werte.art === "tier" ? "Geräusch beim Auflegen" : "Klang beim Auflegen"
+                }
+                wert={werte.klang ?? OHNE}
+                optionen={auswahl(["klang", "lied"], "klang")}
+                beiWahl={(w) => setze("klang", w === OHNE ? null : w)}
+              />
+              <Hoerprobe aufnahme={werte.klang} was="Klang beim Auflegen" />
+            </div>
           </div>
-        </div>
-        <p className={stil.nebensache}>
-          Für spätere Spiele: Farbe, Form und Menge der Figur. Für Phase 1 braucht es sie
-          noch nicht.
-        </p>
-        <div className={stil.zweispaltig}>
-          <Auswahl
-            beschriftung="Farbe"
-            wert={werte.farbe ?? OHNE}
-            optionen={[[OHNE, "keine"], ...FARBEN]}
-            beiWahl={(w) => setze("farbe", w === OHNE ? null : w)}
-          />
-          <Auswahl
-            beschriftung="Form"
-            wert={werte.form ?? OHNE}
-            optionen={[[OHNE, "keine"], ...FORMEN]}
-            beiWahl={(w) => setze("form", w === OHNE ? null : w)}
-          />
-          <Feld
-            beschriftung="Menge (Punkte)"
-            type="number"
-            min={1}
-            max={10}
-            value={werte.menge ?? ""}
-            onChange={(e) =>
-              setze("menge", e.target.value === "" ? null : Number(e.target.value))
-            }
-          />
-        </div>
+        )}
+
         <div className={stil.formularfuss}>
           <Knopf auspraegung="leise" onClick={onAbbrechen}>
             Abbrechen

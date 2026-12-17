@@ -43,7 +43,8 @@ Farbwort = Literal[
     "rot", "blau", "gelb", "gruen", "orange", "lila", "rosa", "weiss", "schwarz", "braun"
 ]
 Formwort = Literal["kreis", "quadrat", "dreieck", "rechteck", "stern", "herz"]
-AufnahmeArt = Literal["stimme", "klang"]
+#: stimme und klang: kurz, als WAV. lied: lang (Zaehneputzlied), als MP3.
+AufnahmeArt = Literal["stimme", "klang", "lied"]
 EreignisArt = Literal[
     "start",
     "knopf",
@@ -127,7 +128,7 @@ class Einstellungen(BaseModel):
     ruhe_nach_min: int = Field(default=10, ge=1, le=60)
     startspiel: str = "licht-und-klang"
     spiele_aktiv: list[str] = Field(
-        default_factory=lambda: ["licht-und-klang", "stimmen"], min_length=1
+        default_factory=lambda: ["licht-und-klang", "stimmen", "rituale"], min_length=1
     )
     knoepfe: list[Knopf] = Field(
         default_factory=lambda: [Knopf(nummer=1, farbe="#FFB000")], max_length=8
@@ -165,6 +166,39 @@ class AufnahmeAusgabe(BaseModel):
 class AufnahmeAendern(BaseModel):
     titel: Name80
     art: AufnahmeArt
+
+
+# --- Abendgeschichte ----------------------------------------------------------
+
+
+class AbendWahl(BaseModel):
+    """Welche Geschichte die Figur "Gute Nacht" heute spielt.
+
+    Ohne Lesung liest die KI-Stimme, mit Lesung jemand aus der Familie.
+    """
+
+    geschichte: uuid.UUID
+    lesung: uuid.UUID | None = None
+
+
+class AbendAngebot(BaseModel):
+    """Was sich heute Abend spielen laesst: vertont oder selbst vorgelesen."""
+
+    geschichte: uuid.UUID
+    lesung: uuid.UUID | None
+    titel: str
+    vorleser: str | None
+    dauer_ms: int
+
+
+class AbendAusgabe(BaseModel):
+    geschichte: uuid.UUID
+    lesung: uuid.UUID | None
+    titel: str
+    #: Wer liest. Leer: die KI-Stimme.
+    vorleser: str | None
+    dauer_ms: int
+    gewaehlt: dt.datetime
 
 
 # --- Figuren ----------------------------------------------------------------
@@ -322,6 +356,8 @@ class ManifestDatei(BaseModel):
     #: Fuers Elternpult, das daraus die Liste zum Belegen baut.
     titel: str = ""
     art: str = "klang"
+    #: wav: PCM, 22 050 Hz. mp3: Lieder und die Abendgeschichte, 24 000 Hz.
+    typ: str = "wav"
 
 
 class ManifestSymbol(BaseModel):
@@ -339,6 +375,9 @@ class Manifest(BaseModel):
     figuren: list[ManifestFigur]
     dateien: list[ManifestDatei]
     symbole: list[ManifestSymbol] = Field(default_factory=list)
+    #: Die Datei der Gute-Nacht-Geschichte fuer heute Abend (steht in
+    #: ``dateien``). Leer = keine ausgesucht. Die Figur "Gute Nacht" spielt sie.
+    abend: str | None = None
 
 
 class EreignisEingang(BaseModel):

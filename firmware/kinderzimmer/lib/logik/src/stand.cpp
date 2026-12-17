@@ -129,8 +129,12 @@ LeseErgebnis stand_lesen(const std::string& json, Stand& aus) {
         datei.dauer_ms = d["dauer_ms"].as<uint32_t>();
         datei.titel = text(d["titel"]);
         datei.stimme = text(d["art"]) == "stimme";
+        datei.mp3 = text(d["typ"]) == "mp3";
         s.dateien.push_back(datei);
     }
+    // Nur, wenn es die Datei dazu gibt: sonst spielte die Figur ins Leere.
+    s.abend = text(doc["abend"]);
+    if (!s.abend.empty() && s.datei(s.abend) == nullptr) s.abend.clear();
     aus = std::move(s);
     return LeseErgebnis::ok;
 }

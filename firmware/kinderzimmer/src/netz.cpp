@@ -38,6 +38,10 @@ constexpr uint32_t ERSTER_VERSUCH_OFFLINE_MS = 15000;  // so lange darf das WLAN
 constexpr uint32_t ABGLEICH_WARTEN_MS = 60000;           // nach einem gescheiterten Abgleich
 constexpr size_t FLASH_RESERVE = 64 * 1024;              // fuer Puffer und Stand
 constexpr uint32_t WLAN_VERSUCH_MS = 30000;              // ohne WLAN: so oft neu versuchen
+// In jeder Spielpause einmal je Minute nachfragen, ob es Neues gibt. Meist
+// antwortet der Pi 304 ohne Inhalt. Ohne das kaeme eine abends ausgesuchte
+// Geschichte erst nach dem naechsten Knopfdruck auf die Box.
+constexpr uint32_t NACHFRAGE_MS = 60000;
 
 // Ereignis als festes Paket fuer die Warteschlange (keine std::string darin).
 struct Paket {
@@ -80,6 +84,7 @@ void pi_erreicht(bool ok) {
 volatile bool darf_ = true;
 volatile bool abgleich_noetig_ = true;  // der Start gleicht immer ab
 uint32_t abgleich_ab_ = 0;
+uint32_t letzte_nachfrage_ = 0;
 
 WiFiClient klar;
 WiFiClientSecure sicher;
@@ -198,12 +203,20 @@ bool laden(const kz::Datei& d) {
 
 void abgleichen() {
     abgleich_noetig_ = false;
+    letzte_nachfrage_ = millis();
     HTTPClient http;
     if (!oeffnen(http, PFAD_STAND)) return;
+    std::string hat;
+    {
+        Sperre s;
+        hat = stand_vorbereitet_.empty() ? stand_aktuell_ : stand_vorbereitet_;
+    }
+    if (!hat.empty()) http.addHeader("If-None-Match", String("\"") + hat.c_str() + "\"");
     int code = http.GET();
     String rumpf = code == 200 ? http.getString() : String();
     http.end();
-    pi_erreicht(code == 200);
+    pi_erreicht(code == 200 || code == 304);
+    if (code == 304) return;  // nichts Neues
     if (code != 200) {
         logbuch::schreibe("[netz] Stand: HTTP %d\n", code);
         abgleich_noetig_ = true;
@@ -391,6 +404,7 @@ void aufgabe(void*) {
             continue;
         }
 
+        if (!abgleich_noetig_ && millis() - letzte_nachfrage_ >= NACHFRAGE_MS) abgleich_noetig_ = true;
         if (abgleich_noetig_ && darf_ && static_cast<int32_t>(millis() - abgleich_ab_) >= 0)
             abgleichen();
 

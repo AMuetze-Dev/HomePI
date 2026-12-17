@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 
 import { Abschnitt, Hinweis, Knopf, Schalter } from "../../ui";
 import type { Aufnahme, Einstellungen, Spiel, Symbol } from "./api";
@@ -23,6 +24,8 @@ interface Props {
 }
 
 const OHNE = "";
+/** Läuft in jedem Spiel mit; am Pult und als Startspiel steht es nicht zur Wahl. */
+const RITUALE = "rituale";
 
 /** Eine Farbe, die auf dem Gerät gut leuchtet und nicht blendet. */
 const FARBVORSCHLAEGE = [
@@ -92,9 +95,10 @@ export function EinstellungenTafel({
       : werte.spiele_aktiv.filter((id) => id !== spielId);
     // Das Startspiel muss eingeschaltet sein. Wird es ausgeschaltet, rückt
     // das erste übrige nach, statt das Speichern scheitern zu lassen.
+    // Rituale laufen in jedem Spiel mit - mit ihnen startet die Box nie.
     const startspiel = aktiv.includes(werte.startspiel)
       ? werte.startspiel
-      : (aktiv[0] ?? werte.startspiel);
+      : (aktiv.find((id) => id !== RITUALE) ?? werte.startspiel);
     setBestaetigt(false);
     beiAenderung({ ...werte, spiele_aktiv: aktiv, startspiel });
   }
@@ -215,9 +219,13 @@ export function EinstellungenTafel({
       <Abschnitt titel="Spiele am Gerät" regel>
         <div className={stil.formular}>
           <p className={stil.nebensache}>
-            Was eingeschaltet ist, könnt ihr am Display auswählen. Spiele, die das Gerät
-            noch nicht kann, stehen unter „Spiele“ als geplant.
+            Was eingeschaltet ist, könnt ihr am Display auswählen. „Rituale“ steht dort
+            nicht: Zahnbürste und Gute-Nacht-Figur spielen in jedem Spiel.
           </p>
+          <Link to="/modul/kinderzimmer/spiele" className={stil.weiter}>
+            Was jedes Spiel fördert, und die geplanten
+            <span aria-hidden="true"> →</span>
+          </Link>
           {bereit.map((spiel) => {
             const an = werte.spiele_aktiv.includes(spiel.id);
             return (
@@ -243,7 +251,9 @@ export function EinstellungenTafel({
           <Auswahl
             beschriftung="Startet mit"
             wert={werte.startspiel}
-            optionen={werte.spiele_aktiv.map((id) => [id, titel.get(id) ?? id] as const)}
+            optionen={werte.spiele_aktiv
+              .filter((id) => id !== RITUALE)
+              .map((id) => [id, titel.get(id) ?? id] as const)}
             beiWahl={(w) => setze("startspiel", w)}
             disabled={!darfAendern}
           />

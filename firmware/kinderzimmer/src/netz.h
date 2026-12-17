@@ -2,8 +2,9 @@
 // WLAN, Uhrzeit und der Pi. Laeuft als eigene Aufgabe: Ein haengender Pi
 // darf nie einen Knopf verzoegern.
 //
-// Abgeglichen wird beim Start und wenn eine Antwort auf das Protokoll einen
-// anderen Stand nennt. Es gibt kein regelmaessiges Abfragen.
+// Abgeglichen wird beim Start, wenn eine Antwort auf das Protokoll einen
+// anderen Stand nennt, und in Spielpausen einmal je Minute (If-None-Match:
+// meist antwortet der Pi 304 ohne Inhalt).
 
 #include <cstdint>
 #include <string>
@@ -13,7 +14,7 @@
 
 namespace netz {
 
-constexpr const char* FIRMWARE = "0.5.0";
+constexpr const char* FIRMWARE = "0.6.0";
 
 // `stand`: der Stand, mit dem das Geraet gerade spielt. Dateien, die er nicht
 // braucht, raeumt der Start auf.

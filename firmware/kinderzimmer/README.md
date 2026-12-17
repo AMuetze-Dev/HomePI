@@ -18,6 +18,7 @@ unten folgen aus ihnen.
 | `stimmen` | Figur auflegen | Die Stimme der Figur, danach ihr Klang |
 | `tierlaute` („Wer macht was?“) | Tierfigur auflegen | Erst der Klang (das Geräusch des Tieres), dann die Stimme („Die Kuh macht muuh.“) |
 | `kuckuck` | Figur auflegen, wegnehmen, zurücklegen | Der Klang der Figur als Lied in Schleife, solange sie liegt. Weg: Das Lied hält an. Zurück: Es geht dort weiter, wo es war |
+| `rituale` | Zahnbürste oder Gute-Nacht-Figur auflegen | **In jedem Spiel**, egal was am Pult steht: Ein Ritual (`art: "ritual"`) spielt seinen Klang, etwa das Zähneputzlied, sonst seine Stimme. „Gute Nacht“ (`art: "geschichte"`) spielt die Geschichte, die für heute Abend ausgesucht ist (`abend` im Manifest). Weg: hält an. Zurück: geht an derselben Stelle weiter |
 
 - Jedes Spiel antwortet nur, solange es in `spiele_aktiv` steht. Knöpfe
   bedient immer `licht-und-klang`. Welches zuletzt benutzt wurde, steht als
@@ -29,6 +30,10 @@ unten folgen aus ihnen.
   bewusste Wahl.
 - Kuckuck merkt sich die Stelle je Figur, aus der Startzeit und der Dauer aus
   dem Manifest. Auch hier gilt die Ruhe nach `ruhe_nach_min`.
+- Rituale merken sich die Stelle je Datei. Läuft eines, leuchten Knöpfe nur
+  und unterbrechen es nicht, und die Ruhe zählt erst ab seinem Ende - eine
+  Geschichte von zehn Minuten blendet nicht nach `ruhe_nach_min` aus. Am Pult
+  stehen Rituale nicht zur Wahl; „stumm“ hält auch sie an.
 - Jeder Ton setzt mit 10 ms weich ein. So knackt es auch nicht, wenn Kuckuck
   mitten im Lied weitermacht.
 - Ein neuer Druck bricht den laufenden Klang ab. Derselbe Knopf noch einmal
@@ -56,7 +61,8 @@ unten folgen aus ihnen.
 1. **Beim Start:** WLAN, NTP, dann `GET /kinderzimmer/geraet/stand`.
 2. Fehlende Aufnahmen werden einzeln geladen und gegen `sha256` und `bytes`
    geprüft, zuerst nach `/neu/`. Erst wenn alle da sind, wandern sie nach
-   `/dateien/<sha256>.wav`, und das Manifest wird zu `/stand.json`.
+   `/dateien/<sha256>.wav` (der Name bleibt `.wav`, auch für MP3), und das
+   Manifest wird zu `/stand.json`.
 3. **Umgeschaltet wird nur in einer Spielpause:** kein Ton, keine Figur auf dem
    Leser und 15 s lang nichts gedrückt. Bis dahin spielt der alte Stand weiter.
    Die Dateien heißen nach ihrer Prüfsumme, deshalb verdrängen die neuen
@@ -68,7 +74,10 @@ unten folgen aus ihnen.
    Ereignisse, darüber fallen die ältesten weg. Bei Fehlern wartet das Gerät
    erst 2 s, dann doppelt so lange, höchstens 5 Minuten.
 5. Nennt eine Antwort einen anderen `stand`, gleicht das Gerät ab, sobald
-   gerade kein Spiel läuft. Ein regelmäßiges Abfragen gibt es nicht.
+   gerade kein Spiel läuft.
+6. **Einmal je Minute** fragt das Gerät nach, mit `If-None-Match` und dem
+   eigenen Stand. Ist nichts neu, kommt `304` ohne Inhalt. So liegt die
+   Abendgeschichte bereit, bevor jemand die Figur auflegt.
 
 Sonderfälle:
 
@@ -278,10 +287,11 @@ lib/logik/       Entscheidungen. Kein Arduino, auf dem PC getestet.
   versand        live senden, puffern, nachreichen, Wartezeiten
   blende, farbe  Überblenden, Helligkeitsgrenze
   pegel, wav     Lautstärkegrenze, WAV-Kopf (Format 1)
+  mp3            MP3-Kopf: Rate, Bitrate, Sprungziel; WAV oder MP3?
   entpreller, praesenz, uid
 src/             dünne Schicht zur Hardware
   main           verbindet alles; erst reagieren, dann protokollieren
-  ton            I2S-Aufgabe, liest WAV aus dem Flash
+  ton            I2S-Aufgabe, WAV direkt, MP3 über libhelix; Rate je Datei
   licht          WS2812B
   leser          PN532-Aufgabe
   netz           WLAN, NTP, HTTP, Abgleich, Versand (eigene Aufgabe)
@@ -294,7 +304,10 @@ test/            Unity, läuft mit `pio test -e native`
 
 Flash-Aufteilung ([`partitions.csv`](partitions.csv)): 3 MB für die App,
 12,8 MB für LittleFS. Abzüglich Reserve für Puffer und Stand sind das knapp
-fünf Minuten Aufnahmen im Format 1 (44 KB je Sekunde).
+fünf Minuten Aufnahmen als WAV (44 KB je Sekunde). Lieder und die
+Abendgeschichte kommen als MP3 mit 8 KB je Sekunde, eine Geschichte von zehn
+Minuten sind rund 4,8 MB. Beim Wechsel liegen alte und neue Geschichte kurz
+nebeneinander.
 
 ## Noch nicht drin
 

@@ -54,7 +54,7 @@ Texte. **Neue Spielart = Eintrag dort + Firmware.** Ein Spiel ist erst
 | Datei | Inhalt |
 |---|---|
 | `spiele.py` | Spielkatalog: feste Daten, keine Datenbank |
-| `dienst.py` | Regeln: UID, WAV-Prüfung, Stand, Zeitpunkte, Protokolltexte |
+| `dienst.py` | Regeln: UID, WAV-Prüfung, Lieder, Abendwahl, Stand, Protokolltexte |
 | `speicher.py` | Tabellen lesen und schreiben |
 | `router.py` | Elternseite (Anmeldung) und Geräteseite (Token) |
 | `geraet.py` | Prüfung des Gerätetokens |
@@ -143,8 +143,18 @@ Was dabei gilt:
 - **Kein Name, kein Geburtsdatum an Google.** Nur Thema, Alter in Monaten, Text.
 - Ohne Schlüssel ausprobieren: `dev/geschichten_attrappe.py`.
 
-**Offen (Teil 2):** die Figur „Gute Nacht". Die ausgewählte Geschichte kommt
-dann als MP3 auf das Gerät, das ist `format: 2`.
+### Heute Abend (die Figur „Gute Nacht“)
+
+Auf der Startseite sucht ihr jeden Abend eine vertonte Geschichte aus: den
+KI-Ton oder eine eigene Lesung (`GET /abend/angebot`, `PUT /abend`,
+`DELETE /abend`). Die Wahl liegt in `kinderzimmer_abend`, eine einzige Zeile.
+Sie steht als zusätzliche Datei im Manifest (`art: "geschichte"`,
+`typ: "mp3"`), und `abend` nennt ihre `id`. Eine Figur mit `art: "geschichte"`
+spielt genau diese Datei. Wird die Geschichte neu geschrieben oder die Lesung
+gelöscht, ist die Wahl weg (Fremdschlüssel mit CASCADE, Ton auf `NULL`).
+
+Das bleibt `format: 1`: Die neuen Felder sind optional, eine alte Firmware
+überliest sie.
 
 ---
 
@@ -165,8 +175,10 @@ die ein höheres Format sieht, behält ihren alten Stand und meldet das.
 4. Jede Antwort auf Ereignisse trägt `stand`. Weicht er vom eigenen ab, gleicht
    das Gerät ab, **sobald gerade kein Spiel läuft** — nie mitten im Spiel.
 
-Es gibt kein regelmäßiges Abfragen. Der Abgleich hängt am Start und an den
-Antworten auf das Protokoll.
+5. **In Spielpausen** fragt die Box einmal je Minute nach, mit
+   `If-None-Match: "<stand>"`. Ist nichts neu, antwortet der Pi `304` ohne
+   Inhalt. So ist die Abendgeschichte da, bevor die Figur aufgelegt wird,
+   auch wenn niemand gespielt hat.
 
 ### Manifest
 
@@ -190,7 +202,9 @@ Antworten auf das Protokoll.
      "stimme": "<aufnahme-id>|null", "klang": "<aufnahme-id>|null"}
   ],
   "dateien": [{"id": "<aufnahme-id>", "sha256": "…", "bytes": 88244, "dauer_ms": 2000,
-               "titel": "Mama sagt Hallo", "art": "stimme|klang"}]
+               "titel": "Mama sagt Hallo", "art": "stimme|klang|lied|geschichte",
+               "typ": "wav|mp3"}],
+  "abend": "<datei-id>|null"
 }
 ```
 
@@ -215,6 +229,11 @@ Antworten auf das Protokoll.
   vorher trug, wieder seinen eigenen. Jedes Plättchen gibt es nur einmal.
 - **`lob`** ist die Aufnahme nach einem gefundenen Plättchen bei „Hör und
   finde“, `null` = nur Licht. Immer dieselbe, kein Steigern (Leitlinie 5).
+- **Rituale** (`"rituale"` in `spiele_aktiv`): Figuren mit `art: "ritual"`
+  (spielen ihren `klang`, sonst ihre `stimme`, etwa das Zähneputzlied) und
+  `art: "geschichte"` (spielen `abend`) laufen **in jedem Spiel**, egal was am
+  Pult gewählt ist. Wegnehmen hält an, Zurücklegen spielt an derselben Stelle
+  weiter. Rituale sind kein Startspiel und stehen am Pult nicht zur Wahl.
 
 ### Audioformat
 
@@ -225,8 +244,16 @@ schiebt die Samples direkt an den MAX98357A.
 
 Rechnung: 44 KB je Sekunde. Bei rund 10 MB freiem Flash sind das knapp vier
 Minuten, also gut 70 Clips von drei Sekunden. Für Phase 1 und 2 reicht das.
-Hörfiguren (Phase 3) brauchen ein komprimiertes Format oder eine SD-Karte.
-Das ist dann `format: 2`.
+
+**Lieder und die Abendgeschichte sind MP3** (`typ: "mp3"`), mono, 24 kHz,
+64 kbit/s, also 8 KB je Sekunde. Ein Lied (Aufnahmeart `lied`) lädt der
+Browser als WAV mit 24 kHz hoch, höchstens 10 Minuten. Der Pi rechnet es mit
+lameenc um, wie die Geschichten. Die Firmware dekodiert mit libhelix und
+erkennt WAV an `RIFF`, sonst MP3. Ein Lied bleibt ein Lied: Zwischen `lied`
+und `stimme`/`klang` lässt sich die Art nicht wechseln.
+
+Beim Abgleich liegen alte und neue Abendgeschichte kurz nebeneinander im
+Flash. Eine Geschichte von zehn Minuten sind rund 4,8 MB.
 
 ### Ereignisse
 
@@ -303,5 +330,6 @@ cd ../../services/web && npx vitest run src/module/kinderzimmer
 ## Ausrollen
 
 Neue Tabellen legt in Produktion `homepi schema anlegen` an (siehe
-`docs/04-runbook.md`). Spalten in bestehenden Tabellen brauchen eine Migration
+`docs/04-runbook.md`). Zuletzt neu: `kinderzimmer_abend` (Dezember 2026) -
+vor dem Ausrollen einspielen. Spalten in bestehenden Tabellen brauchen eine Migration
 unter `scripts/migrationen/`.
