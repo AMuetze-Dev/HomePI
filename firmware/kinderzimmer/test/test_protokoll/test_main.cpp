@@ -132,6 +132,27 @@ void test_belegung_traegt_knopf_spiel_und_aufnahme() {
                           sendung(4, 20, "fw", "s", {e}).find("\"aufnahme\":null"));
 }
 
+void test_plaettchen_und_frage_tragen_ihr_symbol() {
+    Protokoll p(4);
+    Ereignis e = p.neu(Art::plaettchen, 10, "");
+    e.knopf = 2;
+    e.symbol = "kuh";
+    std::string json = sendung(4, 20, "fw", "s", {e});
+    TEST_ASSERT_NOT_EQUAL(std::string::npos, json.find("\"art\":\"plaettchen\""));
+    TEST_ASSERT_NOT_EQUAL(std::string::npos, json.find("\"symbol\":\"kuh\""));
+    e.symbol.clear();
+    TEST_ASSERT_NOT_EQUAL(std::string::npos,
+                          sendung(4, 20, "fw", "s", {e}).find("\"symbol\":null"));
+    Ereignis f = p.neu(Art::frage, 11, "");
+    f.knopf = 2;
+    f.symbol = "kuh";
+    Ereignis zurueck;
+    TEST_ASSERT_TRUE(aus_zeile(als_zeile(f), zurueck));
+    TEST_ASSERT_EQUAL(Art::frage, zurueck.art);
+    TEST_ASSERT_EQUAL_STRING("kuh", zurueck.symbol.c_str());
+    TEST_ASSERT_EQUAL_UINT8(2, zurueck.knopf);
+}
+
 void test_zeile_hat_keinen_zeilenumbruch() {
     Protokoll p(1);
     Ereignis e = p.neu(Art::spiel, 1, "");
@@ -356,5 +377,6 @@ int main(int, char**) {
     RUN_TEST(test_wartezeit_waechst_bei_fehlschlaegen_und_faellt_bei_erfolg);
     RUN_TEST(test_wartend_zaehlt_arbeitsspeicher_und_flash);
     RUN_TEST(test_belegung_traegt_knopf_spiel_und_aufnahme);
+    RUN_TEST(test_plaettchen_und_frage_tragen_ihr_symbol);
     return UNITY_END();
 }

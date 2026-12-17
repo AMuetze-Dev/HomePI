@@ -10,6 +10,7 @@ const char* const LICHT_UND_KLANG = "licht-und-klang";
 const char* const STIMMEN = "stimmen";
 const char* const KUCKUCK = "kuckuck";
 const char* const TIERLAUTE = "tierlaute";
+const char* const FINDEN = "finden";
 constexpr size_t KUCKUCK_STELLEN_MAX = 32;
 }  // namespace
 
@@ -59,9 +60,11 @@ void Spielgeraet::ton_starten(std::vector<std::string> ids, int led, Ausgabe& a)
 }
 
 const char* Spielgeraet::knopfspiel() const {
+    // Eine offene Frage nimmt den naechsten Druck als Antwort.
+    if (frage_ != 0) return FINDEN;
     // Am Pult gewaehlt: genau dieses, falls es eines mit Knoepfen ist.
     if (!pult_.spiel.empty()) {
-        for (const char* s : {LICHT_UND_KLANG, STIMMEN})
+        for (const char* s : {LICHT_UND_KLANG, STIMMEN, FINDEN})
             if (pult_.spiel == s && stand_.spiel_aktiv(s)) return s;
         return nullptr;
     }
@@ -99,11 +102,121 @@ Ausgabe Spielgeraet::knopf(uint8_t nummer, uint32_t jetzt) {
     a.meldungen.push_back({Art::knopf, nummer, "", "", ""});
     if (spiel == nullptr) return a;
 
+    if (spiel == FINDEN && frage_ != 0) {
+        Ausgabe f = finden_druck(nummer, *k, jetzt);
+        a.ton_stoppen = f.ton_stoppen;
+        a.ton_starten = f.ton_starten;
+        a.ton = std::move(f.ton);
+        a.ton_nr = f.ton_nr;
+        return a;
+    }
     leuchte(nummer, *k, jetzt);
     std::vector<std::string> ids;
     const std::string& id = belegung(*k, spiel);
     if (!id.empty() && !pult_.stumm) ids.push_back(id);
     ton_starten(std::move(ids), nummer - 1, a);
+    return a;
+}
+
+Ausgabe Spielgeraet::finden_druck(uint8_t nummer, const Knopf& k, uint32_t jetzt) {
+    Ausgabe a;
+    const Knopf* gesucht = stand_.knopf(frage_);
+    leuchte(nummer, k, jetzt);
+    std::vector<std::string> ids;
+    if (nummer == frage_) {
+        // Gefunden: noch einmal der Klang, dann euer Lob. Immer dasselbe.
+        frage_ = 0;
+        if (!k.klang.empty()) ids.push_back(k.klang);
+        if (!stand_.lob.empty()) ids.push_back(stand_.lob);
+    } else {
+        // Daneben: benennen, was sie gedrueckt hat, und noch einmal fragen.
+        if (!k.plaettchen.empty() && !k.klang.empty()) ids.push_back(k.klang);
+        if (gesucht != nullptr && !gesucht->klang.empty()) ids.push_back(gesucht->klang);
+    }
+    if (pult_.stumm) ids.clear();
+    ton_starten(std::move(ids), nummer - 1, a);
+    return a;
+}
+
+bool Spielgeraet::kann_fragen(const Knopf& k) const {
+    return !k.plaettchen.empty() && !k.klang.empty();
+}
+
+uint32_t Spielgeraet::zufall() {
+    // xorshift32: reicht, um nicht immer dasselbe Plaettchen zu fragen.
+    zufall_ ^= zufall_ << 13;
+    zufall_ ^= zufall_ >> 17;
+    zufall_ ^= zufall_ << 5;
+    return zufall_;
+}
+
+Ausgabe Spielgeraet::frage(uint8_t nummer, uint32_t jetzt) {
+    Ausgabe a;
+    if (!stand_.spiel_aktiv(FINDEN)) return a;
+    if (nummer == 0) {
+        std::vector<uint8_t> moeglich;
+        for (const auto& k : stand_.knoepfe)
+            if (kann_fragen(k)) moeglich.push_back(k.nummer);
+        if (moeglich.size() > 1) {
+            std::vector<uint8_t> ohne;
+            for (uint8_t n : moeglich)
+                if (n != letzte_frage_) ohne.push_back(n);
+            moeglich = ohne;
+        }
+        if (moeglich.empty()) return a;
+        zufall_ ^= jetzt;
+        nummer = moeglich[zufall() % moeglich.size()];
+    }
+    const Knopf* k = stand_.knopf(nummer);
+    if (k == nullptr || !kann_fragen(*k)) return a;
+    handlung(jetzt);
+    spielwechsel(FINDEN, a);
+    frage_ = nummer;
+    letzte_frage_ = nummer;
+    a.meldungen.push_back({Art::frage, nummer, "", FINDEN, "", k->plaettchen});
+    // Kein Licht: es soll hinhoeren, nicht hinsehen.
+    for (int i = 0; i < LEDS; ++i) {
+        blende_[i].ziel(0, AUS_MS);
+        haelt_[i] = false;
+    }
+    std::vector<std::string> ids;
+    if (!pult_.stumm) ids.push_back(k->klang);
+    ton_starten(std::move(ids), -1, a);
+    return a;
+}
+
+Ausgabe Spielgeraet::plaettchen(uint8_t nummer, const std::string& id, uint32_t jetzt) {
+    Ausgabe a;
+    Knopf* ziel = nullptr;
+    for (auto& k : stand_.knoepfe)
+        if (k.nummer == nummer) ziel = &k;
+    if (ziel == nullptr) return a;
+    const Plaettchen* p = id.empty() ? nullptr : stand_.plaettchen(id);
+    if (!id.empty() && p == nullptr) return a;
+    if (p != nullptr) {
+        // Ein Plaettchen gibt es nur einmal.
+        for (auto& k : stand_.knoepfe) {
+            if (&k == ziel || k.plaettchen != id) continue;
+            k.plaettchen.clear();
+            k.symbol.clear();
+            k.klang = k.eigener_klang;
+            if (frage_ == k.nummer) frage_ = 0;
+        }
+        ziel->plaettchen = p->id;
+        ziel->symbol = p->name;
+        ziel->klang = p->klang;
+    } else {
+        ziel->plaettchen.clear();
+        ziel->symbol.clear();
+        ziel->klang = ziel->eigener_klang;
+        if (frage_ == nummer) frage_ = 0;
+    }
+    a.meldungen.push_back({Art::plaettchen, nummer, "", "", "", id});
+    Ausgabe zeigen = probe(LICHT_UND_KLANG, nummer, jetzt);
+    a.ton_stoppen = zeigen.ton_stoppen;
+    a.ton_starten = zeigen.ton_starten;
+    a.ton = std::move(zeigen.ton);
+    a.ton_nr = zeigen.ton_nr;
     return a;
 }
 
@@ -130,7 +243,7 @@ Ausgabe Spielgeraet::belegen(const std::string& spiel, uint8_t nummer, const std
 Ausgabe Spielgeraet::probe(const std::string& spiel, uint8_t nummer, uint32_t jetzt) {
     Ausgabe a;
     const Knopf* k = stand_.knopf(nummer);
-    if (k == nullptr || (spiel != LICHT_UND_KLANG && spiel != STIMMEN)) return a;
+    if (k == nullptr || (spiel != LICHT_UND_KLANG && spiel != STIMMEN && spiel != FINDEN)) return a;
     leuchte(nummer, *k, jetzt);
     std::vector<std::string> ids;
     const std::string& id = belegung(*k, spiel.c_str());
@@ -244,6 +357,7 @@ Ausgabe Spielgeraet::tick(uint32_t jetzt) {
     uint32_t ruhe_ms = static_cast<uint32_t>(stand_.ruhe_nach_min) * 60000u;
     if (hatte_handlung_ && !ruht_ && jetzt - letzte_handlung_ >= ruhe_ms) {
         ruht_ = true;
+        frage_ = 0;
         a.meldungen.push_back({Art::ruhe, 0, "", "", ""});
         kuckuck_merken(jetzt);
         ton_stoppen(a);
@@ -305,6 +419,7 @@ Ausgabe Spielgeraet::jetzt_ruhe(uint32_t jetzt) {
     Ausgabe a;
     if (ruht_) return a;
     ruht_ = true;
+    frage_ = 0;
     kuckuck_merken(jetzt);
     a.meldungen.push_back({Art::ruhe, 0, "", "", ""});
     ton_stoppen(a);
@@ -320,6 +435,9 @@ uint8_t Spielgeraet::lautstaerke() const {
 
 void Spielgeraet::neuer_stand(Stand stand) {
     stand_ = std::move(stand);
+    // Steckt das gefragte Plaettchen nicht mehr, gilt die Frage nicht mehr.
+    const Knopf* k = stand_.knopf(frage_);
+    if (frage_ != 0 && (k == nullptr || !kann_fragen(*k))) frage_ = 0;
 }
 
 bool Spielgeraet::darf_abgleichen(uint32_t jetzt) const {

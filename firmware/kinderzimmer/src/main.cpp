@@ -53,21 +53,29 @@ uint8_t pult_mac[6] = {};
 bool pult_bekannt = false;
 
 void melde(kz::Art art, uint8_t knopf = 0, const std::string& uid = "",
-           const std::string& spiel = "", const std::string& aufnahme = "") {
+           const std::string& spiel = "", const std::string& aufnahme = "",
+           const std::string& symbol = "") {
     kz::Ereignis e = protokoll->neu(art, millis(), netz::uhrzeit());
     e.knopf = knopf;
     e.uid = uid;
     e.spiel = spiel;
     e.aufnahme = aufnahme;
+    e.symbol = symbol;
     // Im Monitor sichtbar, auch ohne Pi: jeder Knopf, jede Figur samt UID.
     logbuch::schreibe("[ereignis] %s\n", kz::logzeile(e).c_str());
     // Fuers Pult: kz::Art zaehlt ab 0 (start), pf::EREIGNIS_* ab 1.
     letztes.nr = e.nr;
     letztes.art = static_cast<uint8_t>(static_cast<uint8_t>(art) + 1);
     letztes.knopf = knopf;
-    std::strncpy(letztes.text, (uid.empty() ? spiel : uid).c_str(), sizeof(letztes.text) - 1);
-    letztes.text[sizeof(letztes.text) - 1] = '\0';
-    if (art == kz::Art::knopf || art == kz::Art::belegung) zustand_schieben = true;
+    std::string text = uid.empty() ? spiel : uid;
+    if (art == kz::Art::plaettchen || art == kz::Art::frage) {
+        const kz::Plaettchen* p = geraet->stand().plaettchen(symbol);
+        text = p != nullptr ? p->name : "";
+    }
+    pf::text_kopieren(letztes.text, sizeof(letztes.text), text.c_str());
+    if (art == kz::Art::knopf || art == kz::Art::belegung || art == kz::Art::plaettchen ||
+        art == kz::Art::frage)
+        zustand_schieben = true;
     netz::melde(e);
 }
 
@@ -167,6 +175,51 @@ pf::Liste listenseite(const kz::Stand& s, uint8_t ab) {
     return l;
 }
 
+// Die Plaettchenliste fuers Pult: Reihenfolge wie im Stand (nach Namen).
+size_t symbole_anzahl(const kz::Stand& s) {
+    return s.symbole.size() < pf::KEINE ? s.symbole.size() : pf::KEINE - 1;
+}
+
+uint16_t symbole_kennung(const kz::Stand& s) {
+    uint16_t k = pf::LISTE_KENNUNG_START;
+    for (size_t i = 0; i < symbole_anzahl(s); ++i)
+        k = pf::liste_kennung_weiter(k, s.symbole[i].name.c_str(), !s.symbole[i].klang.empty());
+    return k;
+}
+
+uint8_t symbol_eintrag(const kz::Stand& s, const std::string& id) {
+    if (id.empty()) return pf::KEINE;
+    for (size_t i = 0; i < symbole_anzahl(s); ++i)
+        if (s.symbole[i].id == id) return static_cast<uint8_t>(i);
+    return pf::KEINE;
+}
+
+bool symbol_von(const kz::Stand& s, uint8_t eintrag, uint16_t kennung, std::string& id) {
+    if (kennung != symbole_kennung(s)) return false;
+    if (eintrag == pf::KEINE) {
+        id.clear();
+        return true;
+    }
+    if (eintrag >= symbole_anzahl(s)) return false;
+    id = s.symbole[eintrag].id;
+    return true;
+}
+
+pf::Liste symbolseite(const kz::Stand& s, uint8_t ab) {
+    pf::Liste l;
+    l.art = pf::ListenArt::plaettchen;
+    l.kennung = symbole_kennung(s);
+    l.gesamt = static_cast<uint8_t>(symbole_anzahl(s));
+    l.ab = ab;
+    for (size_t i = ab; i < symbole_anzahl(s) && l.anzahl < pf::LISTE_SEITE; ++i) {
+        pf::Listeneintrag& e = l.eintraege[l.anzahl++];
+        // "stimme" heisst hier: das Plaettchen hat einen Klang.
+        e.stimme = !s.symbole[i].klang.empty();
+        pf::text_kopieren(e.titel, sizeof(e.titel), s.symbole[i].name.c_str());
+    }
+    return l;
+}
+
 pf::Zustand zustand_fuers_pult() {
     pf::Zustand z;
     netz::Zustand n = netz::zustand();
@@ -184,6 +237,7 @@ pf::Zustand zustand_fuers_pult() {
     if (s.spiel_aktiv("stimmen")) z.spiele_aktiv |= 1 << (pf::SPIEL_STIMMEN - 1);
     if (s.spiel_aktiv("kuckuck")) z.spiele_aktiv |= 1 << (pf::SPIEL_KUCKUCK - 1);
     if (s.spiel_aktiv("tierlaute")) z.spiele_aktiv |= 1 << (pf::SPIEL_TIERLAUTE - 1);
+    if (s.spiel_aktiv("finden")) z.spiele_aktiv |= 1 << (pf::SPIEL_FINDEN - 1);
     z.lautstaerke_max = s.lautstaerke_max;
     z.helligkeit_max = s.helligkeit_max;
     z.vorgaben = fuer_funk(geraet->pult());
@@ -201,9 +255,13 @@ pf::Zustand zustand_fuers_pult() {
         if (!k.symbol.empty()) z.symbole |= bit;
         z.klang[k.nummer - 1] = eintrag_von(s, k.klang);
         z.stimme[k.nummer - 1] = eintrag_von(s, k.stimme);
+        z.plaettchen[k.nummer - 1] = symbol_eintrag(s, k.plaettchen);
     }
     z.liste_kennung = liste_kennung(s);
     z.liste_anzahl = static_cast<uint8_t>(liste_anzahl(s));
+    z.symbole_kennung = symbole_kennung(s);
+    z.symbole_anzahl = static_cast<uint8_t>(symbole_anzahl(s));
+    z.frage = geraet->offene_frage();
     return z;
 }
 
@@ -215,6 +273,10 @@ void pult_bedienen(uint32_t jetzt) {
         if (e.befehl && e.b.art == pf::Befehlsart::liste) {
             // Statt des Zustands: die naechste Seite der Aufnahmeliste.
             pult::antworte_liste(e.mac, listenseite(geraet->stand(), e.b.eintrag));
+            continue;
+        }
+        if (e.befehl && e.b.art == pf::Befehlsart::plaettchenliste) {
+            pult::antworte_liste(e.mac, symbolseite(geraet->stand(), e.b.eintrag));
             continue;
         }
         if (e.befehl) {
@@ -231,6 +293,17 @@ void pult_bedienen(uint32_t jetzt) {
                 } else {
                     logbuch::schreibe("[pult] Belegung zu alter Liste verworfen\n");
                 }
+            } else if (e.b.art == pf::Befehlsart::plaettchen) {
+                if (symbol_von(geraet->stand(), e.b.eintrag, e.b.liste_kennung, id)) {
+                    logbuch::schreibe("[pult] Plaettchen auf Knopf %u: %s\n", e.b.knopf,
+                                      id.empty() ? "keines" : id.c_str());
+                    verarbeite(geraet->plaettchen(e.b.knopf, id, jetzt));
+                } else {
+                    logbuch::schreibe("[pult] Plaettchen zu alter Liste verworfen\n");
+                }
+            } else if (e.b.art == pf::Befehlsart::fragen) {
+                logbuch::schreibe("[pult] Hoer und finde: Knopf %u\n", e.b.knopf);
+                verarbeite(geraet->frage(e.b.knopf, jetzt));
             } else if (e.b.art == pf::Befehlsart::probe) {
                 verarbeite(geraet->probe(spiel, e.b.knopf, jetzt));
             } else if (e.b.art == pf::Befehlsart::vorspielen) {
@@ -270,7 +343,7 @@ void verarbeite(const kz::Ausgabe& a) {
         // das Ende, und das Licht blendet wie gewohnt aus.
         ton::spielen(a.ton_nr, pfade, geraet->lautstaerke(), a.ton_ab_ms, a.ton_schleife);
     }
-    for (const auto& m : a.meldungen) melde(m.art, m.knopf, m.uid, m.spiel, m.aufnahme);
+    for (const auto& m : a.meldungen) melde(m.art, m.knopf, m.uid, m.spiel, m.aufnahme, m.symbol);
 }
 
 }  // namespace

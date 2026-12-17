@@ -124,6 +124,8 @@ const char* spiel_name(uint8_t nummer) {
             return "kuckuck";
         case SPIEL_TIERLAUTE:
             return "tierlaute";
+        case SPIEL_FINDEN:
+            return "finden";
         default:
             return "";
     }
@@ -147,6 +149,10 @@ const char* ereignis_name(uint8_t art) {
             return "Abgleich";
         case EREIGNIS_BELEGUNG:
             return "Belegt";
+        case EREIGNIS_PLAETTCHEN:
+            return "Plättchen";
+        case EREIGNIS_FRAGE:
+            return "Frage";
         default:
             return "";
     }
@@ -158,6 +164,7 @@ uint8_t spiel_nummer(const char* name) {
     if (std::strcmp(name, "stimmen") == 0) return SPIEL_STIMMEN;
     if (std::strcmp(name, "kuckuck") == 0) return SPIEL_KUCKUCK;
     if (std::strcmp(name, "tierlaute") == 0) return SPIEL_TIERLAUTE;
+    if (std::strcmp(name, "finden") == 0) return SPIEL_FINDEN;
     return SPIEL_ALLE;
 }
 
@@ -210,6 +217,10 @@ size_t kodiere_zustand(const Schluessel& k, const Zustand& z, uint8_t* aus, size
     for (uint8_t x : z.stimme) s.u8(x);
     s.u16(z.liste_kennung);
     s.u8(z.liste_anzahl);
+    for (uint8_t x : z.plaettchen) s.u8(x);
+    s.u16(z.symbole_kennung);
+    s.u8(z.symbole_anzahl);
+    s.u8(z.frage);
     return unterschreiben(k, s);
 }
 
@@ -231,6 +242,7 @@ size_t kodiere_liste(const Schluessel& k, const Liste& l, uint8_t* aus, size_t m
     if (l.anzahl > LISTE_SEITE) return 0;
     Schreiber s{aus, max};
     kopf(s, Typ::liste);
+    s.u8(static_cast<uint8_t>(l.art));
     s.u16(l.kennung);
     s.u8(l.ab);
     s.u8(l.gesamt);
@@ -315,6 +327,10 @@ bool dekodiere(const Schluessel& k, const uint8_t* daten, size_t n, Nachricht& a
             for (uint8_t& x : z.stimme) x = l.u8();
             z.liste_kennung = l.u16();
             z.liste_anzahl = l.u8();
+            for (uint8_t& x : z.plaettchen) x = l.u8();
+            z.symbole_kennung = l.u16();
+            z.symbole_anzahl = l.u8();
+            z.frage = l.u8();
             break;
         }
         case Typ::befehl: {
@@ -323,7 +339,7 @@ bool dekodiere(const Schluessel& k, const uint8_t* daten, size_t n, Nachricht& a
             b.nr = l.u32();
             uint8_t art = l.u8();
             if (art < static_cast<uint8_t>(Befehlsart::vorgaben) ||
-                art > static_cast<uint8_t>(Befehlsart::liste))
+                art > static_cast<uint8_t>(Befehlsart::plaettchenliste))
                 return false;
             b.art = static_cast<Befehlsart>(art);
             b.vorgaben = lies_vorgaben(l);
@@ -335,6 +351,9 @@ bool dekodiere(const Schluessel& k, const uint8_t* daten, size_t n, Nachricht& a
         }
         case Typ::liste: {
             Liste& li = m.liste;
+            uint8_t art = l.u8();
+            if (art > static_cast<uint8_t>(ListenArt::plaettchen)) return false;
+            li.art = static_cast<ListenArt>(art);
             li.kennung = l.u16();
             li.ab = l.u8();
             li.gesamt = l.u8();

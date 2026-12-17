@@ -53,6 +53,12 @@ const Figur* Stand::figur(const std::string& uid) const {
     return nullptr;
 }
 
+const Plaettchen* Stand::plaettchen(const std::string& id) const {
+    for (const auto& p : symbole)
+        if (p.id == id) return &p;
+    return nullptr;
+}
+
 const Datei* Stand::datei(const std::string& id) const {
     for (const auto& d : dateien)
         if (d.id == id) return &d;
@@ -89,7 +95,20 @@ LeseErgebnis stand_lesen(const std::string& json, Stand& aus) {
         knopf.klang = text(k["klang"]);
         knopf.stimme = text(k["stimme"]);
         knopf.symbol = text(k["symbol"]);
+        knopf.plaettchen = text(k["plaettchen"]);
+        // Ohne Plaettchen ist der Klang der eigene - auch bei einem Pi, der
+        // eigener_klang noch nicht kennt.
+        knopf.eigener_klang = knopf.plaettchen.empty() ? knopf.klang : text(k["eigener_klang"]);
         s.knoepfe.push_back(knopf);
+    }
+    s.lob = text(e["lob"]);
+    for (JsonObjectConst p : doc["symbole"].as<JsonArrayConst>()) {
+        Plaettchen pl;
+        pl.id = text(p["id"]);
+        if (pl.id.empty()) continue;
+        pl.name = text(p["name"]);
+        pl.klang = text(p["klang"]);
+        s.symbole.push_back(pl);
     }
     for (JsonObjectConst f : doc["figuren"].as<JsonArrayConst>()) {
         Figur figur;

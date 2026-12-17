@@ -19,6 +19,16 @@ struct Knopf {
     std::string klang;   // Licht und Klang: Aufnahme-ID, leer = kein Klang
     std::string stimme;  // Vertraute Stimmen: Aufnahme-ID, leer = nur Licht
     std::string symbol;  // Name des Plaettchens darauf; es haelt den Klang fest
+    std::string plaettchen;     // Kennung des Plaettchens, leer = keines
+    std::string eigener_klang;  // Klang ohne Plaettchen (zum Umstecken am Pult)
+};
+
+// Ein Plaettchen mit Bild (Magnet, austauschbar). Steckt es auf einem Knopf,
+// gilt dessen Klang bei Licht und Klang und Hoer und finde.
+struct Plaettchen {
+    std::string id;
+    std::string name;
+    std::string klang;  // Aufnahme-ID oder leer
 };
 
 struct Figur {
@@ -48,11 +58,14 @@ struct Stand {
     std::vector<Knopf> knoepfe;
     std::vector<Figur> figuren;
     std::vector<Datei> dateien;
+    std::vector<Plaettchen> symbole;
+    std::string lob;  // Hoer und finde: nach dem richtigen Knopf, leer = nur Licht
 
     bool spiel_aktiv(const std::string& id) const;
     const Knopf* knopf(uint8_t nummer) const;
     const Figur* figur(const std::string& uid) const;  // gross oder klein
     const Datei* datei(const std::string& id) const;
+    const Plaettchen* plaettchen(const std::string& id) const;
 };
 
 enum class LeseErgebnis { ok, kaputt, format_zu_neu };

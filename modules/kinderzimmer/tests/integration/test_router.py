@@ -68,7 +68,7 @@ async def test_uebersicht_nennt_alle_spiele(client: AsyncClient) -> None:
 
     assert antwort.status_code == 200
     daten = antwort.json()
-    assert len(daten["spiele"]) == 12
+    assert len(daten["spiele"]) == 13
     assert [s["id"] for s in daten["spiele"] if s["aktiv"]] == ["licht-und-klang", "stimmen"]
     assert len(daten["phasen"]) == 4
     assert len(daten["stand"]) == 16
@@ -517,3 +517,49 @@ async def test_belegung_vom_elternpult_kommt_in_die_einstellungen(client: AsyncC
     await client.post("/kinderzimmer/geraet/ereignisse", json=sendung, headers=bearer(token))
     knoepfe = (await client.get("/kinderzimmer/einstellungen")).json()["knoepfe"]
     assert knoepfe[1]["stimme"] is None
+
+
+async def test_plaettchen_vom_elternpult_wird_umgesteckt(client: AsyncClient) -> None:
+    """Am Pult steckt jemand die Kuh von Knopf 1 auf Knopf 2. Danach steht
+    sie auf der Website auf Knopf 2, und die Box bekommt die Plaettchen samt
+    Klang, um selbst umschalten zu koennen."""
+    muh = (await hochladen(client, "Muh", "klang")).json()
+    lob = (await hochladen(client, titel="Toll gemacht")).json()
+    kuh = await symbol_anlegen(client, "Kuh", muh["id"])
+    antwort = await client.put(
+        "/kinderzimmer/einstellungen",
+        json={
+            "knoepfe": [{"nummer": 1, "symbol": kuh["id"]}, {"nummer": 2}],
+            "lob": lob["id"],
+            "spiele_aktiv": ["licht-und-klang", "finden"],
+        },
+    )
+    assert antwort.status_code == 200, antwort.text
+    token = (await geraet(client))["token"]
+    manifest = (await client.get("/kinderzimmer/geraet/stand", headers=bearer(token))).json()
+    assert manifest["symbole"] == [{"id": kuh["id"], "name": "Kuh", "klang": muh["id"]}]
+    assert manifest["einstellungen"]["lob"] == lob["id"]
+    assert manifest["einstellungen"]["knoepfe"][0]["plaettchen"] == kuh["id"]
+
+    sendung = {
+        "start": 5,
+        "jetzt_ms": 9000,
+        "ereignisse": [
+            {"nr": 3, "ms": 8000, "art": "plaettchen", "knopf": 2, "symbol": kuh["id"]},
+            {"nr": 4, "ms": 8500, "art": "frage", "knopf": 2, "symbol": kuh["id"]},
+        ],
+    }
+    antwort = await client.post(
+        "/kinderzimmer/geraet/ereignisse", json=sendung, headers=bearer(token)
+    )
+
+    assert antwort.status_code == 200, antwort.text
+    knoepfe = (await client.get("/kinderzimmer/einstellungen")).json()["knoepfe"]
+    assert [k["symbol"] for k in knoepfe] == [None, kuh["id"]]
+    texte = [e["text"] for e in (await client.get("/kinderzimmer/protokoll")).json()]
+    assert "Plättchen „Kuh“ auf Knopf 2 gesteckt" in texte
+    assert "Gefragt: Wo ist „Kuh“?" in texte
+
+    # Das Lob ist in Gebrauch und laesst sich nicht loeschen.
+    weg = await client.delete(f"/kinderzimmer/aufnahmen/{lob['id']}")
+    assert weg.status_code == 409

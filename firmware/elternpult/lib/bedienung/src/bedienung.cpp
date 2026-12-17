@@ -100,6 +100,10 @@ bool Bedienung::tippe(Taste t, uint32_t jetzt, pf::Befehl& aus) {
             if (!spiel_waehlbar(pf::SPIEL_TIERLAUTE)) return false;
             v.spiel = pf::SPIEL_TIERLAUTE;
             break;
+        case Taste::spiel_finden:
+            if (!spiel_waehlbar(pf::SPIEL_FINDEN)) return false;
+            v.spiel = pf::SPIEL_FINDEN;
+            break;
         case Taste::ruhe:
             break;
     }
@@ -160,6 +164,52 @@ bool Bedienung::liste(uint8_t ab, uint32_t jetzt, pf::Befehl& aus) {
     aus = befehl(pf::Befehlsart::liste, jetzt);
     aus.eintrag = ab;
     aus.liste_kennung = z_.liste_kennung;
+    return true;
+}
+
+bool Bedienung::plaettchen(uint8_t knopf, uint8_t eintrag, uint32_t jetzt, pf::Befehl& aus) {
+    if (!verbunden(jetzt) || knopf < 1 || knopf > pf::KNOEPFE) return false;
+    if ((z_.knoepfe & (1u << (knopf - 1))) == 0) return false;
+    if (eintrag != pf::KEINE && eintrag >= z_.symbole_anzahl) return false;
+    aus = befehl(pf::Befehlsart::plaettchen, jetzt);
+    aus.knopf = knopf;
+    aus.eintrag = eintrag;
+    aus.liste_kennung = z_.symbole_kennung;
+    for (uint8_t i = 0; i < pf::KNOEPFE; ++i) {
+        bool hier = i == knopf - 1;
+        if (!hier && (eintrag == pf::KEINE || z_.plaettchen[i] != eintrag)) continue;
+        z_.plaettchen[i] = hier ? eintrag : pf::KEINE;
+        uint8_t b = static_cast<uint8_t>(1u << i);
+        if (z_.plaettchen[i] == pf::KEINE) {
+            z_.symbole &= static_cast<uint8_t>(~b);
+            if (z_.frage == i + 1) z_.frage = 0;
+        } else {
+            z_.symbole |= b;
+        }
+    }
+    return true;
+}
+
+bool Bedienung::fragen(uint8_t knopf, uint32_t jetzt, pf::Befehl& aus) {
+    if (!verbunden(jetzt) || !spiel_waehlbar(pf::SPIEL_FINDEN)) return false;
+    if (knopf > pf::KNOEPFE) return false;
+    if (knopf == 0) {
+        bool eines = false;
+        for (uint8_t p : z_.plaettchen) eines = eines || p != pf::KEINE;
+        if (!eines) return false;
+    } else if (z_.plaettchen[knopf - 1] == pf::KEINE) {
+        return false;
+    }
+    aus = befehl(pf::Befehlsart::fragen, jetzt);
+    aus.knopf = knopf;
+    return true;
+}
+
+bool Bedienung::plaettchenliste(uint8_t ab, uint32_t jetzt, pf::Befehl& aus) {
+    if (!verbunden(jetzt)) return false;
+    aus = befehl(pf::Befehlsart::plaettchenliste, jetzt);
+    aus.eintrag = ab;
+    aus.liste_kennung = z_.symbole_kennung;
     return true;
 }
 

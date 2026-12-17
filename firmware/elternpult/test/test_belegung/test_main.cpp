@@ -232,6 +232,85 @@ void test_belegung_traegt_die_gewuenschten_vorgaben_mit() {
     TEST_ASSERT_EQUAL_UINT8(b.soll().lautstaerke, aus.vorgaben.lautstaerke);
 }
 
+// --- Plaettchen und Hoer und finde --------------------------------------------
+
+static pf::Zustand mit_plaettchen() {
+    pf::Zustand z = zustand();
+    z.spiele_aktiv |= bit(pf::SPIEL_FINDEN);
+    z.symbole_kennung = 0x5151;
+    z.symbole_anzahl = 3;
+    z.plaettchen[0] = 1;  // Knopf 1 traegt Plaettchen 1
+    z.symbole = 0x01;
+    return z;
+}
+
+void test_plaettchen_umstecken_sendet_knopf_eintrag_und_kennung() {
+    Bedienung b;
+    b.zustand(mit_plaettchen(), 0);
+    pf::Befehl c;
+    TEST_ASSERT_TRUE(b.plaettchen(3, 1, 10, c));
+    TEST_ASSERT_EQUAL(pf::Befehlsart::plaettchen, c.art);
+    TEST_ASSERT_EQUAL_UINT8(3, c.knopf);
+    TEST_ASSERT_EQUAL_UINT8(1, c.eintrag);
+    TEST_ASSERT_EQUAL_HEX16(0x5151, c.liste_kennung);
+    // Sofort sichtbar: es gibt das Plaettchen nur einmal.
+    TEST_ASSERT_EQUAL_UINT8(1, b.anzeige().plaettchen[2]);
+    TEST_ASSERT_EQUAL_UINT8(pf::KEINE, b.anzeige().plaettchen[0]);
+    TEST_ASSERT_EQUAL_HEX8(0x04, b.anzeige().symbole);
+}
+
+void test_plaettchen_abnehmen_macht_den_knopf_frei_zum_belegen() {
+    Bedienung b;
+    b.zustand(mit_plaettchen(), 0);
+    pf::Befehl c;
+    TEST_ASSERT_FALSE(b.belegen(pf::SPIEL_LICHT_UND_KLANG, 1, 2, 10, c));
+    TEST_ASSERT_TRUE(b.plaettchen(1, pf::KEINE, 10, c));
+    TEST_ASSERT_EQUAL_UINT8(pf::KEINE, b.anzeige().plaettchen[0]);
+    TEST_ASSERT_TRUE(b.belegen(pf::SPIEL_LICHT_UND_KLANG, 1, 2, 11, c));
+    TEST_ASSERT_FALSE(b.plaettchen(1, 3, 12, c));  // gibt es nicht
+    TEST_ASSERT_FALSE(b.plaettchen(9, 0, 12, c));
+}
+
+void test_fragen_nur_mit_plaettchen_und_spiel() {
+    Bedienung b;
+    b.zustand(mit_plaettchen(), 0);
+    pf::Befehl c;
+    TEST_ASSERT_TRUE(b.fragen(0, 10, c));
+    TEST_ASSERT_EQUAL(pf::Befehlsart::fragen, c.art);
+    TEST_ASSERT_EQUAL_UINT8(0, c.knopf);
+    TEST_ASSERT_TRUE(b.fragen(1, 11, c));
+    TEST_ASSERT_EQUAL_UINT8(1, c.knopf);
+    TEST_ASSERT_FALSE(b.fragen(2, 12, c));  // kein Plaettchen darauf
+    pf::Zustand ohne = mit_plaettchen();
+    ohne.spiele_aktiv = bit(pf::SPIEL_LICHT_UND_KLANG);
+    b.zustand(ohne, 20);
+    TEST_ASSERT_FALSE(b.fragen(0, 21, c));
+    pf::Zustand leer = mit_plaettchen();
+    leer.plaettchen[0] = pf::KEINE;
+    b.zustand(leer, 30);
+    TEST_ASSERT_FALSE(b.fragen(0, 31, c));
+}
+
+void test_plaettchenliste_ist_ein_eigener_befehl() {
+    Bedienung b;
+    b.zustand(mit_plaettchen(), 0);
+    pf::Befehl c;
+    TEST_ASSERT_TRUE(b.plaettchenliste(8, 10, c));
+    TEST_ASSERT_EQUAL(pf::Befehlsart::plaettchenliste, c.art);
+    TEST_ASSERT_EQUAL_UINT8(8, c.eintrag);
+}
+
+void test_hoer_und_finde_ist_ein_knopfspiel() {
+    uint8_t aktiv = bit(pf::SPIEL_LICHT_UND_KLANG) | bit(pf::SPIEL_FINDEN);
+    TEST_ASSERT_EQUAL_UINT8(pf::SPIEL_FINDEN, knopfspiel(pf::SPIEL_FINDEN, aktiv));
+    TEST_ASSERT_EQUAL_UINT8(pf::SPIEL_ALLE, knopfspiel(pf::SPIEL_FINDEN, bit(pf::SPIEL_STIMMEN)));
+    Bedienung b;
+    b.zustand(mit_plaettchen(), 0);
+    pf::Befehl c;
+    TEST_ASSERT_TRUE(b.tippe(Taste::spiel_finden, 10, c));
+    TEST_ASSERT_EQUAL_UINT8(pf::SPIEL_FINDEN, c.vorgaben.spiel);
+}
+
 int main(int, char**) {
     UNITY_BEGIN();
     RUN_TEST(test_knoepfe_sitzen_wie_an_der_box);
@@ -249,5 +328,10 @@ int main(int, char**) {
     RUN_TEST(test_belegen_geht_nur_wo_es_passt);
     RUN_TEST(test_probe_vorspielen_und_liste_sind_eigene_befehle);
     RUN_TEST(test_belegung_traegt_die_gewuenschten_vorgaben_mit);
+    RUN_TEST(test_plaettchen_umstecken_sendet_knopf_eintrag_und_kennung);
+    RUN_TEST(test_plaettchen_abnehmen_macht_den_knopf_frei_zum_belegen);
+    RUN_TEST(test_fragen_nur_mit_plaettchen_und_spiel);
+    RUN_TEST(test_plaettchenliste_ist_ein_eigener_befehl);
+    RUN_TEST(test_hoer_und_finde_ist_ein_knopfspiel);
     return UNITY_END();
 }

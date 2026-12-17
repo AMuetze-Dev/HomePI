@@ -654,6 +654,36 @@ describe("Einstellungen", () => {
     );
   });
 
+  it("wählt das Lob für „Hör und finde“, nur wenn das Spiel an ist", async () => {
+    // Eure Stimme, wenn sie den richtigen Knopf gefunden hat. Immer dieselbe:
+    // keine Zufallsfanfare.
+    daten({
+      aufnahmen: [aufnahme({ id: "toll", titel: "Toll gemacht", art: "stimme" })],
+      einstellungen: einstellungen({ spiele_aktiv: ["licht-und-klang", "finden"] }),
+    });
+    zeige("einstellungen");
+
+    await userEvent.selectOptions(
+      await screen.findByLabelText("Lob bei „Hör und finde“"),
+      "toll",
+    );
+    await userEvent.click(
+      screen.getByRole("button", { name: "Einstellungen speichern" }),
+    );
+
+    expect(api.speichereEinstellungen).toHaveBeenCalledWith(
+      expect.objectContaining({ lob: "toll" }),
+    );
+  });
+
+  it("zeigt kein Lob, solange „Hör und finde“ aus ist", async () => {
+    daten({ aufnahmen: [aufnahme()] });
+    zeige("einstellungen");
+
+    await screen.findByLabelText("Startet mit");
+    expect(screen.queryByLabelText("Lob bei „Hör und finde“")).not.toBeInTheDocument();
+  });
+
   it("entfernt einen Knopf, aber nie den letzten", async () => {
     daten({
       einstellungen: einstellungen({

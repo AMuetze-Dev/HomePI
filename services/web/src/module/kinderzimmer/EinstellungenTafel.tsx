@@ -159,6 +159,10 @@ export function EinstellungenTafel({
     ];
   };
   const hatSymbole = werte.knoepfe.some((k) => k.symbol !== null);
+  const lobe: (readonly [string, string])[] = [
+    [OHNE, "Kein Lob, nur Licht"],
+    ...aufnahmen.map((a) => [a.id, a.titel] as const),
+  ];
 
   // Das letzte eingeschaltete Spiel bleibt an: Ohne Spiel hat das Gerät
   // nichts zu tun, und das Backend lehnte das Speichern ohnehin ab - nur
@@ -243,6 +247,18 @@ export function EinstellungenTafel({
             beiWahl={(w) => setze("startspiel", w)}
             disabled={!darfAendern}
           />
+          {werte.spiele_aktiv.includes("finden") && (
+            <div className={stil.klangwahl}>
+              <Auswahl
+                beschriftung="Lob bei „Hör und finde“"
+                wert={werte.lob ?? OHNE}
+                optionen={lobe}
+                beiWahl={(w) => setze("lob", w === OHNE ? null : w)}
+                disabled={!darfAendern}
+              />
+              <Hoerprobe aufnahme={werte.lob ?? null} was="Lob bei „Hör und finde“" />
+            </div>
+          )}
         </div>
       </Abschnitt>
 

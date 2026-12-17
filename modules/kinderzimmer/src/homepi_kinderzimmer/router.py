@@ -125,7 +125,8 @@ async def einstellungen_lesen(sitzung: DbSitzung) -> Einstellungen:
 async def einstellungen_aendern(werte: Einstellungen, sitzung: DbSitzung) -> Einstellungen:
     dienst.pruefe_spielauswahl(werte)
     vorhanden = {a.id for a in await speicher.aufnahmen(sitzung)}
-    dienst.pruefe_aufnahmen_vorhanden((k.klang for k in werte.knoepfe), vorhanden)
+    gewaehlt = [a for k in werte.knoepfe for a in (k.klang, k.stimme)] + [werte.lob]
+    dienst.pruefe_aufnahmen_vorhanden(gewaehlt, vorhanden)
     symbole = {s.id for s in await speicher.symbole(sitzung)}
     dienst.pruefe_symbole_vorhanden((k.symbol for k in werte.knoepfe), symbole)
     await speicher.speichere_einstellungen(sitzung, werte)
@@ -198,9 +199,13 @@ async def aufnahme_aendern(
     dependencies=SCHREIBEN,
 )
 async def aufnahme_loeschen(aufnahme_id: uuid.UUID, sitzung: DbSitzung) -> None:
-    knoepfe = (await speicher.einstellungen(sitzung)).knoepfe
+    einstellungen = await speicher.einstellungen(sitzung)
     dienst.pruefe_loeschbar(
-        aufnahme_id, await speicher.figuren(sitzung), knoepfe, await speicher.symbole(sitzung)
+        aufnahme_id,
+        await speicher.figuren(sitzung),
+        einstellungen.knoepfe,
+        await speicher.symbole(sitzung),
+        lob=einstellungen.lob,
     )
     await speicher.loesche_aufnahme(sitzung, aufnahme_id)
 
@@ -357,6 +362,7 @@ async def protokoll(
 ) -> list[EreignisAusgabe]:
     namen = {f.uid: f.name for f in await speicher.figuren(sitzung)}
     titel = {str(a.id): a.titel for a in await speicher.aufnahmen(sitzung)}
+    symbolnamen = {str(s.id): s.name for s in await speicher.symbole(sitzung)}
     return [
         EreignisAusgabe(
             id=e.id,
@@ -368,8 +374,10 @@ async def protokoll(
                 uid=e.uid,
                 spiel=e.spiel,
                 aufnahme=None if e.aufnahme is None else str(e.aufnahme),
+                symbol=None if e.symbol is None else str(e.symbol),
                 figurennamen=namen,
                 aufnahmetitel=titel,
+                symbolnamen=symbolnamen,
             ),
             zeitpunkt=e.zeitpunkt,
             empfangen=e.empfangen,
@@ -441,6 +449,7 @@ async def geraet_ereignisse(
             "uid": e.uid,
             "spiel": e.spiel,
             "aufnahme": e.aufnahme,
+            "symbol": e.symbol,
             "zeitpunkt": dienst.zeitpunkt(
                 e, start=sendung.start, jetzt_ms=sendung.jetzt_ms, empfangen=empfangen
             ),
@@ -451,15 +460,25 @@ async def geraet_ereignisse(
     neu = await speicher.speichere_ereignisse(sitzung, zeilen)
     # Nur, was zum ersten Mal ankommt: eine doppelt gesendete Belegung darf
     # nicht zuruecksetzen, was inzwischen auf der Website umgestellt wurde.
-    belegungen = [
-        dienst.Belegung(spiel=e.spiel or "", knopf=e.knopf or 0, aufnahme=e.aufnahme)
+    # In der Reihenfolge vom Pult: erst Plaettchen ab, dann Klang drauf.
+    aenderungen = [
+        e
         for e in sendung.ereignisse
-        if e.art == "belegung" and (sendung.start if e.start is None else e.start, e.nr) in neu
+        if e.art in ("belegung", "plaettchen")
+        and (sendung.start if e.start is None else e.start, e.nr) in neu
     ]
-    if belegungen:
+    if aenderungen:
         vorher = await speicher.einstellungen(sitzung)
-        vorhanden = {a.id for a in await speicher.aufnahmen(sitzung)}
-        nachher = dienst.belege(vorher, belegungen, vorhanden=vorhanden)
+        aufnahmen_da = {a.id for a in await speicher.aufnahmen(sitzung)}
+        symbole_da = {s.id for s in await speicher.symbole(sitzung)}
+        nachher = vorher
+        for e in aenderungen:
+            if e.art == "belegung":
+                b = dienst.Belegung(spiel=e.spiel or "", knopf=e.knopf or 0, aufnahme=e.aufnahme)
+                nachher = dienst.belege(nachher, [b], vorhanden=aufnahmen_da)
+            else:
+                u = dienst.Umstecken(knopf=e.knopf or 0, symbol=e.symbol)
+                nachher = dienst.stecke(nachher, [u], vorhanden=symbole_da)
         if nachher != vorher:
             await speicher.speichere_einstellungen(sitzung, nachher)
     speicher.melde(geraet, empfangen, firmware=sendung.firmware, stand=sendung.stand)
