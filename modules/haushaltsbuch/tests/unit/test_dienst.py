@@ -20,7 +20,7 @@ from homepi_haushaltsbuch.dienst import (
     PersonSicht,
     PostenSicht,
 )
-from homepi_haushaltsbuch.schemas import PersonBilanz
+from homepi_haushaltsbuch.schemas import Flussbild, Knoten, PersonBilanz
 
 
 def euro(wert: str) -> Decimal:
@@ -335,47 +335,209 @@ def test_kategoriesummen_zaehlen_eigenes_und_anteiliges_zusammen() -> None:
 
 
 # --------------------------------------------------------------- Flussbild
+#
+# Vier Stufen: Einnahmen -> ihre Summe -> Kategorien -> Posten. Wer wovon
+# zahlt, steht im Monatsplan und NICHT hier: Solange jede Person einen Anteil
+# an jedem Posten als eigenes Band zeichnete, kreuzte alles alles.
 
 
-def test_das_flussbild_fuehrt_vom_einkommen_bis_zum_posten() -> None:
+def _spalte(bild: Flussbild, ebene: int) -> list[Knoten]:
+    return [k for k in bild.knoten if k.ebene == ebene]
+
+
+def _kanten(bild: Flussbild) -> dict[tuple[str, str], Decimal]:
+    name = {k.id: k.beschriftung for k in bild.knoten}
+    return {(name[f.von], name[f.nach]): f.betrag for f in bild.fluesse}
+
+
+def _geht_auf(bild: Flussbild) -> None:
+    """Was in einen Knoten fliesst, steht an ihm - und fliesst wieder hinaus."""
+    for knoten in bild.knoten:
+        zu = [f.betrag for f in bild.fluesse if f.nach == knoten.id]
+        ab = [f.betrag for f in bild.fluesse if f.von == knoten.id]
+        for seite in (zu, ab):
+            assert not seite or sum(seite) == knoten.betrag, knoten.beschriftung
+
+
+def test_das_flussbild_hat_vier_stufen() -> None:
     bild = dienst.flussbild(PERSONEN, KONTEN, KATEGORIEN, HAUSHALT)
-    arten = {k.id: k.art for k in bild.knoten}
 
-    assert "einnahme" in arten.values()
-    assert "posten" in arten.values()
-    assert all(f.betrag > 0 for f in bild.fluesse)
+    assert bild.ebenen == 4
+    assert {k.art for k in _spalte(bild, 0)} == {"einnahme"}
+    assert [k.art for k in _spalte(bild, 1)] == ["summe"]
+    assert {k.art for k in _spalte(bild, 2)} == {"kategorie", "rest"}
+    assert {k.art for k in _spalte(bild, 3)} == {"posten"}
 
 
-def test_jeder_fluss_laeuft_nach_rechts() -> None:
-    """Sonst kreuzen sich die Baender und das Bild erklaert nichts mehr."""
+def test_jeder_fluss_laeuft_genau_eine_stufe_weiter() -> None:
+    """Kein Band laeuft an der Summe oder an einer Kategorie vorbei."""
     bild = dienst.flussbild(PERSONEN, KONTEN, KATEGORIEN, HAUSHALT)
     ebene = {k.id: k.ebene for k in bild.knoten}
 
-    assert all(ebene[f.von] < ebene[f.nach] for f in bild.fluesse)
+    assert all(ebene[f.nach] == ebene[f.von] + 1 for f in bild.fluesse)
 
 
-def test_der_gemeinsame_topf_wird_von_beiden_gespeist() -> None:
+def test_jeder_knoten_rechts_der_summe_hat_genau_eine_quelle() -> None:
+    """Auch ein gemeinsamer Posten: Er haengt an seiner Kategorie, nicht an
+    den beiden Personen, die ihn sich teilen."""
     bild = dienst.flussbild(PERSONEN, KONTEN, KATEGORIEN, HAUSHALT)
-    knoten = {k.id: k for k in bild.knoten}
-    zufluss = [f for f in bild.fluesse if knoten[f.nach].beschriftung == "DKB1"]
 
-    assert sorted(f.betrag for f in zufluss) == [euro("325.00"), euro("625.00")]
+    for knoten in bild.knoten:
+        if knoten.ebene >= 2:
+            assert len([f for f in bild.fluesse if f.nach == knoten.id]) == 1
 
 
-def test_ein_verbrauchskonto_haengt_am_verteilerkonto() -> None:
-    """Sonst stuende es als eigene Quelle ganz links im Bild.
+def test_die_summe_traegt_alle_einnahmen_und_jede_stufe_geht_auf() -> None:
+    bild = dienst.flussbild(PERSONEN, KONTEN, KATEGORIEN, HAUSHALT)
+    summe = _spalte(bild, 1)[0]
 
-    Geld findet sich auf einem Verbrauchskonto nicht von selbst ein - es wird
-    vom Gehaltskonto dorthin umgebucht, auch wenn dafuer kein Posten erfasst ist.
-    """
-    verbrauch = KontoSicht(id=uuid.uuid4(), name="CON2", art="verbrauch", inhaber_id=AARON.id)
-    netflix = posten("Netflix", "ausgabe", "24.98", verbrauch, kategorie=KONSUM)
+    assert summe.beschriftung == "Einnahmen gesamt"
+    assert summe.betrag == sum(k.betrag for k in _spalte(bild, 0))
+    assert summe.betrag == sum(k.betrag for k in _spalte(bild, 2))
+    _geht_auf(bild)
 
-    bild = dienst.flussbild(PERSONEN, [*KONTEN, verbrauch], KATEGORIEN, [*HAUSHALT, netflix])
-    knoten = {k.id: k for k in bild.knoten}
-    zufluss = [f for f in bild.fluesse if knoten[f.nach].beschriftung == "CON2"]
 
-    assert [(knoten[f.von].beschriftung, f.betrag) for f in zufluss] == [("CON1", euro("24.98"))]
+def test_was_uebrig_bleibt_steht_als_letztes_neben_den_kategorien() -> None:
+    bild = dienst.flussbild(
+        PERSONEN,
+        KONTEN,
+        KATEGORIEN,
+        [
+            posten("Gehalt", "einnahme", "2000.00", AARONS_KONTO),
+            posten("Miete", "ausgabe", "700.00", AARONS_KONTO, kategorie=WOHNEN),
+        ],
+    )
+
+    rest = _spalte(bild, 2)[-1]
+    assert (rest.art, rest.beschriftung, rest.betrag) == ("rest", "Bleibt übrig", euro("1300.00"))
+    assert _kanten(bild)[("Einnahmen gesamt", "Bleibt übrig")] == euro("1300.00")
+
+
+def test_ein_fehlbetrag_ist_eine_eigene_quelle() -> None:
+    """Mehr Ausgaben als Einnahmen: Ohne diesen Knoten floesse aus der Summe
+    mehr heraus als hinein, und niemand saehe, warum."""
+    bild = dienst.flussbild(
+        PERSONEN,
+        KONTEN,
+        KATEGORIEN,
+        [
+            posten("Gehalt", "einnahme", "2000.00", AARONS_KONTO),
+            posten("Miete", "ausgabe", "2300.00", AARONS_KONTO, kategorie=WOHNEN),
+        ],
+    )
+
+    fehlt = _spalte(bild, 0)[-1]
+    summe = _spalte(bild, 1)[0]
+    assert (fehlt.art, fehlt.beschriftung, fehlt.betrag) == (
+        "fehlbetrag",
+        "Fehlbetrag",
+        euro("300.00"),
+    )
+    # Nicht "Einnahmen gesamt": 2300 sind hier nicht hereingekommen.
+    assert (summe.beschriftung, summe.betrag) == ("Einnahmen + Fehlbetrag", euro("2300.00"))
+    assert "rest" not in {k.art for k in bild.knoten}
+    _geht_auf(bild)
+
+
+def test_gehen_einnahmen_und_ausgaben_auf_gibt_es_weder_rest_noch_fehlbetrag() -> None:
+    bild = dienst.flussbild(
+        PERSONEN,
+        KONTEN,
+        KATEGORIEN,
+        [
+            posten("Gehalt", "einnahme", "700.00", AARONS_KONTO),
+            posten("Miete", "ausgabe", "700.00", AARONS_KONTO, kategorie=WOHNEN),
+        ],
+    )
+
+    assert {k.art for k in bild.knoten} == {"einnahme", "summe", "kategorie", "posten"}
+
+
+def test_posten_ohne_kategorie_sammeln_sich_hinter_den_kategorien() -> None:
+    bild = dienst.flussbild(
+        PERSONEN,
+        KONTEN,
+        KATEGORIEN,
+        [
+            posten("Gehalt", "einnahme", "2000.00", AARONS_KONTO),
+            posten("Miete", "ausgabe", "700.00", AARONS_KONTO, kategorie=WOHNEN),
+            posten("Irgendwas", "ausgabe", "900.00", AARONS_KONTO),
+        ],
+    )
+
+    assert [k.beschriftung for k in _spalte(bild, 2)] == [
+        "Wohnen",
+        "Ohne Kategorie",
+        "Bleibt übrig",
+    ]
+    assert _kanten(bild)[("Ohne Kategorie", "Irgendwas")] == euro("900.00")
+
+
+def test_ein_gemeinsamer_posten_ohne_aufteilung_faellt_nicht_heraus() -> None:
+    """Der Monatsplan warnt vor ihm; abgebucht wird er trotzdem."""
+    bild = dienst.flussbild(
+        PERSONEN,
+        KONTEN,
+        KATEGORIEN,
+        [
+            posten("Gehalt", "einnahme", "2000.00", AARONS_KONTO),
+            posten("Miete", "ausgabe", "700.00", GEMEINSAM, kategorie=WOHNEN),
+        ],
+    )
+
+    assert _kanten(bild)[("Wohnen", "Miete")] == euro("700.00")
+    assert _spalte(bild, 2)[-1].betrag == euro("1300.00")
+
+
+def test_die_reihenfolge_folgt_der_spalte_davor() -> None:
+    """Posten stehen in der Reihenfolge ihrer Kategorien - dann kreuzt nichts."""
+    bild = dienst.flussbild(
+        PERSONEN,
+        KONTEN,
+        KATEGORIEN,
+        [
+            posten("Gehalt", "einnahme", "3000.00", AARONS_KONTO),
+            posten("Sold", "einnahme", "4000.00", JESSIS_KONTO),
+            posten("Prämie", "einnahme", "100.00", AARONS_KONTO),
+            posten("Kino", "ausgabe", "500.00", AARONS_KONTO, kategorie=KONSUM),
+            posten("Strom", "ausgabe", "90.00", JESSIS_KONTO, kategorie=WOHNEN),
+            posten("Buch", "ausgabe", "20.00", JESSIS_KONTO, kategorie=KONSUM),
+            posten("Miete", "ausgabe", "800.00", AARONS_KONTO, kategorie=WOHNEN),
+        ],
+    )
+
+    # Einnahmen bleiben je Person beisammen, die groesste zuerst.
+    assert [k.beschriftung for k in _spalte(bild, 0)] == ["Gehalt", "Prämie", "Sold"]
+    assert [k.beschriftung for k in _spalte(bild, 2)] == ["Wohnen", "Konsum", "Bleibt übrig"]
+    assert [k.beschriftung for k in _spalte(bild, 3)] == ["Miete", "Strom", "Kino", "Buch"]
+
+
+def test_gleiche_namen_sagen_wem_sie_gehoeren() -> None:
+    """Zwei Balken "Gehalt" untereinander waeren nicht zu unterscheiden, seit
+    kein Konto mehr dazwischensteht."""
+    bild = dienst.flussbild(
+        PERSONEN,
+        KONTEN,
+        KATEGORIEN,
+        [
+            posten("Gehalt", "einnahme", "3000.00", AARONS_KONTO),
+            posten("Gehalt", "einnahme", "2000.00", JESSIS_KONTO),
+            posten("Handy", "ausgabe", "30.00", AARONS_KONTO, kategorie=KONSUM),
+            posten("Handy", "ausgabe", "20.00", GEMEINSAM, kategorie=KONSUM),
+        ],
+    )
+
+    assert [k.beschriftung for k in _spalte(bild, 0)] == ["Gehalt (Aaron)", "Gehalt (Jessi)"]
+    assert [k.beschriftung for k in _spalte(bild, 3)] == ["Handy (Aaron)", "Handy (gemeinsam)"]
+
+
+def test_ohne_ausgaben_endet_das_bild_beim_rest() -> None:
+    bild = dienst.flussbild(
+        PERSONEN, KONTEN, KATEGORIEN, [posten("Gehalt", "einnahme", "10.00", AARONS_KONTO)]
+    )
+
+    assert bild.ebenen == 3
+    assert [k.beschriftung for k in bild.knoten] == ["Gehalt", "Einnahmen gesamt", "Bleibt übrig"]
 
 
 def test_ein_leerer_haushalt_ergibt_ein_leeres_bild() -> None:

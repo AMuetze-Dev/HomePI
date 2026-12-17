@@ -15,7 +15,8 @@ export type Betrag = string;
 
 export type Kontoart = "verteiler" | "verbrauch" | "sparen" | "ruecklage";
 export type Postenart = "einnahme" | "ausgabe";
-export type Knotenart = "einnahme" | "konto" | "kategorie" | "posten";
+export type Knotenart =
+  "einnahme" | "fehlbetrag" | "summe" | "kategorie" | "rest" | "posten";
 
 export interface Person {
   id: string;
