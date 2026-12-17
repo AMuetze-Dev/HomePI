@@ -361,12 +361,17 @@ function Druckerprobe({ adresse }: { adresse: string }) {
         </Knopf>
       </div>
       {ergebnis.art === "ok" &&
-        (ergebnis.drucker.kann_pdf ? (
-          <Hinweis ton="gut">{ergebnis.drucker.modell} antwortet und druckt PDF.</Hinweis>
+        (ergebnis.drucker.format ? (
+          <Hinweis ton="gut">
+            {ergebnis.drucker.modell} antwortet und druckt die Etiketten als{" "}
+            {ergebnis.drucker.format === "application/pdf"
+              ? "PDF."
+              : "Rasterbild. Kein PDF nötig: Die Seite rechnet der Pi selbst."}
+          </Hinweis>
         ) : (
           <Hinweis ton="warnung">
-            {ergebnis.drucker.modell} antwortet, nennt PDF aber nicht unter seinen
-            Formaten. Ein Probedruck zeigt, ob es trotzdem geht.
+            {ergebnis.drucker.modell} antwortet, nimmt aber weder PDF noch PWG-Raster an.
+            Das PDF lässt sich laden und vom Telefon oder Rechner drucken.
           </Hinweis>
         ))}
       {ergebnis.art === "fehler" && <Hinweis ton="fehler">{ergebnis.text}</Hinweis>}

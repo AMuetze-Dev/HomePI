@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import datetime as dt
 import uuid
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 
 import segno
@@ -198,24 +198,36 @@ def breite(text: str, groesse: float) -> float:
     return sum(_BREITEN.get(z, 556) for z in text) * groesse / 1000
 
 
-def umbrechen(text: str, platz: float, groesse: float, *, hoechstens: int) -> list[str]:
-    """Wortweise auf ``platz`` Punkte; was nicht mehr passt, endet mit "…"."""
+def umbrechen(
+    text: str,
+    platz: float,
+    groesse: float,
+    *,
+    hoechstens: int,
+    messen: Callable[[str], float] | None = None,
+) -> list[str]:
+    """Wortweise auf ``platz``; was nicht mehr passt, endet mit "…".
+
+    Ohne ``messen`` in Punkten mit Helvetica - so misst das PDF. Das Rasterbild
+    gibt die Breite seiner eigenen Schrift in Bildpunkten mit.
+    """
+    miss = messen or (lambda t: breite(t, groesse))
     zeilen: list[str] = []
     for wort in text.split():
-        if zeilen and breite(f"{zeilen[-1]} {wort}", groesse) <= platz:
+        if zeilen and miss(f"{zeilen[-1]} {wort}") <= platz:
             zeilen[-1] += f" {wort}"
         else:
             zeilen.append(wort)
     if len(zeilen) > hoechstens:
         zeilen = zeilen[:hoechstens]
         zeilen[-1] += "…"
-    return [_kuerzen(z, platz, groesse) for z in zeilen]
+    return [_kuerzen(z, platz, miss) for z in zeilen]
 
 
-def _kuerzen(zeile: str, platz: float, groesse: float) -> str:
-    if breite(zeile, groesse) <= platz:
+def _kuerzen(zeile: str, platz: float, miss: Callable[[str], float]) -> str:
+    if miss(zeile) <= platz:
         return zeile
-    while zeile and breite(zeile + "…", groesse) > platz:
+    while zeile and miss(zeile + "…") > platz:
         zeile = zeile[:-1]
     return zeile.rstrip(" ,") + "…"
 

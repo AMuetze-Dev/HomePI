@@ -6,6 +6,7 @@ requires-python = ">=3.12"
 dependencies = [
     "homepi-core",
     "httpx>=0.28",
+    "pillow>=11",
     "segno>=1.6",
     "tzdata>=2026.6",
 ]

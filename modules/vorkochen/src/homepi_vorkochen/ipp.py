@@ -2,8 +2,9 @@
 
 Fast jeder Netzwerkdrucker der letzten zehn Jahre spricht IPP (AirPrint und
 Mopria bauen darauf). Ein Druckauftrag ist ein einziger HTTP-POST: ein paar
-Bytes Kopf, dann das PDF. Dafuer CUPS samt Treibern in den Container zu holen,
-waere ein Vielfaches an Gewicht fuer denselben Weg.
+Bytes Kopf, dann das Dokument (PDF oder Rasterbild, siehe ``raster``).
+Dafuer CUPS samt Treibern in den Container zu holen, waere ein Vielfaches
+an Gewicht fuer denselben Weg.
 
 ``anfrage``, ``lies`` und ``adresse`` sind rein; nur ``sende`` macht I/O.
 """
@@ -19,6 +20,10 @@ from homepi_core import ServiceError
 
 PRINT_JOB = 0x0002
 GET_PRINTER_ATTRIBUTES = 0x000B
+
+PDF = "application/pdf"
+#: Muss jeder IPP-Everywhere-Drucker annehmen - auch die ohne PDF.
+RASTER = "image/pwg-raster"
 
 _OPERATION = 0x01
 _ENDE = 0x03
@@ -46,6 +51,7 @@ def anfrage(
     *,
     dokument: bytes = b"",
     name: str = "",
+    format: str = PDF,
     gefragt: tuple[str, ...] = (),
 ) -> bytes:
     kopf = struct.pack(">BBHI", 2, 0, operation, nummer)
@@ -59,7 +65,7 @@ def anfrage(
     if name:
         teile.append(_attribut(_NAME, "job-name", name.encode()))
     if dokument:
-        teile.append(_attribut(_MIME, "document-format", b"application/pdf"))
+        teile.append(_attribut(_MIME, "document-format", format.encode()))
     for i, wort in enumerate(gefragt):
         teile.append(_attribut(_SCHLUESSELWORT, "" if i else "requested-attributes", wort.encode()))
     return kopf + b"".join(teile) + bytes([_ENDE]) + dokument
@@ -143,10 +149,11 @@ async def _post(
     *,
     dokument: bytes = b"",
     name: str = "",
+    format: str = PDF,
     gefragt: tuple[str, ...] = (),
 ) -> Antwort:
     uri, url = adresse(eingabe)
-    daten = anfrage(operation, 1, uri, dokument=dokument, name=name, gefragt=gefragt)
+    daten = anfrage(operation, 1, uri, dokument=dokument, name=name, format=format, gefragt=gefragt)
     try:
         # Druckern im Heimnetz fehlt fast immer ein gueltiges Zertifikat.
         async with httpx.AsyncClient(timeout=30, verify=False) as client:
@@ -168,7 +175,15 @@ async def _post(
 @dataclass(frozen=True)
 class Drucker:
     modell: str
-    kann_pdf: bool
+    formate: tuple[str, ...] = ()
+
+    @property
+    def format(self) -> str | None:
+        """PDF, wenn er es kann - sonst das Rasterbild, das der Pi selbst rechnet."""
+        for format in (PDF, RASTER):
+            if format in self.formate:
+                return format
+        return None
 
 
 async def pruefe(eingabe: str) -> Drucker:
@@ -176,15 +191,15 @@ async def pruefe(eingabe: str) -> Drucker:
     if not antwort.erfolg:
         raise DruckerFehler(f"Drucker lehnt die Anfrage ab (IPP-Status {antwort.status:#06x}).")
     modell = (antwort.werte.get("printer-make-and-model") or ["unbekanntes Modell"])[0]
-    return Drucker(modell, "application/pdf" in antwort.werte.get("document-format-supported", []))
+    return Drucker(modell, tuple(antwort.werte.get("document-format-supported", [])))
 
 
-async def drucke(eingabe: str, pdf: bytes, name: str) -> None:
-    antwort = await _post(eingabe, PRINT_JOB, dokument=pdf, name=name)
+async def drucke(eingabe: str, dokument: bytes, format: str, name: str) -> None:
+    antwort = await _post(eingabe, PRINT_JOB, dokument=dokument, name=name, format=format)
     if not antwort.erfolg:
         meldung = (antwort.werte.get("status-message") or [""])[0]
         raise DruckerFehler(
             f"Drucker hat den Auftrag abgelehnt (IPP-Status {antwort.status:#06x})"
             + (f": {meldung}" if meldung else ".")
-            + (" Er kann vermutlich kein PDF." if antwort.status == 0x040A else "")
+            + (" Er nimmt dieses Format nicht an." if antwort.status == 0x040A else "")
         )
