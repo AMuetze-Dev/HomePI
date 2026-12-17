@@ -46,11 +46,19 @@ uint32_t naechster_start() {
     return start;
 }
 
-void melde(kz::Art art, uint8_t knopf = 0, const std::string& uid = "", const std::string& spiel = "") {
+// Ein Knopf wurde gedrueckt: das Pult soll es gleich sehen, nicht erst beim
+// naechsten Hallo. So laesst sich dort pruefen, welcher Knopf welcher ist.
+bool zustand_schieben = false;
+uint8_t pult_mac[6] = {};
+bool pult_bekannt = false;
+
+void melde(kz::Art art, uint8_t knopf = 0, const std::string& uid = "",
+           const std::string& spiel = "", const std::string& aufnahme = "") {
     kz::Ereignis e = protokoll->neu(art, millis(), netz::uhrzeit());
     e.knopf = knopf;
     e.uid = uid;
     e.spiel = spiel;
+    e.aufnahme = aufnahme;
     // Im Monitor sichtbar, auch ohne Pi: jeder Knopf, jede Figur samt UID.
     logbuch::schreibe("[ereignis] %s\n", kz::logzeile(e).c_str());
     // Fuers Pult: kz::Art zaehlt ab 0 (start), pf::EREIGNIS_* ab 1.
@@ -59,6 +67,7 @@ void melde(kz::Art art, uint8_t knopf = 0, const std::string& uid = "", const st
     letztes.knopf = knopf;
     std::strncpy(letztes.text, (uid.empty() ? spiel : uid).c_str(), sizeof(letztes.text) - 1);
     letztes.text[sizeof(letztes.text) - 1] = '\0';
+    if (art == kz::Art::knopf || art == kz::Art::belegung) zustand_schieben = true;
     netz::melde(e);
 }
 
@@ -110,6 +119,54 @@ void vorgaben_speichern(const pf::Vorgaben& v) {
     p.end();
 }
 
+// Die Aufnahmeliste fuers Pult ist die Reihenfolge der Dateien im Stand.
+// Mehr als 254 Eintraege kann der Funk nicht zaehlen (KEINE = 255).
+size_t liste_anzahl(const kz::Stand& s) {
+    return s.dateien.size() < pf::KEINE ? s.dateien.size() : pf::KEINE - 1;
+}
+
+uint16_t liste_kennung(const kz::Stand& s) {
+    uint16_t k = pf::LISTE_KENNUNG_START;
+    for (size_t i = 0; i < liste_anzahl(s); ++i)
+        k = pf::liste_kennung_weiter(k, s.dateien[i].titel.c_str(), s.dateien[i].stimme);
+    return k;
+}
+
+uint8_t eintrag_von(const kz::Stand& s, const std::string& id) {
+    if (id.empty()) return pf::KEINE;
+    for (size_t i = 0; i < liste_anzahl(s); ++i)
+        if (s.dateien[i].id == id) return static_cast<uint8_t>(i);
+    return pf::KEINE;
+}
+
+// Eintrag -> Aufnahme-ID. false, wenn er nicht (mehr) passt.
+bool id_von(const kz::Stand& s, uint8_t eintrag, uint16_t kennung, std::string& id) {
+    if (kennung != liste_kennung(s)) return false;
+    if (eintrag == pf::KEINE) {
+        id.clear();
+        return true;
+    }
+    if (eintrag >= liste_anzahl(s)) return false;
+    id = s.dateien[eintrag].id;
+    return true;
+}
+
+pf::Liste listenseite(const kz::Stand& s, uint8_t ab) {
+    pf::Liste l;
+    l.kennung = liste_kennung(s);
+    l.gesamt = static_cast<uint8_t>(liste_anzahl(s));
+    l.ab = ab;
+    for (size_t i = ab; i < liste_anzahl(s) && l.anzahl < pf::LISTE_SEITE; ++i) {
+        pf::Listeneintrag& e = l.eintraege[l.anzahl++];
+        e.stimme = s.dateien[i].stimme;
+        // Ohne Titel (Pi vor Version 0.4 der Box): wenigstens durchgezaehlt.
+        std::string titel = s.dateien[i].titel;
+        if (titel.empty()) titel = "Aufnahme " + std::to_string(i + 1);
+        pf::text_kopieren(e.titel, sizeof(e.titel), titel.c_str());
+    }
+    return l;
+}
+
 pf::Zustand zustand_fuers_pult() {
     pf::Zustand z;
     netz::Zustand n = netz::zustand();
@@ -137,6 +194,16 @@ pf::Zustand zustand_fuers_pult() {
     z.spielt = geraet->spielt();
     std::strncpy(z.figur, geraet->figur().c_str(), sizeof(z.figur) - 1);
     z.letztes = letztes;
+    for (const auto& k : s.knoepfe) {
+        if (k.nummer < 1 || k.nummer > pf::KNOEPFE) continue;
+        uint8_t bit = static_cast<uint8_t>(1u << (k.nummer - 1));
+        z.knoepfe |= bit;
+        if (!k.symbol.empty()) z.symbole |= bit;
+        z.klang[k.nummer - 1] = eintrag_von(s, k.klang);
+        z.stimme[k.nummer - 1] = eintrag_von(s, k.stimme);
+    }
+    z.liste_kennung = liste_kennung(s);
+    z.liste_anzahl = static_cast<uint8_t>(liste_anzahl(s));
     return z;
 }
 
@@ -145,10 +212,30 @@ void verarbeite(const kz::Ausgabe& a);
 void pult_bedienen(uint32_t jetzt) {
     pult::Eingang e;
     while (pult::naechste(e)) {
+        if (e.befehl && e.b.art == pf::Befehlsart::liste) {
+            // Statt des Zustands: die naechste Seite der Aufnahmeliste.
+            pult::antworte_liste(e.mac, listenseite(geraet->stand(), e.b.eintrag));
+            continue;
+        }
         if (e.befehl) {
+            std::string id;
+            const char* spiel = pf::spiel_name(e.b.spiel);
             if (e.b.art == pf::Befehlsart::ruhe) {
                 logbuch::schreibe("[pult] Jetzt Ruhe\n");
                 verarbeite(geraet->jetzt_ruhe(jetzt));
+            } else if (e.b.art == pf::Befehlsart::belegen) {
+                if (id_von(geraet->stand(), e.b.eintrag, e.b.liste_kennung, id)) {
+                    logbuch::schreibe("[pult] Knopf %u bei %s: %s\n", e.b.knopf, spiel,
+                                      id.empty() ? "nichts" : id.c_str());
+                    verarbeite(geraet->belegen(spiel, e.b.knopf, id, jetzt));
+                } else {
+                    logbuch::schreibe("[pult] Belegung zu alter Liste verworfen\n");
+                }
+            } else if (e.b.art == pf::Befehlsart::probe) {
+                verarbeite(geraet->probe(spiel, e.b.knopf, jetzt));
+            } else if (e.b.art == pf::Befehlsart::vorspielen) {
+                if (id_von(geraet->stand(), e.b.eintrag, e.b.liste_kennung, id) && !id.empty())
+                    verarbeite(geraet->vorspielen(id, jetzt));
             } else {
                 verarbeite(geraet->pult(aus_funk(e.b.vorgaben), jetzt));
                 // Gespeichert wird, was das Geraet daraus gemacht hat (gekappt).
@@ -162,7 +249,12 @@ void pult_bedienen(uint32_t jetzt) {
         }
         // Auf jedes Hallo und jeden Befehl: der Zustand danach.
         pult::antworte(e.mac, zustand_fuers_pult());
+        std::memcpy(pult_mac, e.mac, sizeof(pult_mac));
+        pult_bekannt = true;
+        zustand_schieben = false;
     }
+    if (zustand_schieben && pult_bekannt) pult::antworte(pult_mac, zustand_fuers_pult());
+    zustand_schieben = false;
 }
 
 void verarbeite(const kz::Ausgabe& a) {
@@ -178,7 +270,7 @@ void verarbeite(const kz::Ausgabe& a) {
         // das Ende, und das Licht blendet wie gewohnt aus.
         ton::spielen(a.ton_nr, pfade, geraet->lautstaerke(), a.ton_ab_ms, a.ton_schleife);
     }
-    for (const auto& m : a.meldungen) melde(m.art, m.knopf, m.uid, m.spiel);
+    for (const auto& m : a.meldungen) melde(m.art, m.knopf, m.uid, m.spiel, m.aufnahme);
 }
 
 }  // namespace

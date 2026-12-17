@@ -64,6 +64,8 @@ export interface Knopf {
   farbe: string;
   /** Eigener Klang. Klebt ein Symbol auf dem Knopf, gilt dessen Klang. */
   klang: string | null;
+  /** Was der Knopf beim Spiel „Vertraute Stimmen“ sagt. */
+  stimme: string | null;
   /** Das Plättchen, das gerade auf dem Knopf klebt. */
   symbol: string | null;
 }

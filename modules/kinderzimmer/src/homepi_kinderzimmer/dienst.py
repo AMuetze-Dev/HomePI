@@ -259,6 +259,7 @@ def baue_manifest(
             nummer=k.nummer,
             farbe=k.farbe,
             klang=_text(klang),
+            stimme=_text(k.stimme),
             symbol=auf.name if auf is not None else None,
         )
 
@@ -276,13 +277,18 @@ def baue_manifest(
         )
         for f in sorted(figuren, key=lambda f: f.uid)
     ]
-    benutzt = {uuid.UUID(k.klang) for k in knoepfe if k.klang is not None} | {
-        a for f in figuren for a in (f.stimme, f.klang)
-    }
+    # Alle Aufnahmen, nicht nur die benutzten: am Elternpult laesst sich jede
+    # auf einen Knopf legen, auch ohne Pi in Reichweite.
     dateien = [
-        ManifestDatei(id=str(a.id), sha256=a.sha256, bytes=a.bytes, dauer_ms=a.dauer_ms)
+        ManifestDatei(
+            id=str(a.id),
+            sha256=a.sha256,
+            bytes=a.bytes,
+            dauer_ms=a.dauer_ms,
+            titel=a.titel,
+            art=a.art,
+        )
         for a in sorted(aufnahmen, key=lambda a: str(a.id))
-        if a.id in benutzt
     ]
     teil = ManifestEinstellungen(
         lautstaerke_max=einstellungen.lautstaerke_max,
@@ -302,6 +308,50 @@ def baue_manifest(
     stand = hashlib.sha256(roh).hexdigest()[:16]
     return Manifest(
         format=FORMAT, stand=stand, einstellungen=teil, figuren=figurliste, dateien=dateien
+    )
+
+
+# --- Belegung vom Elternpult ---------------------------------------------------
+
+#: Spiele, die an den Knoepfen haengen, und welches Feld des Knopfs sie belegen.
+KNOPFSPIELE: dict[str, str] = {"licht-und-klang": "klang", "stimmen": "stimme"}
+
+
+@dataclass(frozen=True)
+class Belegung:
+    """Am Elternpult gewaehlt: bei diesem Spiel liegt das auf diesem Knopf."""
+
+    spiel: str
+    knopf: int
+    aufnahme: uuid.UUID | None
+
+
+def belege(
+    einstellungen: Einstellungen,
+    belegungen: Iterable[Belegung],
+    *,
+    vorhanden: set[uuid.UUID],
+) -> Einstellungen:
+    """Die Einstellungen nach den Belegungen vom Pult, in deren Reihenfolge.
+
+    Das Geraet reicht sie unter Umstaenden Stunden spaeter nach. Was dann
+    nicht mehr passt - ein Knopf weniger, eine geloeschte Aufnahme -, faellt
+    still weg, statt die ganze Sendung abzulehnen. Ein Symbol auf dem Knopf
+    haelt dessen Klang fest: das aendert nur, wer das Plaettchen umsteckt.
+    """
+    knoepfe = {k.nummer: k for k in einstellungen.knoepfe}
+    for b in belegungen:
+        feld = KNOPFSPIELE.get(b.spiel)
+        knopf = knoepfe.get(b.knopf)
+        if feld is None or knopf is None:
+            continue
+        if b.aufnahme is not None and b.aufnahme not in vorhanden:
+            continue
+        if feld == "klang" and knopf.symbol is not None:
+            continue
+        knoepfe[b.knopf] = knopf.model_copy(update={feld: b.aufnahme})
+    return einstellungen.model_copy(
+        update={"knoepfe": [knoepfe[k.nummer] for k in einstellungen.knoepfe]}
     )
 
 
@@ -336,6 +386,8 @@ def beschreibe(
     uid: str | None,
     spiel: str | None,
     figurennamen: Mapping[str, str],
+    aufnahme: str | None = None,
+    aufnahmetitel: Mapping[str, str] | None = None,
 ) -> str:
     """Ein Satz fuers Protokoll. Die Eltern lesen ihn, keine Entwickler."""
 
@@ -354,6 +406,13 @@ def beschreibe(
         case "spiel":
             eintrag = finde_spiel(spiel) if spiel else None
             return f"Spiel „{eintrag.titel if eintrag else spiel}“ gewählt"
+        case "belegung":
+            eintrag = finde_spiel(spiel) if spiel else None
+            wo = f"Knopf {knopf} bei „{eintrag.titel if eintrag else spiel}“"
+            if aufnahme is None:
+                return f"{wo} geleert"
+            titel = (aufnahmetitel or {}).get(aufnahme)
+            return f"{wo} belegt: " + (f"„{titel}“" if titel else "eine gelöschte Aufnahme")
         case "start":
             return "Gerät eingeschaltet"
         case "ruhe":

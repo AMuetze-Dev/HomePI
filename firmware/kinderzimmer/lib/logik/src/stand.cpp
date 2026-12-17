@@ -87,6 +87,8 @@ LeseErgebnis stand_lesen(const std::string& json, Stand& aus) {
         if (knopf.nummer == 0) continue;
         if (!farbe_lesen(k["farbe"].as<const char*>(), knopf.farbe)) continue;
         knopf.klang = text(k["klang"]);
+        knopf.stimme = text(k["stimme"]);
+        knopf.symbol = text(k["symbol"]);
         s.knoepfe.push_back(knopf);
     }
     for (JsonObjectConst f : doc["figuren"].as<JsonArrayConst>()) {
@@ -106,6 +108,8 @@ LeseErgebnis stand_lesen(const std::string& json, Stand& aus) {
         if (datei.id.empty() || datei.sha256.empty()) continue;
         datei.bytes = d["bytes"].as<uint32_t>();
         datei.dauer_ms = d["dauer_ms"].as<uint32_t>();
+        datei.titel = text(d["titel"]);
+        datei.stimme = text(d["art"]) == "stimme";
         s.dateien.push_back(datei);
     }
     aus = std::move(s);

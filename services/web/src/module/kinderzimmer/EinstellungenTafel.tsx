@@ -115,7 +115,10 @@ export function EinstellungenTafel({
     if (nummer === undefined) return;
     const farbe =
       FARBVORSCHLAEGE[werte.knoepfe.length % FARBVORSCHLAEGE.length] ?? "#FFB000";
-    setze("knoepfe", [...werte.knoepfe, { nummer, farbe, klang: null, symbol: null }]);
+    setze("knoepfe", [
+      ...werte.knoepfe,
+      { nummer, farbe, klang: null, stimme: null, symbol: null },
+    ]);
   }
 
   async function mischen() {
@@ -138,6 +141,10 @@ export function EinstellungenTafel({
 
   const klaenge: (readonly [string, string])[] = [
     [OHNE, "Kein Klang, nur Licht"],
+    ...aufnahmen.map((a) => [a.id, a.titel] as const),
+  ];
+  const stimmen: (readonly [string, string])[] = [
+    [OHNE, "Keine Stimme, nur Licht"],
     ...aufnahmen.map((a) => [a.id, a.titel] as const),
   ];
   // Ein Plättchen gibt es einmal: Was schon auf einem anderen Knopf klebt,
@@ -239,11 +246,13 @@ export function EinstellungenTafel({
         </div>
       </Abschnitt>
 
-      <Abschnitt titel="Knöpfe" beiwort="für „Licht und Klang“" regel>
+      <Abschnitt titel="Knöpfe" beiwort="je Spiel belegt" regel>
         <div className={stil.formular}>
           <p className={stil.nebensache}>
             Jeder Knopf hat immer dieselbe Farbe und denselben Klang. Fangt mit einem an.
-            Klebt ein Symbol auf dem Knopf, macht er das Geräusch des Symbols.
+            Klebt ein Symbol auf dem Knopf, macht er das Geräusch des Symbols. Bei
+            „Vertraute Stimmen“ sagt jeder Knopf, was ihr ihm als Stimme gebt. Am
+            Elternpult lässt sich beides ebenso umstellen.
           </p>
           <ul className={stil.knoepfe} aria-label="Knöpfe">
             {werte.knoepfe.map((knopf) => (
@@ -301,6 +310,21 @@ export function EinstellungenTafel({
                         />
                       </>
                     )}
+                  </div>
+                  <div className={stil.klangwahl}>
+                    <Auswahl
+                      beschriftung={`Stimme für Knopf ${knopf.nummer} bei „Vertraute Stimmen“`}
+                      wert={knopf.stimme ?? OHNE}
+                      optionen={stimmen}
+                      beiWahl={(w) =>
+                        aendereKnopf(knopf.nummer, { stimme: w === OHNE ? null : w })
+                      }
+                      disabled={!darfAendern}
+                    />
+                    <Hoerprobe
+                      aufnahme={knopf.stimme}
+                      was={`Stimme für Knopf ${knopf.nummer}`}
+                    />
                   </div>
                 </div>
                 {darfAendern && werte.knoepfe.length > 1 && (

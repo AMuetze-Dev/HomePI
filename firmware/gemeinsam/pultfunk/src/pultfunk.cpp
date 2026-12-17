@@ -145,6 +145,8 @@ const char* ereignis_name(uint8_t art) {
             return "Ruhe";
         case EREIGNIS_ABGLEICH:
             return "Abgleich";
+        case EREIGNIS_BELEGUNG:
+            return "Belegt";
         default:
             return "";
     }
@@ -202,6 +204,12 @@ size_t kodiere_zustand(const Schluessel& k, const Zustand& z, uint8_t* aus, size
     s.u8(z.letztes.art);
     s.u8(z.letztes.knopf);
     s.text(z.letztes.text, sizeof(z.letztes.text));
+    s.u8(z.knoepfe);
+    s.u8(z.symbole);
+    for (uint8_t x : z.klang) s.u8(x);
+    for (uint8_t x : z.stimme) s.u8(x);
+    s.u16(z.liste_kennung);
+    s.u8(z.liste_anzahl);
     return unterschreiben(k, s);
 }
 
@@ -212,7 +220,54 @@ size_t kodiere_befehl(const Schluessel& k, const Befehl& b, uint8_t* aus, size_t
     s.u32(b.nr);
     s.u8(static_cast<uint8_t>(b.art));
     schreibe_vorgaben(s, b.vorgaben);
+    s.u8(b.spiel);
+    s.u8(b.knopf);
+    s.u8(b.eintrag);
+    s.u16(b.liste_kennung);
     return unterschreiben(k, s);
+}
+
+size_t kodiere_liste(const Schluessel& k, const Liste& l, uint8_t* aus, size_t max) {
+    if (l.anzahl > LISTE_SEITE) return 0;
+    Schreiber s{aus, max};
+    kopf(s, Typ::liste);
+    s.u16(l.kennung);
+    s.u8(l.ab);
+    s.u8(l.gesamt);
+    s.u8(l.anzahl);
+    for (uint8_t i = 0; i < l.anzahl; ++i) {
+        s.u8(l.eintraege[i].stimme ? 1 : 0);
+        s.text(l.eintraege[i].titel, sizeof(l.eintraege[i].titel));
+    }
+    return unterschreiben(k, s);
+}
+
+void text_kopieren(char* ziel, size_t groesse, const char* quelle) {
+    if (groesse == 0) return;
+    size_t n = 0;
+    if (quelle != nullptr) {
+        size_t l = std::strlen(quelle);
+        n = l < groesse - 1 ? l : groesse - 1;
+        // Abgeschnitten? Dann zurueck bis vor den Anfang des angeschnittenen
+        // Zeichens: Folgebytes sind 10xxxxxx.
+        if (n < l)
+            while (n > 0 && (static_cast<uint8_t>(quelle[n]) & 0xC0) == 0x80) --n;
+        std::memcpy(ziel, quelle, n);
+    }
+    ziel[n] = '\0';
+}
+
+uint16_t liste_kennung_weiter(uint16_t kennung, const char* titel, bool stimme) {
+    // FNV-1a, auf 16 Bit gefaltet. Kein Schutz, nur ein Fingerabdruck.
+    uint32_t h = 2166136261u ^ kennung;
+    auto mische = [&h](uint8_t b) {
+        h ^= b;
+        h *= 16777619u;
+    };
+    for (const char* p = titel; p != nullptr && *p; ++p) mische(static_cast<uint8_t>(*p));
+    mische(0);
+    mische(stimme ? 1 : 2);
+    return static_cast<uint16_t>((h >> 16) ^ (h & 0xFFFF));
 }
 
 bool dekodiere(const Schluessel& k, const uint8_t* daten, size_t n, Nachricht& aus) {
@@ -254,6 +309,12 @@ bool dekodiere(const Schluessel& k, const uint8_t* daten, size_t n, Nachricht& a
             z.letztes.art = l.u8();
             z.letztes.knopf = l.u8();
             l.text(z.letztes.text, sizeof(z.letztes.text));
+            z.knoepfe = l.u8();
+            z.symbole = l.u8();
+            for (uint8_t& x : z.klang) x = l.u8();
+            for (uint8_t& x : z.stimme) x = l.u8();
+            z.liste_kennung = l.u16();
+            z.liste_anzahl = l.u8();
             break;
         }
         case Typ::befehl: {
@@ -261,11 +322,28 @@ bool dekodiere(const Schluessel& k, const uint8_t* daten, size_t n, Nachricht& a
             b.sitzung = l.u32();
             b.nr = l.u32();
             uint8_t art = l.u8();
-            if (art != static_cast<uint8_t>(Befehlsart::vorgaben) &&
-                art != static_cast<uint8_t>(Befehlsart::ruhe))
+            if (art < static_cast<uint8_t>(Befehlsart::vorgaben) ||
+                art > static_cast<uint8_t>(Befehlsart::liste))
                 return false;
             b.art = static_cast<Befehlsart>(art);
             b.vorgaben = lies_vorgaben(l);
+            b.spiel = l.u8();
+            b.knopf = l.u8();
+            b.eintrag = l.u8();
+            b.liste_kennung = l.u16();
+            break;
+        }
+        case Typ::liste: {
+            Liste& li = m.liste;
+            li.kennung = l.u16();
+            li.ab = l.u8();
+            li.gesamt = l.u8();
+            li.anzahl = l.u8();
+            if (li.anzahl > LISTE_SEITE) return false;
+            for (uint8_t i = 0; i < li.anzahl; ++i) {
+                li.eintraege[i].stimme = l.u8() != 0;
+                l.text(li.eintraege[i].titel, sizeof(li.eintraege[i].titel));
+            }
             break;
         }
         default:

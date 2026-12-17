@@ -44,7 +44,9 @@ Farbwort = Literal[
 ]
 Formwort = Literal["kreis", "quadrat", "dreieck", "rechteck", "stern", "herz"]
 AufnahmeArt = Literal["stimme", "klang"]
-EreignisArt = Literal["start", "knopf", "figur_auf", "figur_ab", "spiel", "ruhe", "abgleich"]
+EreignisArt = Literal[
+    "start", "knopf", "figur_auf", "figur_ab", "spiel", "ruhe", "abgleich", "belegung"
+]
 
 Hexfarbe = Annotated[str, Field(pattern=r"^#[0-9A-Fa-f]{6}$")]
 
@@ -93,6 +95,9 @@ class Knopf(BaseModel):
     farbe: Hexfarbe = "#FFB000"
     #: Eigener Klang des Knopfs. Klebt ein Symbol darauf, gilt dessen Klang.
     klang: uuid.UUID | None = None
+    #: Was der Knopf beim Spiel "Vertraute Stimmen" sagt. Dieselben Knoepfe,
+    #: eigene Belegung je Spiel - ein Symbol gilt hier nicht.
+    stimme: uuid.UUID | None = None
     #: Das Plaettchen, das gerade auf dem Knopf klebt (Magnet, austauschbar).
     symbol: uuid.UUID | None = None
 
@@ -266,6 +271,8 @@ class ManifestKnopf(BaseModel):
     farbe: str
     #: Schon aufgeloest: der Klang des Symbols, sonst der eigene des Knopfs.
     klang: str | None
+    #: Beim Spiel "stimmen". Aufnahme-ID oder leer.
+    stimme: str | None = None
     #: Name des Symbols auf dem Knopf, fuer Log und Elternpult.
     symbol: str | None = None
 
@@ -295,6 +302,9 @@ class ManifestDatei(BaseModel):
     sha256: str
     bytes: int
     dauer_ms: int
+    #: Fuers Elternpult, das daraus die Liste zum Belegen baut.
+    titel: str = ""
+    art: str = "klang"
 
 
 class Manifest(BaseModel):
@@ -316,6 +326,9 @@ class EreignisEingang(BaseModel):
     knopf: int | None = Field(default=None, ge=1, le=8)
     uid: str | None = None
     spiel: str | None = Field(default=None, max_length=40)
+    #: Nur bei "belegung": was am Elternpult auf den Knopf gelegt wurde. Leer
+    #: heisst: nichts mehr darauf.
+    aufnahme: uuid.UUID | None = None
 
     @field_validator("uid", mode="before")
     @classmethod

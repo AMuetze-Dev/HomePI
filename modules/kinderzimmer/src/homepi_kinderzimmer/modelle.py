@@ -119,6 +119,9 @@ class Ereignis(Base):
     knopf: Mapped[int | None] = mapped_column(Integer)
     uid: Mapped[str | None] = mapped_column(String(20))
     spiel: Mapped[str | None] = mapped_column(String(40))
+    #: Nur bei "belegung": was am Elternpult auf den Knopf kam. Ohne
+    #: Fremdschluessel - das Protokoll bleibt, auch wenn die Aufnahme geht.
+    aufnahme: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
     zeitpunkt: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))
     empfangen: Mapped[dt.datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, index=True

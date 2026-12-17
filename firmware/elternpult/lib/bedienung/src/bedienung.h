@@ -54,6 +54,17 @@ class Bedienung {
     // Gespeicherter Wunsch nach einem Neustart des Pults.
     void soll_laden(const pf::Vorgaben& v);
 
+    // Belegung je Spiel, nur mit Verbindung: Eintrag `eintrag` der
+    // Aufnahmeliste (pf::KEINE = nichts) auf Knopf `knopf`. Die Anzeige zeigt
+    // es sofort; der naechste Zustand bestaetigt oder korrigiert es.
+    bool belegen(uint8_t spiel, uint8_t knopf, uint8_t eintrag, uint32_t jetzt, pf::Befehl& aus);
+    // Knopf an der Box zeigen, Licht und Ton wie im Spiel.
+    bool probe(uint8_t spiel, uint8_t knopf, uint32_t jetzt, pf::Befehl& aus);
+    // Eine Aufnahme an der Box anhoeren.
+    bool vorspielen(uint8_t eintrag, uint32_t jetzt, pf::Befehl& aus);
+    // Seite der Aufnahmeliste ab `ab` erbitten.
+    bool liste(uint8_t ab, uint32_t jetzt, pf::Befehl& aus);
+
    private:
     pf::Befehl befehl(pf::Befehlsart art, uint32_t jetzt);
 

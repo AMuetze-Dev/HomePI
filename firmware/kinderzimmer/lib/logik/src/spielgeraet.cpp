@@ -18,11 +18,11 @@ Spielgeraet::Spielgeraet(Stand stand) : stand_(std::move(stand)) {}
 Ausgabe Spielgeraet::start(uint32_t jetzt) {
     Ausgabe a;
     letzter_takt_ = jetzt;
-    a.meldungen.push_back({Art::start, 0, "", ""});
+    a.meldungen.push_back({Art::start, 0, "", "", ""});
     // Eine Spielwahl vom Pult schlaegt das Startspiel vom Pi.
     bool gewaehlt = !pult_.spiel.empty() && stand_.spiel_aktiv(pult_.spiel);
     aktuelles_spiel_ = gewaehlt ? pult_.spiel : stand_.startspiel;
-    a.meldungen.push_back({Art::spiel, 0, "", aktuelles_spiel_});
+    a.meldungen.push_back({Art::spiel, 0, "", aktuelles_spiel_, ""});
     return a;
 }
 
@@ -35,7 +35,7 @@ void Spielgeraet::handlung(uint32_t jetzt) {
 void Spielgeraet::spielwechsel(const char* spiel, Ausgabe& a) {
     if (aktuelles_spiel_ == spiel) return;
     aktuelles_spiel_ = spiel;
-    a.meldungen.push_back({Art::spiel, 0, "", aktuelles_spiel_});
+    a.meldungen.push_back({Art::spiel, 0, "", aktuelles_spiel_, ""});
 }
 
 void Spielgeraet::ton_stoppen(Ausgabe& a) {
@@ -58,16 +58,23 @@ void Spielgeraet::ton_starten(std::vector<std::string> ids, int led, Ausgabe& a)
     a.ton_nr = ton_nr_;
 }
 
-Ausgabe Spielgeraet::knopf(uint8_t nummer, uint32_t jetzt) {
-    Ausgabe a;
-    handlung(jetzt);
-    kuckuck_merken(jetzt);
-    const Knopf* k = stand_.knopf(nummer);
-    bool aktiv = spiel_erlaubt(LICHT_UND_KLANG) && k != nullptr;
-    if (aktiv) spielwechsel(LICHT_UND_KLANG, a);
-    a.meldungen.push_back({Art::knopf, nummer, "", ""});
-    if (!aktiv) return a;
+const char* Spielgeraet::knopfspiel() const {
+    // Am Pult gewaehlt: genau dieses, falls es eines mit Knoepfen ist.
+    if (!pult_.spiel.empty()) {
+        for (const char* s : {LICHT_UND_KLANG, STIMMEN})
+            if (pult_.spiel == s && stand_.spiel_aktiv(s)) return s;
+        return nullptr;
+    }
+    if (stand_.spiel_aktiv(LICHT_UND_KLANG)) return LICHT_UND_KLANG;
+    if (stand_.spiel_aktiv(STIMMEN)) return STIMMEN;
+    return nullptr;
+}
 
+const std::string& Spielgeraet::belegung(const Knopf& k, const char* spiel) {
+    return std::string(spiel) == STIMMEN ? k.stimme : k.klang;
+}
+
+void Spielgeraet::leuchte(uint8_t nummer, const Knopf& k, uint32_t jetzt) {
     int idx = nummer >= 1 && nummer <= LEDS ? nummer - 1 : -1;
     for (int i = 0; i < LEDS; ++i) {
         if (i == idx) continue;
@@ -75,15 +82,67 @@ Ausgabe Spielgeraet::knopf(uint8_t nummer, uint32_t jetzt) {
         haelt_[i] = false;
     }
     if (idx >= 0 && !pult_.licht_aus) {
-        farbe_[idx] = k->farbe;
+        farbe_[idx] = k.farbe;
         blende_[idx].ziel(255, AN_MS);
         haelt_[idx] = true;
         halten_bis_[idx] = jetzt + NACHLEUCHTEN_MS;
     }
+}
 
+Ausgabe Spielgeraet::knopf(uint8_t nummer, uint32_t jetzt) {
+    Ausgabe a;
+    handlung(jetzt);
+    kuckuck_merken(jetzt);
+    const Knopf* k = stand_.knopf(nummer);
+    const char* spiel = k != nullptr ? knopfspiel() : nullptr;
+    if (spiel != nullptr) spielwechsel(spiel, a);
+    a.meldungen.push_back({Art::knopf, nummer, "", "", ""});
+    if (spiel == nullptr) return a;
+
+    leuchte(nummer, *k, jetzt);
     std::vector<std::string> ids;
-    if (!k->klang.empty() && !pult_.stumm) ids.push_back(k->klang);
-    ton_starten(std::move(ids), idx, a);
+    const std::string& id = belegung(*k, spiel);
+    if (!id.empty() && !pult_.stumm) ids.push_back(id);
+    ton_starten(std::move(ids), nummer - 1, a);
+    return a;
+}
+
+Ausgabe Spielgeraet::belegen(const std::string& spiel, uint8_t nummer, const std::string& id,
+                             uint32_t jetzt) {
+    Ausgabe a;
+    if (spiel != LICHT_UND_KLANG && spiel != STIMMEN) return a;
+    Knopf* k = nullptr;
+    for (auto& kandidat : stand_.knoepfe)
+        if (kandidat.nummer == nummer) k = &kandidat;
+    if (k == nullptr) return a;
+    if (!id.empty() && stand_.datei(id) == nullptr) return a;
+    if (spiel == LICHT_UND_KLANG && !k->symbol.empty()) return a;
+    (spiel == STIMMEN ? k->stimme : k->klang) = id;
+    a.meldungen.push_back({Art::belegung, nummer, "", spiel, id});
+    Ausgabe zeigen = probe(spiel, nummer, jetzt);
+    a.ton_stoppen = zeigen.ton_stoppen;
+    a.ton_starten = zeigen.ton_starten;
+    a.ton = std::move(zeigen.ton);
+    a.ton_nr = zeigen.ton_nr;
+    return a;
+}
+
+Ausgabe Spielgeraet::probe(const std::string& spiel, uint8_t nummer, uint32_t jetzt) {
+    Ausgabe a;
+    const Knopf* k = stand_.knopf(nummer);
+    if (k == nullptr || (spiel != LICHT_UND_KLANG && spiel != STIMMEN)) return a;
+    leuchte(nummer, *k, jetzt);
+    std::vector<std::string> ids;
+    const std::string& id = belegung(*k, spiel.c_str());
+    if (!id.empty() && !pult_.stumm) ids.push_back(id);
+    ton_starten(std::move(ids), nummer - 1, a);
+    return a;
+}
+
+Ausgabe Spielgeraet::vorspielen(const std::string& id, uint32_t) {
+    Ausgabe a;
+    if (pult_.stumm || stand_.datei(id) == nullptr) return a;
+    ton_starten({id}, -1, a);
     return a;
 }
 
@@ -120,7 +179,7 @@ Ausgabe Spielgeraet::figur_auf(const std::string& uid, uint32_t jetzt) {
     const Figur* f = stand_.figur(uid);
     const char* spiel = f != nullptr ? figurenspiel(*f) : nullptr;
     if (spiel != nullptr) spielwechsel(spiel, a);
-    a.meldungen.push_back({Art::figur_auf, 0, uid, ""});
+    a.meldungen.push_back({Art::figur_auf, 0, uid, "", ""});
     if (spiel == nullptr) return a;
 
     std::vector<std::string> ids;
@@ -165,7 +224,7 @@ Ausgabe Spielgeraet::figur_ab(uint32_t jetzt) {
         kuckuck_merken(jetzt);
         ton_stoppen(a);
     }
-    a.meldungen.push_back({Art::figur_ab, 0, figur_, ""});
+    a.meldungen.push_back({Art::figur_ab, 0, figur_, "", ""});
     figur_.clear();
     return a;
 }
@@ -185,7 +244,7 @@ Ausgabe Spielgeraet::tick(uint32_t jetzt) {
     uint32_t ruhe_ms = static_cast<uint32_t>(stand_.ruhe_nach_min) * 60000u;
     if (hatte_handlung_ && !ruht_ && jetzt - letzte_handlung_ >= ruhe_ms) {
         ruht_ = true;
-        a.meldungen.push_back({Art::ruhe, 0, "", ""});
+        a.meldungen.push_back({Art::ruhe, 0, "", "", ""});
         kuckuck_merken(jetzt);
         ton_stoppen(a);
         a.ton_stoppen = true;
@@ -247,7 +306,7 @@ Ausgabe Spielgeraet::jetzt_ruhe(uint32_t jetzt) {
     if (ruht_) return a;
     ruht_ = true;
     kuckuck_merken(jetzt);
-    a.meldungen.push_back({Art::ruhe, 0, "", ""});
+    a.meldungen.push_back({Art::ruhe, 0, "", "", ""});
     ton_stoppen(a);
     a.ton_stoppen = true;
     alles_abblenden(RUHE_AUS_MS);

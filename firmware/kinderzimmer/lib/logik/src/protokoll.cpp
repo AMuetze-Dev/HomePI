@@ -9,7 +9,8 @@ namespace kz {
 
 namespace {
 
-const char* const NAMEN[] = {"start", "knopf", "figur_auf", "figur_ab", "spiel", "ruhe", "abgleich"};
+const char* const NAMEN[] = {"start", "knopf",    "figur_auf", "figur_ab",
+                             "spiel", "ruhe",     "abgleich",  "belegung"};
 constexpr int ANZAHL = sizeof(NAMEN) / sizeof(NAMEN[0]);
 
 // 2024-01-01T00:00:00Z
@@ -34,6 +35,14 @@ void schreibe(JsonObject o, const Ereignis& e, bool mit_start) {
             break;
         case Art::spiel:
             o["spiel"] = e.spiel;
+            break;
+        case Art::belegung:
+            o["knopf"] = e.knopf;
+            o["spiel"] = e.spiel;
+            if (e.aufnahme.empty())
+                o["aufnahme"] = nullptr;
+            else
+                o["aufnahme"] = e.aufnahme;
             break;
         default:
             break;
@@ -130,6 +139,7 @@ bool aus_zeile(const std::string& zeile, Ereignis& e) {
     neu.knopf = doc["knopf"] | 0;
     if (doc["uid"].is<const char*>()) neu.uid = doc["uid"].as<const char*>();
     if (doc["spiel"].is<const char*>()) neu.spiel = doc["spiel"].as<const char*>();
+    if (doc["aufnahme"].is<const char*>()) neu.aufnahme = doc["aufnahme"].as<const char*>();
     e = neu;
     return true;
 }
@@ -146,6 +156,10 @@ std::string logzeile(const Ereignis& e) {
             break;
         case Art::spiel:
             z += " " + e.spiel;
+            break;
+        case Art::belegung:
+            z += " " + std::to_string(e.knopf) + " " + e.spiel + " " +
+                 (e.aufnahme.empty() ? "-" : e.aufnahme);
             break;
         default:
             break;

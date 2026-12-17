@@ -29,6 +29,7 @@ struct Meldung {
     uint8_t knopf = 0;
     std::string uid;
     std::string spiel;
+    std::string aufnahme;  // bei belegung
 };
 
 // Vorgaben vom Elternpult. Sie wirken nur unterhalb der Grenzen vom Pi:
@@ -79,6 +80,20 @@ class Spielgeraet {
     Ausgabe jetzt_ruhe(uint32_t jetzt);
     const std::string& aktuelles_spiel() const { return aktuelles_spiel_; }
 
+    // Vom Elternpult: bei diesem Spiel liegt diese Aufnahme auf dem Knopf
+    // (leer = nichts). Gilt sofort, klingt zur Probe und geht als Ereignis
+    // "belegung" an den Pi, der es in seine Einstellungen uebernimmt. Ein
+    // Symbol auf dem Knopf haelt den Klang bei Licht und Klang fest.
+    Ausgabe belegen(const std::string& spiel, uint8_t knopf, const std::string& id,
+                    uint32_t jetzt);
+    // Vom Elternpult: zeigt einen Knopf, Licht und Ton wie beim Druck im
+    // Spiel, aber ohne Meldung - es hat ja kein Kind gedrueckt.
+    Ausgabe probe(const std::string& spiel, uint8_t knopf, uint32_t jetzt);
+    // Vom Elternpult: eine Aufnahme anhoeren, bevor sie auf einen Knopf kommt.
+    Ausgabe vorspielen(const std::string& id, uint32_t jetzt);
+    // Welches Knopfspiel ein Druck gerade bedient. nullptr = keines.
+    const char* knopfspiel() const;
+
     // Gilt ab der naechsten Handlung. Nur aufrufen, wenn darf_abgleichen().
     void neuer_stand(Stand stand);
     const Stand& stand() const { return stand_; }
@@ -97,6 +112,8 @@ class Spielgeraet {
    private:
     void handlung(uint32_t jetzt);
     bool spiel_erlaubt(const char* spiel) const;
+    void leuchte(uint8_t nummer, const Knopf& k, uint32_t jetzt);
+    static const std::string& belegung(const Knopf& k, const char* spiel);
     // Welches Spiel bedient eine aufgelegte Figur? nullptr = keines.
     const char* figurenspiel(const Figur& f) const;
     void kuckuck_merken(uint32_t jetzt);

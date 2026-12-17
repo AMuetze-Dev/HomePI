@@ -96,6 +96,7 @@ async def test_einstellungen_haben_voreinstellungen_und_lassen_sich_aendern(
         "nummer": 1,
         "farbe": "#00AAFF",
         "klang": klang["id"],
+        "stimme": None,
         "symbol": None,
     }
 
@@ -227,7 +228,7 @@ async def test_unbekannte_figur_ergibt_404(client: AsyncClient) -> None:
 
 async def test_geraet_holt_manifest_und_dateien(client: AsyncClient) -> None:
     aufnahme = (await hochladen(client)).json()
-    await hochladen(client, "Unbenutzt")
+    unbenutzt = (await hochladen(client, "Unbenutzt")).json()
     await client.post(
         "/kinderzimmer/figuren", json={"uid": UID, "name": "Oma", "stimme": aufnahme["id"]}
     )
@@ -239,7 +240,9 @@ async def test_geraet_holt_manifest_und_dateien(client: AsyncClient) -> None:
     daten = manifest.json()
     assert daten["format"] == 1
     assert daten["figuren"][0]["stimme"] == aufnahme["id"]
-    assert [d["id"] for d in daten["dateien"]] == [aufnahme["id"]]
+    # Auch die unbenutzte: am Elternpult laesst sie sich auf einen Knopf legen.
+    assert {d["id"] for d in daten["dateien"]} == {aufnahme["id"], unbenutzt["id"]}
+    assert {d["titel"] for d in daten["dateien"]} == {"Oma sagt Hallo", "Unbenutzt"}
     assert daten["stand"] == (await client.get("/kinderzimmer/")).json()["stand"]
 
     datei = await client.get(
@@ -462,3 +465,55 @@ async def test_mischen_ohne_symbole(client: AsyncClient) -> None:
 
     assert antwort.status_code == 422
     assert "kein Knopf" in antwort.json()["detail"]
+
+
+async def test_belegung_vom_elternpult_kommt_in_die_einstellungen(client: AsyncClient) -> None:
+    """Am Pult legt jemand Mama auf Knopf 2 beim Spiel Stimmen. Die Box
+    meldet das wie jedes Ereignis - danach steht es auf der Website, und der
+    naechste Abgleich ueberschreibt es nicht."""
+    mama = (await hochladen(client, titel="Mama sagt Hallo")).json()
+    await client.put(
+        "/kinderzimmer/einstellungen",
+        json={"knoepfe": [{"nummer": 1}, {"nummer": 2}]},
+    )
+    token = (await geraet(client))["token"]
+    stand_vorher = (await client.get("/kinderzimmer/geraet/stand", headers=bearer(token))).json()[
+        "stand"
+    ]
+    sendung = {
+        "start": 4,
+        "jetzt_ms": 9000,
+        "ereignisse": [
+            {
+                "nr": 7,
+                "ms": 8000,
+                "art": "belegung",
+                "spiel": "stimmen",
+                "knopf": 2,
+                "aufnahme": mama["id"],
+            }
+        ],
+    }
+
+    antwort = await client.post(
+        "/kinderzimmer/geraet/ereignisse", json=sendung, headers=bearer(token)
+    )
+
+    assert antwort.status_code == 200, antwort.text
+    assert antwort.json()["stand"] != stand_vorher
+    knoepfe = (await client.get("/kinderzimmer/einstellungen")).json()["knoepfe"]
+    assert [k["stimme"] for k in knoepfe] == [None, mama["id"]]
+    manifest = (await client.get("/kinderzimmer/geraet/stand", headers=bearer(token))).json()
+    assert manifest["einstellungen"]["knoepfe"][1]["stimme"] == mama["id"]
+    texte = [e["text"] for e in (await client.get("/kinderzimmer/protokoll")).json()]
+    assert "Knopf 2 bei „Vertraute Stimmen“ belegt: „Mama sagt Hallo“" in texte
+
+    # Dieselbe Sendung noch einmal, nachdem auf der Website umgestellt wurde:
+    # das Doppelte darf die neuere Wahl nicht zuruecksetzen.
+    await client.put(
+        "/kinderzimmer/einstellungen",
+        json={"knoepfe": [{"nummer": 1}, {"nummer": 2}]},
+    )
+    await client.post("/kinderzimmer/geraet/ereignisse", json=sendung, headers=bearer(token))
+    knoepfe = (await client.get("/kinderzimmer/einstellungen")).json()["knoepfe"]
+    assert knoepfe[1]["stimme"] is None

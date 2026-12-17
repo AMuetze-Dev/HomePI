@@ -149,7 +149,11 @@ void test_unbekannter_knopf_wird_nur_protokolliert() {
 }
 
 void test_abgeschaltetes_spiel_reagiert_nicht() {
-    std::string json = ohne("licht-und-klang");
+    // Beide Knopfspiele aus: Licht und Klang, und Vertraute Stimmen, das
+    // ebenfalls Knoepfe kennt. Uebrig bleibt nur das Protokoll.
+    std::string json = MANIFEST;
+    json.replace(json.find("[\"licht-und-klang\", \"stimmen\"]"),
+                 std::string("[\"licht-und-klang\", \"stimmen\"]").size(), "[\"kuckuck\"]");
     Spielgeraet g(stand(json.c_str()));
     g.start(0);
     Ausgabe a = g.knopf(1, 1000);
@@ -752,6 +756,129 @@ void test_andere_figur_ist_ab_und_auf() {
     TEST_ASSERT_EQUAL_STRING("04A1B2C3D4E5F6", w.uid.c_str());
 }
 
+
+// --- Belegung je Spiel und Elternpult ----------------------------------------
+
+static const char* MIT_STIMMEN = R"({
+  "format": 1, "stand": "s-zwei",
+  "einstellungen": {
+    "lautstaerke_max": 50, "helligkeit_max": 40, "ruhe_nach_min": 10,
+    "startspiel": "licht-und-klang",
+    "spiele_aktiv": ["licht-und-klang", "stimmen"],
+    "knoepfe": [
+      {"nummer": 1, "farbe": "#FFB000", "klang": "glocke", "stimme": "mama"},
+      {"nummer": 2, "farbe": "#3366FF", "klang": "muh", "stimme": null, "symbol": "Kuh"}
+    ]
+  },
+  "figuren": [],
+  "dateien": [
+    {"id": "glocke", "sha256": "aa", "bytes": 10, "dauer_ms": 500, "titel": "Glocke", "art": "klang"},
+    {"id": "mama", "sha256": "bb", "bytes": 10, "dauer_ms": 900, "titel": "Mama: Hallo", "art": "stimme"},
+    {"id": "muh", "sha256": "cc", "bytes": 10, "dauer_ms": 700, "titel": "Muh", "art": "klang"},
+    {"id": "papa", "sha256": "dd", "bytes": 10, "dauer_ms": 800, "titel": "Papa", "art": "stimme"}
+  ]
+})";
+
+static Pultvorgaben spiel_am_pult(const char* spiel) {
+    Pultvorgaben v;
+    v.spiel = spiel;
+    return v;
+}
+
+static const Meldung* meldung(const Ausgabe& a, Art art) {
+    for (const auto& m : a.meldungen)
+        if (m.art == art) return &m;
+    return nullptr;
+}
+
+void test_stand_kennt_stimme_symbol_und_titel() {
+    Stand s = stand(MIT_STIMMEN);
+    TEST_ASSERT_EQUAL_STRING("mama", s.knopf(1)->stimme.c_str());
+    TEST_ASSERT_EQUAL_STRING("Kuh", s.knopf(2)->symbol.c_str());
+    TEST_ASSERT_EQUAL_STRING("Mama: Hallo", s.datei("mama")->titel.c_str());
+    TEST_ASSERT_TRUE(s.datei("mama")->stimme);
+    TEST_ASSERT_FALSE(s.datei("glocke")->stimme);
+}
+
+void test_knopf_sagt_beim_spiel_stimmen_seine_stimme() {
+    Spielgeraet g(stand(MIT_STIMMEN));
+    g.pult(spiel_am_pult("stimmen"), 0);
+    g.start(0);
+    Ausgabe a = g.knopf(1, 1000);
+    TEST_ASSERT_TRUE(a.ton_starten);
+    TEST_ASSERT_EQUAL_STRING("mama", a.ton[0].c_str());
+    laufe(g, 1000, 1000 + Spielgeraet::AN_MS);
+    TEST_ASSERT_GREATER_THAN_UINT8(0, g.led(0).r);  // Licht wie immer
+}
+
+void test_knopf_ohne_spielwahl_spielt_den_klang() {
+    Spielgeraet g(stand(MIT_STIMMEN));
+    g.start(0);
+    Ausgabe a = g.knopf(1, 1000);
+    TEST_ASSERT_EQUAL_STRING("glocke", a.ton[0].c_str());
+}
+
+void test_belegen_gilt_sofort_wird_gemeldet_und_klingt_zur_probe() {
+    Spielgeraet g(stand(MIT_STIMMEN));
+    g.pult(spiel_am_pult("stimmen"), 0);
+    g.start(0);
+    Ausgabe a = g.belegen("stimmen", 1, "papa", 1000);
+    const Meldung* m = meldung(a, Art::belegung);
+    TEST_ASSERT_NOT_NULL(m);
+    TEST_ASSERT_EQUAL_UINT8(1, m->knopf);
+    TEST_ASSERT_EQUAL_STRING("stimmen", m->spiel.c_str());
+    TEST_ASSERT_EQUAL_STRING("papa", m->aufnahme.c_str());
+    TEST_ASSERT_TRUE(a.ton_starten);
+    TEST_ASSERT_EQUAL_STRING("papa", a.ton[0].c_str());
+
+    Ausgabe druck = g.knopf(1, 5000);
+    TEST_ASSERT_EQUAL_STRING("papa", druck.ton[0].c_str());
+    TEST_ASSERT_EQUAL_STRING("glocke", g.stand().knopf(1)->klang.c_str());
+}
+
+void test_belegen_mit_nichts_laesst_den_knopf_nur_leuchten() {
+    Spielgeraet g(stand(MIT_STIMMEN));
+    g.start(0);
+    Ausgabe a = g.belegen("licht-und-klang", 1, "", 1000);
+    TEST_ASSERT_NOT_NULL(meldung(a, Art::belegung));
+    TEST_ASSERT_EQUAL_STRING("", meldung(a, Art::belegung)->aufnahme.c_str());
+    TEST_ASSERT_FALSE(g.knopf(1, 5000).ton_starten);
+}
+
+void test_belegen_geht_nicht_wo_es_nicht_passt() {
+    Spielgeraet g(stand(MIT_STIMMEN));
+    g.start(0);
+    // Ein Symbol haelt den Klang fest; dafuer wird das Plaettchen umgesteckt.
+    TEST_ASSERT_FALSE(hat(g.belegen("licht-und-klang", 2, "glocke", 1000), Art::belegung));
+    // Unbekannte Datei, unbekannter Knopf, kein Knopfspiel.
+    TEST_ASSERT_FALSE(hat(g.belegen("stimmen", 1, "gibts-nicht", 1000), Art::belegung));
+    TEST_ASSERT_FALSE(hat(g.belegen("stimmen", 7, "papa", 1000), Art::belegung));
+    TEST_ASSERT_FALSE(hat(g.belegen("kuckuck", 1, "papa", 1000), Art::belegung));
+    // Bei Stimmen gilt das Symbol nicht.
+    TEST_ASSERT_TRUE(hat(g.belegen("stimmen", 2, "papa", 1000), Art::belegung));
+}
+
+void test_probe_zeigt_den_knopf_ohne_meldung() {
+    Spielgeraet g(stand(MIT_STIMMEN));
+    g.start(0);
+    Ausgabe a = g.probe("stimmen", 1, 1000);
+    TEST_ASSERT_TRUE(a.meldungen.empty());
+    TEST_ASSERT_TRUE(a.ton_starten);
+    TEST_ASSERT_EQUAL_STRING("mama", a.ton[0].c_str());
+    laufe(g, 1000, 1000 + Spielgeraet::AN_MS);
+    TEST_ASSERT_GREATER_THAN_UINT8(0, g.led(0).r);
+}
+
+void test_vorspielen_spielt_eine_datei_ohne_meldung() {
+    Spielgeraet g(stand(MIT_STIMMEN));
+    g.start(0);
+    Ausgabe a = g.vorspielen("papa", 1000);
+    TEST_ASSERT_TRUE(a.meldungen.empty());
+    TEST_ASSERT_EQUAL_STRING("papa", a.ton[0].c_str());
+    TEST_ASSERT_FALSE(g.vorspielen("gibts-nicht", 1000).ton_starten);
+}
+
+
 int main(int, char**) {
     UNITY_BEGIN();
     RUN_TEST(test_start_meldet_start_und_das_startspiel);
@@ -815,5 +942,13 @@ int main(int, char**) {
     RUN_TEST(test_einzelner_fehllesevorgang_ist_kein_abheben);
     RUN_TEST(test_figur_gilt_nach_der_haltezeit_als_abgehoben);
     RUN_TEST(test_andere_figur_ist_ab_und_auf);
+    RUN_TEST(test_stand_kennt_stimme_symbol_und_titel);
+    RUN_TEST(test_knopf_sagt_beim_spiel_stimmen_seine_stimme);
+    RUN_TEST(test_knopf_ohne_spielwahl_spielt_den_klang);
+    RUN_TEST(test_belegen_gilt_sofort_wird_gemeldet_und_klingt_zur_probe);
+    RUN_TEST(test_belegen_mit_nichts_laesst_den_knopf_nur_leuchten);
+    RUN_TEST(test_belegen_geht_nicht_wo_es_nicht_passt);
+    RUN_TEST(test_probe_zeigt_den_knopf_ohne_meldung);
+    RUN_TEST(test_vorspielen_spielt_eine_datei_ohne_meldung);
     return UNITY_END();
 }

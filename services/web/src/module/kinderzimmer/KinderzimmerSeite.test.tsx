@@ -309,7 +309,9 @@ describe("Aufnahmen", () => {
       aufnahmen: [aufnahme(), aufnahme({ id: "a2", titel: "Glocke", art: "klang" })],
       figuren: [figur({ stimme: "a1" })],
       einstellungen: einstellungen({
-        knoepfe: [{ nummer: 1, farbe: "#FFB000", klang: "a2", symbol: null }],
+        knoepfe: [
+          { nummer: 1, farbe: "#FFB000", klang: "a2", stimme: null, symbol: null },
+        ],
       }),
     });
     zeige("aufnahmen");
@@ -428,7 +430,9 @@ describe("Symbole", () => {
       symbole: [symbol({ id: "kuh", name: "Kuh", klang: "muh" })],
       aufnahmen: [aufnahme({ id: "muh", titel: "Muh", art: "klang" })],
       einstellungen: einstellungen({
-        knoepfe: [{ nummer: 3, farbe: "#FF69B4", klang: null, symbol: "kuh" }],
+        knoepfe: [
+          { nummer: 3, farbe: "#FF69B4", klang: null, stimme: null, symbol: "kuh" },
+        ],
       }),
     });
     zeige("symbole");
@@ -492,7 +496,9 @@ describe("Symbole auf den Knöpfen", () => {
     );
     expect(api.speichereEinstellungen).toHaveBeenCalledWith(
       expect.objectContaining({
-        knoepfe: [{ nummer: 1, farbe: "#FFB000", klang: null, symbol: "kuh" }],
+        knoepfe: [
+          { nummer: 1, farbe: "#FFB000", klang: null, stimme: null, symbol: "kuh" },
+        ],
       }),
     );
   });
@@ -502,8 +508,8 @@ describe("Symbole auf den Knöpfen", () => {
       symbole: [KUH, HUND],
       einstellungen: einstellungen({
         knoepfe: [
-          { nummer: 1, farbe: "#FFB000", klang: null, symbol: "kuh" },
-          { nummer: 2, farbe: "#2F80ED", klang: null, symbol: null },
+          { nummer: 1, farbe: "#FFB000", klang: null, stimme: null, symbol: "kuh" },
+          { nummer: 2, farbe: "#2F80ED", klang: null, stimme: null, symbol: null },
         ],
       }),
     });
@@ -521,8 +527,8 @@ describe("Symbole auf den Knöpfen", () => {
       symbole: [KUH, HUND],
       einstellungen: einstellungen({
         knoepfe: [
-          { nummer: 1, farbe: "#FFB000", klang: null, symbol: "kuh" },
-          { nummer: 2, farbe: "#2F80ED", klang: null, symbol: "hund" },
+          { nummer: 1, farbe: "#FFB000", klang: null, stimme: null, symbol: "kuh" },
+          { nummer: 2, farbe: "#2F80ED", klang: null, stimme: null, symbol: "hund" },
         ],
       }),
     });
@@ -542,7 +548,9 @@ describe("Symbole auf den Knöpfen", () => {
     daten({
       symbole: [KUH],
       einstellungen: einstellungen({
-        knoepfe: [{ nummer: 1, farbe: "#FFB000", klang: null, symbol: "kuh" }],
+        knoepfe: [
+          { nummer: 1, farbe: "#FFB000", klang: null, stimme: null, symbol: "kuh" },
+        ],
       }),
     });
     zeige("einstellungen");
@@ -559,7 +567,9 @@ describe("Symbole auf den Knöpfen", () => {
     daten({
       symbole: [KUH],
       einstellungen: einstellungen({
-        knoepfe: [{ nummer: 1, farbe: "#FFB000", klang: null, symbol: "kuh" }],
+        knoepfe: [
+          { nummer: 1, farbe: "#FFB000", klang: null, stimme: null, symbol: "kuh" },
+        ],
       }),
     });
     vi.spyOn(api, "mischeKnoepfe").mockRejectedValue(
@@ -608,7 +618,7 @@ describe("Einstellungen", () => {
         spiele_aktiv: ["stimmen"],
         startspiel: "stimmen",
         knoepfe: [
-          { nummer: 1, farbe: "#FFB000", klang: null, symbol: null },
+          { nummer: 1, farbe: "#FFB000", klang: null, stimme: null, symbol: null },
           expect.objectContaining({ nummer: 2, klang: "a2" }),
         ],
       }),
@@ -618,12 +628,38 @@ describe("Einstellungen", () => {
     ).toBeInTheDocument();
   });
 
+  it("legt je Knopf eine eigene Stimme für „Vertraute Stimmen“ fest", async () => {
+    // Dieselben Knöpfe, anderes Spiel: bei Licht und Klang die Glocke, bei
+    // Vertraute Stimmen Mama. Am Elternpult geht dasselbe, hier sieht man es.
+    daten({
+      aufnahmen: [
+        aufnahme({ id: "glocke", titel: "Glocke", art: "klang" }),
+        aufnahme({ id: "mama", titel: "Mama sagt Hallo", art: "stimme" }),
+      ],
+    });
+    zeige("einstellungen");
+
+    await userEvent.selectOptions(
+      await screen.findByLabelText("Stimme für Knopf 1 bei „Vertraute Stimmen“"),
+      "mama",
+    );
+    await userEvent.click(
+      screen.getByRole("button", { name: "Einstellungen speichern" }),
+    );
+
+    expect(api.speichereEinstellungen).toHaveBeenCalledWith(
+      expect.objectContaining({
+        knoepfe: [expect.objectContaining({ nummer: 1, klang: null, stimme: "mama" })],
+      }),
+    );
+  });
+
   it("entfernt einen Knopf, aber nie den letzten", async () => {
     daten({
       einstellungen: einstellungen({
         knoepfe: [
-          { nummer: 1, farbe: "#FFB000", klang: null, symbol: null },
-          { nummer: 2, farbe: "#2F80ED", klang: null, symbol: null },
+          { nummer: 1, farbe: "#FFB000", klang: null, stimme: null, symbol: null },
+          { nummer: 2, farbe: "#2F80ED", klang: null, stimme: null, symbol: null },
         ],
       }),
     });
@@ -675,7 +711,9 @@ describe("Einstellungen", () => {
     daten({
       aufnahmen: [aufnahme({ id: "a2", titel: "Glocke", art: "klang" })],
       einstellungen: einstellungen({
-        knoepfe: [{ nummer: 1, farbe: "#FFB000", klang: "a2", symbol: null }],
+        knoepfe: [
+          { nummer: 1, farbe: "#FFB000", klang: "a2", stimme: null, symbol: null },
+        ],
       }),
     });
     zeige("einstellungen");

@@ -10,7 +10,8 @@
 
 namespace kz {
 
-enum class Art : uint8_t { start, knopf, figur_auf, figur_ab, spiel, ruhe, abgleich };
+// Neue Arten nur hinten anhaengen: Das Elternpult zaehlt sie als Zahl mit.
+enum class Art : uint8_t { start, knopf, figur_auf, figur_ab, spiel, ruhe, abgleich, belegung };
 
 const char* art_name(Art art);
 bool art_aus_name(const char* name, Art& art);
@@ -23,7 +24,8 @@ struct Ereignis {
     Art art = Art::start;
     uint8_t knopf = 0;   // bei knopf
     std::string uid;     // bei figur_auf / figur_ab
-    std::string spiel;   // bei spiel
+    std::string spiel;     // bei spiel und belegung
+    std::string aufnahme;  // bei belegung, leer = nichts mehr auf dem Knopf
 };
 
 class Protokoll {
