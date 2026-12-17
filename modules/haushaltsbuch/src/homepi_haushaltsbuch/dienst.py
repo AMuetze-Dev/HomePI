@@ -19,7 +19,7 @@ Der Kern sind drei Gedanken:
 from __future__ import annotations
 
 import uuid
-from collections import defaultdict
+from collections import Counter, defaultdict
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 from decimal import ROUND_CEILING, ROUND_HALF_UP, Decimal
@@ -32,6 +32,7 @@ from .schemas import (
     Gemeinschaftsbilanz,
     Kategoriesumme,
     Knoten,
+    Knotenart,
     PersonBilanz,
     PostenZeile,
     Uebersicht,
@@ -568,43 +569,46 @@ def _bilanz(
 
 
 # ------------------------------------------------------------- Flussbild
+#
+# Vier Stufen, immer dieselben: jede Einnahme, ihre Summe, die Kategorien,
+# die Posten. Rechts der Summe hat jeder Knoten genau eine Quelle - deshalb
+# kann sich dort nichts kreuzen.
+#
+# Wer welchen Teil traegt, steht ausdruecklich NICHT im Bild. Frueher liefen
+# die Anteile beider Personen als eigene Baender ueber die Konten, und weil
+# jede von allem einen Teil zahlt, kreuzte jedes Band jedes andere. Die
+# Aufteilung nennt der Monatsplan je Person und Kategorie und die
+# Postenliste je Posten.
+
+EINNAHMEN_GESAMT = "Einnahmen gesamt"
+EINNAHMEN_UND_FEHLBETRAG = "Einnahmen + Fehlbetrag"
+BLEIBT_UEBRIG = "Bleibt übrig"
+FEHLBETRAG = "Fehlbetrag"
 
 
-def _verteilerkonto(person: uuid.UUID, konten: Sequence[KontoSicht]) -> KontoSicht | None:
-    """Das Konto, auf dem das Geld dieser Person ankommt.
+@dataclass(frozen=True, slots=True)
+class _Strang:
+    """Ein Posten, wie ihn das Flussbild braucht: Betrag, Name, Inhaber."""
 
-    Die Angabe 'verteiler' gewinnt. Wer keines so benannt hat, bekommt sein
-    erstes Konto - lieber ein Bild mit einer fragwuerdigen Kante als gar
-    keines.
+    posten: PostenSicht
+    betrag: Decimal
+    #: Platz des Inhabers in der Liste der Personen; Gemeinsames zuletzt.
+    rang: int
+    inhaber: str
+
+
+def _beschriftungen(straenge: Sequence[_Strang]) -> dict[uuid.UUID, str]:
+    """Der Name - und nur wo er doppelt vorkommt, wem der Posten gehoert.
+
+    Zwei Balken "Gehalt" untereinander waeren sonst nicht zu unterscheiden.
     """
-    eigene = [k for k in konten if k.inhaber_id == person]
-    verteiler = [k for k in eigene if k.art == "verteiler"]
-    kandidaten = verteiler or eigene
-    return kandidaten[0] if kandidaten else None
-
-
-def _woher(
-    posten: PostenSicht, konto: KontoSicht, rate: Decimal
-) -> list[tuple[uuid.UUID, Decimal]]:
-    """Wer dieses Geld auf das Konto bringen muss, und wie viel davon.
-
-    Beim gemeinschaftlichen Konto sind das die Beteiligten nach ihren
-    Gewichten, beim persoenlichen genau eine Person: der Inhaber. Ein
-    gemeinsamer Posten ohne Aufteilung gibt niemanden zurueck - im Monatsplan
-    steht er dafuer namentlich unter ``ohne_aufteilung``.
-    """
-    if konto.inhaber_id is not None:
-        return [(konto.inhaber_id, rate)]
-    if not posten.anteile:
-        return []
-    return [
-        (person_id, teil)
-        for (person_id, _), teil in zip(
-            posten.anteile,
-            aufteilen(rate, [gewicht for _, gewicht in posten.anteile]),
-            strict=True,
+    haeufigkeit = Counter(s.posten.name for s in straenge)
+    return {
+        s.posten.id: (
+            f"{s.posten.name} ({s.inhaber})" if haeufigkeit[s.posten.name] > 1 else s.posten.name
         )
-    ]
+        for s in straenge
+    }
 
 
 def flussbild(
@@ -615,116 +619,126 @@ def flussbild(
 ) -> Flussbild:
     """Woher das Geld kommt und wohin es geht - als gerichteter Graph.
 
-    Die Ebenen rechnet dieses Modul aus, nicht die Oberflaeche: wie weit
-    rechts ein Knoten steht, ist eine Aussage ueber den Haushalt und keine
-    ueber Pixel. Die Oberflaeche macht daraus nur noch Baender.
+    Spalte UND Reihenfolge der Knoten entscheidet dieses Modul, nicht die
+    Oberflaeche: Sie zeichnet, was hier steht, von oben nach unten.
+
+    Jede Stufe geht auf den Cent auf. Bleibt etwas uebrig, endet es neben
+    den Kategorien; reichen die Einnahmen nicht, steht der Fehlbetrag als
+    eigene Quelle neben ihnen - ohne ihn floesse aus der Summe mehr heraus
+    als hinein.
     """
     konten = list(konten)
     personen = list(personen)
     posten = list(posten)
     konto_nach_id = {k.id: k for k in konten}
     kategorie_nach_id = {k.id: k for k in kategorien}
+    person_nach_id = {p.id: (rang, p.name) for rang, p in enumerate(personen)}
 
     # Ein Anlageposten traegt keinen eigenen Betrag - er bekommt ihn aus dem
     # Ueberschuss. Ohne diese Zeile fiele jedes Depot aus dem Bild, sobald es
     # sich daran orientiert.
     angelegt = anlagebetraege(personen, konten, kategorie_nach_id.values(), posten)
 
-    def monatlich(eintrag: PostenSicht) -> Decimal:
-        if eintrag.anlage_gewicht is not None:
-            return angelegt.get(eintrag.id, NULL)
-        return monatsrate(eintrag.betrag, eintrag.intervall_monate)
+    einnahmen: list[_Strang] = []
+    ausgaben: dict[uuid.UUID | None, list[_Strang]] = defaultdict(list)
 
-    aktive = [p for p in posten if p.aktiv and monatlich(p) > 0]
-
-    beschriftung: dict[str, tuple[str, str]] = {}
-    kanten: dict[tuple[str, str], Decimal] = defaultdict(Decimal)
-
-    def knoten_id(art: str, schluessel: str, wort: str) -> str:
-        kennung = f"{art}:{schluessel}"
-        beschriftung[kennung] = (wort, art)
-        return kennung
-
-    for eintrag in aktive:
+    for eintrag in posten:
         konto = konto_nach_id.get(eintrag.konto_id)
-        if konto is None:
+        if konto is None or not eintrag.aktiv:
             continue
-
-        rate = monatlich(eintrag)
-        konto_knoten = knoten_id("konto", str(konto.id), konto.name)
-
-        if eintrag.art == "einnahme":
-            kanten[(knoten_id("einnahme", str(eintrag.id), eintrag.name), konto_knoten)] += rate
-            continue
-
-        kategorie = kategorie_nach_id.get(eintrag.kategorie_id) if eintrag.kategorie_id else None
-        schluessel = str(kategorie.id) if kategorie else "ohne"
-        kategorie_knoten = knoten_id("kategorie", schluessel, _kategoriename(kategorie))
-
-        kanten[(konto_knoten, kategorie_knoten)] += rate
-        kanten[(kategorie_knoten, knoten_id("posten", str(eintrag.id), eintrag.name))] += rate
-
-        # Geld, das von einem Konto abfliesst, muss vorher dorthin gekommen
-        # sein. Beim Gemeinschaftskonto sind das die Anteile der Personen,
-        # beim Verbrauchskonto die Umbuchung vom eigenen Verteilerkonto -
-        # dasselbe Prinzip, deshalb derselbe Zweig.
-        #
-        # Ohne den zweiten Fall hing das Verbrauchskonto im Bild an gar nichts
-        # und stand als eigene Quelle ganz links, als faende sich das Geld
-        # dort von selbst ein.
-        for person_id, teil in _woher(eintrag, konto, rate):
-            quelle = _verteilerkonto(person_id, konten)
-            if quelle is None or quelle.id == konto.id:
-                continue
-            kanten[(knoten_id("konto", str(quelle.id), quelle.name), konto_knoten)] += teil
-
-    ebenen = _ebenen(beschriftung, kanten)
-    zufluss: dict[str, Decimal] = defaultdict(Decimal)
-    abfluss: dict[str, Decimal] = defaultdict(Decimal)
-    for (von, nach), betrag in kanten.items():
-        abfluss[von] += betrag
-        zufluss[nach] += betrag
-
-    knoten = [
-        Knoten(
-            id=kennung,
-            beschriftung=wort,
-            art=art,  # type: ignore[arg-type]
-            ebene=ebenen[kennung],
-            betrag=geld(max(zufluss[kennung], abfluss[kennung])),
+        betrag = (
+            angelegt.get(eintrag.id, NULL)
+            if eintrag.anlage_gewicht is not None
+            else monatsrate(eintrag.betrag, eintrag.intervall_monate)
         )
-        for kennung, (wort, art) in beschriftung.items()
-    ]
-    knoten.sort(key=lambda k: (k.ebene, -k.betrag, k.beschriftung))
+        if betrag <= 0:
+            continue
+
+        gemeinsam = (len(personen), "gemeinsam")
+        rang, inhaber = (
+            person_nach_id.get(konto.inhaber_id, gemeinsam) if konto.inhaber_id else gemeinsam
+        )
+        strang = _Strang(posten=eintrag, betrag=betrag, rang=rang, inhaber=inhaber)
+        if eintrag.art == "einnahme":
+            einnahmen.append(strang)
+        else:
+            kategorie = eintrag.kategorie_id if eintrag.kategorie_id in kategorie_nach_id else None
+            ausgaben[kategorie].append(strang)
+
+    if not einnahmen and not ausgaben:
+        return Flussbild(knoten=[], fluesse=[], ebenen=0)
+
+    return _vier_stufen(einnahmen, ausgaben, kategorie_nach_id)
+
+
+def _vier_stufen(
+    einnahmen: list[_Strang],
+    ausgaben: dict[uuid.UUID | None, list[_Strang]],
+    kategorien: dict[uuid.UUID, KategorieSicht],
+) -> Flussbild:
+    knoten: list[Knoten] = []
+    fluesse: list[Fluss] = []
+
+    def setze(kennung: str, wort: str, art: Knotenart, ebene: int, betrag: Decimal) -> None:
+        knoten.append(
+            Knoten(id=kennung, beschriftung=wort, art=art, ebene=ebene, betrag=geld(betrag))
+        )
+
+    def verbinde(von: str, nach: str, betrag: Decimal) -> None:
+        fluesse.append(Fluss(von=von, nach=nach, betrag=geld(betrag)))
+
+    herein = sum((s.betrag for s in einnahmen), NULL)
+    je_kategorie = {
+        kennung: sum((s.betrag for s in straenge), NULL) for kennung, straenge in ausgaben.items()
+    }
+    hinaus = sum(je_kategorie.values(), NULL)
+    fehlt = max(NULL, hinaus - herein)
+    uebrig = max(NULL, herein - hinaus)
+
+    # Stufe 1: die Einnahmen, je Person beisammen.
+    namen = _beschriftungen(einnahmen)
+    for strang in sorted(einnahmen, key=lambda s: (s.rang, -s.betrag, s.posten.name)):
+        kennung = f"einnahme:{strang.posten.id}"
+        setze(kennung, namen[strang.posten.id], "einnahme", 0, strang.betrag)
+        verbinde(kennung, "summe", strang.betrag)
+    if fehlt:
+        setze("fehlbetrag", FEHLBETRAG, "fehlbetrag", 0, fehlt)
+        verbinde("fehlbetrag", "summe", fehlt)
+
+    # Stufe 2: eine Zahl. Mit Fehlbetrag heisst sie anders, denn dann ist sie
+    # nicht das, was hereinkommt.
+    wort = EINNAHMEN_UND_FEHLBETRAG if fehlt else EINNAHMEN_GESAMT
+    setze("summe", wort, "summe", 1, herein + fehlt)
+
+    # Stufe 3: die groesste Kategorie oben, Unsortiertes und der Rest unten.
+    geordnet = sorted(
+        ausgaben,
+        key=lambda k: (
+            k is None,
+            -je_kategorie[k],
+            _kategoriename(kategorien.get(k) if k else None),
+        ),
+    )
+    for kategorie in geordnet:
+        kennung = f"kategorie:{kategorie or 'ohne'}"
+        wort = _kategoriename(kategorien.get(kategorie) if kategorie else None)
+        setze(kennung, wort, "kategorie", 2, je_kategorie[kategorie])
+        verbinde("summe", kennung, je_kategorie[kategorie])
+    if uebrig:
+        setze("rest", BLEIBT_UEBRIG, "rest", 2, uebrig)
+        verbinde("summe", "rest", uebrig)
+
+    # Stufe 4: die Posten in der Reihenfolge ihrer Kategorien.
+    for kategorie in geordnet:
+        straenge = ausgaben[kategorie]
+        namen = _beschriftungen(straenge)
+        for strang in sorted(straenge, key=lambda s: (-s.betrag, s.posten.name, s.rang)):
+            kennung = f"posten:{strang.posten.id}"
+            setze(kennung, namen[strang.posten.id], "posten", 3, strang.betrag)
+            verbinde(f"kategorie:{kategorie or 'ohne'}", kennung, strang.betrag)
 
     return Flussbild(
         knoten=knoten,
-        fluesse=[
-            Fluss(von=von, nach=nach, betrag=geld(betrag))
-            for (von, nach), betrag in sorted(kanten.items())
-        ],
-        ebenen=max(ebenen.values(), default=-1) + 1,
+        fluesse=fluesse,
+        ebenen=max(k.ebene for k in knoten) + 1,
     )
-
-
-def _ebenen(
-    beschriftung: dict[str, tuple[str, str]], kanten: dict[tuple[str, str], Decimal]
-) -> dict[str, int]:
-    """Spalte je Knoten: der laengste Weg von einer Quelle.
-
-    Nicht die Art allein entscheidet, denn ein Konto kann von einem anderen
-    gespeist werden - das Gemeinschaftskonto steht deshalb eine Spalte weiter
-    rechts als die Konten, die es fuellen. Gerechnet wird durch wiederholtes
-    Nachziehen, hoechstens so oft, wie es Knoten gibt: ein Weg kann nicht
-    laenger sein, ohne sich zu schliessen.
-    """
-    ebene = dict.fromkeys(beschriftung, 0)
-    for _ in range(len(beschriftung)):
-        geaendert = False
-        for von, nach in kanten:
-            if ebene[nach] <= ebene[von]:
-                ebene[nach] = ebene[von] + 1
-                geaendert = True
-        if not geaendert:
-            break
-    return ebene

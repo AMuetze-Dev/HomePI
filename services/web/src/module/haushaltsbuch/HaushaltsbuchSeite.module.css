@@ -388,16 +388,19 @@
 }
 
 /* --- Flussbild --- */
+/* Das Bild wird auf die gemessene Breite gerechnet und nicht skaliert:
+   Skaliert wäre die Schrift am Telefon 4 px hoch. */
 .flussbild {
-  display: block;
   width: 100%;
-  min-width: 46rem;
+}
+
+.flussbild svg {
+  display: block;
+  max-width: 100%;
   height: auto;
 }
 
 .band {
-  /* Durchscheinend, damit Überlagerungen lesbar bleiben: wo sich zwei Bänder
-     kreuzen, sieht man beide statt des oberen. */
   opacity: 0.3;
   transition: opacity var(--dauer-schnell) var(--verlauf);
 }
@@ -406,47 +409,62 @@
   opacity: 0.65;
 }
 
-.band_einnahme {
-  fill: var(--signal-gut);
-}
-
-.band_konto {
-  fill: var(--farbe-fokus);
-}
-
-.band_kategorie {
-  fill: var(--ton-400);
-}
-
-.band_posten {
-  fill: var(--ton-400);
-}
-
+/* Ein Band trägt die Farbe dessen, was es beschreibt: links der Summe die
+   Herkunft, rechts davon das Ziel. */
+.band_einnahme,
 .knoten_einnahme {
   fill: var(--signal-gut);
 }
 
-.knoten_konto {
-  fill: var(--farbe-fokus);
+.band_fehlbetrag,
+.knoten_fehlbetrag {
+  fill: var(--signal-fehler);
 }
 
+.knoten_summe {
+  fill: var(--farbe-text-gedaempft);
+}
+
+.band_kategorie,
 .knoten_kategorie {
+  fill: var(--farbe-akzent);
+}
+
+/* Übrig bleibt Geld, das hereinkam - also dieselbe Farbe wie dort. */
+.band_rest,
+.knoten_rest {
+  fill: var(--signal-gut);
+}
+
+.band_posten {
   fill: var(--ton-500);
 }
 
 .knoten_posten {
-  fill: var(--ton-400);
+  fill: var(--ton-500);
 }
 
+/* Die Schrift steht zum Teil auf einem Band. Der Saum in der Farbe des
+   Grundes hält sie davon frei. */
 .knotenname {
   font-family: var(--schrift);
   font-size: 11px;
-  fill: var(--farbe-text-gedaempft);
+  fill: var(--farbe-text);
+  stroke: var(--farbe-grund);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+  paint-order: stroke;
+  pointer-events: none;
 }
 
 .knotenwert {
-  fill: var(--farbe-text-leise);
+  fill: var(--farbe-text-gedaempft);
   font-variant-numeric: tabular-nums;
+}
+
+.summenname {
+  font-size: 12px;
+  font-weight: var(--gewicht-halbfett);
 }
 
 .legende {

@@ -66,7 +66,7 @@ die Teile ergeben wieder genau den Betrag.
 | | |
 |---|---|
 | **Monatsplan** | Je Person eine Bilanz: Einkommen, feste Kosten, Sparen, was uebrig bleibt. Dazu was die Bank in diesem Monat abbucht und wie viel Ruecklage bereitliegen muss |
-| **Geldfluss** | Ein Sankey von den Einnahmen ueber die Konten und Kategorien zu den einzelnen Posten. Die Ansicht fuer jemanden, der dieses Artefakt nicht kennt |
+| **Geldfluss** | Ein Sankey in vier Stufen: jede Einnahme, ihre Summe, die Kategorien, die einzelnen Posten. Die Ansicht fuer jemanden, der dieses Artefakt nicht kennt |
 | **Posten** | Alles anlegen, pausieren, entfernen. Ein Posten wird pausiert und nicht geloescht, wenn er nur gerade nicht laeuft |
 | **Konten & Personen** | Stammdaten, mit einem Knopf fuer die ueblichen Kategorien |
 
@@ -75,6 +75,15 @@ Spalte steht, rechnet das **Backend** (`dienst.flussbild`) — wie weit rechts
 etwas steht, ist eine Aussage ueber den Haushalt und keine ueber Pixel. Die
 Oberflaeche macht daraus nur Baender. `d3-sankey` waeren 40 kB fuer hundert
 Zeilen Rechnung.
+
+**Wer wovon welchen Teil zahlt, steht mit Absicht nicht im Sankey.** Frueher
+liefen die Anteile beider Personen als eigene Baender ueber die Konten; weil
+sich zwei Personen fast alles teilen, kreuzte jedes Band jedes andere. Heute
+laeuft alles durch eine Summe, und rechts davon hat jeder Knoten genau eine
+Quelle - dort kann sich nichts kreuzen. Die Aufteilung steht im Monatsplan (je
+Person und Kategorie) und unter Posten (je Zeile). Jede Stufe geht auf den Cent
+auf: Ein Ueberschuss endet als "Bleibt uebrig" neben den Kategorien, ein
+Fehlbetrag steht als eigene Quelle neben den Einnahmen.
 
 ## Rechte
 

@@ -150,18 +150,100 @@ function uebersicht(rest: Partial<api.Uebersicht> = {}): api.Uebersicht {
 
 function flussbild(): api.Flussbild {
   return {
-    ebenen: 2,
+    ebenen: 4,
     knoten: [
-      { id: "konto:a", beschriftung: "DKB1", art: "konto", ebene: 0, betrag: "900.00" },
+      {
+        id: "einnahme:g",
+        beschriftung: "Gehalt",
+        art: "einnahme",
+        ebene: 0,
+        betrag: "1200.00",
+      },
+      {
+        id: "summe",
+        beschriftung: "Einnahmen gesamt",
+        art: "summe",
+        ebene: 1,
+        betrag: "1200.00",
+      },
       {
         id: "kategorie:w",
         beschriftung: "Wohnen",
         art: "kategorie",
-        ebene: 1,
+        ebene: 2,
+        betrag: "900.00",
+      },
+      {
+        id: "rest",
+        beschriftung: "Bleibt übrig",
+        art: "rest",
+        ebene: 2,
+        betrag: "300.00",
+      },
+      {
+        id: "posten:m",
+        beschriftung: "Miete",
+        art: "posten",
+        ebene: 3,
         betrag: "900.00",
       },
     ],
-    fluesse: [{ von: "konto:a", nach: "kategorie:w", betrag: "900.00" }],
+    fluesse: [
+      { von: "einnahme:g", nach: "summe", betrag: "1200.00" },
+      { von: "summe", nach: "kategorie:w", betrag: "900.00" },
+      { von: "summe", nach: "rest", betrag: "300.00" },
+      { von: "kategorie:w", nach: "posten:m", betrag: "900.00" },
+    ],
+  };
+}
+
+/** Derselbe Haushalt, nur dass 200 € fehlen. */
+function flussbildMitFehlbetrag(): api.Flussbild {
+  return {
+    ebenen: 4,
+    knoten: [
+      {
+        id: "einnahme:g",
+        beschriftung: "Gehalt",
+        art: "einnahme",
+        ebene: 0,
+        betrag: "700.00",
+      },
+      {
+        id: "fehlbetrag",
+        beschriftung: "Fehlbetrag",
+        art: "fehlbetrag",
+        ebene: 0,
+        betrag: "200.00",
+      },
+      {
+        id: "summe",
+        beschriftung: "Einnahmen + Fehlbetrag",
+        art: "summe",
+        ebene: 1,
+        betrag: "900.00",
+      },
+      {
+        id: "kategorie:w",
+        beschriftung: "Wohnen",
+        art: "kategorie",
+        ebene: 2,
+        betrag: "900.00",
+      },
+      {
+        id: "posten:m",
+        beschriftung: "Miete",
+        art: "posten",
+        ebene: 3,
+        betrag: "900.00",
+      },
+    ],
+    fluesse: [
+      { von: "einnahme:g", nach: "summe", betrag: "700.00" },
+      { von: "fehlbetrag", nach: "summe", betrag: "200.00" },
+      { von: "summe", nach: "kategorie:w", betrag: "900.00" },
+      { von: "kategorie:w", nach: "posten:m", betrag: "900.00" },
+    ],
   };
 }
 
@@ -837,7 +919,49 @@ describe("Geldfluss", () => {
       await screen.findByRole("img", { name: /Geldfluss eines Monats/ }),
     ).toBeInTheDocument();
     const tabelle = screen.getByRole("table", { name: "Geldfluss in Zahlen" });
-    expect(within(tabelle).getByText(/Konto DKB1/)).toBeInTheDocument();
+    const zeilen = within(tabelle)
+      .getAllByRole("row")
+      .slice(1)
+      .map((z) =>
+        within(z)
+          .getAllByRole("cell")
+          .map((c) => c.textContent),
+      );
+    expect(zeilen).toEqual([
+      ["Einnahme Gehalt", "Einnahmen gesamt", "1.200,00\u00a0€"],
+      ["Einnahmen gesamt", "Kategorie Wohnen", "900,00\u00a0€"],
+      ["Einnahmen gesamt", "Bleibt übrig", "300,00\u00a0€"],
+      ["Kategorie Wohnen", "Posten Miete", "900,00\u00a0€"],
+    ]);
+  });
+
+  it("sagt, wo steht, wer wie viel davon zahlt", async () => {
+    /* Im Bild steht es bewusst nicht mehr - dann muss dort stehen, wo sonst. */
+    alles();
+
+    zeige(<HaushaltsbuchSeite unterseite="fluss" />);
+
+    expect(await screen.findByRole("link", { name: "Monatsplan" })).toHaveAttribute(
+      "href",
+      "/modul/haushaltsbuch/uebersicht",
+    );
+  });
+
+  it("sagt einen Fehlbetrag in Worten, nicht nur als Farbe im Bild", async () => {
+    alles({ flussbild: flussbildMitFehlbetrag() });
+
+    zeige(<HaushaltsbuchSeite unterseite="fluss" />);
+
+    expect(await screen.findByText(/Im Monat fehlen 200,00/)).toBeInTheDocument();
+  });
+
+  it("schweigt vom Fehlbetrag, solange das Geld reicht", async () => {
+    alles();
+
+    zeige(<HaushaltsbuchSeite unterseite="fluss" />);
+
+    await screen.findByRole("img", { name: /Geldfluss eines Monats/ });
+    expect(screen.queryByText(/Im Monat fehlen/)).not.toBeInTheDocument();
   });
 
   it("erklärt im leeren Zustand, was fehlt", async () => {

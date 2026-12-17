@@ -362,15 +362,15 @@ class Zusammenfassung(BaseModel):
 
 # ---------------------------------------------------------------- Flussbild
 
-Knotenart = Literal["einnahme", "konto", "kategorie", "posten"]
+Knotenart = Literal["einnahme", "fehlbetrag", "summe", "kategorie", "rest", "posten"]
 
 
 class Knoten(BaseModel):
     id: str
     beschriftung: str
     art: Knotenart
-    #: Spalte von links. Berechnet als laengster Weg von einer Quelle -
-    #: damit kein Fluss rueckwaerts laeuft, egal wie die Konten verkettet sind.
+    #: Spalte von links: 0 Einnahmen, 1 Summe, 2 Kategorien, 3 Posten. Jeder
+    #: Fluss geht genau eine Spalte weiter.
     ebene: int
     betrag: Decimal
 
@@ -382,6 +382,7 @@ class Fluss(BaseModel):
 
 
 class Flussbild(BaseModel):
+    #: Spalte fuer Spalte und darin von oben nach unten.
     knoten: list[Knoten]
     fluesse: list[Fluss]
     ebenen: int

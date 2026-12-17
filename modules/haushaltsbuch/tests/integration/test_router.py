@@ -517,7 +517,7 @@ async def test_der_sockel_steht_bei_der_person(client: AsyncClient) -> None:
     assert (await client.get(f"{PFAD}/personen")).json()[0]["sockel"] == "250.00"
 
 
-async def test_das_flussbild_verbindet_einkommen_konto_und_posten(
+async def test_das_flussbild_fuehrt_vom_einkommen_ueber_summe_und_kategorie_zum_posten(
     client: AsyncClient,
 ) -> None:
     aaron = await _person(client, "Aaron")
@@ -537,6 +537,13 @@ async def test_das_flussbild_verbindet_einkommen_konto_und_posten(
     ebene = {k["id"]: k["ebene"] for k in bild["knoten"]}
 
     assert bild["ebenen"] == 4
+    assert [k["art"] for k in bild["knoten"]] == [
+        "einnahme",
+        "summe",
+        "kategorie",
+        "rest",
+        "posten",
+    ]
     assert all(ebene[f["von"]] < ebene[f["nach"]] for f in bild["fluesse"])
 
 
