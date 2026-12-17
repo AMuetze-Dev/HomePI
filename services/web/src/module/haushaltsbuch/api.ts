@@ -506,3 +506,167 @@ export function setzeBudget(kategorieId: string, betrag: string): Promise<Budget
 export function entferneBudget(kategorieId: string): Promise<void> {
   return sende<void>("DELETE", `/budgets/${kategorieId}`);
 }
+
+// ------------------------------------------------------ Vorschläge, Jahr, Statistik
+
+export type Vorschlagsart = "neu" | "geaendert" | "entfallen";
+
+export interface Beleg {
+  tag: string;
+  betrag: Betrag | null;
+}
+
+/** Ein fester Posten, den die Buchungen nahelegen - erkannt an Rhythmus und Betrag. */
+export interface Vorschlag {
+  schluessel: string;
+  art: Vorschlagsart;
+  name: string;
+  richtung: Postenart;
+  intervall_monate: 1 | 3 | 6 | 12;
+  faelligkeitsmonat: number;
+  abbuchungstag: number | null;
+  betrag: Betrag | null;
+  bisher: Betrag | null;
+  monatsrate: Betrag | null;
+  abweichung: number | null;
+  streuung: number;
+  abstand_tage: number | null;
+  posten_id: string | null;
+  kategorie_id: string | null;
+  bankkonto_id: string | null;
+  /** Die Regel in Worten - ohne Beträge, bleibt also auch ohne Zahlen stehen. */
+  begruendung: string;
+  belege: Beleg[];
+}
+
+export interface VorschlagErgebnis {
+  art: Vorschlagsart;
+  posten_id: string;
+  neu_zugeordnet: number;
+}
+
+export interface Jahresmonat {
+  monat: number;
+  hat_buchungen: boolean;
+  einnahmen: Betrag | null;
+  ausgaben: Betrag | null;
+  feste: Betrag | null;
+  alltag: Betrag | null;
+  sparen: Betrag | null;
+  /** Ausgaben in Prozent der Einnahmen - bleibt auch ohne Zahlen. */
+  ausgabenquote: number | null;
+  vorjahr_einnahmen: Betrag | null;
+  vorjahr_ausgaben: Betrag | null;
+}
+
+export interface Heatzeile {
+  kategorie_id: string | null;
+  name: string;
+  budget: Betrag | null;
+  ist: (Betrag | null)[];
+  /** Prozent des Budgets je Monat. */
+  anteil: (number | null)[];
+}
+
+export interface Jahresstand {
+  jahr: number;
+  zahlen: boolean;
+  monate_mit_buchungen: number;
+  einnahmen: Betrag | null;
+  ausgaben: Betrag | null;
+  feste: Betrag | null;
+  sparen: Betrag | null;
+  vorjahr_ausgaben: Betrag | null;
+  veraenderung_ausgaben: number | null;
+  sparquote: number | null;
+  fixkostenquote: number | null;
+  monate: Jahresmonat[];
+  heatmap: Heatzeile[];
+}
+
+export interface KategorieStatistik {
+  kategorie_id: string | null;
+  name: string;
+  monate: number;
+  median: Betrag | null;
+  p90: Betrag | null;
+  maximum: Betrag | null;
+  schwankung: number | null;
+}
+
+export interface Wochentag {
+  tag: number;
+  name: string;
+  anzahl: number;
+  summe: Betrag | null;
+  anteil: number;
+}
+
+export interface Quotenmonat {
+  jahr: number;
+  monat: number;
+  fixkostenquote: number | null;
+}
+
+export type Auffaelligkeitsart = "budget" | "trend" | "einzel" | "posten";
+
+export interface Auffaelligkeit {
+  art: Auffaelligkeitsart;
+  titel: string;
+  regel: string;
+  kategorie_id: string | null;
+  buchung_id: string | null;
+  posten_id: string | null;
+  betrag: Betrag | null;
+  wert: number | null;
+}
+
+export interface Statistik {
+  zahlen: boolean;
+  von: string | null;
+  bis: string | null;
+  monate: number;
+  kategorien: KategorieStatistik[];
+  wochentage: Wochentag[];
+  fixkosten: Quotenmonat[];
+  auffaellig: Auffaelligkeit[];
+}
+
+function nurZahlen(zahlen: boolean): string {
+  return zahlen ? "" : "zahlen=false";
+}
+
+export function ladeVorschlaege(
+  zahlen: boolean,
+  signal?: AbortSignal,
+): Promise<Vorschlag[]> {
+  const frage = nurZahlen(zahlen);
+  return anfrage<Vorschlag[]>(`/vorschlaege${frage ? `?${frage}` : ""}`, {}, signal);
+}
+
+export function nimmVorschlagAn(daten: {
+  schluessel: string;
+  konto_id?: string | null;
+  kategorie_id?: string | null;
+  name?: string | null;
+}): Promise<VorschlagErgebnis> {
+  return sende<VorschlagErgebnis>("POST", "/vorschlaege/annehmen", daten);
+}
+
+export function ignoriereVorschlag(schluessel: string): Promise<void> {
+  return sende<void>("POST", "/vorschlaege/ignorieren", { schluessel });
+}
+
+export function ladeJahr(
+  jahr: number,
+  zahlen: boolean,
+  signal?: AbortSignal,
+): Promise<Jahresstand> {
+  const teile = [`jahr=${jahr}`, nurZahlen(zahlen)].filter(Boolean).join("&");
+  return anfrage<Jahresstand>(`/jahr?${teile}`, {}, signal);
+}
+
+export function ladeStatistik(zahlen: boolean, signal?: AbortSignal): Promise<Statistik> {
+  const frage = nurZahlen(zahlen);
+  return anfrage<Statistik>(`/statistik${frage ? `?${frage}` : ""}`, {}, signal);
+}

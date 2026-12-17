@@ -73,6 +73,39 @@ const FAELLE: [string, () => Promise<unknown>, string, RegExp][] = [
   ["Budgets", () => api.ladeBudgets(), "GET", /\/budgets$/],
   ["Budget setzen", () => api.setzeBudget("c1", "10.00"), "PUT", /\/budgets\/c1$/],
   ["Budget entfernen", () => api.entferneBudget("c1"), "DELETE", /\/budgets\/c1$/],
+  ["Vorschläge", () => api.ladeVorschlaege(true), "GET", /\/vorschlaege$/],
+  [
+    "Vorschläge ohne Zahlen",
+    () => api.ladeVorschlaege(false),
+    "GET",
+    /\/vorschlaege\?zahlen=false$/,
+  ],
+  [
+    "Vorschlag annehmen",
+    () => api.nimmVorschlagAn({ schluessel: "neu-1" }),
+    "POST",
+    /\/vorschlaege\/annehmen$/,
+  ],
+  [
+    "Vorschlag ignorieren",
+    () => api.ignoriereVorschlag("neu-1"),
+    "POST",
+    /\/vorschlaege\/ignorieren$/,
+  ],
+  ["Jahr", () => api.ladeJahr(2026, true), "GET", /\/jahr\?jahr=2026$/],
+  [
+    "Jahr ohne Zahlen",
+    () => api.ladeJahr(2026, false),
+    "GET",
+    /\/jahr\?jahr=2026&zahlen=false$/,
+  ],
+  ["Statistik", () => api.ladeStatistik(true), "GET", /\/statistik$/],
+  [
+    "Statistik ohne Zahlen",
+    () => api.ladeStatistik(false),
+    "GET",
+    /\/statistik\?zahlen=false$/,
+  ],
 ];
 
 describe("Buchungen über die Leitung", () => {

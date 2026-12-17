@@ -23,7 +23,7 @@ from .abgleich import (
     Zuordnung,
 )
 from .einlesen import RoheBuchung
-from .modelle import Ansicht, Bankkonto, Buchung, Budget, Regel
+from .modelle import Ansicht, Bankkonto, Buchung, Budget, IgnorierterVorschlag, Regel
 from .schemas import AnsichtSetzen, Art, BankkontoAendern, BankkontoAnlegen
 from .speicher import _anlegen, _uebernehmen
 
@@ -244,3 +244,16 @@ async def ansicht_setzen(
     sitzung.add(zeile)
     await sitzung.flush()
     return zeile
+
+
+# ------------------------------------------------------------ Vorschläge
+
+
+async def ignorierte(sitzung: AsyncSession) -> frozenset[str]:
+    ergebnis = await sitzung.execute(select(IgnorierterVorschlag.schluessel))
+    return frozenset(ergebnis.scalars())
+
+
+async def ignorieren(sitzung: AsyncSession, schluessel: str) -> None:
+    await sitzung.merge(IgnorierterVorschlag(schluessel=schluessel))
+    await sitzung.flush()

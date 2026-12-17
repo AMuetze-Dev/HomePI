@@ -427,3 +427,331 @@
     font-size: var(--text-2xl);
   }
 }
+
+/* --- Vorschläge --- */
+.vorschlagliste {
+  display: flex;
+  flex-direction: column;
+  gap: var(--raum-4);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.vorschlag {
+  display: flex;
+  flex-direction: column;
+  gap: var(--raum-2);
+  padding: var(--raum-4);
+  border: 1px solid var(--farbe-rand);
+  border-radius: var(--rundung-md);
+  background: var(--farbe-flaeche-erhoben);
+}
+
+.vorschlagkopf {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--raum-2);
+}
+
+.vorschlagaktionen {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--raum-2);
+}
+
+.belege {
+  font-size: var(--text-sm);
+}
+
+.belege > summary {
+  cursor: pointer;
+  color: var(--farbe-akzent-schrift);
+  font-weight: var(--gewicht-mittel);
+}
+
+.belege[open] > summary {
+  margin-bottom: var(--raum-2);
+}
+
+.anlegen {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: end;
+  gap: var(--raum-3);
+  padding: var(--raum-4);
+  border-radius: var(--rundung-md);
+  background: var(--farbe-flaeche-gedaempft);
+}
+
+.anlegen > .vorschlagaktionen {
+  grid-column: 1 / -1;
+}
+
+/* --- Bereichswahl in Detailliert --- */
+.bereichswahl {
+  display: flex;
+  justify-content: flex-start;
+}
+
+/* --- Jahr: Säulen je Monat. Ausgaben als Balken, Einnahmen als Strich -
+   zwei Formen, nicht zwei Farben. --- */
+.legende {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--raum-2) var(--raum-3);
+  color: var(--farbe-text-gedaempft);
+  font-size: var(--text-sm);
+}
+
+.legendeBalken,
+.legendeStrich {
+  display: inline-block;
+  width: var(--raum-4);
+}
+
+.legendeBalken {
+  height: var(--raum-3);
+  border-radius: var(--rundung-sm) var(--rundung-sm) 0 0;
+  background: var(--farbe-akzent);
+}
+
+.legendeStrich {
+  height: 0.125rem;
+  background: var(--farbe-text-gedaempft);
+}
+
+.saeulen {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: var(--raum-1);
+  list-style: none;
+  margin: var(--raum-3) 0 0;
+  padding: 0;
+}
+
+.saeule {
+  display: flex;
+  flex-direction: column;
+  gap: var(--raum-1);
+  min-width: 0;
+}
+
+.saeulenflaeche {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  height: 10rem;
+  border-bottom: 1px solid var(--farbe-rand-stark);
+}
+
+.saeulenbalken,
+.saeulenbalkenDrueber {
+  display: block;
+  width: 70%;
+  max-width: 2rem;
+  border-radius: var(--rundung-sm) var(--rundung-sm) 0 0;
+  background: var(--farbe-akzent);
+}
+
+.saeulenbalkenDrueber {
+  background: var(--signal-fehler);
+}
+
+.saeulenstrich {
+  position: absolute;
+  left: 10%;
+  right: 10%;
+  height: 0.125rem;
+  background: var(--farbe-text-gedaempft);
+}
+
+.saeulenname {
+  overflow: hidden;
+  color: var(--farbe-text-leise);
+  font-size: var(--text-xs);
+  text-align: center;
+  white-space: nowrap;
+}
+
+.tabelle {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.tabelle th,
+.tabelle td {
+  padding: var(--raum-1) var(--raum-2);
+  border-bottom: 1px solid var(--farbe-linie);
+  text-align: right;
+}
+
+.tabelle th:first-child {
+  text-align: left;
+}
+
+/* --- Jahr: Heatmap. Eine Farbe in drei Stufen, Rot nur für drüber. --- */
+.heatmap {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 0.125rem;
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.heatmap th {
+  color: var(--farbe-text-leise);
+  font-weight: var(--gewicht-mittel);
+}
+
+.heatmap thead th:first-child,
+.heatmap tbody th {
+  width: 22%;
+  text-align: left;
+}
+
+.heatmap tbody th {
+  color: var(--farbe-text);
+  font-size: var(--text-sm);
+}
+
+.heatmap td {
+  height: var(--raum-8);
+  border-radius: var(--rundung-sm);
+  text-align: center;
+  color: var(--farbe-text);
+}
+
+.zelleLeer {
+  background: var(--farbe-flaeche-gedaempft);
+}
+
+.zelle1 {
+  background: color-mix(in srgb, var(--farbe-akzent) 15%, transparent);
+}
+
+.zelle2 {
+  background: color-mix(in srgb, var(--farbe-akzent) 35%, transparent);
+}
+
+.zelle3 {
+  background: color-mix(in srgb, var(--farbe-akzent) 60%, transparent);
+}
+
+.zelleDrueber {
+  background: color-mix(in srgb, var(--signal-fehler) 45%, transparent);
+  font-weight: var(--gewicht-halbfett);
+}
+
+.monatKurz {
+  display: none;
+}
+
+/* --- Statistik --- */
+.auffaellig {
+  display: grid;
+  grid-template-columns: 8rem 1fr auto;
+  align-items: baseline;
+  gap: var(--raum-3);
+}
+
+.auffaelligtext {
+  display: flex;
+  flex-direction: column;
+  gap: var(--raum-1);
+  min-width: 0;
+}
+
+.statkopf,
+.statzeile {
+  display: grid;
+  grid-template-columns: 1.6fr repeat(4, minmax(4.5rem, 1fr));
+  align-items: baseline;
+  gap: var(--raum-3);
+}
+
+.statkopf {
+  font-size: var(--text-xs);
+  font-weight: var(--gewicht-mittel);
+  letter-spacing: var(--laufweite-weit);
+  text-transform: uppercase;
+  color: var(--farbe-text-leise);
+}
+
+.statkopf > span:not(:first-child) {
+  text-align: right;
+}
+
+.quoten {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.125rem;
+  height: 6rem;
+  margin: 0 0 var(--raum-2);
+  padding: 0;
+  list-style: none;
+  border-bottom: 1px solid var(--farbe-rand-stark);
+}
+
+.quote {
+  display: flex;
+  flex: 1 1 0;
+  align-items: flex-end;
+  justify-content: center;
+  height: 100%;
+  min-width: 0;
+}
+
+.quote > .saeulenbalken {
+  width: 100%;
+}
+
+@media (width < 48rem) {
+  .anlegen,
+  .auffaellig {
+    grid-template-columns: 1fr;
+  }
+
+  .statkopf {
+    display: none;
+  }
+
+  .statzeile {
+    grid-template-columns: 1fr auto;
+    row-gap: var(--raum-1);
+  }
+
+  .monatLang,
+  .zellwert {
+    display: none;
+  }
+
+  .monatKurz {
+    display: inline;
+  }
+
+  .heatmap thead th:first-child,
+  .heatmap tbody th {
+    width: 28%;
+  }
+
+  .saeulenflaeche {
+    height: 7rem;
+  }
+
+  /* Vier Spalten passen, sechs nicht: "davon fest" und "Vorjahr" stehen
+     auch in den Kennzahlen darüber. */
+  .tabelle th:nth-child(4),
+  .tabelle td:nth-child(4),
+  .tabelle th:nth-child(6),
+  .tabelle td:nth-child(6) {
+    display: none;
+  }
+}

@@ -7,6 +7,44 @@ hier gearbeitet wird und was noch aussteht.
 Lies zuerst [`../../docs/06-artefakte.md`](../../docs/06-artefakte.md) — dort
 steht, warum ein Artefakt ein Modul im Gateway ist und kein eigener Container.
 
+## Stand (17.12.2026, später) - Vorschläge, Jahr, Statistik
+
+Ohne Bank, ohne KI, alles bei jeder Anfrage neu aus den Buchungen gerechnet.
+Eine neue Tabelle (`vorschlaege_ignoriert`, nur Schlüssel) - wieder
+`homepi schema anlegen` **vor** dem Ausrollen, keine Migration.
+
+| Datei | Rolle |
+|---|---|
+| `auswertung.py` | rein: `vorschlaege`, `annahme`, `regel_fuer`, `jahresstand`, `statistik` und je ein `…_ohne_zahlen` |
+| `auswertungsrouter.py` | `GET /vorschlaege`, `POST /vorschlaege/annehmen`, `POST /vorschlaege/ignorieren`, `GET /jahr`, `GET /statistik` |
+
+* **Vorschläge**: Gruppe nach Gläubiger-ID+Mandat, sonst IBAN, sonst Name,
+  getrennt nach Richtung. Rhythmus aus den jüngsten sechs Abständen (28-35,
+  85-97, 175-190, 355-375 Tage), mindestens drei Buchungen (jährlich zwei),
+  Betrag der letzten drei ±5 % (Energie ±15 %). *Geändert*: Buchungen eines
+  Postens, letzte weicht >3 % ab. *Entfallen*: zwei Rhythmen ohne Buchung -
+  gemessen am **jüngsten Buchungstag**, nicht am Kalender, sonst meldet jede
+  Einlesepause falsche "entfallen".
+* **Annehmen** rechnet die Vorschläge neu und sucht den Schlüssel - der
+  Client schickt keine Beträge. Neu legt Posten **und** Regel an (danach
+  `_alle_neu_zuordnen`), geändert setzt den Betrag, entfallen stellt den
+  Posten still statt ihn zu löschen. Fehlt das Konto, nimmt es das Konto des
+  Bankkontos; fehlt auch das, 422 "Konto fehlt".
+* **Schlüssel** sind Hashes (≤ 40 Zeichen): neu über die Gruppe, geändert über
+  Posten+Betrag, entfallen über Posten+letzten Tag. Ändert sich das, kommt ein
+  ignorierter Vorschlag wieder - gewollt.
+* **Statistik** zählt nur volle Monate mit Buchungen; der laufende Monat nur
+  bei den Auffälligkeiten (Budget >110 %, drei Monate >8 % über dem Mittel
+  der sechs davor, Einzelbuchung >3× Median, Posten >3 % daneben).
+* Oberfläche: Detailliert hat jetzt *Monat · Jahr · Statistik*; Vorschläge
+  stehen im Monat zwischen festen Posten und Buchungen, Einfach zeigt nur
+  einen Hinweis. Im Säulendiagramm sind Einnahmen ein Strich und Ausgaben ein
+  Balken - Form statt zweiter Farbe; rot nur, wenn Einnahmen da waren und
+  die Ausgaben darüber liegen.
+
+Offen: PSD2-Abruf (Enable Banking - wartet auf die eigenen EB-Apps),
+Depots mit Kursdienst.
+
 ## Stand (17.12.2026) - Buchungen, Etappe 1
 
 Neu und neben dem Plan, ohne eine bestehende Tabelle anzufassen: echte
@@ -31,8 +69,8 @@ Umsätze. Fünf Tabellen (`bankkonten`, `buchungen`, `regeln`, `budgets`,
 * Oberfläche: `ueberblick` (Einfach / Detailliert, Startfläche) und
   `buchungen` (einlesen, zuordnen, Budgets, Konten, Regeln).
 
-Offen, nach dem Plan: PSD2-Abruf (Enable Banking), Dauerposten-Vorschläge,
-Jahr und Statistik, Depots mit Kursdienst.
+Offen damals: PSD2-Abruf, Dauerposten-Vorschläge, Jahr und Statistik,
+Depots - Vorschläge, Jahr und Statistik sind inzwischen da (siehe oben).
 
 ## Stand (15.11.2026)
 
