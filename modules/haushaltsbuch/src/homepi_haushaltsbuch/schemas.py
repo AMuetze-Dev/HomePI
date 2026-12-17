@@ -7,8 +7,10 @@ stille Annahme im Dienst.
 
 from __future__ import annotations
 
+import datetime as dt
 import uuid
 from decimal import Decimal
+from enum import StrEnum
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
@@ -401,3 +403,211 @@ class Flussbild(BaseModel):
     knoten: list[Knoten]
     fluesse: list[Fluss]
     ebenen: int
+
+
+# ============================================================ Buchungen
+#
+# Die echten Umsätze neben dem Plan. Alles hier ist neu und berührt keine
+# bestehende Tabelle: ein Haushaltsbuch ohne Bankdaten rechnet wie vorher.
+
+
+class Art(StrEnum):
+    """Warum eine Buchung dort steht, wo sie steht.
+
+    Steht in der Detailansicht neben jeder Buchung. Eine Zuordnung, deren
+    Grund man nicht sieht, glaubt niemand - und korrigiert sie auch nicht.
+    """
+
+    GLAEUBIGER = "glaeubiger"
+    REGEL = "regel"
+    UMBUCHUNG = "umbuchung"
+    VERMUTLICH = "vermutlich"
+    HAENDLER = "haendler"
+    HAND = "hand"
+    OFFEN = "offen"
+
+
+Regelfeld = Literal["glaeubiger", "iban", "text"]
+IbanFeld = Annotated[str, Field(max_length=34, pattern=r"^([A-Z]{2}\d{2}[A-Z0-9]{11,30})?$")]
+
+
+class BankkontoAnlegen(BaseModel):
+    name: NameFeld
+    bank: Annotated[str, Field(max_length=40)] = ""
+    iban: IbanFeld = ""
+    #: Welches Konto des Plans das ist. Leer heisst: noch nicht zugeordnet.
+    konto_id: uuid.UUID | None = None
+
+    _trimmen = field_validator("name", "bank", "iban", mode="before")(_getrimmt)
+
+
+class BankkontoAendern(BaseModel):
+    name: NameFeld | None = None
+    bank: Annotated[str, Field(max_length=40)] | None = None
+    iban: IbanFeld | None = None
+    konto_id: uuid.UUID | None = None
+    #: Von Hand nachgetragen, solange kein Abruf den Stand liefert.
+    saldo: Annotated[Decimal, Field(ge=-10_000_000, le=100_000_000, decimal_places=2)] | None = None
+    saldo_am: dt.date | None = None
+
+    _trimmen = field_validator("name", "bank", "iban", mode="before")(_getrimmt)
+
+
+class BankkontoAusgabe(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    name: str
+    bank: str
+    iban: str
+    konto_id: uuid.UUID | None
+    saldo: Decimal | None
+    saldo_am: dt.date | None
+    buchungen: int = 0
+    letzte_buchung: dt.date | None = None
+
+
+class Einlesen(BaseModel):
+    """Eine Datei als Base64 - ohne Multipart, das das Gateway nicht kennt."""
+
+    dateiname: Annotated[str, Field(max_length=200)]
+    #: 5 MB Datei sind als Base64 rund 6,7 Millionen Zeichen.
+    inhalt: Annotated[str, Field(min_length=1, max_length=7_000_000)]
+    #: Leer heisst: das Konto an der IBAN in der Datei erkennen.
+    bankkonto_id: uuid.UUID | None = None
+
+
+class Einleseergebnis(BaseModel):
+    bankkonto_id: uuid.UUID
+    bankkonto: str
+    format: str
+    neu: int
+    doppelt: int
+    uebersprungen: int
+    zugeordnet: int
+    offen: int
+    von: dt.date | None
+    bis: dt.date | None
+
+
+class BuchungAusgabe(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    bankkonto_id: uuid.UUID
+    tag: dt.date
+    #: Leer bei "Zahlen ausblenden".
+    betrag: Decimal | None
+    name: str
+    iban: str
+    zweck: str
+    glaeubiger_id: str
+    mandat: str
+    kategorie_id: uuid.UUID | None
+    posten_id: uuid.UUID | None
+    zuordnung: Art
+
+
+class BuchungZuordnen(BaseModel):
+    """Von Hand zuordnen - und auf Wunsch eine Regel daraus machen."""
+
+    kategorie_id: uuid.UUID | None = None
+    posten_id: uuid.UUID | None = None
+    #: Gilt künftig für jede Buchung mit derselben Gläubiger-ID, IBAN oder
+    #: demselben Namen. Ohne Angabe bleibt es bei dieser einen Buchung.
+    merken: Regelfeld | None = None
+
+
+class RegelAusgabe(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    feld: Regelfeld
+    muster: str
+    mandat: str
+    kategorie_id: uuid.UUID | None
+    posten_id: uuid.UUID | None
+
+
+class BudgetSetzen(BaseModel):
+    betrag: Annotated[Decimal, Field(ge=0, le=Decimal("999999.99"), decimal_places=2)]
+
+
+class BudgetAusgabe(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    kategorie_id: uuid.UUID
+    betrag: Decimal
+
+
+Budgetstatus = Literal["im_rahmen", "zuegig", "drueber", "ohne_budget"]
+
+
+class KategorieStand(BaseModel):
+    kategorie_id: uuid.UUID | None
+    name: str
+    budget: Decimal | None
+    ist: Decimal | None
+    #: Prozent des Budgets. Bleibt auch ohne Zahlen stehen - es verrät
+    #: nichts über Einkommen oder Vermögen.
+    anteil: int | None
+    prognose: Decimal | None
+    status: Budgetstatus
+    buchungen: int
+
+
+Postenstatus = Literal["gebucht", "offen", "abweichend"]
+
+
+class FesterPostenStand(BaseModel):
+    posten_id: uuid.UUID
+    name: str
+    plan: Decimal | None
+    gebucht: Decimal | None
+    tag: int | None
+    status: Postenstatus
+
+
+class Monatsstand(BaseModel):
+    jahr: int
+    monat: int
+    tag: int
+    tage: int
+    #: Wie viel des Monats vorbei ist, in Prozent.
+    fortschritt: int
+    hat_buchungen: bool
+    zahlen: bool = True
+    einnahmen_ist: Decimal | None
+    einnahmen_plan: Decimal | None
+    feste_plan: Decimal | None
+    feste_gebucht: Decimal | None
+    alltag_budget: Decimal | None
+    alltag_ist: Decimal | None
+    alltag_prognose: Decimal | None
+    #: Einnahmen minus feste Posten minus Budgets: was übrig bleibt, wenn
+    #: alle Budgets halten.
+    frei_plan: Decimal | None
+    #: Dasselbe mit der Hochrechnung statt der Budgets.
+    frei_prognose: Decimal | None
+    #: Anteil der festen Sparposten an den Einnahmen.
+    sparquote: Decimal
+    #: Prozent des Alltagsbudgets, das schon ausgegeben ist.
+    alltag_anteil: int | None
+    kategorien: list[KategorieStand]
+    feste: list[FesterPostenStand]
+    offene_buchungen: int
+
+
+Ansichtsart = Literal["einfach", "detailliert"]
+
+
+class AnsichtSetzen(BaseModel):
+    ansicht: Ansichtsart | None = None
+    zahlen: bool | None = None
+
+
+class AnsichtAusgabe(BaseModel):
+    """Je Benutzer gemerkt: Wer kurz draufschaut, landet in "einfach"."""
+
+    ansicht: Ansichtsart = "einfach"
+    zahlen: bool = True

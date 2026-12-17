@@ -7,6 +7,33 @@ hier gearbeitet wird und was noch aussteht.
 Lies zuerst [`../../docs/06-artefakte.md`](../../docs/06-artefakte.md) — dort
 steht, warum ein Artefakt ein Modul im Gateway ist und kein eigener Container.
 
+## Stand (17.12.2026) - Buchungen, Etappe 1
+
+Neu und neben dem Plan, ohne eine bestehende Tabelle anzufassen: echte
+Umsätze. Fünf Tabellen (`bankkonten`, `buchungen`, `regeln`, `budgets`,
+`ansichten`), die `homepi schema anlegen` anlegt - keine Migration nötig, aber
+**vor** dem Ausrollen einspielen, sonst ist die API ein bis zwei Minuten weg.
+
+| Datei | Rolle |
+|---|---|
+| `einlesen.py` | rein: CSV (DKB, Consorsbank, C24, englisch) und camt.053 → `RoheBuchung` mit Fingerabdruck. XML ohne DOCTYPE/ENTITY |
+| `abgleich.py` | rein: Zuordnung (Gläubiger-ID → Regel → eigene IBAN → Betrag+Tag eines Postens → Händlerliste → offen) und `monatsstand` |
+| `buchungsspeicher.py` / `buchungsrouter.py` | I/O und HTTP dazu; der Router hängt am Router des Plans |
+
+* **Keine KI, keine Schätzung.** Jede Zuordnung trägt ihren Grund (`Art`), und
+  die Oberfläche zeigt ihn. Was von Hand zugeordnet ist (`hand`), überschreibt
+  keine spätere Regel.
+* **Zahlen ausblenden passiert im Backend** (`?zahlen=false` → alle
+  Eurofelder `null`), damit auch der Netzwerk-Mitschnitt nichts verrät.
+* **Ansicht je Benutzer**, Daten je Haushalt: beide Verwalter sehen dasselbe.
+* **Dateien kommen als Base64 im JSON**, weil das Gateway kein
+  `python-multipart` hat.
+* Oberfläche: `ueberblick` (Einfach / Detailliert, Startfläche) und
+  `buchungen` (einlesen, zuordnen, Budgets, Konten, Regeln).
+
+Offen, nach dem Plan: PSD2-Abruf (Enable Banking), Dauerposten-Vorschläge,
+Jahr und Statistik, Depots mit Kursdienst.
+
 ## Stand (15.11.2026)
 
 Gebaut: Personen, Konten, Kategorien und Posten mit vollem CRUD; der

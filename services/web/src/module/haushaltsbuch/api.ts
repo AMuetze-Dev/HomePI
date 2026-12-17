@@ -288,3 +288,221 @@ export function aenderePosten(id: string, daten: PostenAenderung): Promise<Poste
 export function entfernePosten(id: string): Promise<void> {
   return sende<void>("DELETE", `/posten/${id}`);
 }
+
+// ============================================================ Buchungen
+
+/** Warum eine Buchung dort steht, wo sie steht - steht neben jeder Buchung. */
+export type Zuordnungsart =
+  "glaeubiger" | "regel" | "umbuchung" | "vermutlich" | "haendler" | "hand" | "offen";
+
+export type Regelfeld = "glaeubiger" | "iban" | "text";
+export type Ansichtsart = "einfach" | "detailliert";
+export type Budgetstatus = "im_rahmen" | "zuegig" | "drueber" | "ohne_budget";
+
+/**
+ * Bei "Zahlen ausblenden" sind alle Eurobeträge null - und zwar schon in der
+ * Antwort des Servers, nicht erst auf dem Bildschirm.
+ */
+export type Verdeckt = Betrag | null;
+
+export interface KategorieStand {
+  kategorie_id: string | null;
+  name: string;
+  budget: Verdeckt;
+  ist: Verdeckt;
+  anteil: number | null;
+  prognose: Verdeckt;
+  status: Budgetstatus;
+  buchungen: number;
+}
+
+export interface FesterPostenStand {
+  posten_id: string;
+  name: string;
+  plan: Verdeckt;
+  gebucht: Verdeckt;
+  tag: number | null;
+  status: "gebucht" | "offen" | "abweichend";
+}
+
+export interface Monatsstand {
+  jahr: number;
+  monat: number;
+  tag: number;
+  tage: number;
+  fortschritt: number;
+  hat_buchungen: boolean;
+  zahlen: boolean;
+  einnahmen_ist: Verdeckt;
+  einnahmen_plan: Verdeckt;
+  feste_plan: Verdeckt;
+  feste_gebucht: Verdeckt;
+  alltag_budget: Verdeckt;
+  alltag_ist: Verdeckt;
+  alltag_prognose: Verdeckt;
+  frei_plan: Verdeckt;
+  frei_prognose: Verdeckt;
+  sparquote: Betrag;
+  alltag_anteil: number | null;
+  kategorien: KategorieStand[];
+  feste: FesterPostenStand[];
+  offene_buchungen: number;
+}
+
+export interface Ansicht {
+  ansicht: Ansichtsart;
+  zahlen: boolean;
+}
+
+export interface Bankkonto {
+  id: string;
+  name: string;
+  bank: string;
+  iban: string;
+  konto_id: string | null;
+  saldo: Betrag | null;
+  saldo_am: string | null;
+  buchungen: number;
+  letzte_buchung: string | null;
+}
+
+export interface Buchung {
+  id: string;
+  bankkonto_id: string;
+  tag: string;
+  betrag: Verdeckt;
+  name: string;
+  iban: string;
+  zweck: string;
+  glaeubiger_id: string;
+  mandat: string;
+  kategorie_id: string | null;
+  posten_id: string | null;
+  zuordnung: Zuordnungsart;
+}
+
+export interface Einleseergebnis {
+  bankkonto_id: string;
+  bankkonto: string;
+  format: string;
+  neu: number;
+  doppelt: number;
+  uebersprungen: number;
+  zugeordnet: number;
+  offen: number;
+  von: string | null;
+  bis: string | null;
+}
+
+export interface Regel {
+  id: string;
+  feld: Regelfeld;
+  muster: string;
+  mandat: string;
+  kategorie_id: string | null;
+  posten_id: string | null;
+}
+
+export interface Budget {
+  kategorie_id: string;
+  betrag: Betrag;
+}
+
+type Zeitraum = { jahr: number; monat: number };
+
+function monatsfrage(zeitraum: Zeitraum, zahlen = true): string {
+  const teile = [`jahr=${zeitraum.jahr}`, `monat=${zeitraum.monat}`];
+  if (!zahlen) teile.push("zahlen=false");
+  return teile.join("&");
+}
+
+export function ladeMonat(
+  zeitraum: Zeitraum,
+  zahlen: boolean,
+  signal?: AbortSignal,
+): Promise<Monatsstand> {
+  return anfrage<Monatsstand>(`/monat?${monatsfrage(zeitraum, zahlen)}`, {}, signal);
+}
+
+export function ladeAnsicht(signal?: AbortSignal): Promise<Ansicht> {
+  return anfrage<Ansicht>("/ansicht", {}, signal);
+}
+
+export function setzeAnsicht(daten: Partial<Ansicht>): Promise<Ansicht> {
+  return sende<Ansicht>("PUT", "/ansicht", daten);
+}
+
+export function ladeBankkonten(signal?: AbortSignal): Promise<Bankkonto[]> {
+  return anfrage<Bankkonto[]>("/bankkonten", {}, signal);
+}
+
+export function legeBankkontoAn(daten: {
+  name: string;
+  bank?: string;
+  iban?: string;
+  konto_id?: string | null;
+}): Promise<Bankkonto> {
+  return sende<Bankkonto>("POST", "/bankkonten", daten);
+}
+
+export function aendereBankkonto(
+  id: string,
+  daten: Partial<Pick<Bankkonto, "name" | "bank" | "iban" | "konto_id">>,
+): Promise<Bankkonto> {
+  return sende<Bankkonto>("PATCH", `/bankkonten/${id}`, daten);
+}
+
+export function entferneBankkonto(id: string): Promise<void> {
+  return sende<void>("DELETE", `/bankkonten/${id}`);
+}
+
+export function liesAuszugEin(daten: {
+  dateiname: string;
+  inhalt: string;
+  bankkonto_id?: string | null;
+}): Promise<Einleseergebnis> {
+  return sende<Einleseergebnis>("POST", "/buchungen/einlesen", daten);
+}
+
+export function ladeBuchungen(
+  zeitraum: Zeitraum,
+  zahlen: boolean,
+  signal?: AbortSignal,
+): Promise<Buchung[]> {
+  return anfrage<Buchung[]>(`/buchungen?${monatsfrage(zeitraum, zahlen)}`, {}, signal);
+}
+
+export function ladeOffeneBuchungen(signal?: AbortSignal): Promise<Buchung[]> {
+  return anfrage<Buchung[]>("/buchungen?offen=true", {}, signal);
+}
+
+export function ordneBuchungZu(
+  id: string,
+  daten: {
+    kategorie_id?: string | null;
+    posten_id?: string | null;
+    merken?: Regelfeld | null;
+  },
+): Promise<Buchung> {
+  return sende<Buchung>("PATCH", `/buchungen/${id}`, daten);
+}
+
+export function ladeRegeln(signal?: AbortSignal): Promise<Regel[]> {
+  return anfrage<Regel[]>("/regeln", {}, signal);
+}
+
+export function entferneRegel(id: string): Promise<void> {
+  return sende<void>("DELETE", `/regeln/${id}`);
+}
+
+export function ladeBudgets(signal?: AbortSignal): Promise<Budget[]> {
+  return anfrage<Budget[]>("/budgets", {}, signal);
+}
+
+export function setzeBudget(kategorieId: string, betrag: string): Promise<Budget> {
+  return sende<Budget>("PUT", `/budgets/${kategorieId}`, { betrag });
+}
+
+export function entferneBudget(kategorieId: string): Promise<void> {
+  return sende<void>("DELETE", `/budgets/${kategorieId}`);
+}
