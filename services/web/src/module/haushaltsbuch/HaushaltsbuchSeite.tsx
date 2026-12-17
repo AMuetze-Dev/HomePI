@@ -153,7 +153,13 @@ export function HaushaltsbuchSeite({ unterseite }: ModulProps) {
 
         {aufMonatsplan && <UebersichtTafel daten={daten} />}
 
-        {aufUeberblick && <UeberblickTafel zeitraum={zeitraum} daten={daten} />}
+        {aufUeberblick && (
+          <UeberblickTafel
+            zeitraum={zeitraum}
+            daten={daten}
+            aktion={mitFehlerbehandlung}
+          />
+        )}
 
         {unterseite === "buchungen" && (
           <BuchungenTafel daten={daten} aktion={mitFehlerbehandlung} />

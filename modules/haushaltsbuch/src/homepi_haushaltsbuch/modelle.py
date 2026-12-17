@@ -262,3 +262,16 @@ class Ansicht(Base, ZeitstempelMixin):
     )
     ansicht: Mapped[str] = mapped_column(String(12), nullable=False, default="einfach")
     zahlen: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+
+
+class IgnorierterVorschlag(Base, ZeitstempelMixin):
+    """Ein Vorschlag, den jemand weggeklickt hat.
+
+    Nur der Schlüssel - die Vorschläge selbst werden jedes Mal neu aus den
+    Buchungen gerechnet. Ändert sich an den Belegen etwas Wesentliches,
+    entsteht ein neuer Schlüssel, und der Vorschlag kommt wieder.
+    """
+
+    __tablename__ = "haushaltsbuch_vorschlaege_ignoriert"
+
+    schluessel: Mapped[str] = mapped_column(String(40), primary_key=True)

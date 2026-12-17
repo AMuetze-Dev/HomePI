@@ -611,3 +611,185 @@ class AnsichtAusgabe(BaseModel):
 
     ansicht: Ansichtsart = "einfach"
     zahlen: bool = True
+
+
+# ------------------------------------------------------------ Vorschläge
+
+Vorschlagsart = Literal["neu", "geaendert", "entfallen"]
+Merkmalsfeld = Literal["glaeubiger", "iban", "text"]
+
+
+class Beleg(BaseModel):
+    """Eine Buchung, auf die sich ein Vorschlag stützt."""
+
+    tag: dt.date
+    betrag: Decimal | None
+
+
+class Vorschlag(BaseModel):
+    """Ein fester Posten, den die Buchungen nahelegen - mit allen Belegen.
+
+    Erkannt an Rhythmus und Betrag, nie geschätzt. ``begruendung`` sagt in
+    Worten, welche Regel gegriffen hat, und enthält keine Beträge, damit sie
+    auch ohne Zahlen stehen bleiben darf.
+    """
+
+    #: Stabil, solange sich an den Belegen nichts ändert. Ändert sich etwas,
+    #: ist es ein neuer Vorschlag - ein ignorierter kommt dann wieder.
+    schluessel: str
+    art: Vorschlagsart
+    name: str
+    richtung: Postenart
+    intervall_monate: Intervall
+    faelligkeitsmonat: int
+    abbuchungstag: int | None
+    #: Neu: der Median. Geändert: der zuletzt gebuchte Betrag.
+    betrag: Decimal | None
+    #: Was der Posten bisher sagt (geändert, entfallen).
+    bisher: Decimal | None
+    #: Bei Quartal, Halbjahr und Jahr: was monatlich zurückzulegen wäre.
+    monatsrate: Decimal | None
+    #: Prozent Abweichung vom bisherigen Betrag.
+    abweichung: int | None
+    #: Größte Abweichung eines Belegs vom Median, in Prozent.
+    streuung: int
+    abstand_tage: int | None
+    posten_id: uuid.UUID | None
+    kategorie_id: uuid.UUID | None
+    bankkonto_id: uuid.UUID | None
+    begruendung: str
+    belege: list[Beleg]
+    # Woran die Buchungen künftig erkannt werden - nur für die Regel beim
+    # Annehmen, nicht für die Ausgabe.
+    merkmal_feld: Merkmalsfeld = Field(default="text", exclude=True)
+    merkmal: str = Field(default="", exclude=True)
+    mandat: str = Field(default="", exclude=True)
+
+
+Schluesselfeld = Annotated[str, Field(min_length=1, max_length=40)]
+
+
+class VorschlagAnnehmen(BaseModel):
+    schluessel: Schluesselfeld
+    #: Nur bei "neu": von welchem Konto des Plans es abgeht. Fehlt es, gilt
+    #: das Konto, dem das Bankkonto zugeordnet ist.
+    konto_id: uuid.UUID | None = None
+    kategorie_id: uuid.UUID | None = None
+    name: NameFeld | None = None
+
+    _trimmen = field_validator("name", mode="before")(_getrimmt)
+
+
+class VorschlagIgnorieren(BaseModel):
+    schluessel: Schluesselfeld
+
+
+class VorschlagErgebnis(BaseModel):
+    art: Vorschlagsart
+    posten_id: uuid.UUID
+    #: Wie viele Buchungen danach anders zugeordnet sind.
+    neu_zugeordnet: int
+
+
+# ------------------------------------------------------------------ Jahr
+
+
+class Jahresmonat(BaseModel):
+    monat: int
+    hat_buchungen: bool
+    einnahmen: Decimal | None
+    #: Feste Posten und Alltag zusammen, ohne Umbuchungen.
+    ausgaben: Decimal | None
+    feste: Decimal | None
+    alltag: Decimal | None
+    sparen: Decimal | None
+    #: Ausgaben in Prozent der Einnahmen - bleibt ohne Zahlen stehen, damit
+    #: das Diagramm auch in der Vorführung eine Form hat.
+    ausgabenquote: int | None
+    vorjahr_einnahmen: Decimal | None
+    vorjahr_ausgaben: Decimal | None
+
+
+class Heatzeile(BaseModel):
+    """Eine Kategorie über zwölf Monate. Anteil = Prozent des Budgets."""
+
+    kategorie_id: uuid.UUID | None
+    name: str
+    budget: Decimal | None
+    ist: list[Decimal | None]
+    anteil: list[int | None]
+
+
+class Jahresstand(BaseModel):
+    jahr: int
+    zahlen: bool = True
+    monate_mit_buchungen: int
+    einnahmen: Decimal | None
+    ausgaben: Decimal | None
+    feste: Decimal | None
+    sparen: Decimal | None
+    #: Dieselben Monate im Vorjahr - nur die, die in beiden Jahren Buchungen
+    #: haben, sonst vergliche man ein halbes mit einem ganzen Jahr.
+    vorjahr_ausgaben: Decimal | None
+    veraenderung_ausgaben: int | None
+    sparquote: int | None
+    fixkostenquote: int | None
+    monate: list[Jahresmonat]
+    heatmap: list[Heatzeile]
+
+
+# ------------------------------------------------------------- Statistik
+
+
+class KategorieStatistik(BaseModel):
+    """Monatssummen des Alltags einer Kategorie über die letzten zwölf Monate."""
+
+    kategorie_id: uuid.UUID | None
+    name: str
+    monate: int
+    median: Decimal | None
+    p90: Decimal | None
+    maximum: Decimal | None
+    #: Variationskoeffizient in Prozent: wie sehr die Monate schwanken.
+    schwankung: int | None
+
+
+class Wochentag(BaseModel):
+    tag: int
+    name: str
+    anzahl: int
+    summe: Decimal | None
+    anteil: int
+
+
+class Quotenmonat(BaseModel):
+    jahr: int
+    monat: int
+    fixkostenquote: int | None
+
+
+Auffaelligkeitsart = Literal["budget", "trend", "einzel", "posten"]
+
+
+class Auffaelligkeit(BaseModel):
+    art: Auffaelligkeitsart
+    titel: str
+    #: Die feste Schwelle, die gerissen wurde - in Worten.
+    regel: str
+    kategorie_id: uuid.UUID | None = None
+    buchung_id: uuid.UUID | None = None
+    posten_id: uuid.UUID | None = None
+    betrag: Decimal | None = None
+    #: Prozent, wo es eine Quote gibt.
+    wert: int | None = None
+
+
+class Statistik(BaseModel):
+    zahlen: bool = True
+    von: dt.date | None
+    bis: dt.date | None
+    monate: int
+    kategorien: list[KategorieStatistik]
+    wochentage: list[Wochentag]
+    fixkosten: list[Quotenmonat]
+    auffaellig: list[Auffaelligkeit]

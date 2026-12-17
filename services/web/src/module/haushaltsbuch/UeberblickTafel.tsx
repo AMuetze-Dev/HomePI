@@ -5,6 +5,7 @@ import {
   Abschnitt,
   Hinweis,
   Karte,
+  Knopf,
   Leerzustand,
   Platzhalter,
   Schalter,
@@ -14,14 +15,23 @@ import {
   ladeAnsicht,
   ladeBuchungen,
   ladeMonat,
+  ladeVorschlaege,
   setzeAnsicht,
   type Ansicht,
   type Ansichtsart,
   type Buchung,
   type KategorieStand,
   type Monatsstand,
+  type Vorschlag,
 } from "./api";
 import { datum, euro, kurzdatum, STATUSWORT, ZUORDNUNGSWORT } from "./anzeige";
+import {
+  JahrAnsicht,
+  Kennzahl,
+  StatistikAnsicht,
+  Vorschlaege,
+  type Tun,
+} from "./Auswertung";
 import stil from "./Buchungen.module.css";
 import type { Daten, Zeitraum } from "./daten";
 import { alsProzent, monatswort } from "./geld";
@@ -32,14 +42,28 @@ const ANSICHTEN = [
   { wert: "detailliert", wort: "Detailliert" },
 ] as const;
 
+type Bereich = "monat" | "jahr" | "statistik";
+
+const BEREICHE = [
+  { wert: "monat", wort: "Monat" },
+  { wert: "jahr", wort: "Jahr" },
+  { wert: "statistik", wort: "Statistik" },
+] as const;
+
 type Stand =
   | { phase: "laedt" }
-  | { phase: "fertig"; stand: Monatsstand; buchungen: Buchung[] }
+  | {
+      phase: "fertig";
+      stand: Monatsstand;
+      buchungen: Buchung[];
+      vorschlaege: Vorschlag[];
+    }
   | { phase: "fehler"; nachricht: string };
 
 interface Props {
   zeitraum: Zeitraum;
   daten: Daten;
+  aktion: Tun;
 }
 
 /**
@@ -54,8 +78,10 @@ interface Props {
  * Haushalt: Wer "einfach" gewählt hat, bekommt das auf jedem Gerät wieder.
  * Ausgeblendete Zahlen fragt die Fläche beim Server gar nicht erst an.
  */
-export function UeberblickTafel({ zeitraum, daten }: Props) {
+export function UeberblickTafel({ zeitraum, daten, aktion }: Props) {
   const [ansicht, setAnsicht] = useState<Ansicht | null>(null);
+  // Nicht gemerkt: Monat, Jahr und Statistik sind Blickrichtungen, keine Vorliebe.
+  const [bereich, setBereich] = useState<Bereich>("monat");
   const [stand, setStand] = useState<Stand>({ phase: "laedt" });
   const [fehler, setFehler] = useState("");
 
@@ -73,13 +99,14 @@ export function UeberblickTafel({ zeitraum, daten }: Props) {
   const laden = useCallback(
     async (fuer: Ansicht, signal: AbortSignal) => {
       try {
-        const [monat, buchungen] = await Promise.all([
+        const [monat, buchungen, vorschlaege] = await Promise.all([
           ladeMonat(zeitraum, fuer.zahlen, signal),
           fuer.ansicht === "detailliert"
             ? ladeBuchungen(zeitraum, fuer.zahlen, signal)
             : Promise.resolve([]),
+          ladeVorschlaege(fuer.zahlen, signal),
         ]);
-        setStand({ phase: "fertig", stand: monat, buchungen });
+        setStand({ phase: "fertig", stand: monat, buchungen, vorschlaege });
       } catch (grund) {
         if (signal.aborted) return;
         setStand({ phase: "fehler", nachricht: meldung(grund) });
@@ -94,6 +121,13 @@ export function UeberblickTafel({ zeitraum, daten }: Props) {
     void laden(ansicht, abbruch.signal);
     return () => abbruch.abort();
   }, [ansicht, laden]);
+
+  /** Wie die Hülle - und danach lädt auch der Überblick neu. */
+  const tun: Tun = async (was) => {
+    const geklappt = await aktion(was);
+    if (geklappt && ansicht) await laden(ansicht, new AbortController().signal);
+    return geklappt;
+  };
 
   function aendern(neu: Partial<Ansicht>) {
     setFehler("");
@@ -124,8 +158,58 @@ export function UeberblickTafel({ zeitraum, daten }: Props) {
         </div>
       )}
 
+      {ansicht?.ansicht === "detailliert" && (
+        <div className={stil.bereichswahl}>
+          <Segmentwahl<Bereich>
+            beschriftung="Bereich"
+            optionen={BEREICHE}
+            wert={bereich}
+            beiWahl={setBereich}
+          />
+        </div>
+      )}
+
       {fehler && <Hinweis ton="warnung">{fehler}</Hinweis>}
 
+      {ansicht?.ansicht === "detailliert" && bereich === "jahr" && (
+        <JahrAnsicht jahr={zeitraum.jahr} zahlen={ansicht.zahlen} />
+      )}
+
+      {ansicht?.ansicht === "detailliert" && bereich === "statistik" && (
+        <StatistikAnsicht zahlen={ansicht.zahlen} />
+      )}
+
+      {(ansicht?.ansicht !== "detailliert" || bereich === "monat") && (
+        <Monatsflaeche
+          stand={stand}
+          ansicht={ansicht}
+          zeitraum={zeitraum}
+          daten={daten}
+          tun={tun}
+          zuDetailliert={() => aendern({ ansicht: "detailliert" })}
+        />
+      )}
+    </div>
+  );
+}
+
+function Monatsflaeche({
+  stand,
+  ansicht,
+  zeitraum,
+  daten,
+  tun,
+  zuDetailliert,
+}: {
+  stand: Stand;
+  ansicht: Ansicht | null;
+  zeitraum: Zeitraum;
+  daten: Daten;
+  tun: Tun;
+  zuDetailliert: () => void;
+}) {
+  return (
+    <>
       {stand.phase === "laedt" && (
         <div className={stil.laden} role="status" aria-label="Überblick wird geladen">
           <Platzhalter breite="100%" hoehe="7rem" />
@@ -156,13 +240,44 @@ export function UeberblickTafel({ zeitraum, daten }: Props) {
       {stand.phase === "fertig" &&
         stand.stand.hat_buchungen &&
         ansicht?.ansicht === "detailliert" && (
-          <Detailliert stand={stand.stand} buchungen={stand.buchungen} daten={daten} />
+          <Detailliert stand={stand.stand} buchungen={stand.buchungen} daten={daten}>
+            <Vorschlaege
+              vorschlaege={stand.vorschlaege}
+              zahlen={ansicht.zahlen}
+              daten={daten}
+              tun={tun}
+            />
+          </Detailliert>
+        )}
+
+      {stand.phase === "fertig" &&
+        !stand.stand.hat_buchungen &&
+        ansicht?.ansicht === "detailliert" && (
+          <Vorschlaege
+            vorschlaege={stand.vorschlaege}
+            zahlen={ansicht.zahlen}
+            daten={daten}
+            tun={tun}
+          />
         )}
 
       {stand.phase === "fertig" &&
         stand.stand.hat_buchungen &&
         ansicht?.ansicht !== "detailliert" && <Einfach stand={stand.stand} />}
-    </div>
+
+      {stand.phase === "fertig" &&
+        ansicht?.ansicht !== "detailliert" &&
+        stand.vorschlaege.length > 0 && (
+          <Hinweis beschriftung="Vorschläge">
+            {stand.vorschlaege.length === 1
+              ? "Die Buchungen legen eine Änderung an den festen Posten nahe."
+              : `Die Buchungen legen ${stand.vorschlaege.length} Änderungen an den festen Posten nahe.`}{" "}
+            <Knopf auspraegung="sekundaer" groesse="sm" onClick={zuDetailliert}>
+              Ansehen
+            </Knopf>
+          </Hinweis>
+        )}
+    </>
   );
 }
 
@@ -356,10 +471,13 @@ function Detailliert({
   stand,
   buchungen,
   daten,
+  children,
 }: {
   stand: Monatsstand;
   buchungen: Buchung[];
   daten: Daten;
+  /** Steht zwischen den festen Posten und den Buchungen: die Vorschläge. */
+  children: ReactNode;
 }) {
   const kategorie = new Map(daten.kategorien.map((k) => [k.id, k.name]));
   const posten = new Map(daten.posten.map((p) => [p.id, p.name]));
@@ -446,6 +564,8 @@ function Detailliert({
         </ul>
       </Abschnitt>
 
+      {children}
+
       <Abschnitt titel="Buchungen" beiwort={`${buchungen.length} im Monat`}>
         <ul className={stil.raster} aria-label="Buchungen im Monat">
           {buchungen.map((b) => (
@@ -476,25 +596,5 @@ function Detailliert({
 
       <OffeneBuchungen anzahl={stand.offene_buchungen} />
     </>
-  );
-}
-
-function Kennzahl({
-  name,
-  wert,
-  children,
-}: {
-  name: string;
-  wert: string;
-  children: ReactNode;
-}) {
-  return (
-    <Karte>
-      <div className={stil.kennzahl}>
-        <span className={stil.kennname}>{name}</span>
-        <span className={stil.kennwert}>{wert}</span>
-        <span className={stil.leise}>{children}</span>
-      </div>
-    </Karte>
   );
 }

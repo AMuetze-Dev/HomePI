@@ -177,6 +177,7 @@ beforeEach(() => {
     Promise.resolve(zahlen ? stand() : ohneZahlen()),
   );
   vi.spyOn(api, "ladeBuchungen").mockResolvedValue([buchung()]);
+  vi.spyOn(api, "ladeVorschlaege").mockResolvedValue([]);
   vi.spyOn(api, "ladeOffeneBuchungen").mockResolvedValue([buchung()]);
   vi.spyOn(api, "ladeBankkonten").mockResolvedValue([bankkonto()]);
   vi.spyOn(api, "ladeRegeln").mockResolvedValue([]);
