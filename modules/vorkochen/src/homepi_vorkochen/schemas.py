@@ -378,4 +378,5 @@ class DruckerEingabe(BaseModel):
 
 class DruckerAusgabe(BaseModel):
     modell: str
-    kann_pdf: bool
+    #: ``application/pdf``, ``image/pwg-raster`` - oder nichts, was der Pi liefern kann.
+    format: str | None

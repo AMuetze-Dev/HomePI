@@ -351,3 +351,51 @@ describe("Rezepte", () => {
     expect(within(formular).getByLabelText("Name")).toHaveValue("Chili");
   });
 });
+
+describe("Drucker", () => {
+  const WERTE: api.Einstellungen = {
+    personen: [{ name: "Ich", art: "baukasten", portionen: 10, kcal: 1200, eiweiss: 65 }],
+    kochtag: 4,
+    geraete: ["ofen", "herd"],
+    herdplatten: 4,
+    bleche: 2,
+    koeche: 1,
+    budget_monat: 600,
+    zeit_max_min: 150,
+    ideen_selbst: true,
+    drucker: "192.168.0.114",
+  };
+
+  it.each([
+    ["application/pdf", /HP OfficeJet antwortet und druckt die Etiketten als PDF/],
+    [
+      "image/pwg-raster",
+      /HP OfficeJet antwortet und druckt die Etiketten als Rasterbild/,
+    ],
+  ])("sagt, wie gedruckt wird (%s)", async (format, text) => {
+    vi.spyOn(api, "ladeEinstellungen").mockResolvedValue(WERTE);
+    vi.spyOn(api, "pruefeDrucker").mockResolvedValue({ modell: "HP OfficeJet", format });
+    zeige("einstellungen");
+
+    await userEvent.click(await screen.findByRole("button", { name: "Drucker prüfen" }));
+
+    expect(await screen.findByText(text)).toBeInTheDocument();
+  });
+
+  it("warnt, wenn der Drucker nichts Passendes annimmt", async () => {
+    vi.spyOn(api, "ladeEinstellungen").mockResolvedValue(WERTE);
+    vi.spyOn(api, "pruefeDrucker").mockResolvedValue({
+      modell: "Billigdrucker",
+      format: null,
+    });
+    zeige("einstellungen");
+
+    await userEvent.click(await screen.findByRole("button", { name: "Drucker prüfen" }));
+
+    expect(
+      await screen.findByText(
+        /Billigdrucker antwortet, nimmt aber weder PDF noch PWG-Raster an/,
+      ),
+    ).toBeInTheDocument();
+  });
+});

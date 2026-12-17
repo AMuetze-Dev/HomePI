@@ -1191,6 +1191,7 @@ source = { editable = "../../modules/vorkochen" }
 dependencies = [
     { name = "homepi-core" },
     { name = "httpx" },
+    { name = "pillow" },
     { name = "segno" },
     { name = "tzdata" },
 ]
@@ -1199,6 +1200,7 @@ dependencies = [
 requires-dist = [
     { name = "homepi-core", editable = "../../packages/homepi-core" },
     { name = "httpx", specifier = ">=0.28" },
+    { name = "pillow", specifier = ">=11" },
     { name = "segno", specifier = ">=1.6" },
     { name = "tzdata", specifier = ">=2026.6" },
 ]

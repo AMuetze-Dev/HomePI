@@ -356,15 +356,37 @@ async def test_drucken_ohne_drucker_erklaert_sich(client: AsyncClient) -> None:
     assert "Drucker" in antwort.json()["detail"]
 
 
-async def test_drucken_schickt_das_pdf_an_den_drucker(
-    client: AsyncClient, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    gedruckt: list[tuple[str, bytes, str]] = []
+async def _mit_drucker(
+    client: AsyncClient, monkeypatch: pytest.MonkeyPatch, formate: tuple[str, ...]
+) -> list[tuple[str, bytes, str, str]]:
+    gedruckt: list[tuple[str, bytes, str, str]] = []
 
-    async def drucke(adresse: str, pdf: bytes, name: str) -> None:
-        gedruckt.append((adresse, pdf, name))
+    async def pruefe(adresse: str) -> ipp.Drucker:
+        return ipp.Drucker("Testdrucker", formate)
 
+    async def drucke(adresse: str, dokument: bytes, format: str, name: str) -> None:
+        gedruckt.append((adresse, dokument, format, name))
+
+    monkeypatch.setattr(ipp, "pruefe", pruefe)
     monkeypatch.setattr(ipp, "drucke", drucke)
+    return gedruckt
+
+
+@pytest.mark.parametrize(
+    ("formate", "format", "anfang"),
+    [
+        (("application/pdf", "image/pwg-raster"), "application/pdf", b"%PDF"),
+        (("application/vnd.hp-PCL", "image/pwg-raster"), "image/pwg-raster", b"RaS2"),
+    ],
+)
+async def test_drucken_schickt_was_der_drucker_kann(
+    client: AsyncClient,
+    monkeypatch: pytest.MonkeyPatch,
+    formate: tuple[str, ...],
+    format: str,
+    anfang: bytes,
+) -> None:
+    gedruckt = await _mit_drucker(client, monkeypatch, formate)
     plan = await _eingekaufte_woche(client)
     werte = (await client.get("/vorkochen/einstellungen")).json()
     assert (
@@ -378,10 +400,27 @@ async def test_drucken_schickt_das_pdf_an_den_drucker(
     assert antwort.json()["etiketten"] == len(plan["boxen"]) + sum(
         g["portionen"] for g in plan["gerichte"]
     )
-    (adresse, pdf, name), *_ = gedruckt
+    (adresse, dokument, gesendet, name), *_ = gedruckt
     assert adresse == "192.168.178.40"
-    assert pdf.startswith(b"%PDF")
+    assert gesendet == format
+    assert dokument.startswith(anfang)
     assert "Vorkochen" in name
+
+
+async def test_drucker_ohne_passendes_format_erklaert_sich(
+    client: AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    gedruckt = await _mit_drucker(client, monkeypatch, ("application/vnd.hp-PCL",))
+    plan = await _eingekaufte_woche(client)
+    werte = (await client.get("/vorkochen/einstellungen")).json()
+    await client.put("/vorkochen/einstellungen", json={**werte, "drucker": "192.168.178.40"})
+
+    antwort = await client.post(f"/vorkochen/plaene/{plan['id']}/drucken", json={})
+
+    assert antwort.status_code == 409
+    assert "Testdrucker" in antwort.json()["detail"]
+    assert "PDF" in antwort.json()["detail"]
+    assert gedruckt == []
 
 
 async def test_drucker_ohne_ipp_adresse_wird_abgelehnt(client: AsyncClient) -> None:

@@ -85,3 +85,22 @@ def test_adresse_des_druckers(eingabe: str, uri: str, url: str) -> None:
 def test_unbrauchbare_adresse(eingabe: str) -> None:
     with pytest.raises(ValueError):
         ipp.adresse(eingabe)
+
+
+def test_anfrage_nennt_das_format_des_dokuments() -> None:
+    daten = ipp.anfrage(ipp.PRINT_JOB, 1, "ipp://d/ipp/print", dokument=b"RaS2", format=ipp.RASTER)
+
+    assert _attr(0x49, "document-format", b"image/pwg-raster") in daten
+
+
+@pytest.mark.parametrize(
+    ("formate", "erwartet"),
+    [
+        (("application/pdf", "image/pwg-raster"), ipp.PDF),
+        (("application/vnd.hp-PCL", "image/jpeg", "image/pwg-raster"), ipp.RASTER),
+        (("application/vnd.hp-PCL", "image/jpeg"), None),
+        ((), None),
+    ],
+)
+def test_pdf_vor_raster(formate: tuple[str, ...], erwartet: str | None) -> None:
+    assert ipp.Drucker("HP", formate).format == erwartet

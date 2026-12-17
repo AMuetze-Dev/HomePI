@@ -184,7 +184,8 @@ export interface Druck {
 
 export interface Drucker {
   modell: string;
-  kann_pdf: boolean;
+  /** Was der Pi ihm schickt: PDF, sonst ein selbst gerechnetes Rasterbild. */
+  format: string | null;
 }
 
 /** Je Blatt A4: 3 × 8 Etiketten zu 70 × 37 mm. */

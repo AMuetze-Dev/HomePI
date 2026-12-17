@@ -13,7 +13,18 @@ from fastapi import APIRouter, Query, Request, Response, status
 from homepi_core.auth import Rolle, erfordert
 from homepi_core.deps import DbSitzung, Kontext
 
-from . import ablauf, dienst, etiketten, ipp, naehrstoffe, off, speicher, umwandeln, werkstatt
+from . import (
+    ablauf,
+    dienst,
+    etiketten,
+    ipp,
+    naehrstoffe,
+    off,
+    raster,
+    speicher,
+    umwandeln,
+    werkstatt,
+)
 from .dienst import Unbekannt, Unpassend
 from .modelle import AuftragZeile, PlanZeile, RezeptZeile
 from .naehrstoffe import Lebensmittel
@@ -167,7 +178,14 @@ async def _drucke(sitzung: DbSitzung, liste: list[etiketten.Etikett], name: str)
     drucker = (await speicher.einstellungen(sitzung)).drucker
     if not drucker:
         raise Unpassend("Kein Drucker eingetragen. Die Adresse steht in den Einstellungen.")
-    await ipp.drucke(drucker, etiketten.pdf(liste), name)
+    faehig = await ipp.pruefe(drucker)
+    if faehig.format is None:
+        raise Unpassend(
+            f"{faehig.modell} nimmt weder PDF noch PWG-Raster an. "
+            "Das PDF lässt sich laden und vom Telefon oder Rechner drucken."
+        )
+    dokument = etiketten.pdf(liste) if faehig.format == ipp.PDF else raster.pwg(liste)
+    await ipp.drucke(drucker, dokument, faehig.format, name)
     return DruckAusgabe(etiketten=len(liste), blaetter=-(-len(liste) // etiketten.JE_BLATT))
 
 
@@ -252,7 +270,7 @@ async def pruefe_drucker(werte: DruckerEingabe) -> DruckerAusgabe:
     except ValueError as fehler:
         raise Unpassend(str(fehler)) from fehler
     drucker = await ipp.pruefe(werte.adresse)
-    return DruckerAusgabe(modell=drucker.modell, kann_pdf=drucker.kann_pdf)
+    return DruckerAusgabe(modell=drucker.modell, format=drucker.format)
 
 
 @router.get("/plaene/{plan_id}/ablauf", summary="Die Kochanzeige")
