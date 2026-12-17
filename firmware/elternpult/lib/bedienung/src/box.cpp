@@ -40,7 +40,8 @@ uint8_t knopf_bei(int x, int y) {
 
 uint8_t knopfspiel(uint8_t gewaehlt, uint8_t spiele_aktiv) {
     if (gewaehlt != pf::SPIEL_ALLE) {
-        bool knopfspiel = gewaehlt == pf::SPIEL_LICHT_UND_KLANG || gewaehlt == pf::SPIEL_STIMMEN;
+        bool knopfspiel = gewaehlt == pf::SPIEL_LICHT_UND_KLANG || gewaehlt == pf::SPIEL_STIMMEN ||
+                          gewaehlt == pf::SPIEL_FINDEN;
         return knopfspiel && aktiv(gewaehlt, spiele_aktiv) ? gewaehlt : pf::SPIEL_ALLE;
     }
     if (aktiv(pf::SPIEL_LICHT_UND_KLANG, spiele_aktiv)) return pf::SPIEL_LICHT_UND_KLANG;

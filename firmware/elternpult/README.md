@@ -38,9 +38,15 @@ Stern. Wenig Text, viel Symbol. Vier Seiten:
   ```
 
   Auf jeder Kappe steht, was der Knopf im laufenden Spiel tut: Note = ein
-  Klang, Sprechblase = eine Stimme, Ring = nur Licht, Schloss = ein
-  Symbol-Plättchen hält den Klang fest. Blasse Kappen hat der Pi nicht
-  eingerichtet.
+  Klang, Sprechblase = eine Stimme, Ring = nur Licht, ein weißes Kärtchen
+  mit Anfangsbuchstabe = das Plättchen darauf hält den Klang fest. Blasse
+  Kappen hat der Pi nicht eingerichtet.
+- **Hör und finde:** Der Stern trägt eine Lupe. Antippen, und die Box spielt
+  den Klang eines der Plättchen, ohne Licht (nie zweimal dasselbe
+  hintereinander). Die gefragte Kappe hat einen blauen Ring, bis das Kind
+  den richtigen Knopf findet: dann Licht, Klang und euer Lob. Daneben
+  gedrückt: die Box nennt, was es gedrückt hat, und fragt noch einmal. Von
+  sich aus fragt die Box nie.
 - **Ein Druck an der Box leuchtet auf dem Pult auf**, samt Stern. So lässt
   sich prüfen, ob die Knöpfe richtig zugeordnet sind (die LEDs der Box
   sitzen alle im Stern, nicht in den Knöpfen).
@@ -48,8 +54,8 @@ Stern. Wenig Text, viel Symbol. Vier Seiten:
   mit − und +, Mond für **Jetzt Ruhe**. Jede neue Lautstärke spielt an der
   Box eine Probe in genau dieser Lautstärke.
 
-**Spiel wählen:** Alle Spiele, Licht und Klang, Vertraute Stimmen, Kuckuck,
-Wer macht was?. Blass sind Spiele, die der Pi nicht freigegeben hat.
+**Spiel wählen:** sechs Karten – Alle, Klang, Stimmen, Kuckuck, Tiere,
+Finden. Blass sind Spiele, die der Pi nicht freigegeben hat.
 
 **Knopf** (Kappe auf der Startseite antippen)
 - Gilt für das laufende Knopfspiel: bei Licht und Klang der **Klang**, bei
@@ -62,8 +68,13 @@ Wer macht was?. Blass sind Spiele, die der Pi nicht freigegeben hat.
 - Ein Druck an der Box springt zu diesem Knopf.
 - **Die Belegung gilt sofort und geht an den Pi.** Die Box meldet sie als
   Ereignis `belegung`; der Pi übernimmt sie in seine Einstellungen, und die
-  Website zeigt sie. Hält ein Symbol den Klang fest, zeigt die Seite das
-  Schloss: dafür wird das Plättchen umgesteckt. Bei Stimmen gilt es nicht.
+  Website zeigt sie.
+- **Plättchen umstecken:** Bei Licht und Klang stehen die Plättchen oben in
+  der Liste. Eines antippen steckt es auf diesen Knopf (ein anderer Knopf
+  verliert es), der Knopf klingt danach wie das Plättchen. Eine Aufnahme
+  oder „Nur Licht“ nimmt das Plättchen ab. Bei Hör und finde: „Danach
+  fragen“, die Plättchen und „Kein Plättchen“. Bei Stimmen gilt kein
+  Plättchen.
 
 **Box**
 - **Uhrzeit:** deutsche Zeit mit Sommerzeit. Sie kommt vom Spielgerät, das

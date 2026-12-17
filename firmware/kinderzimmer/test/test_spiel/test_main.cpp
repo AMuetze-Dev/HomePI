@@ -879,6 +879,178 @@ void test_vorspielen_spielt_eine_datei_ohne_meldung() {
 }
 
 
+
+// --- Plaettchen und Hoer und finde --------------------------------------------
+
+static const char* MIT_PLAETTCHEN = R"({
+  "format": 1, "stand": "s-drei",
+  "einstellungen": {
+    "lautstaerke_max": 50, "helligkeit_max": 40, "ruhe_nach_min": 10,
+    "startspiel": "licht-und-klang",
+    "spiele_aktiv": ["licht-und-klang", "finden"],
+    "lob": "toll",
+    "knoepfe": [
+      {"nummer": 1, "farbe": "#FFB000", "klang": "muh", "eigener_klang": "glocke",
+       "plaettchen": "kuh", "symbol": "Kuh"},
+      {"nummer": 2, "farbe": "#3366FF", "klang": "quak", "eigener_klang": null,
+       "plaettchen": "ente", "symbol": "Ente"},
+      {"nummer": 3, "farbe": "#33CC66", "klang": "glocke", "eigener_klang": "glocke",
+       "plaettchen": null, "symbol": null}
+    ]
+  },
+  "figuren": [],
+  "symbole": [
+    {"id": "ente", "name": "Ente", "klang": "quak"},
+    {"id": "kuh", "name": "Kuh", "klang": "muh"},
+    {"id": "schaf", "name": "Schaf", "klang": "maeh"}
+  ],
+  "dateien": [
+    {"id": "muh", "sha256": "a", "bytes": 1, "dauer_ms": 500, "titel": "Muh", "art": "klang"},
+    {"id": "quak", "sha256": "b", "bytes": 1, "dauer_ms": 500, "titel": "Quak", "art": "klang"},
+    {"id": "maeh", "sha256": "c", "bytes": 1, "dauer_ms": 500, "titel": "Maeh", "art": "klang"},
+    {"id": "glocke", "sha256": "d", "bytes": 1, "dauer_ms": 500, "titel": "Glocke", "art": "klang"},
+    {"id": "toll", "sha256": "e", "bytes": 1, "dauer_ms": 900, "titel": "Toll", "art": "stimme"}
+  ]
+})";
+
+static Spielgeraet finden_geraet() {
+    Spielgeraet g(stand(MIT_PLAETTCHEN));
+    g.pult(spiel_am_pult("finden"), 0);
+    g.start(0);
+    return g;
+}
+
+static bool dunkel(const Spielgeraet& g) {
+    for (uint8_t i = 0; i < Spielgeraet::LEDS; ++i)
+        if (g.led(i).r != 0 || g.led(i).g != 0 || g.led(i).b != 0) return false;
+    return true;
+}
+
+void test_stand_kennt_plaettchen_eigenen_klang_und_lob() {
+    Stand s = stand(MIT_PLAETTCHEN);
+    TEST_ASSERT_EQUAL(3, s.symbole.size());
+    TEST_ASSERT_EQUAL_STRING("Schaf", s.plaettchen("schaf")->name.c_str());
+    TEST_ASSERT_EQUAL_STRING("maeh", s.plaettchen("schaf")->klang.c_str());
+    TEST_ASSERT_EQUAL_STRING("kuh", s.knopf(1)->plaettchen.c_str());
+    TEST_ASSERT_EQUAL_STRING("glocke", s.knopf(1)->eigener_klang.c_str());
+    TEST_ASSERT_EQUAL_STRING("toll", s.lob.c_str());
+}
+
+void test_plaettchen_umstecken_nimmt_den_klang_mit() {
+    Spielgeraet g = finden_geraet();
+    Ausgabe a = g.plaettchen(3, "kuh", 1000);
+    const Meldung* m = meldung(a, Art::plaettchen);
+    TEST_ASSERT_NOT_NULL(m);
+    TEST_ASSERT_EQUAL_UINT8(3, m->knopf);
+    TEST_ASSERT_EQUAL_STRING("kuh", m->symbol.c_str());
+    // Zur Probe der neue Klang.
+    TEST_ASSERT_EQUAL_STRING("muh", a.ton[0].c_str());
+    const Stand& s = g.stand();
+    TEST_ASSERT_EQUAL_STRING("muh", s.knopf(3)->klang.c_str());
+    TEST_ASSERT_EQUAL_STRING("Kuh", s.knopf(3)->symbol.c_str());
+    // Knopf 1 hat die Kuh nicht mehr und klingt wieder wie er selbst.
+    TEST_ASSERT_EQUAL_STRING("", s.knopf(1)->plaettchen.c_str());
+    TEST_ASSERT_EQUAL_STRING("", s.knopf(1)->symbol.c_str());
+    TEST_ASSERT_EQUAL_STRING("glocke", s.knopf(1)->klang.c_str());
+}
+
+void test_plaettchen_abnehmen_und_unbekanntes() {
+    Spielgeraet g = finden_geraet();
+    Ausgabe a = g.plaettchen(2, "", 1000);
+    TEST_ASSERT_EQUAL_STRING("", meldung(a, Art::plaettchen)->symbol.c_str());
+    TEST_ASSERT_EQUAL_STRING("", g.stand().knopf(2)->klang.c_str());
+    TEST_ASSERT_FALSE(hat(g.plaettchen(2, "gibts-nicht", 1000), Art::plaettchen));
+    TEST_ASSERT_FALSE(hat(g.plaettchen(7, "kuh", 1000), Art::plaettchen));
+}
+
+void test_frage_spielt_den_klang_ohne_licht() {
+    Spielgeraet g = finden_geraet();
+    Ausgabe a = g.frage(1, 1000);
+    const Meldung* m = meldung(a, Art::frage);
+    TEST_ASSERT_NOT_NULL(m);
+    TEST_ASSERT_EQUAL_UINT8(1, m->knopf);
+    TEST_ASSERT_EQUAL_STRING("kuh", m->symbol.c_str());
+    TEST_ASSERT_TRUE(a.ton_starten);
+    TEST_ASSERT_EQUAL_STRING("muh", a.ton[0].c_str());
+    laufe(g, 1000, 1500);
+    TEST_ASSERT_TRUE(dunkel(g));  // kein Hinweis durchs Licht
+    TEST_ASSERT_EQUAL_UINT8(1, g.offene_frage());
+}
+
+void test_richtig_leuchtet_und_lobt() {
+    Spielgeraet g = finden_geraet();
+    g.frage(1, 1000);
+    Ausgabe a = g.knopf(1, 2000);
+    TEST_ASSERT_EQUAL(2, a.ton.size());
+    TEST_ASSERT_EQUAL_STRING("muh", a.ton[0].c_str());
+    TEST_ASSERT_EQUAL_STRING("toll", a.ton[1].c_str());
+    laufe(g, 2000, 2000 + Spielgeraet::AN_MS);
+    TEST_ASSERT_GREATER_THAN_UINT8(0, g.led(0).r);
+    TEST_ASSERT_EQUAL_UINT8(0, g.offene_frage());
+}
+
+void test_daneben_wird_benannt_und_noch_einmal_gefragt() {
+    Spielgeraet g = finden_geraet();
+    g.frage(1, 1000);
+    Ausgabe a = g.knopf(2, 2000);
+    // Erst was sie gedrueckt hat ("Quak"), dann die Frage noch einmal.
+    TEST_ASSERT_EQUAL(2, a.ton.size());
+    TEST_ASSERT_EQUAL_STRING("quak", a.ton[0].c_str());
+    TEST_ASSERT_EQUAL_STRING("muh", a.ton[1].c_str());
+    TEST_ASSERT_EQUAL_UINT8(1, g.offene_frage());
+    // Kein Plaettchen auf Knopf 3: nur die Frage noch einmal.
+    Ausgabe b = g.knopf(3, 3000);
+    TEST_ASSERT_EQUAL(1, b.ton.size());
+    TEST_ASSERT_EQUAL_STRING("muh", b.ton[0].c_str());
+    TEST_ASSERT_EQUAL(2, g.knopf(1, 4000).ton.size());  // jetzt richtig
+}
+
+void test_zufallsfrage_wechselt_das_plaettchen() {
+    Spielgeraet g = finden_geraet();
+    uint8_t vorher = 0;
+    for (int i = 0; i < 6; ++i) {
+        Ausgabe a = g.frage(0, 1000 + i * 1000);
+        const Meldung* m = meldung(a, Art::frage);
+        TEST_ASSERT_NOT_NULL(m);
+        TEST_ASSERT_TRUE(m->knopf == 1 || m->knopf == 2);  // Knopf 3 hat keines
+        TEST_ASSERT_NOT_EQUAL(vorher, m->knopf);
+        vorher = m->knopf;
+    }
+}
+
+void test_frage_nur_wenn_das_spiel_an_ist_und_ein_plaettchen_steckt() {
+    std::string json = MIT_PLAETTCHEN;
+    json.replace(json.find("\"finden\"]"), 9, "\"stimmen\"]");
+    Spielgeraet g(stand(json.c_str()));
+    g.start(0);
+    TEST_ASSERT_FALSE(g.frage(1, 1000).ton_starten);
+    Spielgeraet h = finden_geraet();
+    TEST_ASSERT_FALSE(hat(h.frage(3, 1000), Art::frage));
+}
+
+void test_die_box_fragt_nie_von_sich_aus_nach() {
+    Spielgeraet g = finden_geraet();
+    g.frage(1, 1000);
+    g.wiedergabe_ende(g.knopf(5, 1500).ton_nr, 2000);
+    Ausgabe a = laufe(g, 2000, 2000 + 5 * MINUTE);
+    TEST_ASSERT_FALSE(a.ton_starten);
+}
+
+void test_ruhe_beendet_die_frage() {
+    Spielgeraet g = finden_geraet();
+    g.frage(1, 1000);
+    g.jetzt_ruhe(2000);
+    TEST_ASSERT_EQUAL_UINT8(0, g.offene_frage());
+}
+
+void test_ohne_frage_klingt_ein_knopf_wie_immer() {
+    Spielgeraet g = finden_geraet();
+    Ausgabe a = g.knopf(1, 1000);
+    TEST_ASSERT_EQUAL(1, a.ton.size());
+    TEST_ASSERT_EQUAL_STRING("muh", a.ton[0].c_str());
+}
+
+
 int main(int, char**) {
     UNITY_BEGIN();
     RUN_TEST(test_start_meldet_start_und_das_startspiel);
@@ -950,5 +1122,16 @@ int main(int, char**) {
     RUN_TEST(test_belegen_geht_nicht_wo_es_nicht_passt);
     RUN_TEST(test_probe_zeigt_den_knopf_ohne_meldung);
     RUN_TEST(test_vorspielen_spielt_eine_datei_ohne_meldung);
+    RUN_TEST(test_stand_kennt_plaettchen_eigenen_klang_und_lob);
+    RUN_TEST(test_plaettchen_umstecken_nimmt_den_klang_mit);
+    RUN_TEST(test_plaettchen_abnehmen_und_unbekanntes);
+    RUN_TEST(test_frage_spielt_den_klang_ohne_licht);
+    RUN_TEST(test_richtig_leuchtet_und_lobt);
+    RUN_TEST(test_daneben_wird_benannt_und_noch_einmal_gefragt);
+    RUN_TEST(test_zufallsfrage_wechselt_das_plaettchen);
+    RUN_TEST(test_frage_nur_wenn_das_spiel_an_ist_und_ein_plaettchen_steckt);
+    RUN_TEST(test_die_box_fragt_nie_von_sich_aus_nach);
+    RUN_TEST(test_ruhe_beendet_die_frage);
+    RUN_TEST(test_ohne_frage_klingt_ein_knopf_wie_immer);
     return UNITY_END();
 }

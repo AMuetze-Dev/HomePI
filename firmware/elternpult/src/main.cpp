@@ -2,9 +2,11 @@
 //
 // Vier Seiten, gezeichnet im Stil der Box:
 //   Start   welches Spiel laeuft, die Box von vorn mit ihren acht Knoepfen
-//           und was darauf liegt; unten Ton, Licht, Ruhe
+//           und was darauf liegt; unten Ton, Licht, Ruhe. Bei Hoer und finde
+//           fragt ein Tippen auf den Stern nach einem der Plaettchen.
 //   Spiel   eines der Spiele waehlen, oder alle
-//   Knopf   was dieser Knopf im laufenden Spiel sagt oder spielt
+//   Knopf   was dieser Knopf im laufenden Spiel sagt oder spielt; welches
+//           Plaettchen darauf steckt
 //   Box     Uhrzeit, WLAN, Pi, Stand, letzte Ereignisse
 //
 // Eine Belegung gilt sofort an der Box und geht von dort an den Pi, der sie
@@ -36,6 +38,7 @@ LGFX_Sprite bild(&lcd);  // erst ganz zeichnen, dann zeigen: kein Flackern
 ep::Bedienung bedienung;
 ep::Verlauf verlauf;
 ep::Aufnahmen aufnahmen;
+ep::Aufnahmen plaettchen_liste;  // Namen der Plaettchen, gleiche Seitenlogik
 ep::Druck druck;
 
 constexpr int BREITE = 320;
@@ -82,11 +85,16 @@ const Feld DUNKLER = {172, LEISTE_Y, 26, 40};
 const Feld HELLER = {226, LEISTE_Y, 30, 40};
 const Feld RUHE = {262, LEISTE_Y, 52, 40};
 
-// Seite Spiel
-const Feld ALLE = {8, 44, 304, 38};
-const Feld SPIELKARTE[4] = {{8, 88, 148, 70}, {164, 88, 148, 70}, {8, 164, 148, 70}, {164, 164, 148, 70}};
-const uint8_t KARTENSPIEL[4] = {pf::SPIEL_LICHT_UND_KLANG, pf::SPIEL_STIMMEN, pf::SPIEL_KUCKUCK,
-                                pf::SPIEL_TIERLAUTE};
+// Seite Spiel: sechs Karten, alle und die fuenf Spiele in ihrer Phasenfolge.
+constexpr int KARTEN = 6;
+const Feld SPIELKARTE[KARTEN] = {{8, 46, 96, 90},   {112, 46, 96, 90},  {216, 46, 96, 90},
+                                 {8, 142, 96, 90},  {112, 142, 96, 90}, {216, 142, 96, 90}};
+const uint8_t KARTENSPIEL[KARTEN] = {pf::SPIEL_ALLE,    pf::SPIEL_LICHT_UND_KLANG,
+                                     pf::SPIEL_STIMMEN, pf::SPIEL_KUCKUCK,
+                                     pf::SPIEL_TIERLAUTE, pf::SPIEL_FINDEN};
+const ep::Taste KARTENTASTE[KARTEN] = {ep::Taste::spiel_alle,     ep::Taste::spiel_licht,
+                                       ep::Taste::spiel_stimmen,  ep::Taste::spiel_kuckuck,
+                                       ep::Taste::spiel_tierlaute, ep::Taste::spiel_finden};
 
 // Seite Knopf
 const Feld PROBE = {236, 2, 44, 40};
@@ -116,8 +124,28 @@ const char* spieltitel(uint8_t s) {
             return "Kuckuck";
         case pf::SPIEL_TIERLAUTE:
             return "Wer macht was?";
+        case pf::SPIEL_FINDEN:
+            return "Hör und finde";
         default:
             return "Alle Spiele";
+    }
+}
+
+// Fuer die Karten auf der Seite Spiel: ein Wort.
+const char* kurztitel(uint8_t s) {
+    switch (s) {
+        case pf::SPIEL_LICHT_UND_KLANG:
+            return "Klang";
+        case pf::SPIEL_STIMMEN:
+            return "Stimmen";
+        case pf::SPIEL_KUCKUCK:
+            return "Kuckuck";
+        case pf::SPIEL_TIERLAUTE:
+            return "Tiere";
+        case pf::SPIEL_FINDEN:
+            return "Finden";
+        default:
+            return "Alle";
     }
 }
 
@@ -131,6 +159,8 @@ uint32_t spielfarbe(uint8_t s) {
             return C.blau;
         case pf::SPIEL_TIERLAUTE:
             return C.minze;
+        case pf::SPIEL_FINDEN:
+            return C.blau_ring;
         default:
             return C.karte;
     }
@@ -146,6 +176,8 @@ uint32_t spielfarbe_hell(uint8_t s) {
             return C.blau_hell;
         case pf::SPIEL_TIERLAUTE:
             return C.minze_hell;
+        case pf::SPIEL_FINDEN:
+            return C.blau_hell;
         default:
             return C.gitter;
     }
@@ -176,6 +208,27 @@ void text(const char* t, int x, int y, uint32_t farbe, textdatum_t lage,
     bild.setTextColor(farbe);
     bild.setTextDatum(lage);
     bild.drawString(t, x, y);
+}
+
+uint8_t plaettchen_auf(const pf::Zustand& z, uint8_t knopf) {
+    if (knopf < 1 || knopf > pf::KNOEPFE) return pf::KEINE;
+    return z.plaettchen[knopf - 1];
+}
+
+// Ein Plaettchen mit seinem Anfangsbuchstaben (ein ganzes UTF-8-Zeichen).
+void plaettchen_marke(int x, int y, int r, uint8_t eintrag, uint32_t rand, uint32_t innen,
+                      uint32_t schrift) {
+    sym::plaettchen(bild, x, y, r, rand, innen);
+    if (eintrag >= plaettchen_liste.anzahl()) return;
+    const char* name = plaettchen_liste.eintrag(eintrag).titel;
+    char anfang[5] = {};
+    size_t n = 0;
+    if (name[0] != '\0') {
+        n = 1;
+        while (n < 4 && (static_cast<uint8_t>(name[n]) & 0xC0) == 0x80) ++n;
+    }
+    std::memcpy(anfang, name, n);
+    text(anfang, x, y + 1, schrift, lgfx::middle_center, &fonts::efontJA_16_b);
 }
 
 // Uhrzeit vom Spielgeraet, um die Zeit seit dem Empfang weitergezaehlt.
@@ -226,9 +279,24 @@ void kappe_mit_belegung(const ep::Knopfplatz& p, const pf::Zustand& z, uint8_t s
         bild.fillSmoothCircle(p.x, p.y, ep::KNOPF_RADIUS + 7, C.stern_hell);
         bild.fillArc(p.x, p.y, ep::KNOPF_RADIUS + 4, ep::KNOPF_RADIUS + 7, 0, 360, C.stern);
     }
+    // Hoer und finde: nach diesem Knopf ist gefragt.
+    if (da && z.frage == p.nummer && leuchtet != p.nummer) {
+        bild.fillSmoothCircle(p.x, p.y, ep::KNOPF_RADIUS + 7, spielfarbe_hell(pf::SPIEL_FINDEN));
+        bild.fillArc(p.x, p.y, ep::KNOPF_RADIUS + 4, ep::KNOPF_RADIUS + 7, 0, 360,
+                     spielfarbe(pf::SPIEL_FINDEN));
+    }
     sym::kappe(bild, p.x, p.y, ep::KNOPF_RADIUS, p.rosa, !da);
     if (!da || spiel == pf::SPIEL_ALLE) return;
     int r = 10;
+    uint8_t pl = plaettchen_auf(z, p.nummer);
+    if ((spiel == pf::SPIEL_LICHT_UND_KLANG || spiel == pf::SPIEL_FINDEN) && pl != pf::KEINE) {
+        plaettchen_marke(p.x, p.y, 11, pl, C.karte, C.karte, C.text);
+        return;
+    }
+    if (spiel == pf::SPIEL_FINDEN) {
+        sym::leer(bild, p.x, p.y, r, C.karte);
+        return;
+    }
     if (spiel == pf::SPIEL_LICHT_UND_KLANG && hat_symbol(z, p.nummer)) {
         sym::schloss(bild, p.x, p.y - 1, r, C.karte);
         return;
@@ -250,8 +318,14 @@ void box_von_vorn(const pf::Zustand& z, uint8_t spiel, bool verbunden, uint8_t l
     bild.fillSmoothRoundRect(30, 56, 260, 112, 22, C.gitter);
 
     // Der Stern in der Mitte; er leuchtet mit, wenn an der Box gedrueckt wird.
-    if (leuchtet != 0) bild.fillSmoothCircle(ep::STERN_X, ep::STERN_Y, 27, C.stern_hell);
+    // Bei Hoer und finde traegt er die Lupe: Tippen fragt.
+    bool fragen = verbunden && spiel == pf::SPIEL_FINDEN;
+    if (leuchtet != 0)
+        bild.fillSmoothCircle(ep::STERN_X, ep::STERN_Y, 27, C.stern_hell);
+    else if (fragen)
+        bild.fillSmoothCircle(ep::STERN_X, ep::STERN_Y, 27, spielfarbe_hell(pf::SPIEL_FINDEN));
     sym::stern(bild, ep::STERN_X, ep::STERN_Y, 21, 9, verbunden ? C.stern : C.linie);
+    if (fragen) sym::lupe(bild, ep::STERN_X, ep::STERN_Y, 8, C.text);
 
     const ep::Knopfplatz* p = ep::plaetze();
     for (int i = 0; i < 8; ++i) kappe_mit_belegung(p[i], z, spiel, verbunden, leuchtet);
@@ -323,28 +397,132 @@ void seite_spiel(uint32_t jetzt) {
     kopf_zurueck("Spiel wählen", jetzt);
     uint8_t gewaehlt = z.vorgaben.spiel;
 
-    bool alle = gewaehlt == pf::SPIEL_ALLE;
-    sym::karte(bild, ALLE.x, ALLE.y, ALLE.w, ALLE.h, 19, alle ? C.stern_hell : C.karte);
-    sym::spiel(bild, pf::SPIEL_ALLE, ALLE.x + 24, ALLE.y + 19, 10, 0);
-    text("Alle Spiele", ALLE.x + 46, ALLE.y + 20, C.text, lgfx::middle_left, &fonts::efontJA_16_b);
-    if (alle) sym::haken(bild, ALLE.x + ALLE.w - 24, ALLE.y + 19, 11, C.text);
-
-    for (int i = 0; i < 4; ++i) {
+    for (int i = 0; i < KARTEN; ++i) {
         const Feld& k = SPIELKARTE[i];
         uint8_t s = KARTENSPIEL[i];
         bool waehlbar = bedienung.spiel_waehlbar(s);
         bool an = gewaehlt == s;
         sym::karte(bild, k.x, k.y, k.w, k.h, 18, an ? C.rosa_ring : C.karte);
         if (an) bild.fillSmoothRoundRect(k.x + 3, k.y + 3, k.w - 6, k.h - 6, 15, C.karte);
-        int cx = k.x + k.w / 2, cy = k.y + 26;
-        bild.fillSmoothCircle(cx, cy, 18, waehlbar ? spielfarbe_hell(s) : C.gitter);
-        sym::spiel(bild, s, cx, cy, 11, waehlbar ? spielfarbe(s) : C.linie);
-        text(spieltitel(s), cx, k.y + 56, waehlbar ? C.text : C.linie, lgfx::middle_center);
-        if (an) sym::haken(bild, k.x + k.w - 18, k.y + 16, 8, C.rosa_ring);
+        int cx = k.x + k.w / 2, cy = k.y + 36;
+        bild.fillSmoothCircle(cx, cy, 22, waehlbar ? spielfarbe_hell(s) : C.gitter);
+        sym::spiel(bild, s, cx, cy, 13, waehlbar ? spielfarbe(s) : C.linie);
+        text(kurztitel(s), cx, k.y + 74, waehlbar ? C.text : C.linie, lgfx::middle_center);
+        if (an) sym::haken(bild, k.x + k.w - 16, k.y + 15, 7, C.rosa_ring);
     }
 }
 
 // --- Seite Knopf ---------------------------------------------------------------
+
+// Die Zeilen der Seite Knopf, je nach Spiel:
+//   Licht und Klang   Plaettchen, "Nur Licht", Aufnahmen (Klaenge zuerst)
+//   Stimmen           "Nur Licht", Aufnahmen (Stimmen zuerst)
+//   Hoer und finde    "Danach fragen", Plaettchen, "Kein Plaettchen"
+enum class ZeilenArt : uint8_t { fragen, plaettchen, kein_plaettchen, licht, aufnahme };
+struct Zeile {
+    ZeilenArt art;
+    uint8_t eintrag;
+};
+
+size_t knopfzeilen(const pf::Zustand& z, Zeile* aus, size_t max) {
+    size_t n = 0;
+    auto dazu = [&](ZeilenArt a, uint8_t e) {
+        if (n < max) aus[n++] = {a, e};
+    };
+    bool finden = knopf_spiel == pf::SPIEL_FINDEN;
+    if (finden && plaettchen_auf(z, knopf_seite) != pf::KEINE) dazu(ZeilenArt::fragen, pf::KEINE);
+    if (finden || knopf_spiel == pf::SPIEL_LICHT_UND_KLANG)
+        for (uint8_t i = 0; i < plaettchen_liste.anzahl(); ++i) dazu(ZeilenArt::plaettchen, i);
+    if (finden) {
+        dazu(ZeilenArt::kein_plaettchen, pf::KEINE);
+        return n;
+    }
+    dazu(ZeilenArt::licht, pf::KEINE);
+    static uint8_t reihe[ep::Aufnahmen::MAX];
+    size_t r = aufnahmen.reihenfolge(knopf_spiel == pf::SPIEL_STIMMEN, reihe, sizeof(reihe));
+    for (size_t i = 0; i < r; ++i) dazu(ZeilenArt::aufnahme, reihe[i]);
+    return n;
+}
+
+Zeile zeilen[2 * ep::Aufnahmen::MAX + 4];
+
+bool ist_drauf(const pf::Zustand& z, const Zeile& l) {
+    uint8_t pl = plaettchen_auf(z, knopf_seite);
+    bool frei = pl == pf::KEINE && !(knopf_spiel == pf::SPIEL_LICHT_UND_KLANG && hat_symbol(z, knopf_seite));
+    switch (l.art) {
+        case ZeilenArt::fragen:
+            return z.frage == knopf_seite;
+        case ZeilenArt::plaettchen:
+            return pl == l.eintrag;
+        case ZeilenArt::kein_plaettchen:
+            return pl == pf::KEINE;
+        case ZeilenArt::licht:
+            return frei && belegung(z, knopf_spiel, knopf_seite) == pf::KEINE;
+        case ZeilenArt::aufnahme:
+            return frei && belegung(z, knopf_spiel, knopf_seite) == l.eintrag;
+    }
+    return false;
+}
+
+void zeile_zeichnen(const pf::Zustand& z, const Zeile& l, int y, bool trennlinie) {
+    bool drauf = ist_drauf(z, l);
+    if (drauf) bild.fillSmoothRoundRect(6, y + 2, 278, ZEILE_H - 4, 17, C.rosa_hell);
+    int ix = 26, iy = y + ZEILE_H / 2;
+    const char* titel = "";
+    if (drauf) {
+        bild.fillSmoothCircle(ix, iy, 13, C.rosa_ring);
+        sym::haken(bild, ix, iy, 9, C.karte);
+    }
+    switch (l.art) {
+        case ZeilenArt::fragen:
+            titel = "Danach fragen";
+            if (!drauf) {
+                bild.fillSmoothCircle(ix, iy, 13, spielfarbe_hell(pf::SPIEL_FINDEN));
+                sym::lupe(bild, ix, iy, 8, spielfarbe(pf::SPIEL_FINDEN));
+            }
+            break;
+        case ZeilenArt::plaettchen:
+            titel = plaettchen_liste.eintrag(l.eintrag).titel;
+            if (!drauf) plaettchen_marke(ix, iy, 11, l.eintrag, C.blau_ring, C.karte, C.blau_ring);
+            break;
+        case ZeilenArt::kein_plaettchen:
+            titel = "Kein Plättchen";
+            if (!drauf) {
+                bild.fillSmoothCircle(ix, iy, 13, C.gitter);
+                sym::leer(bild, ix, iy, 13, C.leise);
+            }
+            break;
+        case ZeilenArt::licht:
+            titel = "Nur Licht";
+            if (!drauf) {
+                bild.fillSmoothCircle(ix, iy, 13, C.stern_hell);
+                sym::stern(bild, ix, iy, 8, 4, C.stern);
+            }
+            break;
+        case ZeilenArt::aufnahme: {
+            const pf::Listeneintrag& e = aufnahmen.eintrag(l.eintrag);
+            titel = e.titel;
+            if (!drauf) {
+                bild.fillSmoothCircle(ix, iy, 13, e.stimme ? C.rosa_hell : C.blau_hell);
+                if (e.stimme)
+                    sym::stimme(bild, ix, iy, 8, C.rosa_ring);
+                else
+                    sym::note(bild, ix, iy, 8, C.blau_ring);
+            }
+            bild.drawCircle(262, iy, 12, C.linie);
+            sym::abspielen(bild, 263, iy, 9, C.leise);
+            break;
+        }
+    }
+    text(titel, 48, iy + 1, C.text, lgfx::middle_left);
+    if (trennlinie && !drauf) bild.drawFastHLine(48, y + ZEILE_H - 1, 228, C.linie);
+}
+
+const char* knopf_ueberschrift(uint8_t spiel) {
+    if (spiel == pf::SPIEL_STIMMEN) return "Stimme";
+    if (spiel == pf::SPIEL_FINDEN) return "Plättchen";
+    return "Klang";
+}
 
 void seite_knopf(uint32_t jetzt) {
     const pf::Zustand& z = bedienung.anzeige();
@@ -361,33 +539,22 @@ void seite_knopf(uint32_t jetzt) {
     text(nr, 62, 21, C.karte, lgfx::middle_center, &fonts::efontJA_16_b);
     bild.fillSmoothCircle(98, 21, 13, spielfarbe_hell(knopf_spiel));
     sym::spiel(bild, knopf_spiel, 98, 21, 8, spielfarbe(knopf_spiel));
-    text(knopf_spiel == pf::SPIEL_STIMMEN ? "Stimme" : "Klang", 118, 21, C.text, lgfx::middle_left,
-         &fonts::efontJA_16_b);
+    text(knopf_ueberschrift(knopf_spiel), 118, 21, C.text, lgfx::middle_left, &fonts::efontJA_16_b);
 
     sym::karte(bild, PROBE.x + 2, PROBE.y + 4, 40, 32, 16, verbunden ? C.stern : C.gitter);
     sym::abspielen(bild, PROBE.x + 23, PROBE.y + 20, 11, verbunden ? C.text : C.leise);
     verbindungspunkt(302, 20, jetzt);
 
-    if (knopf_spiel == pf::SPIEL_LICHT_UND_KLANG && hat_symbol(z, knopf_seite)) {
-        // Ein Plaettchen auf dem Knopf bestimmt den Klang; dafuer wird es umgesteckt.
-        bild.fillSmoothCircle(160, 110, 30, C.gitter);
-        sym::schloss(bild, 160, 106, 22, C.leise);
-        text("Ein Symbol bestimmt den Klang", 160, 162, C.text, lgfx::middle_center);
-        text("Bei Stimmen ist er frei", 160, 186, C.leise, lgfx::middle_center);
-        return;
-    }
     if (!verbunden) {
         text("Box nicht in Reichweite", 160, 130, C.leise, lgfx::middle_center);
         return;
     }
 
-    // Zeilen: "nur Licht", dann die Aufnahmen, die passende Art zuerst.
-    static uint8_t reihe[ep::Aufnahmen::MAX];
-    size_t n = aufnahmen.reihenfolge(knopf_spiel == pf::SPIEL_STIMMEN, reihe, sizeof(reihe));
-    size_t gesamt = n + 1;
+    size_t gesamt = knopfzeilen(z, zeilen, sizeof(zeilen) / sizeof(zeilen[0]));
     if (blatt >= gesamt) blatt = 0;
-    uint8_t jetzt_drauf = belegung(z, knopf_spiel, knopf_seite);
-    bool laedt = !aufnahmen.vollstaendig(z.liste_kennung);
+    bool mit_plaettchen = knopf_spiel != pf::SPIEL_STIMMEN;
+    bool laedt = (knopf_spiel != pf::SPIEL_FINDEN && !aufnahmen.vollstaendig(z.liste_kennung)) ||
+                 (mit_plaettchen && !plaettchen_liste.vollstaendig(z.symbole_kennung));
 
     for (int i = 0; i < ZEILEN; ++i) {
         size_t zeile = blatt + i;
@@ -396,31 +563,11 @@ void seite_knopf(uint32_t jetzt) {
             if (laedt && zeile == gesamt) text("…", 40, y + ZEILE_H / 2, C.leise, lgfx::middle_left);
             break;
         }
-        uint8_t eintrag = zeile == 0 ? pf::KEINE : reihe[zeile - 1];
-        bool drauf = eintrag == jetzt_drauf;
-        bool stimme = eintrag != pf::KEINE && aufnahmen.eintrag(eintrag).stimme;
-        if (drauf) bild.fillSmoothRoundRect(6, y + 2, 278, ZEILE_H - 4, 17, C.rosa_hell);
-        int ix = 26, iy = y + ZEILE_H / 2;
-        uint32_t rund = eintrag == pf::KEINE ? C.stern_hell : (stimme ? C.rosa_hell : C.blau_hell);
-        bild.fillSmoothCircle(ix, iy, 13, drauf ? C.rosa_ring : rund);
-        uint32_t zeichen = drauf ? C.karte : (eintrag == pf::KEINE ? C.stern : (stimme ? C.rosa_ring : C.blau_ring));
-        if (drauf)
-            sym::haken(bild, ix, iy, 9, zeichen);
-        else if (eintrag == pf::KEINE)
-            sym::stern(bild, ix, iy, 8, 4, zeichen);
-        else if (stimme)
-            sym::stimme(bild, ix, iy, 8, zeichen);
-        else
-            sym::note(bild, ix, iy, 8, zeichen);
-        const char* titel = eintrag == pf::KEINE ? "Nur Licht" : aufnahmen.eintrag(eintrag).titel;
-        text(titel, 48, iy + 1, C.text, lgfx::middle_left);
-        if (eintrag != pf::KEINE) {
-            bild.drawCircle(262, iy, 12, C.linie);
-            sym::abspielen(bild, 263, iy, 9, C.leise);
-        }
-        if (i < ZEILEN - 1 && zeile + 1 < gesamt && !drauf)
-            bild.drawFastHLine(48, y + ZEILE_H - 1, 228, C.linie);
+        zeile_zeichnen(z, zeilen[zeile], y, i < ZEILEN - 1 && zeile + 1 < gesamt);
     }
+    if (knopf_spiel == pf::SPIEL_FINDEN && plaettchen_liste.anzahl() == 0 && !laedt)
+        text("Plättchen legt ihr auf der Website an", 160, ZEILE_Y + 2 * ZEILE_H + 18, C.leise,
+             lgfx::middle_center);
 
     // Blaettern, nur wenn es mehr gibt.
     if (blatt > 0) sym::pfeil(bild, 304, ZEILE_Y + 24, 10, C.text, true);
@@ -471,7 +618,8 @@ void seite_box(uint32_t jetzt) {
         std::snprintf(t, sizeof(t), "%u h %u min · %s", stunden, minuten, z.firmware);
         zeile_box(4, "Läuft", t, C.text);
 
-        std::snprintf(t, sizeof(t), "%u Aufnahmen%s", z.liste_anzahl, z.ruht ? " · ruht" : "");
+        std::snprintf(t, sizeof(t), "%u Aufnahmen · %u Plättchen%s", z.liste_anzahl,
+                      z.symbole_anzahl, z.ruht ? " · ruht" : "");
         zeile_box(5, "Spiel", t, C.text);
     }
 
@@ -482,7 +630,9 @@ void seite_box(uint32_t jetzt) {
         char zeit[8];
         hhmm(e.uhrzeit, zeit, sizeof(zeit));
         char was[48];
-        if (e.art == pf::EREIGNIS_KNOPF || e.art == pf::EREIGNIS_BELEGUNG)
+        if (e.art == pf::EREIGNIS_PLAETTCHEN || e.art == pf::EREIGNIS_FRAGE)
+            std::snprintf(was, sizeof(was), "%s %u %s", pf::ereignis_name(e.art), e.knopf, e.text);
+        else if (e.art == pf::EREIGNIS_KNOPF || e.art == pf::EREIGNIS_BELEGUNG)
             std::snprintf(was, sizeof(was), "%s %u", pf::ereignis_name(e.art), e.knopf);
         else if (e.text[0] != '\0')
             std::snprintf(was, sizeof(was), "%s %s", pf::ereignis_name(e.art), e.text);
@@ -555,10 +705,18 @@ bool tippe_start(int x, int y, uint32_t jetzt) {
         taste(tasten[i], jetzt);
         return true;
     }
-    uint8_t k = ep::knopf_bei(x, y);
-    if (k == 0 || !bedienung.verbunden(jetzt)) return false;
+    if (!bedienung.verbunden(jetzt)) return false;
     const pf::Zustand& z = bedienung.anzeige();
     uint8_t spiel = ep::knopfspiel(z.vorgaben.spiel, z.spiele_aktiv);
+    // Hoer und finde: der Stern fragt nach einem der Plaettchen.
+    int dx = x - ep::STERN_X, dy = y - ep::STERN_Y;
+    if (spiel == pf::SPIEL_FINDEN && dx * dx + dy * dy <= 28 * 28) {
+        pf::Befehl b;
+        senden_wenn(bedienung.fragen(0, jetzt, b), b);
+        return true;
+    }
+    uint8_t k = ep::knopf_bei(x, y);
+    if (k == 0) return false;
     if (spiel == pf::SPIEL_ALLE || !eingerichtet(z, k)) return false;
     knopf_oeffnen(k, spiel);
     return true;
@@ -569,17 +727,10 @@ bool tippe_spiel(int x, int y, uint32_t jetzt) {
         seite = Seite::start;
         return true;
     }
-    if (trifft(ALLE, x, y)) {
-        taste(ep::Taste::spiel_alle, jetzt);
-        seite = Seite::start;
-        return true;
-    }
-    const ep::Taste tasten[] = {ep::Taste::spiel_licht, ep::Taste::spiel_stimmen,
-                                ep::Taste::spiel_kuckuck, ep::Taste::spiel_tierlaute};
-    for (int i = 0; i < 4; ++i) {
+    for (int i = 0; i < KARTEN; ++i) {
         if (!trifft(SPIELKARTE[i], x, y)) continue;
         if (!bedienung.spiel_waehlbar(KARTENSPIEL[i])) return false;
-        taste(tasten[i], jetzt);
+        taste(KARTENTASTE[i], jetzt);
         seite = Seite::start;
         return true;
     }
@@ -597,11 +748,7 @@ bool tippe_knopf(int x, int y, uint32_t jetzt) {
         return false;
     }
     const pf::Zustand& z = bedienung.anzeige();
-    if (knopf_spiel == pf::SPIEL_LICHT_UND_KLANG && hat_symbol(z, knopf_seite)) return false;
-
-    static uint8_t reihe[ep::Aufnahmen::MAX];
-    size_t n = aufnahmen.reihenfolge(knopf_spiel == pf::SPIEL_STIMMEN, reihe, sizeof(reihe));
-    size_t gesamt = n + 1;
+    size_t gesamt = knopfzeilen(z, zeilen, sizeof(zeilen) / sizeof(zeilen[0]));
     if (trifft(HOCH, x, y) && blatt > 0) {
         blatt = blatt >= ZEILEN ? blatt - ZEILEN : 0;
         return true;
@@ -611,16 +758,34 @@ bool tippe_knopf(int x, int y, uint32_t jetzt) {
         return true;
     }
     if (x >= 286 || y < ZEILE_Y) return false;
-    size_t zeile = blatt + (y - ZEILE_Y) / ZEILE_H;
-    if (zeile >= gesamt) return false;
-    uint8_t eintrag = zeile == 0 ? pf::KEINE : reihe[zeile - 1];
-    if (x >= 240 && eintrag != pf::KEINE) {
+    size_t nr = blatt + (y - ZEILE_Y) / ZEILE_H;
+    if (nr >= gesamt) return false;
+    const Zeile l = zeilen[nr];
+    switch (l.art) {
+        case ZeilenArt::fragen:
+            senden_wenn(bedienung.fragen(knopf_seite, jetzt, b), b);
+            return true;
+        case ZeilenArt::plaettchen:
+            // Umstecken; die Box spielt den neuen Klang zur Probe.
+            senden_wenn(bedienung.plaettchen(knopf_seite, l.eintrag, jetzt, b), b);
+            return true;
+        case ZeilenArt::kein_plaettchen:
+            senden_wenn(bedienung.plaettchen(knopf_seite, pf::KEINE, jetzt, b), b);
+            return true;
+        case ZeilenArt::licht:
+        case ZeilenArt::aufnahme:
+            break;
+    }
+    if (x >= 240 && l.art == ZeilenArt::aufnahme) {
         // Rechts das kleine Abspielen: nur anhoeren, nichts belegen.
-        senden_wenn(bedienung.vorspielen(eintrag, jetzt, b), b);
+        senden_wenn(bedienung.vorspielen(l.eintrag, jetzt, b), b);
         return false;
     }
+    // Eine Aufnahme statt des Plaettchens: erst abnehmen, dann belegen.
+    if (knopf_spiel == pf::SPIEL_LICHT_UND_KLANG && hat_symbol(z, knopf_seite))
+        senden_wenn(bedienung.plaettchen(knopf_seite, pf::KEINE, jetzt, b), b);
     // Belegen; die Box spielt es gleich zur Probe.
-    senden_wenn(bedienung.belegen(knopf_spiel, knopf_seite, eintrag, jetzt, b), b);
+    senden_wenn(bedienung.belegen(knopf_spiel, knopf_seite, l.eintrag, jetzt, b), b);
     return true;
 }
 
@@ -676,7 +841,10 @@ void empfangen(uint32_t jetzt) {
     pf::Nachricht m;
     while (funk::naechste(m)) {
         if (m.typ == pf::Typ::liste) {
-            aufnahmen.aufnehmen(m.liste);
+            if (m.liste.art == pf::ListenArt::plaettchen)
+                plaettchen_liste.aufnehmen(m.liste);
+            else
+                aufnahmen.aufnehmen(m.liste);
             if (seite == Seite::knopf || seite == Seite::start) neu_zeichnen = true;
             continue;
         }
@@ -695,14 +863,18 @@ void empfangen(uint32_t jetzt) {
     }
 }
 
-// Fehlt etwas von der Aufnahmeliste, die naechste Seite erbitten.
+// Fehlt etwas von der Aufnahme- oder Plaettchenliste, die naechste Seite erbitten.
 void liste_holen(uint32_t jetzt) {
     if (!bedienung.verbunden(jetzt)) return;
     const pf::Zustand& z = bedienung.anzeige();
     uint8_t ab;
-    if (!aufnahmen.anfrage(z.liste_kennung, z.liste_anzahl, jetzt, ab)) return;
     pf::Befehl b;
-    senden_wenn(bedienung.liste(ab, jetzt, b), b);
+    if (aufnahmen.anfrage(z.liste_kennung, z.liste_anzahl, jetzt, ab)) {
+        senden_wenn(bedienung.liste(ab, jetzt, b), b);
+        return;  // eine Anfrage je Runde: die Antworten kommen nacheinander
+    }
+    if (plaettchen_liste.anfrage(z.symbole_kennung, z.symbole_anzahl, jetzt, ab))
+        senden_wenn(bedienung.plaettchenliste(ab, jetzt, b), b);
 }
 
 }  // namespace

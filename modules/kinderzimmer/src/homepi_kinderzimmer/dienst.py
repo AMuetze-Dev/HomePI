@@ -31,6 +31,7 @@ from .schemas import (
     ManifestEinstellungen,
     ManifestFigur,
     ManifestKnopf,
+    ManifestSymbol,
     SymbolAusgabe,
 )
 from .spiele import spiel as finde_spiel
@@ -137,10 +138,15 @@ def verwendungen(
     figuren: Sequence[FigurAusgabe],
     knoepfe: Sequence[Knopf],
     symbole: Sequence[SymbolAusgabe] = (),
+    *,
+    lob: uuid.UUID | None = None,
 ) -> list[str]:
     wo = [f"Figur „{f.name}“" for f in figuren if aufnahme_id in (f.stimme, f.klang)]
     wo += [f"Symbol „{s.name}“" for s in symbole if s.klang == aufnahme_id]
     wo += [f"Knopf {k.nummer}" for k in knoepfe if k.klang == aufnahme_id]
+    wo += [f"Knopf {k.nummer} bei „Vertraute Stimmen“" for k in knoepfe if k.stimme == aufnahme_id]
+    if lob is not None and lob == aufnahme_id:
+        wo.append("dem Lob bei „Hör und finde“")
     return wo
 
 
@@ -149,10 +155,12 @@ def pruefe_loeschbar(
     figuren: Sequence[FigurAusgabe],
     knoepfe: Sequence[Knopf],
     symbole: Sequence[SymbolAusgabe] = (),
+    *,
+    lob: uuid.UUID | None = None,
 ) -> None:
     """Weg waere sie nur hier. Auf dem Geraet fehlte ploetzlich ein Klang,
     und niemand wuesste, warum Omas Figur stumm ist."""
-    wo = verwendungen(aufnahme_id, figuren, knoepfe, symbole)
+    wo = verwendungen(aufnahme_id, figuren, knoepfe, symbole, lob=lob)
     if wo:
         raise AufnahmeInGebrauch(
             f"Die Aufnahme gehört noch zu {', '.join(wo)}. Erst dort eine andere wählen."
@@ -261,6 +269,8 @@ def baue_manifest(
             klang=_text(klang),
             stimme=_text(k.stimme),
             symbol=auf.name if auf is not None else None,
+            plaettchen=_text(auf.id) if auf is not None else None,
+            eigener_klang=_text(k.klang),
         )
 
     knoepfe = [knopf(k) for k in sorted(einstellungen.knoepfe, key=lambda k: k.nummer)]
@@ -297,17 +307,28 @@ def baue_manifest(
         startspiel=einstellungen.startspiel,
         spiele_aktiv=list(einstellungen.spiele_aktiv),
         knoepfe=knoepfe,
+        lob=_text(einstellungen.lob),
     )
+    plaettchen = [
+        ManifestSymbol(id=str(s.id), name=s.name, klang=_text(s.klang))
+        for s in sorted(symbole, key=lambda s: (s.name.casefold(), str(s.id)))
+    ]
     inhalt = {
         "format": FORMAT,
         "einstellungen": teil.model_dump(),
         "figuren": [f.model_dump() for f in figurliste],
         "dateien": [d.model_dump() for d in dateien],
+        "symbole": [p.model_dump() for p in plaettchen],
     }
     roh = json.dumps(inhalt, sort_keys=True, ensure_ascii=False).encode()
     stand = hashlib.sha256(roh).hexdigest()[:16]
     return Manifest(
-        format=FORMAT, stand=stand, einstellungen=teil, figuren=figurliste, dateien=dateien
+        format=FORMAT,
+        stand=stand,
+        einstellungen=teil,
+        figuren=figurliste,
+        dateien=dateien,
+        symbole=plaettchen,
     )
 
 
@@ -355,6 +376,41 @@ def belege(
     )
 
 
+@dataclass(frozen=True)
+class Umstecken:
+    """Am Elternpult: dieses Plaettchen steckt jetzt auf diesem Knopf."""
+
+    knopf: int
+    symbol: uuid.UUID | None
+
+
+def stecke(
+    einstellungen: Einstellungen,
+    aenderungen: Iterable[Umstecken],
+    *,
+    vorhanden: set[uuid.UUID],
+) -> Einstellungen:
+    """Die Einstellungen nach dem Umstecken am Pult.
+
+    Ein Plaettchen gibt es nur einmal: steckt es auf einem neuen Knopf, ist es
+    vom alten weg. Was nicht mehr passt, faellt still weg wie bei `belege`.
+    """
+    knoepfe = {k.nummer: k for k in einstellungen.knoepfe}
+    for a in aenderungen:
+        if a.knopf not in knoepfe:
+            continue
+        if a.symbol is not None and a.symbol not in vorhanden:
+            continue
+        if a.symbol is not None:
+            for nummer, k in knoepfe.items():
+                if k.symbol == a.symbol and nummer != a.knopf:
+                    knoepfe[nummer] = k.model_copy(update={"symbol": None})
+        knoepfe[a.knopf] = knoepfe[a.knopf].model_copy(update={"symbol": a.symbol})
+    return einstellungen.model_copy(
+        update={"knoepfe": [knoepfe[k.nummer] for k in einstellungen.knoepfe]}
+    )
+
+
 # --- Ereignisse ----------------------------------------------------------------
 
 
@@ -388,6 +444,8 @@ def beschreibe(
     figurennamen: Mapping[str, str],
     aufnahme: str | None = None,
     aufnahmetitel: Mapping[str, str] | None = None,
+    symbol: str | None = None,
+    symbolnamen: Mapping[str, str] | None = None,
 ) -> str:
     """Ein Satz fuers Protokoll. Die Eltern lesen ihn, keine Entwickler."""
 
@@ -413,6 +471,16 @@ def beschreibe(
                 return f"{wo} geleert"
             titel = (aufnahmetitel or {}).get(aufnahme)
             return f"{wo} belegt: " + (f"„{titel}“" if titel else "eine gelöschte Aufnahme")
+        case "plaettchen":
+            if symbol is None:
+                return f"Plättchen von Knopf {knopf} genommen"
+            name = (symbolnamen or {}).get(symbol)
+            if name is None:
+                return f"Ein gelöschtes Plättchen auf Knopf {knopf}"
+            return f"Plättchen „{name}“ auf Knopf {knopf} gesteckt"
+        case "frage":
+            name = (symbolnamen or {}).get(symbol) if symbol is not None else None
+            return f"Gefragt: Wo ist „{name}“?" if name else f"Gefragt nach Knopf {knopf}"
         case "start":
             return "Gerät eingeschaltet"
         case "ruhe":

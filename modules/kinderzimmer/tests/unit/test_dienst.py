@@ -300,6 +300,17 @@ NAMEN = {"04A1B2C3D4E5F6": "Oma"}
             "Knopf 1 bei „Licht und Klang“ geleert",
         ),
         (
+            {"art": "plaettchen", "knopf": 3, "symbol": "kuh"},
+            "Plättchen „Kuh“ auf Knopf 3 gesteckt",
+        ),
+        ({"art": "plaettchen", "knopf": 3, "symbol": None}, "Plättchen von Knopf 3 genommen"),
+        (
+            {"art": "plaettchen", "knopf": 2, "symbol": "weg"},
+            "Ein gelöschtes Plättchen auf Knopf 2",
+        ),
+        ({"art": "frage", "knopf": 3, "symbol": "kuh"}, "Gefragt: Wo ist „Kuh“?"),
+        ({"art": "frage", "knopf": 3, "symbol": None}, "Gefragt nach Knopf 3"),
+        (
             {"art": "belegung", "knopf": 1, "spiel": "licht-und-klang", "aufnahme": "weg"},
             "Knopf 1 bei „Licht und Klang“ belegt: eine gelöschte Aufnahme",
         ),
@@ -313,8 +324,10 @@ def test_protokoll_spricht_in_saetzen(felder: dict[str, object], text: str) -> N
             uid=felder.get("uid"),  # type: ignore[arg-type]
             spiel=felder.get("spiel"),  # type: ignore[arg-type]
             aufnahme=felder.get("aufnahme"),  # type: ignore[arg-type]
+            symbol=felder.get("symbol"),  # type: ignore[arg-type]
             figurennamen=NAMEN,
             aufnahmetitel={"mama": "Mama sagt Hallo"},
+            symbolnamen={"kuh": "Kuh"},
         )
         == text
     )
@@ -604,3 +617,70 @@ def test_ein_symbol_haelt_den_klang_fest() -> None:
     )
 
     assert nachher == vorher
+
+
+# --- Plaettchen umstecken und Hoer und finde ------------------------------------
+
+
+def umstecken(knopf: int, sym: uuid.UUID | None) -> dienst.Umstecken:
+    return dienst.Umstecken(knopf=knopf, symbol=sym)
+
+
+def test_manifest_kennt_plaettchen_eigenen_klang_und_lob() -> None:
+    """Steckt die Familie am Pult ein Plaettchen um, muss die Box den Klang
+    selbst wechseln koennen: dafuer braucht sie die Plaettchen mit ihrem
+    Klang und den eigenen Klang jedes Knopfs."""
+    muh, glocke, lob = aufnahme(art="klang"), aufnahme(art="klang"), aufnahme()
+    kuh = symbol(klang=muh.id)
+    einstellungen = Einstellungen(
+        knoepfe=[Knopf(nummer=1, klang=glocke.id, symbol=kuh.id)], lob=lob.id
+    )
+
+    manifest = dienst.baue_manifest(einstellungen, [], [muh, glocke, lob], [kuh])
+
+    k = manifest.einstellungen.knoepfe[0]
+    assert (k.klang, k.eigener_klang, k.plaettchen) == (str(muh.id), str(glocke.id), str(kuh.id))
+    assert manifest.einstellungen.lob == str(lob.id)
+    assert [(p.id, p.name, p.klang) for p in manifest.symbole] == [
+        (str(kuh.id), "Kuh", str(muh.id))
+    ]
+
+
+def test_plaettchen_vom_pult_wird_umgesteckt() -> None:
+    kuh = uuid.uuid4()
+    vorher = Einstellungen(knoepfe=[Knopf(nummer=1, symbol=kuh), Knopf(nummer=2)])
+
+    nachher = dienst.stecke(vorher, [umstecken(2, kuh)], vorhanden={kuh})
+
+    # Ein Plaettchen gibt es nur einmal: auf Knopf 2 heisst weg von Knopf 1.
+    assert [k.symbol for k in nachher.knoepfe] == [None, kuh]
+
+
+def test_plaettchen_abnehmen() -> None:
+    kuh = uuid.uuid4()
+    vorher = Einstellungen(knoepfe=[Knopf(nummer=1, symbol=kuh)])
+
+    nachher = dienst.stecke(vorher, [umstecken(1, None)], vorhanden={kuh})
+
+    assert nachher.knoepfe[0].symbol is None
+
+
+@pytest.mark.parametrize(
+    "aenderung",
+    [umstecken(5, None), umstecken(1, uuid.UUID(int=7))],
+    ids=["knopf-fehlt", "plaettchen-geloescht"],
+)
+def test_unpassendes_umstecken_aendert_nichts(aenderung: dienst.Umstecken) -> None:
+    vorher = Einstellungen(knoepfe=[Knopf(nummer=1)])
+
+    assert dienst.stecke(vorher, [aenderung], vorhanden=set()) == vorher
+
+
+def test_stimme_und_lob_halten_ihre_aufnahme_fest() -> None:
+    """Geloescht fehlte sie der Box: Knopf 2 waere bei Vertraute Stimmen
+    stumm, und das Lob nach dem Finden bliebe aus."""
+    mama, lob = uuid.uuid4(), uuid.uuid4()
+    knoepfe = [Knopf(nummer=2, stimme=mama)]
+
+    assert dienst.verwendungen(mama, [], knoepfe) == ["Knopf 2 bei „Vertraute Stimmen“"]
+    assert dienst.verwendungen(lob, [], knoepfe, lob=lob) == ["dem Lob bei „Hör und finde“"]

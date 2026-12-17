@@ -45,7 +45,16 @@ Farbwort = Literal[
 Formwort = Literal["kreis", "quadrat", "dreieck", "rechteck", "stern", "herz"]
 AufnahmeArt = Literal["stimme", "klang"]
 EreignisArt = Literal[
-    "start", "knopf", "figur_auf", "figur_ab", "spiel", "ruhe", "abgleich", "belegung"
+    "start",
+    "knopf",
+    "figur_auf",
+    "figur_ab",
+    "spiel",
+    "ruhe",
+    "abgleich",
+    "belegung",
+    "plaettchen",
+    "frage",
 ]
 
 Hexfarbe = Annotated[str, Field(pattern=r"^#[0-9A-Fa-f]{6}$")]
@@ -123,6 +132,9 @@ class Einstellungen(BaseModel):
     knoepfe: list[Knopf] = Field(
         default_factory=lambda: [Knopf(nummer=1, farbe="#FFB000")], max_length=8
     )
+    #: Hoer und finde: eure Stimme, wenn sie den richtigen Knopf gefunden hat.
+    #: Immer dieselbe, keine Zufallsfanfare (Leitlinie 5). Leer = nur Licht.
+    lob: uuid.UUID | None = None
 
     @model_validator(mode="after")
     def _knoepfe_einmalig(self) -> Einstellungen:
@@ -275,6 +287,10 @@ class ManifestKnopf(BaseModel):
     stimme: str | None = None
     #: Name des Symbols auf dem Knopf, fuer Log und Elternpult.
     symbol: str | None = None
+    #: Kennung des Plaettchens und der Klang des Knopfs ohne Plaettchen:
+    #: damit die Box beim Umstecken am Pult selbst umschalten kann.
+    plaettchen: str | None = None
+    eigener_klang: str | None = None
 
 
 class ManifestEinstellungen(BaseModel):
@@ -284,6 +300,7 @@ class ManifestEinstellungen(BaseModel):
     startspiel: str
     spiele_aktiv: list[str]
     knoepfe: list[ManifestKnopf]
+    lob: str | None = None
 
 
 class ManifestFigur(BaseModel):
@@ -307,12 +324,21 @@ class ManifestDatei(BaseModel):
     art: str = "klang"
 
 
+class ManifestSymbol(BaseModel):
+    """Ein Plaettchen, das sich am Elternpult auf einen Knopf stecken laesst."""
+
+    id: str
+    name: str
+    klang: str | None
+
+
 class Manifest(BaseModel):
     format: int
     stand: str
     einstellungen: ManifestEinstellungen
     figuren: list[ManifestFigur]
     dateien: list[ManifestDatei]
+    symbole: list[ManifestSymbol] = Field(default_factory=list)
 
 
 class EreignisEingang(BaseModel):
@@ -329,6 +355,8 @@ class EreignisEingang(BaseModel):
     #: Nur bei "belegung": was am Elternpult auf den Knopf gelegt wurde. Leer
     #: heisst: nichts mehr darauf.
     aufnahme: uuid.UUID | None = None
+    #: Bei "plaettchen" (leer = abgenommen) und "frage": welches Plaettchen.
+    symbol: uuid.UUID | None = None
 
     @field_validator("uid", mode="before")
     @classmethod

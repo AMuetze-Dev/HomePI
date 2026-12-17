@@ -14,6 +14,7 @@ def test_alle_besprochenen_spiele_stehen_im_katalog() -> None:
         "kuckuck",
         "tierlaute",
         "farben",
+        "finden",
         "formen",
         "rituale",
         "hoerfiguren",
@@ -48,15 +49,16 @@ def test_die_texte_bleiben_lesbar(eintrag) -> None:
 
 
 def test_bereit_sind_die_spiele_die_die_firmware_kann() -> None:
-    """Bereit heisst: die Firmware kann es. Das sind Phase 1 und aus Phase 2
-    Kuckuck und Wer macht was? (firmware/kinderzimmer, Spielgeraet)."""
+    """Bereit heisst: die Firmware kann es. Das sind Phase 1, aus Phase 2
+    Kuckuck und Wer macht was?, aus Phase 3 Hör und finde
+    (firmware/kinderzimmer, Spielgeraet)."""
     assert {s.id for s in SPIELE if s.bereit} == {
         "licht-und-klang",
         "stimmen",
         "kuckuck",
         "tierlaute",
+        "finden",
     }
-    assert all(s.phase <= 2 for s in SPIELE if s.bereit)
 
 
 def test_jede_phase_ist_beschrieben() -> None:
