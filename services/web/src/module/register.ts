@@ -10,6 +10,7 @@ import { SchiedsrichterSeite } from "./schiedsrichter/SchiedsrichterSeite";
 import { SpielrechtSeite } from "./spielrecht/SpielrechtSeite";
 import { BestellungenSeite } from "./bestellungen/BestellungenSeite";
 import { EinkaufslisteSeite } from "./einkaufsliste/EinkaufslisteSeite";
+import { VorkochenSeite } from "./vorkochen/VorkochenSeite";
 
 /**
  * Eigene Oberflächen der Artefakte.
@@ -29,6 +30,20 @@ import { EinkaufslisteSeite } from "./einkaufsliste/EinkaufslisteSeite";
  * Artefakte zueinander verhalten, statt verteilt auf drei Dateien.
  */
 export const OBERFLAECHEN: readonly ModulOberflaeche[] = [
+  {
+    id: "vorkochen",
+    Komponente: VorkochenSeite,
+    // Die Woche zuerst: dort steht die eine Handlung, die gerade dran ist.
+    // Die Kochanzeige ist schmal - sie wird am Telefon gewischt.
+    breite: "normal",
+    unterseiten: [
+      { id: "woche", wort: "Woche", eigenerTitel: true },
+      { id: "kochen", wort: "Kochen", breite: "text", eigenerTitel: true },
+      { id: "rezepte", wort: "Rezepte", eigenerTitel: true },
+      { id: "zutaten", wort: "Zutaten", eigenerTitel: true },
+      { id: "einstellungen", wort: "Einstellungen", breite: "text", eigenerTitel: true },
+    ],
+  },
   {
     id: "einkaufsliste",
     Komponente: EinkaufslisteSeite,

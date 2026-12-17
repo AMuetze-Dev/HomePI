@@ -45,7 +45,7 @@ function zeigeBereich(id: string, unterseite: string) {
     <MemoryRouter initialEntries={[`/modul/${id}/${unterseite}`]}>
       {mitAnmeldung(
         <Routes>
-          <Route path="/modul/:id/:unterseite" element={<ModulSeite />} />
+          <Route path="/modul/:id/:unterseite/*" element={<ModulSeite />} />
         </Routes>,
       )}
     </MemoryRouter>,
@@ -203,5 +203,24 @@ describe("Modulseite", () => {
     zeigeBereich("messwerte", "tag");
 
     expect(await screen.findAllByRole("heading", { name: "Heute" })).toHaveLength(1);
+  });
+
+  it("reicht den Pfad hinter dem Bereich an das Artefakt weiter", async () => {
+    // Ein einzelnes Rezept hat seine eigene Adresse - zum Teilen und für
+    // den QR-Code auf der Dose.
+    vi.spyOn(client, "fetchModule").mockResolvedValue([ohneOberflaeche]);
+    vi.spyOn(register, "oberflaecheFuer").mockReturnValue({
+      id: "messwerte",
+      Komponente: ({ unterseite, pfad }) => (
+        <p>
+          {unterseite}:{pfad}
+        </p>
+      ),
+      unterseiten: [{ id: "tag", wort: "Heute", eigenerTitel: true }],
+    });
+
+    zeigeBereich("messwerte", "tag/abc-123");
+
+    expect(await screen.findByText("tag:abc-123")).toBeInTheDocument();
   });
 });

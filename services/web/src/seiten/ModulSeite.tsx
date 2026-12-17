@@ -16,7 +16,7 @@ import {
 import stil from "./ModulSeite.module.css";
 
 export function ModulSeite() {
-  const { id = "", unterseite } = useParams();
+  const { id = "", unterseite, "*": pfad } = useParams();
   const zustand = useModule();
   const { zustand: anmeldung } = useAnmeldung();
 
@@ -119,7 +119,11 @@ export function ModulSeite() {
           früher gar keine Unterseiten gab. */}
       <div className={stil.inhalt}>
         {eigene ? (
-          <eigene.Komponente modul={modul} unterseite={unterseite} />
+          <eigene.Komponente
+            modul={modul}
+            unterseite={unterseite}
+            pfad={pfad || undefined}
+          />
         ) : (
           <GenerischeAnsicht modul={modul} />
         )}
