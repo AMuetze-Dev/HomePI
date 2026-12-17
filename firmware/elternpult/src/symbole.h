@@ -28,6 +28,10 @@ void schloss(LGFX_Sprite& b, int x, int y, int r, uint32_t farbe);
 void leer(LGFX_Sprite& b, int x, int y, int r, uint32_t farbe);
 void haken(LGFX_Sprite& b, int x, int y, int r, uint32_t farbe);
 void abspielen(LGFX_Sprite& b, int x, int y, int r, uint32_t farbe);
+// Hoer und finde: eine Lupe. Ein Plaettchen: Karte mit Rand, innen frei
+// fuer den Anfangsbuchstaben.
+void lupe(LGFX_Sprite& b, int x, int y, int r, uint32_t farbe);
+void plaettchen(LGFX_Sprite& b, int x, int y, int r, uint32_t rand, uint32_t innen);
 // Bedienung.
 void lautsprecher(LGFX_Sprite& b, int x, int y, int r, uint32_t farbe, bool stumm);
 void sonne(LGFX_Sprite& b, int x, int y, int r, uint32_t farbe, bool aus);

@@ -366,6 +366,65 @@ void test_befehl_aus_alter_sitzung_gilt_nicht() {
 
 // --- Spiele ------------------------------------------------------------------
 
+void test_plaettchen_und_frage_im_zustand() {
+    Zustand z;
+    z.plaettchen[2] = 4;
+    z.symbole_kennung = 0xABCD;
+    z.symbole_anzahl = 9;
+    z.frage = 3;
+    for (uint8_t i = 0; i < KNOEPFE; ++i) z.klang[i] = i;
+    std::memset(z.letztes.text, 'x', sizeof(z.letztes.text) - 1);
+    uint8_t puffer[MAX_LAENGE];
+    size_t n = kodiere_zustand(schluessel(), z, puffer, sizeof(puffer));
+    TEST_ASSERT_GREATER_THAN(0, n);
+    TEST_ASSERT_LESS_OR_EQUAL(250, n);
+    Nachricht m;
+    TEST_ASSERT_TRUE(dekodiere(schluessel(), puffer, n, m));
+    TEST_ASSERT_EQUAL_UINT8(4, m.zustand.plaettchen[2]);
+    TEST_ASSERT_EQUAL_UINT8(KEINE, m.zustand.plaettchen[0]);
+    TEST_ASSERT_EQUAL_HEX16(0xABCD, m.zustand.symbole_kennung);
+    TEST_ASSERT_EQUAL_UINT8(9, m.zustand.symbole_anzahl);
+    TEST_ASSERT_EQUAL_UINT8(3, m.zustand.frage);
+}
+
+void test_plaettchen_fragen_und_plaettchenliste_kommen_an() {
+    uint8_t puffer[MAX_LAENGE];
+    Nachricht m;
+    for (Befehlsart art : {Befehlsart::plaettchen, Befehlsart::fragen,
+                           Befehlsart::plaettchenliste}) {
+        Befehl b;
+        b.art = art;
+        b.knopf = 5;
+        b.eintrag = 2;
+        b.liste_kennung = 0x4242;
+        size_t n = kodiere_befehl(schluessel(), b, puffer, sizeof(puffer));
+        TEST_ASSERT_TRUE(dekodiere(schluessel(), puffer, n, m));
+        TEST_ASSERT_EQUAL(art, m.befehl.art);
+        TEST_ASSERT_EQUAL_UINT8(5, m.befehl.knopf);
+        TEST_ASSERT_EQUAL_UINT8(2, m.befehl.eintrag);
+    }
+}
+
+void test_liste_sagt_ob_aufnahmen_oder_plaettchen() {
+    Liste l;
+    l.art = ListenArt::plaettchen;
+    l.anzahl = 1;
+    std::strcpy(l.eintraege[0].titel, "Kuh");
+    uint8_t puffer[MAX_LAENGE];
+    size_t n = kodiere_liste(schluessel(), l, puffer, sizeof(puffer));
+    Nachricht m;
+    TEST_ASSERT_TRUE(dekodiere(schluessel(), puffer, n, m));
+    TEST_ASSERT_EQUAL(ListenArt::plaettchen, m.liste.art);
+    TEST_ASSERT_EQUAL_STRING("Kuh", m.liste.eintraege[0].titel);
+}
+
+void test_hoer_und_finde_hat_eine_nummer() {
+    TEST_ASSERT_EQUAL_STRING("finden", spiel_name(SPIEL_FINDEN));
+    TEST_ASSERT_EQUAL_UINT8(SPIEL_FINDEN, spiel_nummer("finden"));
+    TEST_ASSERT_EQUAL_STRING("Plättchen", ereignis_name(EREIGNIS_PLAETTCHEN));
+    TEST_ASSERT_EQUAL_STRING("Frage", ereignis_name(EREIGNIS_FRAGE));
+}
+
 void test_spielnummern_und_namen() {
     TEST_ASSERT_EQUAL_STRING("licht-und-klang", spiel_name(SPIEL_LICHT_UND_KLANG));
     TEST_ASSERT_EQUAL_STRING("stimmen", spiel_name(SPIEL_STIMMEN));
@@ -427,5 +486,9 @@ int main(int, char**) {
     RUN_TEST(test_kurze_liste_braucht_keine_volle_seite);
     RUN_TEST(test_titel_wird_an_einer_zeichengrenze_gekuerzt);
     RUN_TEST(test_liste_hat_eine_kennung_ueber_titel_und_art);
+    RUN_TEST(test_plaettchen_und_frage_im_zustand);
+    RUN_TEST(test_plaettchen_fragen_und_plaettchenliste_kommen_an);
+    RUN_TEST(test_liste_sagt_ob_aufnahmen_oder_plaettchen);
+    RUN_TEST(test_hoer_und_finde_hat_eine_nummer);
     return UNITY_END();
 }

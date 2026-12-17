@@ -77,6 +77,20 @@ void schloss(LGFX_Sprite& b, int x, int y, int r, uint32_t farbe) {
     b.fillSmoothRoundRect(x - w / 2, y, w, h, rd(r * 0.2f), farbe);
 }
 
+void lupe(LGFX_Sprite& b, int x, int y, int r, uint32_t farbe) {
+    int gx = x - rd(r * 0.18f), gy = y - rd(r * 0.18f);
+    b.fillArc(gx, gy, rd(r * 0.42f), rd(r * 0.66f), 0, 360, farbe);
+    b.drawWideLine(gx + rd(r * 0.5f), gy + rd(r * 0.5f), x + rd(r * 0.82f), y + rd(r * 0.82f),
+                   r * 0.14f + 0.6f, farbe);
+}
+
+void plaettchen(LGFX_Sprite& b, int x, int y, int r, uint32_t rand, uint32_t innen) {
+    int e = rd(r * 0.32f);
+    b.fillSmoothRoundRect(x - r, y - r, 2 * r, 2 * r, e, rand);
+    int d = r < 8 ? 1 : 2;
+    b.fillSmoothRoundRect(x - r + d, y - r + d, 2 * (r - d), 2 * (r - d), e - d / 2, innen);
+}
+
 void leer(LGFX_Sprite& b, int x, int y, int r, uint32_t farbe) {
     b.fillArc(x, y, rd(r * 0.35f), rd(r * 0.5f), 0, 360, farbe);
 }
@@ -157,6 +171,9 @@ void spiel(LGFX_Sprite& b, uint8_t s, int x, int y, int r, uint32_t farbe) {
             b.fillSmoothCircle(x + rd(r * 0.12f), y, rd(r * 0.32f), farbe);
             break;
         }
+        case pf::SPIEL_FINDEN:
+            lupe(b, x, y, r, farbe);
+            break;
         case pf::SPIEL_TIERLAUTE: {
             // Pfote: Ballen und vier Zehen.
             b.fillEllipse(x, y + rd(r * 0.35f), rd(r * 0.5f), rd(r * 0.4f), farbe);

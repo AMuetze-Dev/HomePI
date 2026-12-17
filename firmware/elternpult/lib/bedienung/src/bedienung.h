@@ -24,6 +24,7 @@ enum class Taste : uint8_t {
     spiel_stimmen,
     spiel_kuckuck,
     spiel_tierlaute,
+    spiel_finden,
 };
 
 class Bedienung {
@@ -64,6 +65,13 @@ class Bedienung {
     bool vorspielen(uint8_t eintrag, uint32_t jetzt, pf::Befehl& aus);
     // Seite der Aufnahmeliste ab `ab` erbitten.
     bool liste(uint8_t ab, uint32_t jetzt, pf::Befehl& aus);
+
+    // Plaettchen `eintrag` (pf::KEINE = abnehmen) auf Knopf `knopf`. Es gibt
+    // jedes nur einmal: ein anderer Knopf verliert es, auch in der Anzeige.
+    bool plaettchen(uint8_t knopf, uint8_t eintrag, uint32_t jetzt, pf::Befehl& aus);
+    // Hoer und finde: nach dem Plaettchen auf `knopf` fragen, 0 = eines davon.
+    bool fragen(uint8_t knopf, uint32_t jetzt, pf::Befehl& aus);
+    bool plaettchenliste(uint8_t ab, uint32_t jetzt, pf::Befehl& aus);
 
    private:
     pf::Befehl befehl(pf::Befehlsart art, uint32_t jetzt);

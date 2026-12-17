@@ -168,8 +168,35 @@ SPIELE: tuple[Spiel, ...] = (
         ),
     ),
     Spiel(
-        id="formen",
+        id="finden",
         nummer=6,
+        phase=3,
+        titel="Hör und finde",
+        alter="ab 1½ Jahren",
+        ablauf=(
+            "Auf den Knöpfen stecken Plättchen mit Bildern, zum Beispiel Kuh und Ente. Am "
+            "Elternpult tippt ihr auf den Stern oder auf ein Plättchen. Dann spielt die Box "
+            "den Klang dazu: „Muh!“ Drückt sie die Kuh, leuchtet der Stern und ihr hört euer "
+            "Lob. Drückt sie die Ente, sagt die Box nur, was das ist: „Quak!“ Danach kommt "
+            "das „Muh“ noch einmal. Ein „falsch“ gibt es nicht. Fangt mit zwei Plättchen an."
+        ),
+        foerdert=(
+            "Einen Klang erkennen, das passende Bild suchen und sich entscheiden. Dazu die "
+            "ersten Wörter für Tiere und Dinge."
+        ),
+        warum=(
+            "Elika Bergelson und Daniel Swingley zeigten 2012 Babys zwei Bilder, etwa einen "
+            "Apfel und einen Löffel. Dann sagte die Mutter eines der Wörter. Schon mit sechs "
+            "Monaten schauten die Babys öfter zum richtigen Bild. Verstehen kommt also lange "
+            "vor dem Sprechen. Gezielt auf das passende Bild zeigen können Kinder meist mit "
+            "anderthalb Jahren. Deshalb fragt die Box nie von selbst, sondern nur, wenn ihr "
+            "am Pult tippt. Ihr sitzt daneben und freut euch mit."
+        ),
+        bereit=True,
+    ),
+    Spiel(
+        id="formen",
+        nummer=7,
         phase=3,
         titel="Formenbox",
         alter="ab 1½ Jahren",
@@ -191,7 +218,7 @@ SPIELE: tuple[Spiel, ...] = (
     ),
     Spiel(
         id="rituale",
-        nummer=7,
+        nummer=8,
         phase=3,
         titel="Rituale",
         alter="ab 1½ Jahren",
@@ -217,7 +244,7 @@ SPIELE: tuple[Spiel, ...] = (
     ),
     Spiel(
         id="hoerfiguren",
-        nummer=8,
+        nummer=9,
         phase=3,
         titel="Hörfiguren",
         alter="ab 2 Jahren",
@@ -239,7 +266,7 @@ SPIELE: tuple[Spiel, ...] = (
     ),
     Spiel(
         id="mengen",
-        nummer=9,
+        nummer=10,
         phase=4,
         titel="Mengen zählen",
         alter="ab 3 Jahren",
@@ -265,7 +292,7 @@ SPIELE: tuple[Spiel, ...] = (
     ),
     Spiel(
         id="echo",
-        nummer=10,
+        nummer=11,
         phase=4,
         titel="Echo",
         alter="ab 3 Jahren",
@@ -288,7 +315,7 @@ SPIELE: tuple[Spiel, ...] = (
     ),
     Spiel(
         id="gefuehle",
-        nummer=11,
+        nummer=12,
         phase=4,
         titel="Wie geht's dir?",
         alter="ab 3 Jahren",
@@ -310,7 +337,7 @@ SPIELE: tuple[Spiel, ...] = (
     ),
     Spiel(
         id="anlaute",
-        nummer=12,
+        nummer=13,
         phase=4,
         titel="Anlaute",
         alter="ab 4 Jahren",

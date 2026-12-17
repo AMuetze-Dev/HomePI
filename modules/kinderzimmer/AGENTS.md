@@ -177,10 +177,13 @@ Antworten auf das Protokoll.
   "einstellungen": {
     "lautstaerke_max": 50, "helligkeit_max": 40, "ruhe_nach_min": 10,
     "startspiel": "licht-und-klang",
-    "spiele_aktiv": ["licht-und-klang", "stimmen"],
+    "spiele_aktiv": ["licht-und-klang", "stimmen", "finden"],
+    "lob": "<aufnahme-id>|null",
     "knoepfe": [{"nummer": 1, "farbe": "#FFB000", "klang": "<aufnahme-id>|null",
-                 "stimme": "<aufnahme-id>|null", "symbol": "Kuh|null"}]
+                 "stimme": "<aufnahme-id>|null", "symbol": "Kuh|null",
+                 "plaettchen": "<symbol-id>|null", "eigener_klang": "<aufnahme-id>|null"}]
   },
+  "symbole": [{"id": "<symbol-id>", "name": "Kuh", "klang": "<aufnahme-id>|null"}],
   "figuren": [
     {"uid": "04A1B2C3D4E5F6", "name": "Oma", "art": "familie",
      "farbe": null, "form": null, "menge": null,
@@ -203,8 +206,15 @@ Antworten auf das Protokoll.
 - **Symbole auf den Knöpfen** (Plättchen mit Magnet, austauschbar): Klebt ein
   Symbol auf einem Knopf, steht im Manifest schon **dessen** Klang unter
   `klang`, und `symbol` nennt seinen Namen (für Log und Pult). Die Firmware
-  muss von Symbolen nichts wissen. Ein neu gemischter oder umgesteckter Knopf
-  ändert den `stand` wie jede andere Änderung.
+  muss von Symbolen nichts wissen, um zu spielen. Ein neu gemischter oder
+  umgesteckter Knopf ändert den `stand` wie jede andere Änderung.
+- **Umstecken am Elternpult:** `plaettchen` ist die Kennung des Plättchens auf
+  dem Knopf, `eigener_klang` der Klang ohne Plättchen, `symbole` alle
+  Plättchen (nach Namen). Damit steckt die Box ein Plättchen um, ohne den Pi
+  zu fragen: Der Knopf bekommt den Klang des Plättchens, ein Knopf, der es
+  vorher trug, wieder seinen eigenen. Jedes Plättchen gibt es nur einmal.
+- **`lob`** ist die Aufnahme nach einem gefundenen Plättchen bei „Hör und
+  finde“, `null` = nur Licht. Immer dieselbe, kein Steigern (Leitlinie 5).
 
 ### Audioformat
 
@@ -242,13 +252,18 @@ Das ist dann `format: 2`.
 
 `art`: `start`, `knopf` (+`knopf`), `figur_auf` / `figur_ab` (+`uid`),
 `spiel` (+`spiel`), `ruhe`, `abgleich`, `belegung` (+`knopf`, `spiel`,
-`aufnahme` oder `null` für leer).
+`aufnahme` oder `null` für leer), `plaettchen` (+`knopf`, `symbol` oder
+`null` für abgenommen), `frage` (+`knopf`, `symbol`: „Hör und finde“ hat am
+Elternpult danach gefragt; nur fürs Tagebuch).
 
 **`belegung` ändert die Einstellungen.** Das Elternpult belegt einen Knopf an
 der Box; die Box spielt sofort damit und meldet es. Der Pi übernimmt nur
 **neu eingefügte** Ereignisse, damit ein Doppelt-Senden nach einer späteren
 Änderung auf der Website diese nicht zurückdreht. Unbekannte Spiele, Knöpfe
 oder Aufnahmen und ein Klang auf einem Knopf mit Symbol werden übergangen.
+**`plaettchen` ebenso:** Der Pi steckt das Plättchen um (und nimmt es dem
+anderen Knopf ab); unbekannte Knöpfe oder Plättchen werden übergangen.
+`belegung` und `plaettchen` gelten in der Reihenfolge, in der sie kamen.
 
 **Doppelt senden ist harmlos.** `(gerät, start, nr)` ist eindeutig, und ein
 zweites Mal wird stillschweigend übergangen. Die Antwort sagt, wie viele neu

@@ -30,6 +30,7 @@ struct Meldung {
     std::string uid;
     std::string spiel;
     std::string aufnahme;  // bei belegung
+    std::string symbol;    // bei plaettchen und frage
 };
 
 // Vorgaben vom Elternpult. Sie wirken nur unterhalb der Grenzen vom Pi:
@@ -94,6 +95,18 @@ class Spielgeraet {
     // Welches Knopfspiel ein Druck gerade bedient. nullptr = keines.
     const char* knopfspiel() const;
 
+    // Vom Elternpult: dieses Plaettchen steckt jetzt auf dem Knopf (leer =
+    // abgenommen). Der Knopf klingt sofort danach, ein Knopf, der es vorher
+    // trug, wieder wie er selbst. Geht als "plaettchen" an den Pi.
+    Ausgabe plaettchen(uint8_t knopf, const std::string& id, uint32_t jetzt);
+
+    // Hoer und finde, vom Elternpult: Die Box spielt den Klang des
+    // Plaettchens auf `knopf` (0 = eines davon, nicht zweimal dasselbe), ohne
+    // Licht. Richtig gedrueckt: Licht und Lob. Daneben: was sie gedrueckt
+    // hat, dann die Frage noch einmal. Nie von sich aus (Leitlinie 7).
+    Ausgabe frage(uint8_t knopf, uint32_t jetzt);
+    uint8_t offene_frage() const { return frage_; }
+
     // Gilt ab der naechsten Handlung. Nur aufrufen, wenn darf_abgleichen().
     void neuer_stand(Stand stand);
     const Stand& stand() const { return stand_; }
@@ -113,6 +126,9 @@ class Spielgeraet {
     void handlung(uint32_t jetzt);
     bool spiel_erlaubt(const char* spiel) const;
     void leuchte(uint8_t nummer, const Knopf& k, uint32_t jetzt);
+    Ausgabe finden_druck(uint8_t nummer, const Knopf& k, uint32_t jetzt);
+    bool kann_fragen(const Knopf& k) const;
+    uint32_t zufall();
     static const std::string& belegung(const Knopf& k, const char* spiel);
     // Welches Spiel bedient eine aufgelegte Figur? nullptr = keines.
     const char* figurenspiel(const Figur& f) const;
@@ -147,6 +163,11 @@ class Spielgeraet {
     uint32_t letzte_handlung_ = 0;
     bool ruht_ = false;
     uint32_t letzter_takt_ = 0;
+
+    // Hoer und finde
+    uint8_t frage_ = 0;
+    uint8_t letzte_frage_ = 0;
+    uint32_t zufall_ = 0x2545F491u;
 };
 
 }  // namespace kz

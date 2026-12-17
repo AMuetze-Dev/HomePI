@@ -77,6 +77,8 @@ export interface Einstellungen {
   startspiel: string;
   spiele_aktiv: string[];
   knoepfe: Knopf[];
+  /** Hör und finde: eure Stimme nach dem richtigen Knopf. Leer = nur Licht. */
+  lob?: string | null;
 }
 
 export interface Aufnahme {
