@@ -19,8 +19,10 @@
 namespace pf {
 
 // 2: Zustand mit Uhrzeit, Figur auf dem Leser, laufendem Ton, letztem
-//    Ereignis; Spiele Kuckuck und Wer macht was?. Beide Geraete gemeinsam flashen.
-constexpr uint8_t VERSION = 2;
+//    Ereignis; Spiele Kuckuck und Wer macht was?.
+// 3: Belegung je Spiel im Zustand, Aufnahmeliste, Befehle belegen, probe,
+//    vorspielen, liste. Beide Geraete gemeinsam flashen.
+constexpr uint8_t VERSION = 3;
 constexpr size_t MAX_LAENGE = 250;  // Obergrenze einer ESP-NOW-Nachricht
 constexpr size_t SIGNATUR = 16;
 
@@ -39,7 +41,20 @@ struct Schluessel {
 // 32 Hexzeichen.
 bool schluessel_lesen(const char* hex, Schluessel& aus);
 
-enum class Typ : uint8_t { hallo = 1, zustand = 2, befehl = 3 };
+enum class Typ : uint8_t { hallo = 1, zustand = 2, befehl = 3, liste = 4 };
+
+// Knoepfe am Spielgeraet. Belegungen zeigen auf einen Eintrag der
+// Aufnahmeliste (Reihenfolge wie im Stand vom Pi); KEINE = nichts darauf.
+constexpr uint8_t KNOEPFE = 8;
+constexpr uint8_t KEINE = 0xFF;
+
+// Kopiert hoechstens groesse-1 Byte und schneidet nie mitten in einem
+// UTF-8-Zeichen ab. Das Ziel ist immer abgeschlossen.
+void text_kopieren(char* ziel, size_t groesse, const char* quelle);
+
+// Kennung der Aufnahmeliste: aendert sie sich, holt das Pult sie neu.
+constexpr uint16_t LISTE_KENNUNG_START = 0x811C;
+uint16_t liste_kennung_weiter(uint16_t kennung, const char* titel, bool stimme);
 
 // Was die Eltern am Pult einstellen. Alles relativ zu den Grenzen vom Pi:
 // 100 % ist die Grenze, mehr gibt es nicht.
@@ -60,6 +75,7 @@ constexpr uint8_t EREIGNIS_FIGUR_AB = 4;
 constexpr uint8_t EREIGNIS_SPIEL = 5;
 constexpr uint8_t EREIGNIS_RUHE = 6;
 constexpr uint8_t EREIGNIS_ABGLEICH = 7;
+constexpr uint8_t EREIGNIS_BELEGUNG = 8;
 const char* ereignis_name(uint8_t art);  // fuer die Anzeige, "" bei keinem
 
 struct Letztes {
@@ -90,27 +106,65 @@ struct Zustand {
     bool spielt = false;    // gerade laeuft Ton
     char figur[21] = {};    // UID auf dem Leser, leer = keine
     Letztes letztes;
+    uint8_t knoepfe = 0;  // Bitmaske: Knopf n eingerichtet = 1 << (n - 1)
+    uint8_t symbole = 0;  // Bitmaske: ein Symbol haelt den Klang fest
+    uint8_t klang[KNOEPFE] = {KEINE, KEINE, KEINE, KEINE, KEINE, KEINE, KEINE, KEINE};
+    uint8_t stimme[KNOEPFE] = {KEINE, KEINE, KEINE, KEINE, KEINE, KEINE, KEINE, KEINE};
+    uint16_t liste_kennung = 0;
+    uint8_t liste_anzahl = 0;
 };
 
-enum class Befehlsart : uint8_t { vorgaben = 1, ruhe = 2 };
+// vorgaben, ruhe: wie bisher. belegen: bei `spiel` liegt Eintrag `eintrag`
+// auf `knopf` (KEINE = nichts). probe: Knopf zeigen, Licht und Ton wie im
+// Spiel. vorspielen: Eintrag anhoeren. liste: Aufnahmeliste ab `eintrag`.
+enum class Befehlsart : uint8_t {
+    vorgaben = 1,
+    ruhe = 2,
+    belegen = 3,
+    probe = 4,
+    vorspielen = 5,
+    liste = 6
+};
 
 struct Befehl {
     uint32_t sitzung = 0;
     uint32_t nr = 0;
     Befehlsart art = Befehlsart::vorgaben;
-    Vorgaben vorgaben;  // nur bei Befehlsart::vorgaben
+    Vorgaben vorgaben;  // bei Befehlsart::vorgaben
+    uint8_t spiel = SPIEL_ALLE;
+    uint8_t knopf = 0;
+    uint8_t eintrag = KEINE;
+    // Die Liste, auf die sich `eintrag` bezieht. Passt sie nicht mehr zu der
+    // des Spielgeraets, gilt der Befehl nicht: der Eintrag waere ein anderer.
+    uint16_t liste_kennung = 0;
+};
+
+// Eine Seite der Aufnahmeliste, Spielgeraet -> Pult.
+constexpr uint8_t LISTE_SEITE = 8;
+struct Listeneintrag {
+    bool stimme = false;
+    char titel[24] = {};
+};
+struct Liste {
+    uint16_t kennung = 0;
+    uint8_t ab = 0;
+    uint8_t gesamt = 0;
+    uint8_t anzahl = 0;
+    Listeneintrag eintraege[LISTE_SEITE];
 };
 
 struct Nachricht {
     Typ typ = Typ::hallo;
     Zustand zustand;
     Befehl befehl;
+    Liste liste;
 };
 
 // Liefern die Laenge oder 0, wenn `max` nicht reicht.
 size_t kodiere_hallo(const Schluessel& k, uint8_t* aus, size_t max);
 size_t kodiere_zustand(const Schluessel& k, const Zustand& z, uint8_t* aus, size_t max);
 size_t kodiere_befehl(const Schluessel& k, const Befehl& b, uint8_t* aus, size_t max);
+size_t kodiere_liste(const Schluessel& k, const Liste& l, uint8_t* aus, size_t max);
 
 // false bei falscher Signatur, Laenge, Version oder Typ.
 bool dekodiere(const Schluessel& k, const uint8_t* daten, size_t n, Nachricht& aus);

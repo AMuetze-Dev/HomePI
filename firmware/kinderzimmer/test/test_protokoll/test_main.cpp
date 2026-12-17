@@ -113,6 +113,25 @@ void test_zeile_im_flash_kommt_unveraendert_zurueck() {
     TEST_ASSERT_EQUAL_STRING("2026-11-20T07:15:02+00:00", zurueck.zeit.c_str());
 }
 
+void test_belegung_traegt_knopf_spiel_und_aufnahme() {
+    Protokoll p(4);
+    Ereignis e = p.neu(Art::belegung, 10, "");
+    e.knopf = 3;
+    e.spiel = "stimmen";
+    e.aufnahme = "mama";
+    std::string json = sendung(4, 20, "fw", "s", {e});
+    TEST_ASSERT_NOT_EQUAL(std::string::npos, json.find("\"art\":\"belegung\""));
+    TEST_ASSERT_NOT_EQUAL(std::string::npos, json.find("\"knopf\":3"));
+    TEST_ASSERT_NOT_EQUAL(std::string::npos, json.find("\"aufnahme\":\"mama\""));
+    Ereignis zurueck;
+    TEST_ASSERT_TRUE(aus_zeile(als_zeile(e), zurueck));
+    TEST_ASSERT_EQUAL_STRING("mama", zurueck.aufnahme.c_str());
+    // Leer heisst: nichts mehr darauf. Beim Pi kommt das als null an.
+    e.aufnahme.clear();
+    TEST_ASSERT_NOT_EQUAL(std::string::npos,
+                          sendung(4, 20, "fw", "s", {e}).find("\"aufnahme\":null"));
+}
+
 void test_zeile_hat_keinen_zeilenumbruch() {
     Protokoll p(1);
     Ereignis e = p.neu(Art::spiel, 1, "");
@@ -336,5 +355,6 @@ int main(int, char**) {
     RUN_TEST(test_puffer_hat_eine_obergrenze_und_wirft_das_aelteste_weg);
     RUN_TEST(test_wartezeit_waechst_bei_fehlschlaegen_und_faellt_bei_erfolg);
     RUN_TEST(test_wartend_zaehlt_arbeitsspeicher_und_flash);
+    RUN_TEST(test_belegung_traegt_knopf_spiel_und_aufnahme);
     return UNITY_END();
 }

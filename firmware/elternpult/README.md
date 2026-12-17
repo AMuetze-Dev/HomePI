@@ -21,33 +21,58 @@ Bild weiß. Für dieses Board baut man dann mit `-DPULT_PANEL_ST7789`, siehe
 
 ## Was es kann
 
-Oben steht immer, ob das Spielgerät in Reichweite ist. Rechts daneben liegen
-die beiden Seiten **Spielen** und **Zustand**.
+Gestaltet wie die Box: warmes Weiß, rosa und hellblaue Kappen, der gelbe
+Stern. Wenig Text, viel Symbol. Vier Seiten:
 
-**Spielen**
-- **Spielwahl:** Alle, Licht (Licht und Klang), Stimme, Kuckuck, Tiere („Wer
-  macht was?“). Wählbar sind nur Spiele, die der Pi freigegeben hat.
-- **Ton:** stumm oder an, dazu − und + in Zehnerschritten. Jede neue
-  Lautstärke spielt am Spielgerät eine Probe in genau dieser Lautstärke: den
-  Klang von Knopf 1, sonst einen kurzen Sinuston.
-- **Licht:** aus oder an, dazu − und + in Zehnerschritten.
-- **Jetzt Ruhe:** Das Spielgerät wird sofort still und dunkel. Der nächste
-  Knopfdruck am Spielgerät weckt es.
-- Daneben steht, ob das Gerät wach oder in Ruhe ist, ob gerade Ton läuft
-  und ob eine Figur liegt.
-- Ganz unten stehen die Grenzen vom Pi. Ohne Verbindung steht dort, dass die
-  Einstellung beim nächsten Kontakt übertragen wird.
+**Start**
+- Oben die **Spiel-Pille**: welches Spiel gewählt ist. Bei „Alle Spiele“
+  zeigt sie, was gerade läuft. Antippen öffnet die Spielwahl. Daneben der
+  Punkt für die Verbindung (grün verbunden, gelb überträgt, grau sucht) und
+  ⓘ für die Seite Box.
+- In der Mitte die **Box von vorn** mit ihren acht Knöpfen an ihrem echten
+  Platz und in ihrer Kappenfarbe:
 
-**Zustand**
+  ```
+  oben   6 5   1 2
+  unten  7 8   4 3
+  ```
+
+  Auf jeder Kappe steht, was der Knopf im laufenden Spiel tut: Note = ein
+  Klang, Sprechblase = eine Stimme, Ring = nur Licht, Schloss = ein
+  Symbol-Plättchen hält den Klang fest. Blasse Kappen hat der Pi nicht
+  eingerichtet.
+- **Ein Druck an der Box leuchtet auf dem Pult auf**, samt Stern. So lässt
+  sich prüfen, ob die Knöpfe richtig zugeordnet sind (die LEDs der Box
+  sitzen alle im Stern, nicht in den Knöpfen).
+- Unten die Leiste: Lautsprecher (stumm/an) mit − und +, Sonne (Licht aus/an)
+  mit − und +, Mond für **Jetzt Ruhe**. Jede neue Lautstärke spielt an der
+  Box eine Probe in genau dieser Lautstärke.
+
+**Spiel wählen:** Alle Spiele, Licht und Klang, Vertraute Stimmen, Kuckuck,
+Wer macht was?. Blass sind Spiele, die der Pi nicht freigegeben hat.
+
+**Knopf** (Kappe auf der Startseite antippen)
+- Gilt für das laufende Knopfspiel: bei Licht und Klang der **Klang**, bei
+  Vertraute Stimmen die **Stimme**. Jedes Spiel hat seine eigene Belegung
+  auf denselben Knöpfen.
+- Eine Zeile antippen belegt den Knopf, und die Box spielt es gleich vor.
+  „Nur Licht“ leert ihn. Das kleine ▶ rechts spielt eine Aufnahme nur an,
+  ohne zu belegen. ▶ oben spielt den Knopf so, wie das Kind ihn hört.
+- Die passende Art steht oben: bei Stimmen zuerst die Stimmen.
+- Ein Druck an der Box springt zu diesem Knopf.
+- **Die Belegung gilt sofort und geht an den Pi.** Die Box meldet sie als
+  Ereignis `belegung`; der Pi übernimmt sie in seine Einstellungen, und die
+  Website zeigt sie. Hält ein Symbol den Klang fest, zeigt die Seite das
+  Schloss: dafür wird das Plättchen umgesteckt. Bei Stimmen gilt es nicht.
+
+**Box**
 - **Uhrzeit:** deutsche Zeit mit Sommerzeit. Sie kommt vom Spielgerät, das
   sie per NTP holt.
 - **WLAN** mit Signalstärke und **Pi** (wann zuletzt erreicht).
 - **Stand** und wie viele Ereignisse noch nicht beim Pi sind.
-- Startnummer, Laufzeit und Firmware des Spielgeräts.
-- Das aktuelle Spiel und die **Figur auf dem Leser** mit ihrer UID. Damit
-  legst du eine neue Figur auf der Website an.
-- Die **letzten Ereignisse** mit Uhrzeit. Das Spielgerät meldet einmal je
-  Sekunde sein letztes Ereignis; mehrere in derselben Sekunde erscheinen
+- Laufzeit, Firmware, Zahl der Aufnahmen.
+- Die **letzten Ereignisse** mit Uhrzeit. Das Spielgerät meldet sein letztes
+  Ereignis mit jedem Zustand; mehrere in derselben Sekunde erscheinen
   deshalb nur mit dem letzten. Das Tagebuch auf dem Pi hat alle.
 
 Die Prozentwerte sind ein **Anteil an den Grenzen vom Pi**. 100 % bedeutet:
@@ -56,17 +81,19 @@ Pult schickt nur Wünsche.
 
 **Auch ohne Verbindung einstellbar.** Das Pult merkt sich, was eingestellt
 ist, auch über einen Neustart. Beim nächsten Kontakt schickt es den Wunsch,
-bis das Spielgerät genau das meldet. Oben steht dann „Übertrage
-Einstellungen …“. Nur „Jetzt Ruhe“ geht ausschließlich mit Verbindung: Eine
+bis das Spielgerät genau das meldet. Der Punkt oben ist solange gelb. Nur „Jetzt Ruhe“ geht ausschließlich mit Verbindung: Eine
 Ruhe, die Minuten später ankommt, wäre eine Überraschung.
 
-Die Anzeige ist dunkel und dimmt nach 30 s. Die erste Berührung danach weckt
+Die Anzeige dimmt nach 30 s. Die erste Berührung danach weckt
 nur das Display und schaltet noch nichts.
 
 ## Funk
 
-- Funk-Version 2. Spielgerät und Pult müssen dieselbe Version haben, also
+- Funk-Version 3. Spielgerät und Pult müssen dieselbe Version haben, also
   zusammen flashen.
+- Die Aufnahmeliste holt das Pult seitenweise (acht je Nachricht) und hält
+  sie, bis sich ihre Kennung im Zustand ändert. Belegt wird per Index in
+  dieser Liste; passt die Kennung nicht mehr, verwirft die Box den Befehl.
 - Das Pult ruft „hallo“. Zuerst geht es dabei die WLAN-Kanäle 1–13 durch,
   denn das Spielgerät funkt auf dem Kanal seines WLANs. Hat es das Spielgerät
   gefunden, ruft es einmal je Sekunde auf diesem Kanal.
@@ -115,8 +142,9 @@ pio run              # für das Display-Board bauen
 
 ```
 lib/bedienung/   Was ein Tippen sendet, Wunsch und Abgleich, Kanalsuche,
-                 Verlauf der letzten Ereignisse. Getestet.
+                 Verlauf, Knopfplätze der Box, Aufnahmeliste. Getestet.
 src/anzeige      Display und Touch (LovyanGFX), Pins laut LCDwiki
 src/funk         ESP-NOW: hallo, Zustand empfangen, Befehle senden
-src/main         Seiten Spielen und Zustand, Touch, Dimmen, Kalibrierung
+src/symbole      Farben und Symbole im Stil der Box
+src/main         Seiten Start, Spiel, Knopf und Box, Touch, Dimmen, Kalibrierung
 ```

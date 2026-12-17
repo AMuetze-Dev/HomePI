@@ -307,17 +307,19 @@ def melde(geraet: Geraet, zeit: dt.datetime, firmware: str | None, stand: str | 
 # --- Ereignisse ----------------------------------------------------------------
 
 
-async def speichere_ereignisse(sitzung: AsyncSession, zeilen: Sequence[dict[str, Any]]) -> int:
-    """Neu angelegte zaehlen. Doppelte gehen ohne Fehler unter."""
+async def speichere_ereignisse(
+    sitzung: AsyncSession, zeilen: Sequence[dict[str, Any]]
+) -> set[tuple[int, int]]:
+    """Start und Nummer der neu angelegten. Doppelte gehen ohne Fehler unter."""
     if not zeilen:
-        return 0
+        return set()
     ergebnis = await sitzung.execute(
         insert(Ereignis)
         .values(list(zeilen))
         .on_conflict_do_nothing(index_elements=["geraet_id", "start", "nr"])
-        .returning(Ereignis.id)
+        .returning(Ereignis.start, Ereignis.nr)
     )
-    return len(ergebnis.all())
+    return {(start, nr) for start, nr in ergebnis.tuples()}
 
 
 async def ereignisse(sitzung: AsyncSession, anzahl: int) -> list[tuple[Ereignis, str]]:

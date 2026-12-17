@@ -126,6 +126,15 @@ void test_zustand_kommt_vollstaendig_an() {
     z.letztes.art = EREIGNIS_FIGUR_AUF;
     z.letztes.knopf = 0;
     std::strcpy(z.letztes.text, "04A1B2C3D4E5F6");
+    z.knoepfe = 0xFF;
+    z.symbole = 0x02;
+    for (uint8_t i = 0; i < KNOEPFE; ++i) {
+        z.klang[i] = i;
+        z.stimme[i] = KEINE;
+    }
+    z.stimme[5] = 9;
+    z.liste_kennung = 0xBEEF;
+    z.liste_anzahl = 23;
 
     uint8_t puffer[MAX_LAENGE];
     size_t n = kodiere_zustand(schluessel(), z, puffer, sizeof(puffer));
@@ -161,6 +170,101 @@ void test_zustand_kommt_vollstaendig_an() {
     TEST_ASSERT_EQUAL_UINT32(42, a.letztes.nr);
     TEST_ASSERT_EQUAL_UINT8(EREIGNIS_FIGUR_AUF, a.letztes.art);
     TEST_ASSERT_EQUAL_STRING("04A1B2C3D4E5F6", a.letztes.text);
+    TEST_ASSERT_EQUAL_HEX8(0xFF, a.knoepfe);
+    TEST_ASSERT_EQUAL_HEX8(0x02, a.symbole);
+    TEST_ASSERT_EQUAL_UINT8(7, a.klang[7]);
+    TEST_ASSERT_EQUAL_UINT8(9, a.stimme[5]);
+    TEST_ASSERT_EQUAL_UINT8(KEINE, a.stimme[0]);
+    TEST_ASSERT_EQUAL_HEX16(0xBEEF, a.liste_kennung);
+    TEST_ASSERT_EQUAL_UINT8(23, a.liste_anzahl);
+}
+
+void test_belegen_kommt_mit_knopf_spiel_und_eintrag_an() {
+    Befehl b;
+    b.sitzung = 77;
+    b.nr = 4;
+    b.art = Befehlsart::belegen;
+    b.spiel = SPIEL_STIMMEN;
+    b.knopf = 6;
+    b.eintrag = 12;
+    b.liste_kennung = 0x1234;
+    uint8_t puffer[MAX_LAENGE];
+    size_t n = kodiere_befehl(schluessel(), b, puffer, sizeof(puffer));
+    Nachricht m;
+    TEST_ASSERT_TRUE(dekodiere(schluessel(), puffer, n, m));
+    TEST_ASSERT_EQUAL(Befehlsart::belegen, m.befehl.art);
+    TEST_ASSERT_EQUAL_UINT8(SPIEL_STIMMEN, m.befehl.spiel);
+    TEST_ASSERT_EQUAL_UINT8(6, m.befehl.knopf);
+    TEST_ASSERT_EQUAL_UINT8(12, m.befehl.eintrag);
+    TEST_ASSERT_EQUAL_HEX16(0x1234, m.befehl.liste_kennung);
+}
+
+void test_unbekannte_befehlsart_wird_abgelehnt() {
+    Befehl b;
+    b.art = static_cast<Befehlsart>(99);
+    uint8_t puffer[MAX_LAENGE];
+    size_t n = kodiere_befehl(schluessel(), b, puffer, sizeof(puffer));
+    Nachricht m;
+    TEST_ASSERT_FALSE(dekodiere(schluessel(), puffer, n, m));
+}
+
+void test_eine_seite_der_aufnahmeliste_passt_in_eine_nachricht() {
+    Liste l;
+    l.kennung = 0xCAFE;
+    l.ab = 8;
+    l.gesamt = 23;
+    l.anzahl = LISTE_SEITE;
+    for (uint8_t i = 0; i < LISTE_SEITE; ++i) {
+        l.eintraege[i].stimme = i % 2 == 0;
+        // Laengster Titel: voll belegt bis zur Grenze.
+        std::memset(l.eintraege[i].titel, 'a' + i, sizeof(l.eintraege[i].titel) - 1);
+        l.eintraege[i].titel[sizeof(l.eintraege[i].titel) - 1] = '\0';
+    }
+    uint8_t puffer[MAX_LAENGE];
+    size_t n = kodiere_liste(schluessel(), l, puffer, sizeof(puffer));
+    TEST_ASSERT_GREATER_THAN(0, n);
+    Nachricht m;
+    TEST_ASSERT_TRUE(dekodiere(schluessel(), puffer, n, m));
+    TEST_ASSERT_EQUAL(Typ::liste, m.typ);
+    TEST_ASSERT_EQUAL_HEX16(0xCAFE, m.liste.kennung);
+    TEST_ASSERT_EQUAL_UINT8(8, m.liste.ab);
+    TEST_ASSERT_EQUAL_UINT8(23, m.liste.gesamt);
+    TEST_ASSERT_EQUAL_UINT8(LISTE_SEITE, m.liste.anzahl);
+    TEST_ASSERT_TRUE(m.liste.eintraege[0].stimme);
+    TEST_ASSERT_FALSE(m.liste.eintraege[1].stimme);
+    TEST_ASSERT_EQUAL_STRING(l.eintraege[7].titel, m.liste.eintraege[7].titel);
+}
+
+void test_kurze_liste_braucht_keine_volle_seite() {
+    Liste l;
+    l.gesamt = 1;
+    l.anzahl = 1;
+    std::strcpy(l.eintraege[0].titel, "Glocke");
+    uint8_t puffer[MAX_LAENGE];
+    size_t n = kodiere_liste(schluessel(), l, puffer, sizeof(puffer));
+    Nachricht m;
+    TEST_ASSERT_TRUE(dekodiere(schluessel(), puffer, n, m));
+    TEST_ASSERT_EQUAL_UINT8(1, m.liste.anzahl);
+    TEST_ASSERT_EQUAL_STRING("Glocke", m.liste.eintraege[0].titel);
+}
+
+void test_titel_wird_an_einer_zeichengrenze_gekuerzt() {
+    // "Gruesse" mit echten Umlauten: ein ue sind zwei Byte. Abgeschnitten
+    // wird nie mitten in einem Zeichen, sonst zeigt das Display Muell.
+    char ziel[6];
+    text_kopieren(ziel, sizeof(ziel), "Grüße");  // G r [ü ü] [ß ß] e = 7 Byte
+    TEST_ASSERT_EQUAL_STRING("Grü", ziel);       // 4 Byte, das ß passt nicht mehr
+    text_kopieren(ziel, sizeof(ziel), "Oma");
+    TEST_ASSERT_EQUAL_STRING("Oma", ziel);
+}
+
+void test_liste_hat_eine_kennung_ueber_titel_und_art() {
+    uint16_t a = liste_kennung_weiter(LISTE_KENNUNG_START, "Glocke", false);
+    uint16_t b = liste_kennung_weiter(LISTE_KENNUNG_START, "Glocke", true);
+    uint16_t c = liste_kennung_weiter(LISTE_KENNUNG_START, "Glocken", false);
+    TEST_ASSERT_NOT_EQUAL(a, b);
+    TEST_ASSERT_NOT_EQUAL(a, c);
+    TEST_ASSERT_EQUAL(a, liste_kennung_weiter(LISTE_KENNUNG_START, "Glocke", false));
 }
 
 void test_befehl_kommt_an() {
@@ -290,6 +394,7 @@ void test_ereignisarten_haben_namen() {
     TEST_ASSERT_EQUAL_STRING("Figur auf", ereignis_name(EREIGNIS_FIGUR_AUF));
     TEST_ASSERT_EQUAL_STRING("Figur ab", ereignis_name(EREIGNIS_FIGUR_AB));
     TEST_ASSERT_EQUAL_STRING("Ruhe", ereignis_name(EREIGNIS_RUHE));
+    TEST_ASSERT_EQUAL_STRING("Belegt", ereignis_name(EREIGNIS_BELEGUNG));
     TEST_ASSERT_EQUAL_STRING("", ereignis_name(EREIGNIS_KEINES));
 }
 
@@ -316,5 +421,11 @@ int main(int, char**) {
     RUN_TEST(test_spielnummern_und_namen);
     RUN_TEST(test_lange_texte_werden_gekuerzt_und_bleiben_abgeschlossen);
     RUN_TEST(test_ereignisarten_haben_namen);
+    RUN_TEST(test_belegen_kommt_mit_knopf_spiel_und_eintrag_an);
+    RUN_TEST(test_unbekannte_befehlsart_wird_abgelehnt);
+    RUN_TEST(test_eine_seite_der_aufnahmeliste_passt_in_eine_nachricht);
+    RUN_TEST(test_kurze_liste_braucht_keine_volle_seite);
+    RUN_TEST(test_titel_wird_an_einer_zeichengrenze_gekuerzt);
+    RUN_TEST(test_liste_hat_eine_kennung_ueber_titel_und_art);
     return UNITY_END();
 }

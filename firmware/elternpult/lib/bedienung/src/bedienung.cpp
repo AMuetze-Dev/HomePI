@@ -121,6 +121,48 @@ bool Bedienung::abgleich(uint32_t jetzt, pf::Befehl& aus) {
     return true;
 }
 
+bool Bedienung::belegen(uint8_t spiel, uint8_t knopf, uint8_t eintrag, uint32_t jetzt,
+                        pf::Befehl& aus) {
+    if (!verbunden(jetzt)) return false;
+    if (spiel != pf::SPIEL_LICHT_UND_KLANG && spiel != pf::SPIEL_STIMMEN) return false;
+    if (knopf < 1 || knopf > pf::KNOEPFE) return false;
+    uint8_t bit = static_cast<uint8_t>(1u << (knopf - 1));
+    if ((z_.knoepfe & bit) == 0) return false;
+    if (spiel == pf::SPIEL_LICHT_UND_KLANG && (z_.symbole & bit) != 0) return false;
+    if (eintrag != pf::KEINE && eintrag >= z_.liste_anzahl) return false;
+    aus = befehl(pf::Befehlsart::belegen, jetzt);
+    aus.spiel = spiel;
+    aus.knopf = knopf;
+    aus.eintrag = eintrag;
+    aus.liste_kennung = z_.liste_kennung;
+    (spiel == pf::SPIEL_STIMMEN ? z_.stimme : z_.klang)[knopf - 1] = eintrag;
+    return true;
+}
+
+bool Bedienung::probe(uint8_t spiel, uint8_t knopf, uint32_t jetzt, pf::Befehl& aus) {
+    if (!verbunden(jetzt)) return false;
+    aus = befehl(pf::Befehlsart::probe, jetzt);
+    aus.spiel = spiel;
+    aus.knopf = knopf;
+    return true;
+}
+
+bool Bedienung::vorspielen(uint8_t eintrag, uint32_t jetzt, pf::Befehl& aus) {
+    if (!verbunden(jetzt) || eintrag >= z_.liste_anzahl) return false;
+    aus = befehl(pf::Befehlsart::vorspielen, jetzt);
+    aus.eintrag = eintrag;
+    aus.liste_kennung = z_.liste_kennung;
+    return true;
+}
+
+bool Bedienung::liste(uint8_t ab, uint32_t jetzt, pf::Befehl& aus) {
+    if (!verbunden(jetzt)) return false;
+    aus = befehl(pf::Befehlsart::liste, jetzt);
+    aus.eintrag = ab;
+    aus.liste_kennung = z_.liste_kennung;
+    return true;
+}
+
 void Bedienung::soll_laden(const pf::Vorgaben& v) {
     soll_ = v;
     hat_soll_ = true;

@@ -159,4 +159,13 @@ void antworte(const uint8_t mac[6], pf::Zustand z) {
     esp_now_send(mac, puffer, n);
 }
 
+void antworte_liste(const uint8_t mac[6], const pf::Liste& l) {
+    if (!an) return;
+    uint8_t puffer[pf::MAX_LAENGE];
+    size_t n = pf::kodiere_liste(schluessel, l, puffer, sizeof(puffer));
+    if (n == 0) return;
+    als_peer(mac);
+    esp_now_send(mac, puffer, n);
+}
+
 }  // namespace pult

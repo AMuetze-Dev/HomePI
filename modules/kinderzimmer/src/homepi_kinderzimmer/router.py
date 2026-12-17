@@ -356,13 +356,20 @@ async def protokoll(
     sitzung: DbSitzung, anzahl: Annotated[int, Query(ge=1, le=500)] = 100
 ) -> list[EreignisAusgabe]:
     namen = {f.uid: f.name for f in await speicher.figuren(sitzung)}
+    titel = {str(a.id): a.titel for a in await speicher.aufnahmen(sitzung)}
     return [
         EreignisAusgabe(
             id=e.id,
             geraet=geraet_name,
             art=e.art,  # type: ignore[arg-type]
             text=dienst.beschreibe(
-                e.art, knopf=e.knopf, uid=e.uid, spiel=e.spiel, figurennamen=namen
+                e.art,
+                knopf=e.knopf,
+                uid=e.uid,
+                spiel=e.spiel,
+                aufnahme=None if e.aufnahme is None else str(e.aufnahme),
+                figurennamen=namen,
+                aufnahmetitel=titel,
             ),
             zeitpunkt=e.zeitpunkt,
             empfangen=e.empfangen,
@@ -433,6 +440,7 @@ async def geraet_ereignisse(
             "knopf": e.knopf,
             "uid": e.uid,
             "spiel": e.spiel,
+            "aufnahme": e.aufnahme,
             "zeitpunkt": dienst.zeitpunkt(
                 e, start=sendung.start, jetzt_ms=sendung.jetzt_ms, empfangen=empfangen
             ),
@@ -441,10 +449,23 @@ async def geraet_ereignisse(
         for e in sendung.ereignisse
     ]
     neu = await speicher.speichere_ereignisse(sitzung, zeilen)
+    # Nur, was zum ersten Mal ankommt: eine doppelt gesendete Belegung darf
+    # nicht zuruecksetzen, was inzwischen auf der Website umgestellt wurde.
+    belegungen = [
+        dienst.Belegung(spiel=e.spiel or "", knopf=e.knopf or 0, aufnahme=e.aufnahme)
+        for e in sendung.ereignisse
+        if e.art == "belegung" and (sendung.start if e.start is None else e.start, e.nr) in neu
+    ]
+    if belegungen:
+        vorher = await speicher.einstellungen(sitzung)
+        vorhanden = {a.id for a in await speicher.aufnahmen(sitzung)}
+        nachher = dienst.belege(vorher, belegungen, vorhanden=vorhanden)
+        if nachher != vorher:
+            await speicher.speichere_einstellungen(sitzung, nachher)
     speicher.melde(geraet, empfangen, firmware=sendung.firmware, stand=sendung.stand)
     return EreignisseAntwort(
-        neu=neu,
-        doppelt=len(zeilen) - neu,
+        neu=len(neu),
+        doppelt=len(zeilen) - len(neu),
         stand=(await _manifest(sitzung)).stand,
     )
 

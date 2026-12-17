@@ -16,7 +16,9 @@ constexpr int FORMAT = 1;
 struct Knopf {
     uint8_t nummer = 0;
     Farbe farbe;
-    std::string klang;  // Aufnahme-ID, leer = kein Klang
+    std::string klang;   // Licht und Klang: Aufnahme-ID, leer = kein Klang
+    std::string stimme;  // Vertraute Stimmen: Aufnahme-ID, leer = nur Licht
+    std::string symbol;  // Name des Plaettchens darauf; es haelt den Klang fest
 };
 
 struct Figur {
@@ -32,6 +34,8 @@ struct Datei {
     std::string sha256;  // klein geschrieben
     uint32_t bytes = 0;
     uint32_t dauer_ms = 0;
+    std::string titel;    // fuers Elternpult
+    bool stimme = false;  // sonst ein Klang
 };
 
 struct Stand {

@@ -111,7 +111,7 @@ bool beginnen() {
         Serial.println("[funk] ESP-NOW startet nicht");
         return false;
     }
-    eingang = xQueueCreate(8, sizeof(Roh));
+    eingang = xQueueCreate(12, sizeof(Roh));
     esp_now_register_recv_cb(empfangen);
     esp_now_register_send_cb(gesendet);
     als_peer(RUNDRUF);
@@ -143,21 +143,21 @@ void schritt(uint32_t jetzt, bool verbunden) {
     }
 }
 
-bool zustand(pf::Zustand& aus) {
+bool naechste(pf::Nachricht& aus) {
     if (!an) return false;
     Roh r;
-    bool neu = false;
     while (xQueueReceive(eingang, &r, 0) == pdTRUE) {
         pf::Nachricht m;
-        if (!pf::dekodiere(schluessel, r.daten, r.laenge, m) || m.typ != pf::Typ::zustand) continue;
+        if (!pf::dekodiere(schluessel, r.daten, r.laenge, m)) continue;
+        if (m.typ != pf::Typ::zustand && m.typ != pf::Typ::liste) continue;
         std::memcpy(spielgeraet, r.mac, 6);
         spielgeraet_bekannt = true;
         als_peer(spielgeraet);
-        ++zahl_zustand;
-        aus = m.zustand;
-        neu = true;
+        if (m.typ == pf::Typ::zustand) ++zahl_zustand;
+        aus = m;
+        return true;
     }
-    return neu;
+    return false;
 }
 
 void senden(const pf::Befehl& b) {

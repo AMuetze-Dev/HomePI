@@ -187,14 +187,18 @@ def test_knopf_darf_nicht_doppelt_vorkommen() -> None:
 # --- Manifest ------------------------------------------------------------------
 
 
-def test_manifest_enthaelt_nur_benutzte_dateien() -> None:
+def test_manifest_enthaelt_jede_aufnahme_mit_titel_und_art() -> None:
+    """Am Elternpult laesst sich jede Aufnahme auf einen Knopf legen - also
+    muss das Geraet auch die haben, die gerade nirgends liegen."""
     oma, muh, uebrig, glocke = aufnahme(), aufnahme(), aufnahme(), aufnahme(art="klang")
     figuren = [figur(stimme=oma.id, klang=muh.id)]
     einstellungen = Einstellungen(knoepfe=[Knopf(nummer=1, klang=glocke.id)])
 
     manifest = dienst.baue_manifest(einstellungen, figuren, [oma, muh, uebrig, glocke])
 
-    assert {d.id for d in manifest.dateien} == {str(oma.id), str(muh.id), str(glocke.id)}
+    assert {d.id for d in manifest.dateien} == {str(a.id) for a in (oma, muh, uebrig, glocke)}
+    glocke_datei = next(d for d in manifest.dateien if d.id == str(glocke.id))
+    assert (glocke_datei.titel, glocke_datei.art) == ("Oma sagt Hallo", "klang")
     assert manifest.format == 1
     assert manifest.figuren[0].stimme == str(oma.id)
     assert manifest.einstellungen.knoepfe[0].klang == str(glocke.id)
@@ -287,6 +291,18 @@ NAMEN = {"04A1B2C3D4E5F6": "Oma"}
         ({"art": "start"}, "Gerät eingeschaltet"),
         ({"art": "ruhe"}, "Still geworden – niemand hat mehr gespielt"),
         ({"art": "abgleich"}, "Neuen Stand übernommen"),
+        (
+            {"art": "belegung", "knopf": 3, "spiel": "stimmen", "aufnahme": "mama"},
+            "Knopf 3 bei „Vertraute Stimmen“ belegt: „Mama sagt Hallo“",
+        ),
+        (
+            {"art": "belegung", "knopf": 1, "spiel": "licht-und-klang", "aufnahme": None},
+            "Knopf 1 bei „Licht und Klang“ geleert",
+        ),
+        (
+            {"art": "belegung", "knopf": 1, "spiel": "licht-und-klang", "aufnahme": "weg"},
+            "Knopf 1 bei „Licht und Klang“ belegt: eine gelöschte Aufnahme",
+        ),
     ],
 )
 def test_protokoll_spricht_in_saetzen(felder: dict[str, object], text: str) -> None:
@@ -296,7 +312,9 @@ def test_protokoll_spricht_in_saetzen(felder: dict[str, object], text: str) -> N
             knopf=felder.get("knopf"),  # type: ignore[arg-type]
             uid=felder.get("uid"),  # type: ignore[arg-type]
             spiel=felder.get("spiel"),  # type: ignore[arg-type]
+            aufnahme=felder.get("aufnahme"),  # type: ignore[arg-type]
             figurennamen=NAMEN,
+            aufnahmetitel={"mama": "Mama sagt Hallo"},
         )
         == text
     )
@@ -397,7 +415,6 @@ def test_symbol_bestimmt_den_klang_des_knopfs() -> None:
 
     assert manifest.einstellungen.knoepfe[0].klang == str(muh.id)
     assert manifest.einstellungen.knoepfe[0].symbol == "Kuh"
-    assert [d.id for d in manifest.dateien] == [str(muh.id)]
 
 
 def test_knopf_ohne_symbol_behaelt_seinen_klang() -> None:
@@ -508,3 +525,82 @@ def test_mischen_ist_mal_so_mal_so() -> None:
 def test_mischen_braucht_etwas_zum_mischen(knoepfe: list[Knopf], grund: str) -> None:
     with pytest.raises(dienst.MischenNichtMoeglich, match=grund):
         dienst.mische_symbole(knoepfe, random.Random(0))
+
+
+# --- Belegung je Spiel -----------------------------------------------------------
+
+
+def test_knopf_hat_beim_spiel_stimmen_seine_stimme() -> None:
+    """Dieselben Knoepfe, anderes Spiel: bei Licht und Klang die Glocke, bei
+    Vertraute Stimmen Mama."""
+    glocke, mama = aufnahme(art="klang"), aufnahme()
+    einstellungen = Einstellungen(knoepfe=[Knopf(nummer=1, klang=glocke.id, stimme=mama.id)])
+
+    knopf = dienst.baue_manifest(einstellungen, [], [glocke, mama]).einstellungen.knoepfe[0]
+
+    assert (knopf.klang, knopf.stimme) == (str(glocke.id), str(mama.id))
+
+
+def belegung(spiel: str, knopf: int, auf: uuid.UUID | None) -> dienst.Belegung:
+    return dienst.Belegung(spiel=spiel, knopf=knopf, aufnahme=auf)
+
+
+def test_belegung_vom_pult_landet_am_richtigen_spiel() -> None:
+    glocke, mama, papa = aufnahme(art="klang"), aufnahme(), aufnahme()
+    vorher = Einstellungen(knoepfe=[Knopf(nummer=1, klang=glocke.id, stimme=mama.id)])
+
+    nachher = dienst.belege(
+        vorher,
+        [belegung("stimmen", 1, papa.id), belegung("licht-und-klang", 1, None)],
+        vorhanden={glocke.id, mama.id, papa.id},
+    )
+
+    assert (nachher.knoepfe[0].klang, nachher.knoepfe[0].stimme) == (None, papa.id)
+    assert vorher.knoepfe[0].stimme == mama.id
+
+
+def test_die_spaetere_belegung_gewinnt() -> None:
+    mama, papa = aufnahme(), aufnahme()
+
+    nachher = dienst.belege(
+        Einstellungen(knoepfe=[Knopf(nummer=2)]),
+        [belegung("stimmen", 2, mama.id), belegung("stimmen", 2, papa.id)],
+        vorhanden={mama.id, papa.id},
+    )
+
+    assert nachher.knoepfe[0].stimme == papa.id
+
+
+@pytest.mark.parametrize(
+    ("spiel", "knopf", "bekannt"),
+    [
+        ("kuckuck", 1, True),  # kein Knopfspiel
+        ("stimmen", 5, True),  # diesen Knopf gibt es nicht
+        ("stimmen", 1, False),  # die Aufnahme ist inzwischen geloescht
+    ],
+)
+def test_unpassende_belegung_aendert_nichts(spiel: str, knopf: int, bekannt: bool) -> None:
+    """Das Geraet meldet nachgereicht, was vor Stunden am Pult geschah. Was
+    inzwischen nicht mehr passt, faellt still weg - ein Fehler hielte die
+    ganze Sendung auf."""
+    mama = aufnahme()
+    vorher = Einstellungen(knoepfe=[Knopf(nummer=1)])
+
+    nachher = dienst.belege(
+        vorher, [belegung(spiel, knopf, mama.id)], vorhanden={mama.id} if bekannt else set()
+    )
+
+    assert nachher == vorher
+
+
+def test_ein_symbol_haelt_den_klang_fest() -> None:
+    """Klebt die Kuh auf dem Knopf, muht er bei Licht und Klang. Das aendert
+    nur, wer das Plaettchen umsteckt - nicht das Pult."""
+    kuh, glocke = uuid.uuid4(), aufnahme(art="klang")
+    vorher = Einstellungen(knoepfe=[Knopf(nummer=1, symbol=kuh)])
+
+    nachher = dienst.belege(
+        vorher, [belegung("licht-und-klang", 1, glocke.id)], vorhanden={glocke.id}
+    )
+
+    assert nachher == vorher

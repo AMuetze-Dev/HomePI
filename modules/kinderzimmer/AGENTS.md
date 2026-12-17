@@ -179,20 +179,26 @@ Antworten auf das Protokoll.
     "startspiel": "licht-und-klang",
     "spiele_aktiv": ["licht-und-klang", "stimmen"],
     "knoepfe": [{"nummer": 1, "farbe": "#FFB000", "klang": "<aufnahme-id>|null",
-                 "symbol": "Kuh|null"}]
+                 "stimme": "<aufnahme-id>|null", "symbol": "Kuh|null"}]
   },
   "figuren": [
     {"uid": "04A1B2C3D4E5F6", "name": "Oma", "art": "familie",
      "farbe": null, "form": null, "menge": null,
      "stimme": "<aufnahme-id>|null", "klang": "<aufnahme-id>|null"}
   ],
-  "dateien": [{"id": "<aufnahme-id>", "sha256": "…", "bytes": 88244, "dauer_ms": 2000}]
+  "dateien": [{"id": "<aufnahme-id>", "sha256": "…", "bytes": 88244, "dauer_ms": 2000,
+               "titel": "Mama sagt Hallo", "art": "stimme|klang"}]
 }
 ```
 
 - `stand` ist eine Prüfsumme über alles andere, kein Zähler. Gleicher Inhalt
   ergibt denselben Stand, egal wie oft gespeichert wurde.
-- `dateien` enthält nur Aufnahmen, die eine Figur oder ein Knopf benutzt.
+- `dateien` enthält **jede** Aufnahme, mit Titel und Art: Das Elternpult
+  belegt Knöpfe daraus, auch mit Aufnahmen, die noch nirgends liegen. Das
+  kostet Flash auf der Box (rund 12,9 MB frei); bei sehr vielen langen
+  Aufnahmen wird das die Grenze.
+- **Belegung je Spiel:** `klang` gilt bei Licht und Klang, `stimme` bei
+  Vertraute Stimmen. Farbe und Symbol gehören dem Knopf, nicht dem Spiel.
 - UIDs: Großbuchstaben in Hex ohne Trenner, 4, 7 oder 10 Byte.
 - **Symbole auf den Knöpfen** (Plättchen mit Magnet, austauschbar): Klebt ein
   Symbol auf einem Knopf, steht im Manifest schon **dessen** Klang unter
@@ -235,7 +241,14 @@ Das ist dann `format: 2`.
 | `jetzt_ms` | Millisekunden seit dem Start beim Absenden |
 
 `art`: `start`, `knopf` (+`knopf`), `figur_auf` / `figur_ab` (+`uid`),
-`spiel` (+`spiel`), `ruhe`, `abgleich`.
+`spiel` (+`spiel`), `ruhe`, `abgleich`, `belegung` (+`knopf`, `spiel`,
+`aufnahme` oder `null` für leer).
+
+**`belegung` ändert die Einstellungen.** Das Elternpult belegt einen Knopf an
+der Box; die Box spielt sofort damit und meldet es. Der Pi übernimmt nur
+**neu eingefügte** Ereignisse, damit ein Doppelt-Senden nach einer späteren
+Änderung auf der Website diese nicht zurückdreht. Unbekannte Spiele, Knöpfe
+oder Aufnahmen und ein Klang auf einem Knopf mit Symbol werden übergangen.
 
 **Doppelt senden ist harmlos.** `(gerät, start, nr)` ist eindeutig, und ein
 zweites Mal wird stillschweigend übergangen. Die Antwort sagt, wie viele neu
