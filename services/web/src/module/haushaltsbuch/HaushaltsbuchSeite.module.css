@@ -143,6 +143,23 @@
   white-space: nowrap;
 }
 
+/* --- Umbuchungen: eine Zeile je Dauerauftrag --- */
+.umbuchungen {
+  display: flex;
+  flex-direction: column;
+  gap: var(--raum-2);
+}
+
+.umbuchung {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--raum-3);
+  font-size: var(--text-sm);
+  /* Kontonamen können lang sein; dann bricht der Name um, nicht die Seite. */
+  overflow-wrap: anywhere;
+}
+
 /* --- Tabellen --- */
 .rollbereich {
   overflow-x: auto;

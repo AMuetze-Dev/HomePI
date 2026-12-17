@@ -1,5 +1,5 @@
 import { Abschnitt, Etikett, Hinweis, Karte, Leerzustand } from "../../ui";
-import type { PersonBilanz, PostenZeile, Uebersicht } from "./api";
+import type { PersonBilanz, PostenZeile, Uebersicht, Umbuchung } from "./api";
 import { alsEuro, alsProzent, alsZahl, monatswort, rhythmus } from "./geld";
 import type { Daten } from "./daten";
 import stil from "./HaushaltsbuchSeite.module.css";
@@ -62,6 +62,8 @@ export function UebersichtTafel({ daten }: Props) {
         ))}
         <Gemeinschaftskarte uebersicht={uebersicht} />
       </div>
+
+      <Umbuchungen uebersicht={uebersicht} />
 
       <Zeilenblock
         titel={`Im ${monatswort(uebersicht.monat)} bucht die Bank ab`}
@@ -247,6 +249,85 @@ function Gemeinschaftskarte({ uebersicht }: { uebersicht: Uebersicht }) {
           </li>
         ))}
       </ul>
+    </Karte>
+  );
+}
+
+/**
+ * Was jeden Monat von Konto zu Konto muss.
+ *
+ * Stand früher nur als Band im Geldfluss - und war dort zwischen zwei
+ * Personen, die sich alles teilen, nicht mehr abzulesen. Hier ist es eine
+ * Liste zum Abarbeiten: ein Dauerauftrag je Zeile.
+ */
+function Umbuchungen({ uebersicht }: { uebersicht: Uebersicht }) {
+  // Gemeinsame Posten ohne Aufteilung fehlen hier - davor warnt der
+  // Hinweis ganz oben auf dieser Seite schon namentlich.
+  const { umbuchungen, gemeinschaft } = uebersicht;
+  const jePerson = new Map<string, Umbuchung[]>();
+  for (const umbuchung of umbuchungen) {
+    jePerson.set(umbuchung.person_id, [
+      ...(jePerson.get(umbuchung.person_id) ?? []),
+      umbuchung,
+    ]);
+  }
+
+  return (
+    <Abschnitt titel="Umbuchungen im Monat" id="block-umbuchungen" regel>
+      {umbuchungen.length === 0 ? (
+        <Karte>
+          <p className={stil.leer}>
+            {gemeinschaft.ohne_aufteilung.length > 0
+              ? "Umbuchen lässt sich erst, wenn die gemeinsamen Posten oben jemand übernommen hat."
+              : "Es ist nichts umzubuchen: Jeder Posten wird von dem Konto abgebucht, auf dem sein Geld ankommt."}
+          </p>
+        </Karte>
+      ) : (
+        <div className={stil.bilanzen}>
+          {[...jePerson.values()].map((liste) => (
+            <Umbuchungskarte key={liste[0]?.person_id} liste={liste} />
+          ))}
+        </div>
+      )}
+    </Abschnitt>
+  );
+}
+
+function umbuchungssumme(liste: Umbuchung[]): number {
+  return liste.reduce((bisher, umbuchung) => bisher + alsZahl(umbuchung.betrag), 0);
+}
+
+function Umbuchungskarte({ liste }: { liste: Umbuchung[] }) {
+  const person = liste[0]?.person ?? "";
+  const ohneKonto = liste.some((umbuchung) => umbuchung.von_konto === null);
+
+  return (
+    <Karte className={stil.bilanz}>
+      <div className={stil.bilanzkopf}>
+        <h3 className={stil.bilanzname}>{person}</h3>
+        <Etikett ton="neutral">{`zusammen ${alsEuro(String(umbuchungssumme(liste)))}`}</Etikett>
+      </div>
+
+      <ul className={stil.umbuchungen} aria-label={`Umbuchungen von ${person}`}>
+        {liste.map((umbuchung) => (
+          <li
+            key={`${umbuchung.von_konto ?? ""}->${umbuchung.nach_konto}`}
+            className={stil.umbuchung}
+          >
+            <span>
+              {umbuchung.von_konto ?? "ohne eigenes Konto"} → {umbuchung.nach_konto}
+            </span>
+            <span className={stil.kategoriebetrag}>{alsEuro(umbuchung.betrag)}</span>
+          </li>
+        ))}
+      </ul>
+
+      {ohneKonto && (
+        <p className={stil.leer}>
+          {person} hat kein eigenes Konto. Unter Konten & Personen eingetragen, steht
+          hier, von wo überwiesen wird.
+        </p>
+      )}
     </Karte>
   );
 }

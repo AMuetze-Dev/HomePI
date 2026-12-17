@@ -36,6 +36,7 @@ from .schemas import (
     PersonBilanz,
     PostenZeile,
     Uebersicht,
+    Umbuchung,
 )
 
 CENT = Decimal("0.01")
@@ -522,7 +523,102 @@ def monatsplan(
         ruecklagen=ruecklagen,
         ruecklagen_summe=geld(sum((z.ruecklagenstand for z in ruecklagen), NULL)),
         alle=alle,
+        umbuchungen=umbuchungen(
+            personen,
+            list(konto_nach_id.values()),
+            posten,
+            {p.id: rate(p) for p in posten if p.aktiv},
+        ),
     )
+
+
+def _quellkonto(
+    person: PersonSicht,
+    konten: Sequence[KontoSicht],
+    posten: Sequence[PostenSicht],
+    raten: dict[uuid.UUID, Decimal],
+) -> KontoSicht | None:
+    """Das Konto, auf dem das Geld dieser Person ankommt.
+
+    Die Angabe "Verteiler" gewinnt. Ohne sie das eigene Konto, auf dem das
+    meiste Einkommen landet - von dort wird tatsaechlich ueberwiesen -, und
+    ohne Einkommen das erste eigene.
+    """
+    eigene = [k for k in konten if k.inhaber_id == person.id]
+    verteiler = [k for k in eigene if k.art == "verteiler"]
+    if verteiler:
+        return verteiler[0]
+
+    herein: dict[uuid.UUID, Decimal] = defaultdict(Decimal)
+    for eintrag in posten:
+        if eintrag.art == "einnahme" and eintrag.id in raten:
+            herein[eintrag.konto_id] += raten[eintrag.id]
+    # max() nimmt bei Gleichstand das erste - also die Reihenfolge der Konten.
+    return max(eigene, key=lambda k: herein.get(k.id, NULL), default=None)
+
+
+def umbuchungen(
+    personen: Sequence[PersonSicht],
+    konten: Sequence[KontoSicht],
+    posten: Sequence[PostenSicht],
+    raten: dict[uuid.UUID, Decimal],
+) -> list[Umbuchung]:
+    """Wer von welchem Konto auf welches ueberweisen muss.
+
+    Je Person und Konto wird gerechnet, was dort monatlich abgeht, abzueglich
+    dessen, was dort hereinkommt - auf dem gemeinsamen Konto mit ihrem Anteil,
+    cent-genau wie im Monatsplan. Den Fehlbetrag eines Kontos ueberweist die
+    Person von ihrem Quellkonto.
+
+    Bleibt auf dem gemeinsamen Konto etwas uebrig, geht es zurueck: Der
+    Monatsplan rechnet es der Person als Gutschrift zu. Auf einem eigenen
+    Konto bleibt ein Ueberschuss liegen - er gehoert ihr ohnehin.
+
+    ``raten`` sagt wie in ``_durchrechnen``, welche Posten mit welchem Betrag
+    zaehlen.
+    """
+    bedarf: dict[tuple[uuid.UUID, uuid.UUID], Decimal] = defaultdict(Decimal)
+    konto_nach_id = {k.id: k for k in konten}
+
+    for eintrag in posten:
+        rate = raten.get(eintrag.id)
+        konto = konto_nach_id.get(eintrag.konto_id)
+        if rate is None or konto is None:
+            continue
+        vorzeichen = -1 if eintrag.art == "einnahme" else 1
+        if konto.inhaber_id is not None:
+            bedarf[(konto.inhaber_id, konto.id)] += vorzeichen * rate
+        elif eintrag.anteile:
+            teile = aufteilen(rate, [gewicht for _, gewicht in eintrag.anteile])
+            for (person_id, _), teil in zip(eintrag.anteile, teile, strict=True):
+                bedarf[(person_id, konto.id)] += vorzeichen * teil
+
+    ergebnis: list[Umbuchung] = []
+    for person in personen:
+        quelle = _quellkonto(person, konten, posten, raten)
+        for konto in konten:
+            betrag = geld(bedarf.get((person.id, konto.id), NULL))
+            if (quelle and konto.id == quelle.id) or betrag == 0:
+                continue
+            gemeinsam = konto.inhaber_id is None
+            if betrag < 0 and not gemeinsam:
+                continue
+            woher = quelle.name if quelle else None
+            von, nach = (woher, konto.name) if betrag > 0 else (konto.name, woher)
+            if nach is None:
+                # Rueckbuchung an jemanden ohne eigenes Konto: kein Ziel, das
+                # sich nennen liesse - der Betrag steht in seiner Bilanz.
+                continue
+            ergebnis.append(
+                Umbuchung(
+                    person_id=person.id,
+                    person=person.name,
+                    von_konto=von,
+                    nach_konto=nach,
+                    betrag=abs(betrag),
+                )
+            )
+    return ergebnis
 
 
 def _bilanz(

@@ -65,7 +65,7 @@ die Teile ergeben wieder genau den Betrag.
 
 | | |
 |---|---|
-| **Monatsplan** | Je Person eine Bilanz: Einkommen, feste Kosten, Sparen, was uebrig bleibt. Dazu was die Bank in diesem Monat abbucht und wie viel Ruecklage bereitliegen muss |
+| **Monatsplan** | Je Person eine Bilanz: Einkommen, feste Kosten, Sparen, was uebrig bleibt. Dazu die Umbuchungen - wer von welchem Konto wie viel auf welches ueberweist -, was die Bank in diesem Monat abbucht und wie viel Ruecklage bereitliegen muss |
 | **Geldfluss** | Ein Sankey in vier Stufen: jede Einnahme, ihre Summe, die Kategorien, die einzelnen Posten. Die Ansicht fuer jemanden, der dieses Artefakt nicht kennt |
 | **Posten** | Alles anlegen, pausieren, entfernen. Ein Posten wird pausiert und nicht geloescht, wenn er nur gerade nicht laeuft |
 | **Konten & Personen** | Stammdaten, mit einem Knopf fuer die ueblichen Kategorien |
@@ -84,6 +84,14 @@ Quelle - dort kann sich nichts kreuzen. Die Aufteilung steht im Monatsplan (je
 Person und Kategorie) und unter Posten (je Zeile). Jede Stufe geht auf den Cent
 auf: Ein Ueberschuss endet als "Bleibt uebrig" neben den Kategorien, ein
 Fehlbetrag steht als eigene Quelle neben den Einnahmen.
+
+Die **Umbuchungen** (`dienst.umbuchungen`) rechnen je Person und Konto, was
+dort abgeht, abzueglich dessen, was dort hereinkommt; auf dem gemeinsamen
+Konto mit dem Anteil der Person. Ueberwiesen wird vom Verteilerkonto, ohne
+eines vom Konto mit dem meisten Einkommen. Bleibt auf dem gemeinsamen Konto
+etwas uebrig, geht es zurueck, denn der Monatsplan rechnet es der Person zu;
+auf einem eigenen Konto bleibt es liegen. Zusammen ergeben die Ueberweisungen
+aufs gemeinsame Konto genau dessen Bedarf.
 
 ## Rechte
 

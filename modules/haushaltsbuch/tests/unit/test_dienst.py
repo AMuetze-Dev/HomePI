@@ -724,3 +724,141 @@ def test_das_flussbild_zeigt_die_anlage_mit_ihrem_betrag() -> None:
     zum_etf = [f for f in bild.fluesse if knoten[f.nach].beschriftung == "ETF 1"]
 
     assert [f.betrag for f in zum_etf] == [euro("1000.00")]
+
+
+# ------------------------------------------------------------ Umbuchungen
+#
+# Was jede Person von ihrem Konto, auf dem das Geld ankommt, auf welches
+# andere Konto ueberweisen muss. Frueher stand das nur als Kante im Sankey.
+
+
+def umbuchungen(
+    alle: list[PostenSicht],
+    konten: list[KontoSicht] | None = None,
+    personen: list[PersonSicht] | None = None,
+) -> list[tuple[str, str | None, str, Decimal]]:
+    plan = dienst.monatsplan(
+        personen or PERSONEN,
+        konten or KONTEN,
+        [*KATEGORIEN, DEPOT],
+        alle,
+        jahr=2026,
+        monat=6,
+    )
+    return [(u.person, u.von_konto, u.nach_konto, u.betrag) for u in plan.umbuchungen]
+
+
+def test_jede_person_ueberweist_ihren_anteil_aufs_gemeinsame_konto() -> None:
+    # Miete 900 im Verhaeltnis 1:2, Kfz 600 im Jahr halbe-halbe = 50 im Monat.
+    assert umbuchungen(HAUSHALT) == [
+        ("Aaron", "CON1", "DKB1", euro("625.00")),
+        ("Jessi", "SPK", "DKB1", euro("325.00")),
+    ]
+
+
+def test_ein_verbrauchskonto_wird_vom_verteilerkonto_gefuellt() -> None:
+    verbrauch = KontoSicht(id=uuid.uuid4(), name="CON2", art="verbrauch", inhaber_id=AARON.id)
+    netflix = posten("Netflix", "ausgabe", "24.98", verbrauch, kategorie=KONSUM)
+
+    assert ("Aaron", "CON1", "CON2", euro("24.98")) in umbuchungen(
+        [*HAUSHALT, netflix], [*KONTEN, verbrauch]
+    )
+
+
+def test_gemeinsame_einnahmen_mindern_die_ueberweisung() -> None:
+    """250 Kindergeld landen auf dem gemeinsamen Konto - so viel weniger muss hin."""
+    kindergeld = posten(
+        "Kindergeld",
+        "einnahme",
+        "250.00",
+        GEMEINSAM,
+        anteile={JESSI.id: 1, AARON.id: 1},
+    )
+
+    assert umbuchungen([*HAUSHALT, kindergeld]) == [
+        ("Aaron", "CON1", "DKB1", euro("500.00")),
+        ("Jessi", "SPK", "DKB1", euro("200.00")),
+    ]
+
+
+def test_zusammen_kommt_genau_der_bedarf_des_gemeinsamen_kontos_an() -> None:
+    """Auf den Cent - auch bei Betraegen, die sich nicht glatt teilen lassen."""
+    krumm = [
+        *HAUSHALT,
+        posten("Strom", "ausgabe", "100.01", GEMEINSAM, anteile={JESSI.id: 1, AARON.id: 2}),
+        posten("Kindergeld", "einnahme", "255.00", GEMEINSAM, anteile={JESSI.id: 1, AARON.id: 1}),
+    ]
+    plan = dienst.monatsplan(PERSONEN, KONTEN, KATEGORIEN, krumm, jahr=2026, monat=6)
+
+    assert sum(u.betrag for u in plan.umbuchungen) == plan.gemeinschaft.bedarf
+
+
+def test_bleibt_auf_dem_gemeinsamen_konto_etwas_uebrig_geht_es_zurueck() -> None:
+    """Der Monatsplan rechnet es jeder Person zu - dann muss es auch zu ihr."""
+    alle = [
+        posten("Kindergeld", "einnahme", "1000.00", GEMEINSAM, anteile={JESSI.id: 1, AARON.id: 1}),
+        posten("Strom", "ausgabe", "200.00", GEMEINSAM, anteile={JESSI.id: 1, AARON.id: 1}),
+    ]
+
+    assert umbuchungen(alle) == [
+        ("Aaron", "DKB1", "CON1", euro("400.00")),
+        ("Jessi", "DKB1", "SPK", euro("400.00")),
+    ]
+
+
+def test_was_auf_einem_eigenen_konto_ueberbleibt_bleibt_dort() -> None:
+    """Es gehoert der Person ohnehin - eine Rueckbuchung waere erfunden."""
+    tagesgeld = KontoSicht(id=uuid.uuid4(), name="TG", art="sparen", inhaber_id=AARON.id)
+    zinsen = posten("Zinsen", "einnahme", "5.00", tagesgeld)
+
+    assert umbuchungen([zinsen], [*KONTEN, tagesgeld]) == []
+
+
+def test_ein_gemeinsamer_posten_ohne_aufteilung_bucht_niemand_um() -> None:
+    """Er steht im Monatsplan unter ohne_aufteilung - hier waere er geraten."""
+    alle = [posten("Miete", "ausgabe", "900.00", GEMEINSAM, kategorie=WOHNEN)]
+
+    assert umbuchungen(alle) == []
+
+
+def test_ohne_eigenes_konto_bleibt_die_herkunft_offen() -> None:
+    ohne_konto = [GEMEINSAM, AARONS_KONTO]
+    alle = [posten("Miete", "ausgabe", "900.00", GEMEINSAM, anteile={JESSI.id: 1, AARON.id: 2})]
+
+    assert umbuchungen(alle, ohne_konto) == [
+        ("Aaron", "CON1", "DKB1", euro("600.00")),
+        ("Jessi", None, "DKB1", euro("300.00")),
+    ]
+
+
+def test_ohne_verteilerkonto_ist_die_quelle_das_konto_mit_dem_einkommen() -> None:
+    karte = KontoSicht(id=uuid.uuid4(), name="Karte", art="verbrauch", inhaber_id=JESSI.id)
+    giro = KontoSicht(id=uuid.uuid4(), name="Giro", art="verbrauch", inhaber_id=JESSI.id)
+    alle = [
+        posten("Sold", "einnahme", "2000.00", giro),
+        posten("Kino", "ausgabe", "30.00", karte, kategorie=KONSUM),
+    ]
+
+    assert umbuchungen(alle, [karte, giro]) == [("Jessi", "Giro", "Karte", euro("30.00"))]
+
+
+def test_die_anlage_geht_mit_ihrem_betrag_aufs_depot() -> None:
+    depot = KontoSicht(id=uuid.uuid4(), name="Depot", art="sparen", inhaber_id=AARON.id)
+    alle = [
+        posten("Gehalt", "einnahme", "2000.00", AARONS_KONTO),
+        posten("Miete", "ausgabe", "700.00", AARONS_KONTO, kategorie=WOHNEN),
+        posten("ETF", "ausgabe", "0.00", depot, kategorie=DEPOT, anlage_gewicht=1),
+        posten("Alt", "ausgabe", "99.00", depot, kategorie=DEPOT, aktiv=False),
+    ]
+
+    assert umbuchungen(alle, [*KONTEN, depot], [anleger()]) == [
+        ("Aaron", "CON1", "Depot", euro("1000.00"))
+    ]
+
+
+def test_jaehrliches_wird_monatlich_zurueckgelegt() -> None:
+    """Wie im Monatsplan: die Rate, nicht die Abbuchung."""
+    ruecklage = KontoSicht(id=uuid.uuid4(), name="RL", art="ruecklage", inhaber_id=AARON.id)
+    kfz = posten("Kfz", "ausgabe", "169.00", ruecklage, kategorie=WOHNEN, intervall=12)
+
+    assert umbuchungen([kfz], [*KONTEN, ruecklage]) == [("Aaron", "CON1", "RL", euro("14.09"))]
