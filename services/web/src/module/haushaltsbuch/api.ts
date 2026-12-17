@@ -120,6 +120,16 @@ export interface Gemeinschaftsbilanz {
   ohne_aufteilung: string[];
 }
 
+/** Eine Überweisung im Monat, damit jedes Konto seine Abbuchungen deckt. */
+export interface Umbuchung {
+  person_id: string;
+  person: string;
+  /** null: Die Person hat kein eigenes Konto, von dem sie überweisen könnte. */
+  von_konto: string | null;
+  nach_konto: string;
+  betrag: Betrag;
+}
+
 export interface Uebersicht {
   jahr: number;
   monat: number;
@@ -129,6 +139,7 @@ export interface Uebersicht {
   ruecklagen: PostenZeile[];
   ruecklagen_summe: Betrag;
   alle: PostenZeile[];
+  umbuchungen: Umbuchung[];
 }
 
 export interface Knoten {

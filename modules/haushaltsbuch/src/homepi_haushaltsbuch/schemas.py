@@ -335,6 +335,18 @@ class Gemeinschaftsbilanz(BaseModel):
     ohne_aufteilung: list[str]
 
 
+class Umbuchung(BaseModel):
+    """Eine Ueberweisung im Monat, damit jedes Konto seine Abbuchungen deckt."""
+
+    person_id: uuid.UUID
+    person: str
+    #: Leer, wenn die Person kein eigenes Konto hat - dann kommt das Geld von
+    #: irgendwoher, und genau das soll dastehen statt eines erfundenen Kontos.
+    von_konto: str | None
+    nach_konto: str
+    betrag: Decimal
+
+
 class Uebersicht(BaseModel):
     jahr: int
     monat: int
@@ -346,6 +358,9 @@ class Uebersicht(BaseModel):
     ruecklagen: list[PostenZeile]
     ruecklagen_summe: Decimal
     alle: list[PostenZeile]
+    #: Wer von welchem Konto auf welches ueberweist. Gemeinsame Posten ohne
+    #: Aufteilung fehlen hier; sie stehen unter gemeinschaft.ohne_aufteilung.
+    umbuchungen: list[Umbuchung] = Field(default_factory=list)
 
 
 class Zusammenfassung(BaseModel):

@@ -144,6 +144,7 @@ function uebersicht(rest: Partial<api.Uebersicht> = {}): api.Uebersicht {
     ruecklagen: [],
     ruecklagen_summe: "0.00",
     alle: [zeile()],
+    umbuchungen: [],
     ...rest,
   };
 }
@@ -474,6 +475,91 @@ describe("Monatsplan", () => {
     expect(within(tabelle).getAllByText(/250,00/)).toHaveLength(2);
     expect(within(tabelle).getByText("jährlich (Jan)")).toBeInTheDocument();
     expect(within(tabelle).getByText(/^50,00/)).toBeInTheDocument();
+  });
+});
+
+describe("Umbuchungen", () => {
+  function umbuchung(rest: Partial<api.Umbuchung> = {}): api.Umbuchung {
+    return {
+      person_id: AARON,
+      person: "Aaron",
+      von_konto: "CON1",
+      nach_konto: "DKB1",
+      betrag: "600.00",
+      ...rest,
+    };
+  }
+
+  it("sagt je Person, von welchem Konto wie viel wohin geht", async () => {
+    alles({
+      uebersicht: uebersicht({
+        umbuchungen: [
+          umbuchung(),
+          umbuchung({ nach_konto: "Karte", betrag: "24.98" }),
+          umbuchung({
+            person_id: JESSI,
+            person: "Jessi",
+            von_konto: "SPK",
+            betrag: "300.00",
+          }),
+        ],
+      }),
+    });
+
+    zeige(<HaushaltsbuchSeite />);
+
+    const aaron = await screen.findByRole("list", { name: "Umbuchungen von Aaron" });
+    const zeilen = within(aaron)
+      .getAllByRole("listitem")
+      .map((z) => z.textContent);
+    expect(zeilen).toEqual(["CON1 → DKB1600,00\u00a0€", "CON1 → Karte24,98\u00a0€"]);
+    expect(screen.getByText(/zusammen 624,98/)).toBeInTheDocument();
+    expect(
+      within(screen.getByRole("list", { name: "Umbuchungen von Jessi" })).getByText(
+        "SPK → DKB1",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("erklärt, warum nichts umzubuchen ist, statt einen leeren Block zu zeigen", async () => {
+    alles();
+
+    zeige(<HaushaltsbuchSeite />);
+
+    expect(await screen.findByText(/Es ist nichts umzubuchen/)).toBeInTheDocument();
+  });
+
+  it("behauptet nicht, alles sei gedeckt, wenn gemeinsame Posten niemand trägt", async () => {
+    alles({
+      uebersicht: uebersicht({
+        gemeinschaft: {
+          einnahmen: "0.00",
+          ausgaben: "900.00",
+          bedarf: "900.00",
+          ohne_aufteilung: ["Miete"],
+        },
+      }),
+    });
+
+    zeige(<HaushaltsbuchSeite />);
+
+    expect(
+      await screen.findByText(/Umbuchen lässt sich erst, wenn die gemeinsamen Posten/),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/Es ist nichts umzubuchen/)).not.toBeInTheDocument();
+  });
+
+  it("sagt, wenn jemand kein eigenes Konto hat", async () => {
+    alles({
+      uebersicht: uebersicht({
+        umbuchungen: [umbuchung({ person_id: JESSI, person: "Jessi", von_konto: null })],
+      }),
+    });
+
+    zeige(<HaushaltsbuchSeite />);
+
+    expect(await screen.findByText("ohne eigenes Konto → DKB1")).toBeInTheDocument();
+    expect(screen.getByText(/Jessi hat kein eigenes Konto/)).toBeInTheDocument();
   });
 });
 
