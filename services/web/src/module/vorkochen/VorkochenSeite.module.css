@@ -1,0 +1,230 @@
+.stapel {
+  display: grid;
+  gap: var(--raum-4);
+}
+
+.leise {
+  color: var(--farbe-text-gedaempft);
+  font-size: var(--text-sm);
+}
+
+.warnung {
+  color: var(--signal-warnung);
+  font-size: var(--text-sm);
+  font-weight: var(--gewicht-mittel);
+}
+
+.fussnote {
+  margin: 0;
+  color: var(--farbe-text-leise);
+  font-size: var(--text-xs);
+}
+
+.kennzahlen {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--raum-2) var(--raum-4);
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.handlung {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--raum-2);
+}
+
+.zeilen {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.zeile,
+.box {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--raum-1) var(--raum-3);
+  padding-block: var(--raum-2);
+  border-block-end: 1px solid var(--farbe-linie);
+}
+
+.box {
+  align-items: baseline;
+}
+
+.zeilenname {
+  flex: 1 1 5rem;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.art {
+  inline-size: 4rem;
+  flex: none;
+  color: var(--farbe-text-gedaempft);
+  font-size: var(--text-xs);
+  letter-spacing: var(--laufweite-weit);
+  text-transform: uppercase;
+}
+
+.knoepfe {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--raum-1);
+}
+
+.block {
+  display: grid;
+  gap: var(--raum-2);
+}
+
+.blocktitel {
+  margin: var(--raum-2) 0 0;
+  font-size: var(--text-md);
+  font-weight: var(--gewicht-halbfett);
+}
+
+.ausklapp > summary {
+  cursor: pointer;
+  padding-block: var(--raum-1);
+  color: var(--farbe-text);
+}
+
+.ausklapp > summary:focus-visible {
+  outline: 2px solid var(--farbe-fokus);
+  outline-offset: 2px;
+  border-radius: var(--rundung-sm);
+}
+
+.ausklapp[open] > summary {
+  margin-block-end: var(--raum-2);
+}
+
+.ausklapp > :not(summary) {
+  margin-block: var(--raum-2);
+}
+
+.idee {
+  display: grid;
+  gap: var(--raum-2);
+  padding-block: var(--raum-2);
+  border-block-end: 1px solid var(--farbe-linie);
+}
+
+.idee summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--raum-1) var(--raum-2);
+}
+
+.liste {
+  margin: 0;
+  padding-inline-start: var(--raum-5);
+  display: grid;
+  gap: var(--raum-1);
+}
+
+.auftrag {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--raum-1) var(--raum-3);
+  margin: 0;
+}
+
+.formular {
+  display: grid;
+  gap: var(--raum-4);
+}
+
+.raster {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  gap: var(--raum-3);
+}
+
+.suchzeile {
+  display: flex;
+  align-items: end;
+  gap: var(--raum-2);
+}
+
+.suchzeile > :first-child {
+  flex: 1;
+  min-inline-size: 0;
+}
+
+.textfeld {
+  display: grid;
+  gap: var(--raum-1);
+  font-size: var(--text-sm);
+  font-weight: var(--gewicht-mittel);
+}
+
+.textfeld textarea {
+  inline-size: 100%;
+  padding: var(--raum-2) var(--raum-3);
+  border: 1px solid var(--farbe-rand);
+  border-radius: var(--rundung-md);
+  background: var(--farbe-flaeche);
+  color: var(--farbe-text);
+  font: inherit;
+  font-weight: var(--gewicht-normal);
+  resize: vertical;
+}
+
+.textfeld textarea:focus-visible {
+  outline: 2px solid var(--farbe-fokus);
+  outline-offset: 1px;
+}
+
+.wahl {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--raum-2);
+  cursor: pointer;
+}
+
+.person,
+.geraete {
+  display: grid;
+  gap: var(--raum-3);
+  margin: 0;
+  padding: var(--raum-4);
+  border: 1px solid var(--farbe-rand);
+  border-radius: var(--rundung-md);
+}
+
+.geraete {
+  grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
+}
+
+/* Eine Zeile, die zu einer eigenen Adresse führt: Rezept, Box. */
+.zeilenlink {
+  flex: 1 1 8rem;
+  min-inline-size: 0;
+  color: var(--farbe-text);
+  font-weight: var(--gewicht-mittel);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.zeilenlink:hover {
+  color: var(--farbe-akzent-schrift);
+  text-decoration: underline;
+}
+
+.makrozeile {
+  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: var(--gewicht-halbfett);
+}
+
+.anzahlfeld {
+  max-inline-size: 8rem;
+}

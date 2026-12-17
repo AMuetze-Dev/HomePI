@@ -32,7 +32,7 @@ export function App() {
                   Zurück-Knopf erreichbar, und ein Neuladen landet dort,
                   wo man war. Die Modulkomponente bleibt dabei montiert,
                   der Wechsel kostet keinen Abruf. */}
-              <Route path="/modul/:id/:unterseite" element={<ModulSeite />} />
+              <Route path="/modul/:id/:unterseite/*" element={<ModulSeite />} />
               <Route path="*" element={<Start />} />
             </Routes>
           </Passwortwechseltor>

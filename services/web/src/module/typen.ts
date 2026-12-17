@@ -86,6 +86,12 @@ export interface ModulProps {
   modul?: ModulEintrag | undefined;
   /** Der aktive Bereich. Nur gesetzt, wenn das Modul Unterseiten anmeldet. */
   unterseite?: string | undefined;
+  /**
+   * Was in der Adresse hinter dem Bereich steht: `/modul/vorkochen/rezepte/<id>`
+   * ergibt `<id>`. So bekommt ein einzelner Eintrag eine eigene Adresse, ohne
+   * dass die Hülle wissen muss, was ein Rezept ist.
+   */
+  pfad?: string | undefined;
 }
 
 /**
