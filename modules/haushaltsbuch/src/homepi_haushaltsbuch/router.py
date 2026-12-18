@@ -15,7 +15,7 @@ from fastapi import APIRouter, Query, status
 from homepi_core.auth import Rolle, erfordert
 from homepi_core.deps import DbSitzung
 
-from . import auswertungsrouter, buchungsrouter, dienst, speicher
+from . import auswertungsrouter, bankrouter, buchungsrouter, dienst, speicher
 from .schemas import (
     Flussbild,
     KategorieAendern,
@@ -272,3 +272,4 @@ async def posten_entfernen(posten_id: uuid.UUID, sitzung: DbSitzung) -> None:
 # von hier.
 router.include_router(buchungsrouter.router)
 router.include_router(auswertungsrouter.router)
+router.include_router(bankrouter.router)

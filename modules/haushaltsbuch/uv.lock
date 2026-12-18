@@ -657,6 +657,7 @@ version = "0.1.0"
 source = { editable = "." }
 dependencies = [
     { name = "homepi-core" },
+    { name = "httpx" },
 ]
 
 [package.dev-dependencies]
@@ -671,7 +672,10 @@ dev = [
 ]
 
 [package.metadata]
-requires-dist = [{ name = "homepi-core", editable = "../../packages/homepi-core" }]
+requires-dist = [
+    { name = "homepi-core", editable = "../../packages/homepi-core" },
+    { name = "httpx", specifier = ">=0.28" },
+]
 
 [package.metadata.requires-dev]
 dev = [

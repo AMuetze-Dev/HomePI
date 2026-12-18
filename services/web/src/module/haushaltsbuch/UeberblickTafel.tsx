@@ -32,6 +32,7 @@ import {
   Vorschlaege,
   type Tun,
 } from "./Auswertung";
+import { Freigabehinweis } from "./Bank";
 import stil from "./Buchungen.module.css";
 import type { Daten, Zeitraum } from "./daten";
 import { alsProzent, monatswort } from "./geld";
@@ -170,6 +171,8 @@ export function UeberblickTafel({ zeitraum, daten, aktion }: Props) {
       )}
 
       {fehler && <Hinweis ton="warnung">{fehler}</Hinweis>}
+
+      <Freigabehinweis />
 
       {ansicht?.ansicht === "detailliert" && bereich === "jahr" && (
         <JahrAnsicht jahr={zeitraum.jahr} zahlen={ansicht.zahlen} />

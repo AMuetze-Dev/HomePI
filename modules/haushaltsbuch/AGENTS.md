@@ -7,6 +7,43 @@ hier gearbeitet wird und was noch aussteht.
 Lies zuerst [`../../docs/06-artefakte.md`](../../docs/06-artefakte.md) — dort
 steht, warum ein Artefakt ein Modul im Gateway ist und kein eigener Container.
 
+## Stand (18.12.2026) - Bank direkt (PSD2, Etappe 2)
+
+Nur lesend über Enable Banking (AIS). Jede Person legt dort **ihre eigene**
+kostenlose App an ("Activate by linking accounts", eigene Konten verknüpft)
+und hinterlegt App-ID und .pem in der Oberfläche; der Schlüssel liegt mit
+Fernet (`HOMEPI_SCHLUESSEL`) verschlüsselt in der Datenbank und wird nie
+zurückgegeben. Drei neue Tabellen (`bankapps`, `bankzugaenge`,
+`psd2_konten`) - **vor** dem Ausrollen anlegen, keine Migration.
+
+| Datei | Rolle |
+|---|---|
+| `psd2.py` | rein: Umsatz → `RoheBuchung`, Fingerabdruck aus `entry_reference`, Gläubiger-ID/Mandat aus dem Zweck, Abrufbeginn, Saldo, Freigabezustand, erlaubte Rückkehradresse, Kontoname |
+| `enablebanking.py` | Client: JWT (RS256, von Hand), Banken, Auth, Sitzung, Umsätze (blättert), Salden; Fehler als deutsche Sätze |
+| `bankspeicher.py` | App, Zugänge, Konto-Zuordnung (uid → bankkonto) |
+| `uebernahme.py` | gemeinsamer Weg für Datei **und** Bank: Fingerabdruck, dann (Tag, Betrag) gegen die andere Quelle, dann zuordnen |
+| `bankabruf.py` | Rückkehr einlösen, abrufen, `nachts` (05:30, `Aufgabe` im Gateway) |
+| `bankrouter.py` | `/bank`: Stand, App setzen/entfernen, Banken, verbinden, Rückkehr, abrufen, trennen |
+
+* **Rückkehr**: Die Bank schickt nach `/modul/haushaltsbuch/buchungen?code&state`
+  zurück. Gespeichert ist nur der Hash des `state`; die Zeile wird beim
+  Einlösen `FOR UPDATE` gesperrt - zwei gleichzeitige Rückkehren ergeben
+  200 und 409, nicht zwei Sitzungen. Die Oberfläche merkt sich eingelöste
+  Codes zusätzlich (StrictMode hängt in der Entwicklung doppelt ein).
+* **Doppelte**: PSD2 untereinander über `entry_reference`; gegen Datei-Buchungen
+  über (Tag, Betrag) als Multimenge in beiden Richtungen. Erster Abruf: 365
+  Tage, oder ab dem letzten Datei-Tag; danach 7 Tage Überlappung.
+* **Rate-Limit**: Banken lassen ohne den Kunden etwa vier Abrufe am Tag zu.
+  Nachts einer, "Jetzt abrufen" auf Knopfdruck - nicht automatisch öfter.
+* **Abgelaufen**: `EXPIRED_SESSION` setzt `gueltig_bis` auf jetzt. Sieben Tage
+  vorher warnt der Überblick; erneuern kann nur, wer freigegeben hat.
+* Kein Zahlungsendpunkt: `test_kein_zahlungsendpunkt_im_code` sucht im Paket
+  nach `/payments`, `payment_type`, `"PIS"`.
+* Lokal durchklicken: `HAUSHALTSBUCH_EB_ADRESSE=http://127.0.0.1:<port>` auf
+  einen Nachbau zeigen lassen; nur dann ist eine http-Bankadresse erlaubt.
+
+Offen: Depots mit Kursdienst.
+
 ## Stand (17.12.2026, später) - Vorschläge, Jahr, Statistik
 
 Ohne Bank, ohne KI, alles bei jeder Anfrage neu aus den Buchungen gerechnet.
@@ -43,7 +80,7 @@ Eine neue Tabelle (`vorschlaege_ignoriert`, nur Schlüssel) - wieder
   die Ausgaben darüber liegen.
 
 Offen: PSD2-Abruf (Enable Banking - wartet auf die eigenen EB-Apps),
-Depots mit Kursdienst.
+Depots mit Kursdienst. *(PSD2: erledigt, siehe oben.)*
 
 ## Stand (17.12.2026) - Buchungen, Etappe 1
 

@@ -35,6 +35,7 @@ from .schemas import (
     Monatsstand,
     RegelAusgabe,
 )
+from .uebernahme import uebernehmen
 
 router = APIRouter()
 
@@ -175,12 +176,7 @@ async def buchungen_einlesen(daten: Einlesen, sitzung: DbSitzung) -> Einleseerge
     else:
         konto = await bs.bankkonto(sitzung, wahl)
 
-    neu = abgleich.neue(gelesen.buchungen, await bs.fingerabdruecke(sitzung, konto.id))
-    _, _, kategorien, posten = await speicher.sichten(sitzung)
-    regeln = [bs.regel_sicht(r) for r in await bs.regeln(sitzung)]
-    eigene = frozenset(k.iban for k in konten if k.iban and k.id != konto.id)
-    zuordnungen = [abgleich.zuordnen(b, regeln, posten, kategorien, eigene) for b in neu]
-    await bs.buchungen_einfuegen(sitzung, konto.id, list(zip(neu, zuordnungen, strict=True)))
+    ergebnis = await uebernehmen(sitzung, konto, gelesen.buchungen, quelle="datei")
 
     if (
         gelesen.saldo is not None
@@ -190,16 +186,15 @@ async def buchungen_einlesen(daten: Einlesen, sitzung: DbSitzung) -> Einleseerge
         await bs.saldo_setzen(sitzung, konto, gelesen.saldo, gelesen.saldo_am)
 
     tage = [b.tag for b in gelesen.buchungen]
-    offen = sum(1 for z in zuordnungen if z.art is abgleich.Art.OFFEN)
     return Einleseergebnis(
         bankkonto_id=konto.id,
         bankkonto=konto.name,
         format=gelesen.format,
-        neu=len(neu),
-        doppelt=len(gelesen.buchungen) - len(neu),
+        neu=ergebnis.neu,
+        doppelt=ergebnis.doppelt,
         uebersprungen=gelesen.uebersprungen,
-        zugeordnet=len(neu) - offen,
-        offen=offen,
+        zugeordnet=ergebnis.neu - ergebnis.offen,
+        offen=ergebnis.offen,
         von=min(tage, default=None),
         bis=max(tage, default=None),
     )

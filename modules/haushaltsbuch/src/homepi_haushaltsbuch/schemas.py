@@ -793,3 +793,84 @@ class Statistik(BaseModel):
     wochentage: list[Wochentag]
     fixkosten: list[Quotenmonat]
     auffaellig: list[Auffaelligkeit]
+
+
+# ============================================================ Bankabruf
+
+Freigabezustand = Literal["wartet", "aktiv", "laeuft_ab", "abgelaufen"]
+
+
+class BankAppSetzen(BaseModel):
+    """Die eigene Enable-Banking-App: ID und Inhalt der heruntergeladenen .pem."""
+
+    app_id: str = Field(min_length=1, max_length=64)
+    schluessel: str = Field(min_length=1, max_length=20_000)
+
+
+class BankAppSicht(BaseModel):
+    #: Nur die ID - der Schlüssel verlässt den Pi nicht wieder.
+    app_id: str
+
+
+class BankSicht(BaseModel):
+    name: str
+    land: str
+    beta: bool = False
+    #: Längste Freigabe in Sekunden, wie die Bank sie nennt.
+    hoechstdauer: int | None = None
+
+
+class BankVerbinden(BaseModel):
+    bank: str = Field(min_length=1, max_length=80)
+    land: str = Field(pattern=r"^[A-Z]{2}$")
+    #: window.location.origin der Seite, von der aus verbunden wird.
+    herkunft: str = Field(max_length=200)
+    hoechstdauer: int | None = Field(default=None, ge=0)
+
+
+class BankAdresse(BaseModel):
+    adresse: str
+
+
+class BankRueckkehr(BaseModel):
+    code: str = Field(min_length=1, max_length=4000)
+    zustand: str = Field(min_length=1, max_length=200)
+
+
+class Kontoabruf(BaseModel):
+    bank: str
+    bankkonto_id: uuid.UUID | None = None
+    bankkonto: str = ""
+    neu: int = 0
+    doppelt: int = 0
+    offen: int = 0
+    #: Wörtlich, was schiefging - leer, wenn alles geklappt hat.
+    fehler: str = ""
+
+
+class ZugangSicht(BaseModel):
+    id: uuid.UUID
+    bank: str
+    #: Wer freigegeben hat - nur er kann die Freigabe erneuern.
+    inhaber: str
+    eigen: bool
+    freigabe: Freigabezustand
+    gueltig_bis: dt.datetime | None
+    #: Ganze Tage bis zum Ablauf, ab heute gezählt.
+    tage: int | None
+    letzter_abruf: dt.datetime | None
+    letzter_fehler: str
+    konten: list[str]
+
+
+class Bankstand(BaseModel):
+    app: BankAppSicht | None
+    #: Warum sich gerade kein Schlüssel speichern lässt - oder None.
+    hindernis: str | None
+    zugaenge: list[ZugangSicht]
+
+
+class RueckkehrErgebnis(BaseModel):
+    bank: str
+    konten: list[str]
+    abruf: list[Kontoabruf]

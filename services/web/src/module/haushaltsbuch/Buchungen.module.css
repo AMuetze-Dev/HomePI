@@ -755,3 +755,68 @@
     display: none;
   }
 }
+
+/* --- Bank: direkt verbunden --- */
+.bank,
+.einrichten {
+  display: flex;
+  flex-direction: column;
+  gap: var(--raum-4);
+}
+
+.mono {
+  font-family: var(--schrift-mono);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+
+.textknopf {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--farbe-akzent);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.fehlertext {
+  color: var(--signal-fehler);
+  font-size: var(--text-sm);
+}
+
+.bankabruf {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--raum-3);
+}
+
+.bankbericht {
+  display: flex;
+  flex-direction: column;
+  gap: var(--raum-1);
+  flex-basis: 100%;
+  font-size: var(--text-sm);
+}
+
+.schritte {
+  display: flex;
+  flex-direction: column;
+  gap: var(--raum-2);
+  margin: 0;
+  padding-left: var(--raum-5);
+  color: var(--farbe-text-gedaempft);
+  font-size: var(--text-sm);
+  line-height: var(--zeile-normal);
+}
+
+.bankzeile {
+  grid-template-columns: 1fr auto;
+}
+
+@media (width < 48rem) {
+  .bankzeile {
+    grid-template-columns: 1fr;
+  }
+}

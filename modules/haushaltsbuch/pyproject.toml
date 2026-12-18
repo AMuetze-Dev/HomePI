@@ -3,7 +3,7 @@ name = "homepi-haushaltsbuch"
 version = "0.1.0"
 description = "HomePI-Artefakt: Haushaltsbuch"
 requires-python = ">=3.12"
-dependencies = ["homepi-core"]
+dependencies = ["homepi-core", "httpx>=0.28"]
 
 # Die ganze Anmeldung. Das Gateway findet das Modul beim Start hierueber -
 # ein Tippfehler in dieser Zeile heisst: die Kachel fehlt.
