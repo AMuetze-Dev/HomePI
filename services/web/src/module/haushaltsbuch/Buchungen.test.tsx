@@ -156,6 +156,11 @@ function bankkonto(rest: Partial<api.Bankkonto> = {}): api.Bankkonto {
 }
 
 beforeEach(() => {
+  vi.spyOn(api, "ladeBankstand").mockResolvedValue({
+    app: null,
+    hindernis: null,
+    zugaenge: [],
+  });
   vi.spyOn(api, "ladeUebersicht").mockReturnValue(new Promise(() => {}));
   vi.spyOn(api, "ladeFlussbild").mockResolvedValue({
     knoten: [],

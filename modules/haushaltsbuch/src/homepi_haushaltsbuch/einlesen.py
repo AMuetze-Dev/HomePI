@@ -103,7 +103,7 @@ def _iban(text: str) -> str:
     return re.sub(r"\s", "", text).upper()
 
 
-def _fingerabdruecke(buchungen: Sequence[RoheBuchung]) -> list[RoheBuchung]:
+def fingerabdruecke(buchungen: Sequence[RoheBuchung]) -> list[RoheBuchung]:
     """Ein Abdruck je Buchung, der beim zweiten Import derselbe ist.
 
     Zwei gleiche Zeilen in einer Datei - zwei Kaffee, selber Tag, selber
@@ -286,7 +286,7 @@ def _csv(text: str) -> Eingelesen:
                 mandat=_feld(zeile, spalten, "mandat"),
             )
         )
-    ergebnis.buchungen = _fingerabdruecke(roh)
+    ergebnis.buchungen = fingerabdruecke(roh)
     return ergebnis
 
 
@@ -379,7 +379,7 @@ def _camt(text: str) -> Eingelesen:
                 mandat=_text(details, "Refs", "MndtId"),
             )
         )
-    ergebnis.buchungen = _fingerabdruecke(roh)
+    ergebnis.buchungen = fingerabdruecke(roh)
     return ergebnis
 
 

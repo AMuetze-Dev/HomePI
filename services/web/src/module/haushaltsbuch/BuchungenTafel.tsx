@@ -22,6 +22,7 @@ import {
   type Regelfeld,
 } from "./api";
 import { betragAusEingabe, datum, euro, ibanLesbar, kurzdatum } from "./anzeige";
+import { Bankverbindung } from "./Bank";
 import stil from "./Buchungen.module.css";
 import type { Daten } from "./daten";
 import { Verwaltend } from "./nurLesen";
@@ -106,6 +107,7 @@ export function BuchungenTafel({ daten, aktion }: Props) {
   const { bestand } = zustand;
   return (
     <div className={stil.flaeche}>
+      <Bankverbindung tun={tun} onGeaendert={() => void laden()} />
       <Verwaltend>
         <Einlesen bankkonten={bestand.bankkonten} tun={tun} />
       </Verwaltend>

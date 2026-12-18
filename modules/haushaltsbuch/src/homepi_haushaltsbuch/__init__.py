@@ -1,7 +1,10 @@
 """HomePI-Artefakt: Haushaltsbuch."""
 
-from homepi_core import Modul, Zugang
+import datetime as dt
 
+from homepi_core import Aufgabe, Modul, Zugang
+
+from .bankabruf import nachts
 from .router import router
 
 __version__ = "0.1.0"
@@ -22,6 +25,9 @@ modul = Modul(
     #   Zugang.SELBST      - das Artefakt prueft Endpunkt fuer Endpunkt
     # Rechte vergeben: homepi benutzer recht <name> haushaltsbuch <rolle>
     zugang=Zugang.GESCHUETZT,
+    # Einmal nachts alle Bankkonten abrufen. Viele Banken erlauben ohne den
+    # Kontoinhaber nur vier Abrufe am Tag - der Knopf hat damit noch drei.
+    aufgaben=(Aufgabe(name="haushaltsbuch-bank", uhrzeit=dt.time(5, 30), ausfuehren=nachts),),
 )
 
 __all__ = ["__version__", "modul", "router"]

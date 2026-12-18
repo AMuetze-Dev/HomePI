@@ -115,6 +115,8 @@ async def buchungen_einfuegen(
     sitzung: AsyncSession,
     bankkonto_id: uuid.UUID,
     neue: Sequence[tuple[RoheBuchung, Zuordnung]],
+    *,
+    quelle: str = "datei",
 ) -> None:
     sitzung.add_all(
         Buchung(
@@ -130,10 +132,37 @@ async def buchungen_einfuegen(
             kategorie_id=zuordnung.kategorie_id,
             posten_id=zuordnung.posten_id,
             zuordnung=zuordnung.art.value,
+            quelle=quelle,
         )
         for roh, zuordnung in neue
     )
     await sitzung.flush()
+
+
+async def letzter_tag(
+    sitzung: AsyncSession, bankkonto_id: uuid.UUID, quelle: str
+) -> dt.date | None:
+    ergebnis = await sitzung.execute(
+        select(func.max(Buchung.tag)).where(
+            Buchung.bankkonto_id == bankkonto_id, Buchung.quelle == quelle
+        )
+    )
+    return ergebnis.scalar_one_or_none()
+
+
+async def andere_quelle(
+    sitzung: AsyncSession, bankkonto_id: uuid.UUID, quelle: str, von: dt.date, bis: dt.date
+) -> list[tuple[dt.date, Decimal]]:
+    """Tag und Betrag der Buchungen, die NICHT aus ``quelle`` stammen - gegen Doppelte."""
+    ergebnis = await sitzung.execute(
+        select(Buchung.tag, Buchung.betrag).where(
+            Buchung.bankkonto_id == bankkonto_id,
+            Buchung.quelle != quelle,
+            Buchung.tag >= von,
+            Buchung.tag <= bis,
+        )
+    )
+    return [(tag, betrag) for tag, betrag in ergebnis.all()]
 
 
 async def buchungen_zwischen(

@@ -670,3 +670,94 @@ export function ladeStatistik(zahlen: boolean, signal?: AbortSignal): Promise<St
   const frage = nurZahlen(zahlen);
   return anfrage<Statistik>(`/statistik${frage ? `?${frage}` : ""}`, {}, signal);
 }
+
+// ---------------------------------------------------------------- Bankabruf
+
+export type Freigabe = "wartet" | "aktiv" | "laeuft_ab" | "abgelaufen";
+
+export interface Bankzugang {
+  id: string;
+  bank: string;
+  /** Wer freigegeben hat - nur diese Person kann erneuern. */
+  inhaber: string;
+  eigen: boolean;
+  freigabe: Freigabe;
+  gueltig_bis: string | null;
+  tage: number | null;
+  letzter_abruf: string | null;
+  letzter_fehler: string;
+  konten: string[];
+}
+
+export interface Bankstand {
+  app: { app_id: string } | null;
+  /** Warum sich gerade kein Schlüssel speichern lässt. */
+  hindernis: string | null;
+  zugaenge: Bankzugang[];
+}
+
+export interface Bank {
+  name: string;
+  land: string;
+  beta: boolean;
+  hoechstdauer: number | null;
+}
+
+export interface Kontoabruf {
+  bank: string;
+  bankkonto_id: string | null;
+  bankkonto: string;
+  neu: number;
+  doppelt: number;
+  offen: number;
+  fehler: string;
+}
+
+export interface Rueckkehr {
+  bank: string;
+  konten: string[];
+  abruf: Kontoabruf[];
+}
+
+export function ladeBankstand(signal?: AbortSignal): Promise<Bankstand> {
+  return anfrage<Bankstand>("/bank", {}, signal);
+}
+
+export function setzeBankApp(daten: {
+  app_id: string;
+  schluessel: string;
+}): Promise<{ app_id: string }> {
+  return sende<{ app_id: string }>("PUT", "/bank/app", daten);
+}
+
+export function entferneBankApp(): Promise<void> {
+  return sende<void>("DELETE", "/bank/app");
+}
+
+export function ladeBanken(signal?: AbortSignal): Promise<Bank[]> {
+  return anfrage<Bank[]>("/bank/banken", {}, signal);
+}
+
+export function verbindeBank(daten: {
+  bank: string;
+  land: string;
+  herkunft: string;
+  hoechstdauer?: number | null;
+}): Promise<{ adresse: string }> {
+  return sende<{ adresse: string }>("POST", "/bank/verbinden", daten);
+}
+
+export function loeseFreigabeEin(daten: {
+  code: string;
+  zustand: string;
+}): Promise<Rueckkehr> {
+  return sende<Rueckkehr>("POST", "/bank/rueckkehr", daten);
+}
+
+export function rufeBankenAb(): Promise<Kontoabruf[]> {
+  return sende<Kontoabruf[]>("POST", "/bank/abrufen");
+}
+
+export function trenneBank(id: string): Promise<void> {
+  return sende<void>("DELETE", `/bank/zugaenge/${id}`);
+}

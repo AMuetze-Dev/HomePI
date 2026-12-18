@@ -15,11 +15,13 @@ from homepi_core import Base, ZeitstempelMixin
 from sqlalchemy import (
     Boolean,
     Date,
+    DateTime,
     ForeignKey,
     Index,
     Integer,
     Numeric,
     String,
+    Text,
     UniqueConstraint,
 )
 from sqlalchemy.dialects.postgresql import UUID
@@ -275,3 +277,69 @@ class IgnorierterVorschlag(Base, ZeitstempelMixin):
     __tablename__ = "haushaltsbuch_vorschlaege_ignoriert"
 
     schluessel: Mapped[str] = mapped_column(String(40), primary_key=True)
+
+
+# ============================================================ Bankabruf
+#
+# Drei neue Tabellen, wieder ohne Änderung an alten - `homepi schema anlegen`
+# genügt. Die Zuordnung Bank-Konto -> Bankkonto steht deshalb in einer eigenen
+# Tabelle statt als Spalte an ``Bankkonto``.
+
+
+class BankApp(Base, ZeitstempelMixin):
+    """Die Enable-Banking-App eines Benutzers.
+
+    Je Person eine eigene: Enable Banking erlaubt den kostenlosen Zugang nur
+    zu den eigenen Konten. Der private Schlüssel liegt verschlüsselt
+    (HOMEPI_SCHLUESSEL aus der .env) und wird nie wieder ausgegeben.
+    """
+
+    __tablename__ = "haushaltsbuch_bankapps"
+
+    benutzer_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("benutzer.id", ondelete="CASCADE"), primary_key=True
+    )
+    app_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    schluessel: Mapped[str] = mapped_column(Text, nullable=False)
+
+
+class Bankzugang(Base, ZeitstempelMixin):
+    """Eine Freigabe bei einer Bank - vom Anfragen bis zum Ablauf."""
+
+    __tablename__ = "haushaltsbuch_bankzugaenge"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    #: Wer bei der Bank freigegeben hat. Nur dessen App kann abrufen.
+    benutzer_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("benutzer.id", ondelete="CASCADE"), nullable=False
+    )
+    bank: Mapped[str] = mapped_column(String(80), nullable=False)
+    land: Mapped[str] = mapped_column(String(2), nullable=False)
+    #: Hash des ``state`` der offenen Anfrage; nach der Rückkehr leer.
+    zustand_hash: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
+    angefragt: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    sitzung_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    gueltig_bis: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    letzter_abruf: Mapped[dt.datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    letzter_fehler: Mapped[str] = mapped_column(String(300), nullable=False, default="")
+
+
+class Psd2Konto(Base, ZeitstempelMixin):
+    """Ein Konto, wie Enable Banking es in einer Sitzung nennt (uid) - und wohin es gehört."""
+
+    __tablename__ = "haushaltsbuch_psd2_konten"
+
+    uid: Mapped[str] = mapped_column(String(64), primary_key=True)
+    zugang_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("haushaltsbuch_bankzugaenge.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    bankkonto_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("haushaltsbuch_bankkonten.id", ondelete="CASCADE"),
+        nullable=False,
+    )

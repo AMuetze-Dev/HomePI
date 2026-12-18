@@ -106,6 +106,29 @@ const FAELLE: [string, () => Promise<unknown>, string, RegExp][] = [
     "GET",
     /\/statistik\?zahlen=false$/,
   ],
+  ["Bankstand", () => api.ladeBankstand(), "GET", /\/bank$/],
+  [
+    "Bank-App setzen",
+    () => api.setzeBankApp({ app_id: "a", schluessel: "pem" }),
+    "PUT",
+    /\/bank\/app$/,
+  ],
+  ["Bank-App entfernen", () => api.entferneBankApp(), "DELETE", /\/bank\/app$/],
+  ["Banken", () => api.ladeBanken(), "GET", /\/bank\/banken$/],
+  [
+    "Bank verbinden",
+    () => api.verbindeBank({ bank: "DKB", land: "DE", herkunft: "https://a" }),
+    "POST",
+    /\/bank\/verbinden$/,
+  ],
+  [
+    "Freigabe einlösen",
+    () => api.loeseFreigabeEin({ code: "c", zustand: "z" }),
+    "POST",
+    /\/bank\/rueckkehr$/,
+  ],
+  ["Banken abrufen", () => api.rufeBankenAb(), "POST", /\/bank\/abrufen$/],
+  ["Bank trennen", () => api.trenneBank("z1"), "DELETE", /\/bank\/zugaenge\/z1$/],
 ];
 
 describe("Buchungen über die Leitung", () => {

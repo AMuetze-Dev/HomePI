@@ -234,6 +234,11 @@ function statistik(rest: Partial<api.Statistik> = {}): api.Statistik {
 }
 
 beforeEach(() => {
+  vi.spyOn(api, "ladeBankstand").mockResolvedValue({
+    app: null,
+    hindernis: null,
+    zugaenge: [],
+  });
   vi.spyOn(api, "ladeUebersicht").mockResolvedValue({
     jahr: 2026,
     monat: 12,
