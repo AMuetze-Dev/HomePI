@@ -122,3 +122,103 @@ describe("Bereichsleiste", () => {
     }
   });
 });
+
+/** Setzt die Maße, die jsdom nicht rechnet, und meldet einen Bildlauf. */
+function masse(leiste: HTMLElement, { links, breit, inhalt }: Record<string, number>) {
+  Object.defineProperty(leiste, "scrollLeft", { value: links, configurable: true });
+  Object.defineProperty(leiste, "clientWidth", { value: breit, configurable: true });
+  Object.defineProperty(leiste, "scrollWidth", { value: inhalt, configurable: true });
+  act(() => {
+    leiste.dispatchEvent(new Event("scroll"));
+  });
+}
+
+describe("Bereichsleiste - wo mehr ist", () => {
+  function leiste() {
+    Element.prototype.scrollIntoView = vi.fn();
+    zeige("/modul/staffelpilot/uebersicht");
+    return screen.getByRole("navigation", { name: "Bereiche" });
+  }
+
+  it("ganz links: nur rechts geht es weiter", () => {
+    const l = leiste();
+    masse(l, { links: 0, breit: 300, inhalt: 600 });
+    expect(l).not.toHaveAttribute("data-mehr-links");
+    expect(l).toHaveAttribute("data-mehr-rechts");
+  });
+
+  it("in der Mitte: in beide Richtungen", () => {
+    const l = leiste();
+    masse(l, { links: 150, breit: 300, inhalt: 600 });
+    expect(l).toHaveAttribute("data-mehr-links");
+    expect(l).toHaveAttribute("data-mehr-rechts");
+  });
+
+  it("ganz rechts: nur links", () => {
+    const l = leiste();
+    masse(l, { links: 300, breit: 300, inhalt: 600 });
+    expect(l).toHaveAttribute("data-mehr-links");
+    expect(l).not.toHaveAttribute("data-mehr-rechts");
+  });
+
+  it("ein Pixel Rundung ist kein Inhalt", () => {
+    // Bei Zoom 110 % ist scrollWidth gern um eins größer als clientWidth,
+    // obwohl alles passt. Ein Verlauf dort verdeckte den letzten Bereich.
+    const l = leiste();
+    masse(l, { links: 0.6, breit: 300, inhalt: 301 });
+    expect(l).not.toHaveAttribute("data-mehr-links");
+    expect(l).not.toHaveAttribute("data-mehr-rechts");
+  });
+
+  it("passt alles, zeigt sie keinen Verlauf", () => {
+    const l = leiste();
+    masse(l, { links: 0, breit: 600, inhalt: 600 });
+    expect(l).not.toHaveAttribute("data-mehr-links");
+    expect(l).not.toHaveAttribute("data-mehr-rechts");
+  });
+
+  it("ohne ResizeObserver (alter Browser) misst sie trotzdem", () => {
+    const vorher = globalThis.ResizeObserver;
+    // @ts-expect-error - der Fall, den es abzufangen gilt
+    delete globalThis.ResizeObserver;
+    try {
+      const l = leiste();
+      masse(l, { links: 0, breit: 300, inhalt: 600 });
+      expect(l).toHaveAttribute("data-mehr-rechts");
+    } finally {
+      globalThis.ResizeObserver = vorher;
+    }
+  });
+
+  it("ohne scrollIntoView stürzt sie nicht", () => {
+    const vorher = Object.getOwnPropertyDescriptor(Element.prototype, "scrollIntoView");
+    // @ts-expect-error - der Fall, den es abzufangen gilt
+    delete Element.prototype.scrollIntoView;
+    try {
+      zeige("/modul/staffelpilot/statistik");
+      expect(screen.getByRole("link", { current: "page" })).toBeInTheDocument();
+    } finally {
+      if (vorher) Object.defineProperty(Element.prototype, "scrollIntoView", vorher);
+    }
+  });
+
+  it("räumt beim Abbau ihren Fensterbeobachter weg", () => {
+    Element.prototype.scrollIntoView = vi.fn();
+    const weg = vi.spyOn(window, "removeEventListener");
+    const { unmount } = render(
+      <MemoryRouter initialEntries={["/modul/staffelpilot/uebersicht"]}>
+        <Bereichsleiste />
+      </MemoryRouter>,
+    );
+    unmount();
+    expect(weg).toHaveBeenCalledWith("resize", expect.any(Function));
+    weg.mockRestore();
+  });
+
+  it("ein unbekanntes Artefakt hat keine Leiste", () => {
+    zeige("/modul/gibt-es-nicht/irgendwas");
+    expect(
+      screen.queryByRole("navigation", { name: "Bereiche" }),
+    ).not.toBeInTheDocument();
+  });
+});

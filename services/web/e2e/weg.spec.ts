@@ -245,7 +245,11 @@ test.describe("Der Weg einer frischen Installation", () => {
 
     await artefakt(page, /Haushaltsbuch/).click();
 
-    await expect(page.getByRole("heading", { name: "Monatsplan" })).toBeVisible();
+    // Die Startfläche des Haushaltsbuchs ist der Überblick, nicht mehr der
+    // Monatsplan (8b0c0f2). Der Test prüft, DASS er ankommt - nicht wo.
+    await expect(
+      page.getByRole("heading", { name: "Überblick", level: 1 }),
+    ).toBeVisible();
   });
 
   test("abmelden laesst nur das oeffentliche Artefakt stehen", async ({ page }) => {

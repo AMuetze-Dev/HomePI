@@ -7,8 +7,14 @@
  * Spielrecht und StaffelPilot werden Sc, Sp, St statt dreimal S.
  */
 export function artefaktKuerzel(titel: string[]): string[] {
-  const woerter = titel.map((t) =>
-    (t.trim().split(/\s+/)[0] ?? t).replace(/[^\p{L}\p{N}]/gu, ""),
+  // Das erste Wort, das Buchstaben oder Ziffern hat: "🎲 Würfel" heißt W.
+  const woerter = titel.map(
+    (t) =>
+      t
+        .trim()
+        .split(/\s+/)
+        .map((w) => w.replace(/[^\p{L}\p{N}]/gu, ""))
+        .find(Boolean) ?? "",
   );
   const anfang = (w: string) => (w[0] ?? "?").toLocaleUpperCase("de");
 

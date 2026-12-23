@@ -47,6 +47,9 @@ function kuerzel(name: string): string {
   const woerter = name.trim().split(/\s+/).filter(Boolean);
   if (woerter.length === 0) return "?";
 
-  const buchstaben = woerter.slice(0, 2).map((wort) => wort[0] ?? "");
+  const buchstaben = woerter
+    .slice(0, 2)
+    // Nach Zeichen, nicht nach UTF-16-Einheiten: ein Emoji sind zwei davon.
+    .map((wort) => Array.from(wort)[0] ?? "");
   return buchstaben.join("").toLocaleUpperCase("de");
 }
