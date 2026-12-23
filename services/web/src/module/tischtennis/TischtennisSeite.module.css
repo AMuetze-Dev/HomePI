@@ -56,7 +56,7 @@
 
 .auswahl select:focus-visible,
 .turnierwahl select:focus-visible {
-  outline: 2px solid var(--farbe-fokus);
+  outline: var(--fokus-ring);
   outline-offset: 2px;
 }
 
@@ -169,7 +169,7 @@
 }
 
 .klappengriff:focus-visible {
-  outline: 2px solid var(--farbe-fokus);
+  outline: var(--fokus-ring);
   outline-offset: -2px;
 }
 
@@ -276,7 +276,7 @@
 }
 
 .ichWahl select:focus-visible {
-  outline: 2px solid var(--farbe-fokus);
+  outline: var(--fokus-ring);
   outline-offset: 2px;
 }
 
@@ -547,7 +547,7 @@
 }
 
 .rasterverweis:focus-visible {
-  outline: 2px solid var(--farbe-fokus);
+  outline: var(--fokus-ring);
   outline-offset: 2px;
   border-radius: var(--rundung-sm);
 }
@@ -674,7 +674,7 @@
 }
 
 .namenskopf:focus-visible {
-  outline: 2px solid var(--farbe-fokus);
+  outline: var(--fokus-ring);
   outline-offset: -2px;
 }
 
@@ -820,7 +820,7 @@
 }
 
 .schalter:has(input:focus-visible) {
-  outline: 2px solid var(--farbe-fokus);
+  outline: var(--fokus-ring);
   outline-offset: 2px;
 }
 

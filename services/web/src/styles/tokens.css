@@ -119,6 +119,16 @@
    * nichts Eigenes zu sagen hat. */
   --farbe-fokus: var(--farbe-akzent);
   --farbe-fokus-schrift: var(--farbe-akzent-schrift);
+  /* Eine Fokusform für alles. Vorher stand derselbe Ring 61-mal als Zahl im
+   * Modul-CSS, daneben drei andere: ein Schatten in 30 %, einer in 18 %, ein
+   * Rand in 4 px. Wer mit der Tastatur durch zwei Artefakte geht, sah zwei
+   * verschiedene Systeme. Der Ring ist der Normalfall; der Schatten folgt der
+   * Rundung eines Eingabefeldes; der breite Ring gehört Flächen, die man aus
+   * zwei Metern bedient (Quiz am Beamer, Bestellungen am Tablet). */
+  --fokus-breite: 2px;
+  --fokus-ring: var(--fokus-breite) solid var(--farbe-fokus);
+  --fokus-ring-gross: calc(var(--fokus-breite) * 2) solid var(--farbe-fokus);
+  --fokus-schatten: 0 0 0 3px color-mix(in srgb, var(--farbe-fokus) 18%, transparent);
   --farbe-auswahl: color-mix(in srgb, var(--farbe-akzent) 30%, transparent);
 
   /* -------------------------------------------------------------- Datenreihen
@@ -168,6 +178,10 @@
   --text-3xl: 2rem;
   /* Die Begrüßung auf der Startseite und sonst nichts. */
   --text-4xl: 2.5rem;
+  /* Schrift in Eingabefeldern. Am Finger 16 px: darunter zoomt iOS Safari
+   * beim Antippen die ganze Seite heran, und man scrollt danach seitwärts
+   * zurück. Mit der Maus bleibt es die Basisgröße der Oberfläche. */
+  --text-eingabe: var(--text-md);
 
   --zeile-eng: 1.2;
   --zeile-normal: 1.5;
@@ -355,6 +369,12 @@
 
 :root[data-thema="dunkel"] {
   color-scheme: dark;
+}
+
+@media (pointer: coarse) {
+  :root {
+    --text-eingabe: var(--text-lg);
+  }
 }
 
 /* Auf schmalen Geräten zählt jeder Millimeter Randbreite. */

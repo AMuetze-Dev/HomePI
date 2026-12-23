@@ -63,6 +63,22 @@ afterEach(() => {
 // ======================================================= Start
 
 describe("Leiten - Start", () => {
+  it("bleibt typografisch - keine Symbole vor Überschriften und Knöpfen", async () => {
+    // Das Designsystem ist rein typografisch (docs/08-design.md). Hier standen
+    // vier Symbole, die nirgends sonst in der Oberfläche vorkommen.
+    vi.spyOn(api, "ladeFreieKataloge").mockResolvedValue([
+      { id: "k1", titel: "Kneipenquiz", beschreibung: "", anzahl_fragen: 2 },
+    ]);
+    const { container } = zeige("/modul/quiz/leiten");
+
+    await screen.findByText("Kneipenquiz");
+    const tafel = screen
+      .getByRole("heading", { level: 1, name: "Leiten" })
+      .closest("section")!;
+    expect(container.contains(tafel)).toBe(true);
+    expect(tafel.querySelectorAll("svg")).toHaveLength(0);
+  });
+
   it("zeigt ohne Konto nur die freigegebenen Kataloge und startet eine Runde", async () => {
     const frei = vi.spyOn(api, "ladeFreieKataloge").mockResolvedValue([
       { id: "k1", titel: "Kneipenquiz", beschreibung: "Für alle", anzahl_fragen: 2 },

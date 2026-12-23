@@ -28,7 +28,7 @@
   list-style: none;
 }
 
-@media (width >= 64rem) {
+@media (width >= 60rem) {
   .kennzahlen {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
@@ -120,7 +120,7 @@
 }
 
 .auswahl:focus-visible {
-  outline: 2px solid var(--farbe-fokus);
+  outline: var(--fokus-ring);
   outline-offset: 1px;
 }
 
@@ -159,7 +159,7 @@
 }
 
 .kopf:focus-visible {
-  outline: 2px solid var(--farbe-fokus);
+  outline: var(--fokus-ring);
   outline-offset: var(--raum-1);
   border-radius: var(--rundung-sm);
 }
@@ -411,7 +411,7 @@
 }
 
 .textfeld:focus-visible {
-  outline: 2px solid var(--farbe-fokus);
+  outline: var(--fokus-ring);
   outline-offset: 1px;
 }
 
@@ -526,7 +526,7 @@
 }
 
 .kennzahlKnopf:focus-visible {
-  outline: 2px solid var(--farbe-fokus);
+  outline: var(--fokus-ring);
   outline-offset: 4px;
   border-radius: var(--rundung-sm);
 }
@@ -632,7 +632,7 @@
 }
 
 .saetzeKopf:focus-visible {
-  outline: 2px solid var(--farbe-fokus);
+  outline: var(--fokus-ring);
   outline-offset: 2px;
   border-radius: var(--rundung-sm);
 }
@@ -652,7 +652,7 @@
 }
 
 .satzfeld:focus-visible {
-  outline: 2px solid var(--farbe-fokus);
+  outline: var(--fokus-ring);
   outline-offset: 1px;
 }
 
@@ -744,7 +744,7 @@
 }
 
 .suchfeld:focus-visible {
-  outline: 2px solid var(--farbe-fokus);
+  outline: var(--fokus-ring);
   outline-offset: 1px;
 }
 
@@ -801,7 +801,7 @@
 }
 
 .chip:focus-visible {
-  outline: 2px solid var(--farbe-fokus);
+  outline: var(--fokus-ring);
   outline-offset: 1px;
 }
 

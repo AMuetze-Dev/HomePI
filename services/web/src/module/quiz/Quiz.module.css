@@ -72,7 +72,7 @@
 .textfeld textarea:focus-visible,
 .optiontext:focus-visible,
 .punkteEingabe:focus-visible {
-  outline: 2px solid var(--farbe-fokus);
+  outline: var(--fokus-ring);
   outline-offset: 1px;
 }
 
@@ -85,6 +85,14 @@
   font-family: var(--schrift-mono);
   letter-spacing: var(--laufweite-weit);
   font-weight: var(--gewicht-halbfett);
+}
+
+.einstieg {
+  max-width: 34rem;
+}
+
+.codefeld {
+  max-width: 16rem;
 }
 
 .codefeld input {
@@ -146,7 +154,7 @@
 }
 
 .zeilenknopf:focus-visible {
-  outline: 2px solid var(--farbe-fokus);
+  outline: var(--fokus-ring);
   outline-offset: 2px;
   border-radius: var(--rundung-sm);
 }
@@ -294,7 +302,7 @@
 }
 
 .hotspotFlaeche:focus-visible {
-  outline: 2px solid var(--farbe-fokus);
+  outline: var(--fokus-ring);
   outline-offset: 2px;
 }
 
@@ -411,7 +419,7 @@
 }
 
 .buzzer:focus-visible {
-  outline: 4px solid var(--farbe-fokus);
+  outline: var(--fokus-ring-gross);
   outline-offset: 4px;
 }
 
@@ -551,7 +559,7 @@
 
 .zuordnung select:focus-visible,
 .paarzeile input:focus-visible {
-  outline: 2px solid var(--farbe-fokus);
+  outline: var(--fokus-ring);
   outline-offset: 1px;
 }
 
@@ -772,7 +780,7 @@
 }
 
 .symbolknopf:focus-visible {
-  outline: 2px solid var(--farbe-fokus);
+  outline: var(--fokus-ring);
   outline-offset: 2px;
 }
 
@@ -974,7 +982,7 @@
 }
 
 .fragenknopf:focus-visible {
-  outline: 2px solid var(--farbe-fokus);
+  outline: var(--fokus-ring);
   outline-offset: 1px;
 }
 
@@ -1118,7 +1126,7 @@
 }
 
 .hauptknopf:focus-visible {
-  outline: 2px solid var(--farbe-fokus);
+  outline: var(--fokus-ring);
   outline-offset: 2px;
 }
 
@@ -1361,7 +1369,7 @@
 }
 
 .spielerknopf:focus-visible {
-  outline: 2px solid var(--farbe-fokus);
+  outline: var(--fokus-ring);
   outline-offset: -2px;
   border-radius: var(--rundung-sm);
 }
@@ -1559,7 +1567,7 @@
 }
 
 .katalogkachel:has(input:focus-visible) {
-  outline: 2px solid var(--farbe-fokus);
+  outline: var(--fokus-ring);
   outline-offset: 2px;
 }
 
@@ -1598,7 +1606,7 @@
 }
 
 .hochladeknopf:has(input:focus-visible) {
-  outline: 2px solid var(--farbe-fokus);
+  outline: var(--fokus-ring);
   outline-offset: 2px;
 }
 
@@ -2240,7 +2248,7 @@ li[data-richtig="true"] > .optionsbuchstabe {
 
 .jokerknopf:focus-visible,
 .jokereintrag:focus-visible {
-  outline: 2px solid var(--farbe-fokus);
+  outline: var(--fokus-ring);
   outline-offset: 2px;
 }
 
@@ -2378,7 +2386,7 @@ li[data-richtig="true"] > .optionsbuchstabe {
 }
 
 .tafelreiterKnopf:focus-visible {
-  outline: 2px solid var(--farbe-fokus);
+  outline: var(--fokus-ring);
   outline-offset: 2px;
 }
 
@@ -2595,7 +2603,7 @@ li[data-richtig="true"] > .optionsbuchstabe {
 
 .achse {
   fill: var(--farbe-text-leise);
-  font-size: 11px;
+  font-size: var(--text-xs);
 }
 
 .reihe[data-reihe="1"] {
@@ -2635,7 +2643,7 @@ li[data-richtig="true"] > .optionsbuchstabe {
 
 .reihe text {
   fill: var(--farbe-text);
-  font-size: 13px;
+  font-size: var(--text-sm);
 }
 
 .reihe[data-leise="true"] {
@@ -2789,7 +2797,7 @@ li[data-richtig="true"] > .optionsbuchstabe {
 }
 
 .urkundenlink:focus-visible {
-  outline: 2px solid var(--farbe-fokus);
+  outline: var(--fokus-ring);
   outline-offset: 2px;
 }
 
@@ -2851,7 +2859,7 @@ li[data-richtig="true"] > .optionsbuchstabe {
 }
 
 .reaktionsknopf:focus-visible {
-  outline: 2px solid var(--farbe-fokus);
+  outline: var(--fokus-ring);
   outline-offset: 2px;
 }
 
@@ -3170,7 +3178,7 @@ li[data-richtig="true"] .stimmenBalken > span {
 }
 
 .zeitfeld input:focus-visible {
-  outline: 2px solid var(--farbe-fokus);
+  outline: var(--fokus-ring);
   outline-offset: 1px;
 }
 
@@ -3259,7 +3267,7 @@ li[data-richtig="true"] .stimmenBalken > span {
 }
 
 .punkteChip:focus-visible {
-  outline: 2px solid var(--farbe-fokus);
+  outline: var(--fokus-ring);
   outline-offset: 2px;
 }
 
@@ -3326,7 +3334,7 @@ li[data-richtig="true"] .stimmenBalken > span {
 }
 
 .teilenknopf:focus-visible {
-  outline: 2px solid var(--farbe-fokus);
+  outline: var(--fokus-ring);
   outline-offset: 2px;
 }
 
@@ -3385,7 +3393,7 @@ li[data-richtig="true"] .stimmenBalken > span {
   }
 }
 
-@media (max-width: 60rem) {
+@media (width < 60rem) {
   .dashboard {
     height: auto;
     min-height: 0;

@@ -1,6 +1,14 @@
 import { useState } from "react";
 
-import { Abschnitt, Etikett, Feld, Karte, Knopf, Leerzustand } from "../../ui";
+import {
+  Abschnitt,
+  Aufklappung,
+  Etikett,
+  Feld,
+  Knopf,
+  Leerzustand,
+  useAufklappung,
+} from "../../ui";
 import {
   aendereKategorie,
   aendereKonto,
@@ -89,6 +97,9 @@ function Personen({ daten, aktion }: Props) {
   const [bearbeitet, setBearbeitet] = useState<Person | null>(null);
   const [name, setName] = useState("");
   const [laeuft, setLaeuft] = useState(false);
+  // Das Formular steht nicht dauernd offen: Anlegen ist selten, die Liste
+  // ist das, was man hier ansieht.
+  const auf = useAufklappung();
   // Der Puffer, der vor dem Anlegen liegen bleibt. Deutsch angezeigt - sonst
   // steht beim Aendern ein Punkt da, wo jemand ein Komma getippt hat.
   const [sockel, setSockel] = useState("");
@@ -97,12 +108,14 @@ function Personen({ daten, aktion }: Props) {
     setBearbeitet(person);
     setName(person.name);
     setSockel(person.sockel.replace(".", ","));
+    auf.oeffnen();
   }
 
   function abbrechen() {
     setBearbeitet(null);
     setName("");
     setSockel("");
+    auf.schliessen();
   }
 
   async function absenden(ereignis: React.FormEvent) {
@@ -148,7 +161,13 @@ function Personen({ daten, aktion }: Props) {
       )}
 
       <Verwaltend>
-        <Karte>
+        <div>
+          <Knopf {...auf.knopf}>Neue Person</Knopf>
+        </div>
+        <Aufklappung
+          {...auf.bereich}
+          titel={bearbeitet ? `„${bearbeitet.name}" ändern` : "Neue Person"}
+        >
           <form onSubmit={(e) => void absenden(e)} className={stil.formular}>
             <Feld
               beschriftung="Name"
@@ -168,11 +187,9 @@ function Personen({ daten, aktion }: Props) {
               />
             )}
             <div className={stil.formularfuss}>
-              {bearbeitet && (
-                <Knopf type="button" auspraegung="leise" onClick={abbrechen}>
-                  Abbrechen
-                </Knopf>
-              )}
+              <Knopf type="button" auspraegung="leise" onClick={abbrechen}>
+                Abbrechen
+              </Knopf>
               <Knopf
                 type="submit"
                 auspraegung="primaer"
@@ -187,7 +204,7 @@ function Personen({ daten, aktion }: Props) {
               </Knopf>
             </div>
           </form>
-        </Karte>
+        </Aufklappung>
       </Verwaltend>
     </Abschnitt>
   );
@@ -199,6 +216,9 @@ function Konten({ daten, aktion }: Props) {
   const [art, setArt] = useState<Kontoart>("verteiler");
   const [inhaber, setInhaber] = useState("");
   const [laeuft, setLaeuft] = useState(false);
+  // Das Formular steht nicht dauernd offen: Anlegen ist selten, die Liste
+  // ist das, was man hier ansieht.
+  const auf = useAufklappung();
 
   const inhaberName = new Map(daten.personen.map((p) => [p.id, p.name]));
 
@@ -207,6 +227,7 @@ function Konten({ daten, aktion }: Props) {
     setName(konto.name);
     setArt(konto.art);
     setInhaber(konto.inhaber_id ?? "");
+    auf.oeffnen();
   }
 
   function abbrechen() {
@@ -214,6 +235,7 @@ function Konten({ daten, aktion }: Props) {
     setName("");
     setArt("verteiler");
     setInhaber("");
+    auf.schliessen();
   }
 
   async function absenden(ereignis: React.FormEvent) {
@@ -276,7 +298,13 @@ function Konten({ daten, aktion }: Props) {
       )}
 
       <Verwaltend>
-        <Karte>
+        <div>
+          <Knopf {...auf.knopf}>Neues Konto</Knopf>
+        </div>
+        <Aufklappung
+          {...auf.bereich}
+          titel={bearbeitet ? `„${bearbeitet.name}" ändern` : "Neues Konto"}
+        >
           <form onSubmit={(e) => void absenden(e)} className={stil.formular}>
             <Feld
               beschriftung="Name"
@@ -301,11 +329,9 @@ function Konten({ daten, aktion }: Props) {
               ]}
             />
             <div className={stil.formularfuss}>
-              {bearbeitet && (
-                <Knopf type="button" auspraegung="leise" onClick={abbrechen}>
-                  Abbrechen
-                </Knopf>
-              )}
+              <Knopf type="button" auspraegung="leise" onClick={abbrechen}>
+                Abbrechen
+              </Knopf>
               <Knopf
                 type="submit"
                 auspraegung="primaer"
@@ -320,7 +346,7 @@ function Konten({ daten, aktion }: Props) {
               </Knopf>
             </div>
           </form>
-        </Karte>
+        </Aufklappung>
       </Verwaltend>
     </Abschnitt>
   );
@@ -331,17 +357,22 @@ function Kategorien({ daten, aktion }: Props) {
   const [name, setName] = useState("");
   const [spart, setSpart] = useState(false);
   const [laeuft, setLaeuft] = useState(false);
+  // Das Formular steht nicht dauernd offen: Anlegen ist selten, die Liste
+  // ist das, was man hier ansieht.
+  const auf = useAufklappung();
 
   function beginne(kategorie: Kategorie) {
     setBearbeitet(kategorie);
     setName(kategorie.name);
     setSpart(kategorie.zaehlt_als_sparen);
+    auf.oeffnen();
   }
 
   function abbrechen() {
     setBearbeitet(null);
     setName("");
     setSpart(false);
+    auf.schliessen();
   }
 
   async function absenden(ereignis: React.FormEvent) {
@@ -398,7 +429,13 @@ function Kategorien({ daten, aktion }: Props) {
       )}
 
       <Verwaltend>
-        <Karte>
+        <div>
+          <Knopf {...auf.knopf}>Neue Kategorie</Knopf>
+        </div>
+        <Aufklappung
+          {...auf.bereich}
+          titel={bearbeitet ? `„${bearbeitet.name}" ändern` : "Neue Kategorie"}
+        >
           <form onSubmit={(e) => void absenden(e)} className={stil.formular}>
             <Feld
               beschriftung="Name"
@@ -422,11 +459,9 @@ function Kategorien({ daten, aktion }: Props) {
               </span>
             </label>
             <div className={stil.formularfuss}>
-              {bearbeitet && (
-                <Knopf type="button" auspraegung="leise" onClick={abbrechen}>
-                  Abbrechen
-                </Knopf>
-              )}
+              <Knopf type="button" auspraegung="leise" onClick={abbrechen}>
+                Abbrechen
+              </Knopf>
               <Knopf
                 type="submit"
                 auspraegung="primaer"
@@ -441,7 +476,7 @@ function Kategorien({ daten, aktion }: Props) {
               </Knopf>
             </div>
           </form>
-        </Karte>
+        </Aufklappung>
       </Verwaltend>
     </Abschnitt>
   );

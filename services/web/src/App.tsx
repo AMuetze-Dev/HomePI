@@ -7,6 +7,7 @@ import { Huelle } from "./huelle/Huelle";
 import { Anmeldeseite } from "./seiten/Anmeldeseite";
 import { Einstellungen } from "./seiten/Einstellungen";
 import { ModulSeite } from "./seiten/ModulSeite";
+import { NichtGefunden } from "./seiten/NichtGefunden";
 import { Start } from "./seiten/Start";
 
 export function App() {
@@ -33,7 +34,7 @@ export function App() {
                   wo man war. Die Modulkomponente bleibt dabei montiert,
                   der Wechsel kostet keinen Abruf. */}
               <Route path="/modul/:id/:unterseite/*" element={<ModulSeite />} />
-              <Route path="*" element={<Start />} />
+              <Route path="*" element={<NichtGefunden />} />
             </Routes>
           </Passwortwechseltor>
         </Huelle>

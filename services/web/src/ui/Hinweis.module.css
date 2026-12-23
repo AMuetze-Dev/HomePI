@@ -10,6 +10,24 @@
   animation: einblenden var(--dauer-normal) var(--verlauf-eintritt);
 }
 
+.hinweis {
+  flex-wrap: wrap;
+}
+
+.text {
+  flex: 1 1 16rem;
+  min-width: 0;
+}
+
+/* Die Handlung rechts neben der Meldung; ist kein Platz, darunter. */
+.aktion {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--raum-2);
+  margin-block: calc(-1 * var(--raum-1));
+  color: var(--farbe-text);
+}
+
 .punkt {
   margin-top: 0.4375rem;
 }

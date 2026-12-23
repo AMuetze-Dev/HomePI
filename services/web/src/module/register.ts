@@ -1,16 +1,63 @@
+import { lazy } from "react";
+
 import type { Breite, ModulOberflaeche, Unterseite } from "./typen";
-import { StaffelpilotSeite } from "./staffelpilot/StaffelpilotSeite";
-import { VerwaltungSeite } from "./verwaltung/VerwaltungSeite";
-import { HaushaltsbuchSeite } from "./haushaltsbuch/HaushaltsbuchSeite";
-import { TischtennisSeite } from "./tischtennis/TischtennisSeite";
-import { KinderzimmerSeite } from "./kinderzimmer/KinderzimmerSeite";
-import { IhkSeite } from "./ihk/IhkSeite";
-import { QuizSeite } from "./quiz/QuizSeite";
-import { SchiedsrichterSeite } from "./schiedsrichter/SchiedsrichterSeite";
-import { SpielrechtSeite } from "./spielrecht/SpielrechtSeite";
-import { BestellungenSeite } from "./bestellungen/BestellungenSeite";
-import { EinkaufslisteSeite } from "./einkaufsliste/EinkaufslisteSeite";
-import { VorkochenSeite } from "./vorkochen/VorkochenSeite";
+
+/*
+ * Jede Oberfläche ist ein eigenes Stück des Bündels und wird erst geladen,
+ * wenn jemand das Artefakt öffnet. Vorher waren es 460 KB JavaScript in
+ * einem Block - auch für die Startseite, die nur zwölf Namen zeigt, und
+ * auf dem Telefon im Mobilnetz spürbar. Die Modulseite fängt das Laden mit
+ * einem Platzhalter ab (Suspense).
+ */
+
+const StaffelpilotSeite = lazy(() =>
+  import("./staffelpilot/StaffelpilotSeite").then((m) => ({
+    default: m.StaffelpilotSeite,
+  })),
+);
+const VerwaltungSeite = lazy(() =>
+  import("./verwaltung/VerwaltungSeite").then((m) => ({ default: m.VerwaltungSeite })),
+);
+const HaushaltsbuchSeite = lazy(() =>
+  import("./haushaltsbuch/HaushaltsbuchSeite").then((m) => ({
+    default: m.HaushaltsbuchSeite,
+  })),
+);
+const TischtennisSeite = lazy(() =>
+  import("./tischtennis/TischtennisSeite").then((m) => ({ default: m.TischtennisSeite })),
+);
+const KinderzimmerSeite = lazy(() =>
+  import("./kinderzimmer/KinderzimmerSeite").then((m) => ({
+    default: m.KinderzimmerSeite,
+  })),
+);
+const IhkSeite = lazy(() =>
+  import("./ihk/IhkSeite").then((m) => ({ default: m.IhkSeite })),
+);
+const QuizSeite = lazy(() =>
+  import("./quiz/QuizSeite").then((m) => ({ default: m.QuizSeite })),
+);
+const SchiedsrichterSeite = lazy(() =>
+  import("./schiedsrichter/SchiedsrichterSeite").then((m) => ({
+    default: m.SchiedsrichterSeite,
+  })),
+);
+const SpielrechtSeite = lazy(() =>
+  import("./spielrecht/SpielrechtSeite").then((m) => ({ default: m.SpielrechtSeite })),
+);
+const BestellungenSeite = lazy(() =>
+  import("./bestellungen/BestellungenSeite").then((m) => ({
+    default: m.BestellungenSeite,
+  })),
+);
+const EinkaufslisteSeite = lazy(() =>
+  import("./einkaufsliste/EinkaufslisteSeite").then((m) => ({
+    default: m.EinkaufslisteSeite,
+  })),
+);
+const VorkochenSeite = lazy(() =>
+  import("./vorkochen/VorkochenSeite").then((m) => ({ default: m.VorkochenSeite })),
+);
 
 /**
  * Eigene Oberflächen der Artefakte.

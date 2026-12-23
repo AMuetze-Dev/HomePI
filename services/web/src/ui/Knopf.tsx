@@ -1,4 +1,5 @@
 import type { AnchorHTMLAttributes, ButtonHTMLAttributes, ReactNode } from "react";
+import { Link, type LinkProps } from "react-router-dom";
 
 import stil from "./Knopf.module.css";
 
@@ -102,5 +103,23 @@ export function KnopfVerweis({
     <a className={klassen(auspraegung, groesse, className)} {...rest}>
       {children}
     </a>
+  );
+}
+
+/**
+ * Ein Weg innerhalb der Oberfläche, der aussieht wie ein Knopf - ohne die
+ * Seite neu zu laden, wie es ein `KnopfVerweis` täte.
+ */
+export function KnopfWeg({
+  auspraegung = "sekundaer",
+  groesse = "md",
+  className,
+  children,
+  ...rest
+}: Aussehen & Omit<LinkProps, "children" | "className"> & { className?: string }) {
+  return (
+    <Link className={klassen(auspraegung, groesse, className)} {...rest}>
+      {children}
+    </Link>
   );
 }

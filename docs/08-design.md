@@ -125,8 +125,15 @@ den Systemstapel, der auf jeder Plattform nativ optimiert rendert.
 | `--text-lg`  | 16 px | Abschnittsüberschriften       |
 | `--text-xl`  | 19 px | „Übersicht" in der Navigation |
 | `--text-2xl` | 24 px | Seitentitel, Artefaktnamen    |
-| `--text-3xl` | 32 px | Artefakte auf der Startseite  |
+| `--text-3xl` | 32 px | Artefakte auf der Startseite (zweispaltig ab 60 rem: `--text-2xl`) |
 | `--text-4xl` | 40 px | die Begrüßung, und sonst nichts |
+| `--text-eingabe` | 14 px, am Finger 16 px | Schrift in Eingabefeldern |
+
+`--text-eingabe` ist die eine Ausnahme von der Basisgröße: Unter 16 px zoomt
+iOS Safari beim Antippen eines Feldes die ganze Seite heran, und man scrollt
+danach seitwärts zurück. Bei `pointer: coarse` steigt sie deshalb auf 16 px;
+`basis.css` setzt sie für jedes `input`, `select` und `textarea` in
+`:where()`, damit ein Baustein sie überstimmen kann (das Codefeld im Quiz).
 
 Überschriften tragen Gewicht **500**, nicht 600: Die Hierarchie entsteht hier
 aus Größe und Abstand. Eine fette Überschrift über dünnem Fließtext wirkt bei
@@ -162,6 +169,23 @@ Rundungen: `--rundung-sm` 4 px (Etiketten, Tasten), `--rundung-md` 8 px
 Zwei Verläufe: `--verlauf` für Zustandswechsel, `--verlauf-eintritt` für
 erscheinende Elemente. Beide ohne Überschwingen.
 
+**Ein Fokusring für alles:** `--fokus-ring` (2 px im Akzent),
+`--fokus-ring-gross` für Flächen, die man aus zwei Metern bedient (Quiz am
+Beamer, Bestellungen am Tablet), `--fokus-schatten` für Eingabefelder, deren
+Rundung er folgen soll, und `--fokus-breite` für Versatz und Linien, die
+sich danach richten. Vorher stand derselbe Ring 61-mal als Zahl im
+Modul-CSS und daneben drei andere Formen.
+
+### Was der Regeltest prüft
+
+`src/styles/regeln.test.ts` liest jede CSS-Datei unter `src/` und schlägt
+an bei: einer Schriftgröße in `px` oder `rem`, einem Hexwert außerhalb von
+`tokens.css`, einem Umbruchpunkt außerhalb der Reihe unten und einem
+Fokusring aus einer Zahl statt einem Token. Seine Ausnahmelisten sind ein
+Rest aus der Zeit vor dem Test und verlangen **Gleichheit**: Eine neue
+Stelle fällt auf, und eine behobene muss aus der Liste, damit sie nicht
+wieder hineinrutscht.
+
 ## Bausteine
 
 | Komponente      | Zweck                                                            |
@@ -174,7 +198,7 @@ erscheinende Elemente. Beide ohne Überschwingen.
 | `Tabelle` + `Reihe` + `Zelle` | dichte Liste in Spalten, Reihen klappen auf       |
 | `Regel`         | die ausblendende Trennlinie; `kurz` für schmale Spalten          |
 | `Marke`         | vier Felder, eines im Akzent — Zeichen und Navigationsknopf      |
-| `Monogramm`     | Kürzel für ein Konto (zwei Buchstaben) oder ein Artefakt (einer) |
+| `Monogramm`     | Kürzel für ein Konto (zwei Buchstaben) oder ein Artefakt (einer; zwei, wo Nachbarn gleich anfangen: Sc, Sp, St) |
 | `Segmentwahl`   | zwei bis vier Möglichkeiten, auf echten Optionsfeldern           |
 | `Farbwahl`      | dasselbe, aber man sieht die Farbe statt nur ihren Namen         |
 | `Schalter`      | ein Zustand, der sofort gilt, auf einem echten Kästchen          |
@@ -185,6 +209,16 @@ erscheinende Elemente. Beide ohne Überschwingen.
 | `Platzhalter`   | Skelett während des Ladens                                       |
 | `Seitenkopf`    | Titel, Beschreibung, Zurück-Verweis                              |
 | `Inhaltsbreite` | begrenzt eine Ansicht auf die angemeldete Stufe                  |
+| `Auswahl`       | `Feld` für `<select>` — gleiche Beschriftung, gleicher Fehler    |
+| `Textfeld`      | `Feld` für mehrzeiligen Text                                     |
+| `Dateiwahl`     | echtes Dateifeld unter einem Knopf, daneben der gewählte Name   |
+| `Formularraster` + `Knopfzeile` | Felder nebeneinander, solange Platz ist; Knöpfe am Ende |
+| `Aufklappung` + `useAufklappung` | ein Formular auf Knopfdruck (siehe unten)      |
+| `Dialog`        | Fenster auf dem nativen `<dialog>`, Fokus kehrt zurück           |
+| `useBestaetigung` | Rückfrage im Stil der Oberfläche statt `window.confirm`       |
+| `Ladefehler`    | die Meldung des Backends wörtlich und „Erneut versuchen"         |
+| `Kennzahlen` + `Kennzahl` | eine Reihe großer Zahlen, jede mit ihrer Bezeichnung   |
+| `KnopfWeg`      | ein Weg in der Oberfläche, der aussieht wie ein Knopf            |
 
 **Es gibt genau drei Knopf-Ausprägungen, und das ist Absicht.** Sobald eine
 vierte dazukommt, hat die Seite eine Hierarchie zu viel und keine ist mehr klar.
@@ -258,6 +292,38 @@ wenn jemand es verlangt — und schließt sich wieder, wenn er abbricht.
 Der Preis ist ein Klick vor der Eingabe. Der Gewinn ist, dass die Fläche
 zeigt, was sie ist: eine Liste, und kein Eingabebogen mit einer Liste
 darüber.
+
+**Gebaut wird das mit `Aufklappung` und `useAufklappung`**, nicht von Hand.
+Jedes Artefakt hatte es selbst gebaut, und jedes hatte dabei einen Teil
+vergessen. Der Baustein erledigt alle drei:
+
+- Der Knopf trägt `aria-expanded` und `aria-controls`.
+- Die Aufklappung steht **direkt unter dem Kopf der Tafel**, rollt in den
+  Blick und setzt den Fokus ins erste Feld. In der Verwaltung ging das
+  Formular unter der Kontenliste auf; bei zwanzig Konten schien der Klick
+  nichts zu tun.
+- Abbrechen und Escape schließen sie, und der Fokus kehrt zum Knopf zurück.
+
+```tsx
+const anlegen = useAufklappung();
+<Tafel titel="Staffeln" aktionen={<Knopf {...anlegen.knopf}>Staffel anlegen</Knopf>}>
+  <Aufklappung {...anlegen.bereich} titel="Staffel anlegen">…</Aufklappung>
+```
+
+### Eine Rückfrage ist ein Dialog, kein `window.confirm`
+
+`window.confirm` sieht in jedem Browser anders aus, kann nicht sagen, was
+danach anders ist, und ist im Test nur mit einem Mock zu sehen.
+`useBestaetigung` fragt im Stil der Oberfläche, als `alertdialog` mit Titel,
+Beschreibung und einem Verb auf dem Knopf („Entfernen", nicht „OK"):
+
+```tsx
+const [bestaetige, bestaetigung] = useBestaetigung();
+const ja = await bestaetige({ titel: "Konto entfernen?", text: "…", ja: "Entfernen", gefaehrlich: true });
+```
+
+`gefaehrlich` färbt Rand und Schrift in der Fehlerfarbe — weiterhin keine
+gefüllte Fläche.
 
 ### Ein Zustand steht im Text, auch wenn die Farbe ihn schon sagt
 
@@ -405,6 +471,11 @@ Förmlichkeit:
 - Der Zurück-Knopf führt zum vorigen Bereich statt aus dem Artefakt heraus.
 - Ein Neuladen landet dort, wo man war — und nicht wieder auf der ersten von
   neun Flächen.
+- Eine Adresse, die es nicht gibt, **sagt das**: `NichtGefunden` für einen
+  unbekannten Pfad, „Bereich nicht gefunden" für einen unbekannten Bereich,
+  jeweils mit dem Weg zurück. Vorher stand stillschweigend die Startseite
+  oder der erste Bereich da, und wer einem alten Link folgte, suchte dort
+  nach etwas, das nie kam.
 
 Der frühere Einwand dagegen lautete, ein Seitenwechsel bedeute einen neuen
 Ladevorgang samt verlorener Stelle in der Liste. Das verwechselt Unterseite

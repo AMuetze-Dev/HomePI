@@ -47,5 +47,5 @@
 /* Fuer Versionen und Kennungen: Monospace, damit Ziffern nicht wandern. */
 .mono {
   font-family: var(--schrift-mono);
-  font-size: 0.6875rem;
+  font-size: var(--text-xs);
 }

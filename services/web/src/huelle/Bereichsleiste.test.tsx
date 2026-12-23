@@ -1,6 +1,6 @@
 import { render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { sichtbareUnterseiten, unterseitenFuer } from "../module/register";
 import { Bereichsleiste } from "./Bereichsleiste";
@@ -71,5 +71,18 @@ describe("Bereichsleiste", () => {
     expect(
       screen.queryByRole("navigation", { name: "Bereiche" }),
     ).not.toBeInTheDocument();
+  });
+
+  it("rollt den aktiven Bereich in den Blick, wenn die Leiste schmaler ist", () => {
+    // Auf dem Telefon stand „Statistik" rechts außerhalb, und nichts zeigte,
+    // dass man dorthin wischen kann.
+    const rollen = vi.fn();
+    Element.prototype.scrollIntoView = rollen;
+
+    zeige("/modul/staffelpilot/statistik");
+
+    const aktiv = screen.getByRole("link", { current: "page" });
+    expect(rollen).toHaveBeenCalled();
+    expect(rollen.mock.contexts.at(-1)).toBe(aktiv);
   });
 });

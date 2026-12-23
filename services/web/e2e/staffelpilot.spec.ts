@@ -133,10 +133,13 @@ test.describe("Ein Staffelleiter richtet ein und prüft", () => {
     await zuStaffelpilot(page);
     await bereich(page, "Staffeln").click();
 
+    // Das Formular steht nicht dauernd offen - erst der Knopf im Kopf.
+    await page.getByRole("button", { name: "Staffel anlegen" }).click();
     await page.getByRole("textbox", { name: "Name" }).fill(STAFFEL);
     await page.getByRole("textbox", { name: "Spielklasse" }).fill("3.Kreisliga (C)");
     await page.getByRole("textbox", { name: "Saison" }).fill("26/27");
-    await page.getByRole("button", { name: "Anlegen" }).click();
+    // exact: sonst trifft "Anlegen" auch "Staffel anlegen" im Kopf.
+    await page.getByRole("button", { name: "Anlegen", exact: true }).click();
 
     await expect(
       page.getByRole("list", { name: "Staffeln" }).getByText(STAFFEL),

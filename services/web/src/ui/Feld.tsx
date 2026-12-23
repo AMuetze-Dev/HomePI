@@ -1,4 +1,4 @@
-import { useId, useState, type InputHTMLAttributes } from "react";
+import { useId, useState, type InputHTMLAttributes, type Ref } from "react";
 
 import stil from "./Feld.module.css";
 
@@ -11,6 +11,8 @@ interface Props extends Omit<InputHTMLAttributes<HTMLInputElement>, "id"> {
    * der Regel erst beim Verlassen, nicht beim ersten Tastendruck.
    */
   fehler?: string | undefined;
+  /** Zum Fokussieren - etwa auf das erste leere Feld nach dem Absenden. */
+  ref?: Ref<HTMLInputElement>;
 }
 
 /**

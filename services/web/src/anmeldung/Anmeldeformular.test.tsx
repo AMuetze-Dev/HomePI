@@ -60,19 +60,46 @@ describe("Anmeldeformular", () => {
     // Bei einem Tippfehler im Passwort spart das das erneute Eintippen.
     vi.spyOn(api, "anmelden").mockRejectedValue(new ApiError("Stimmt nicht", 401));
     zeige();
+    // Erst einmal leer abgeschickt - danach prüfen die Felder sich selbst.
+    await userEvent.click(await screen.findByRole("button", { name: "Anmelden" }));
 
     const benutzer = await ausfuellen("pruefer", "falsch-aber-lang-genug");
     await benutzer.click(screen.getByRole("button", { name: "Anmelden" }));
-    await screen.findByRole("alert");
+    await screen.findByText("Stimmt nicht");
 
     expect(screen.getByLabelText("Benutzername")).toHaveValue("pruefer");
     expect(screen.getByLabelText("Passwort")).toHaveValue("");
+    // Nur die Meldung des Backends, nicht zusätzlich „Bitte das Passwort
+    // eintragen" am geleerten Feld.
+    expect(screen.getByLabelText("Passwort")).not.toHaveAttribute("aria-invalid");
   });
 
-  it("lässt sich leer nicht absenden", async () => {
+  it("schickt leer nichts ab, sagt aber am Feld, was fehlt", async () => {
+    // Ein gesperrter Knopf erklärte sich nur beim Darüberfahren - auf dem
+    // Telefon also gar nicht. Jetzt ist er bedienbar und benennt die Lücke.
+    const anmelden = vi.spyOn(api, "anmelden").mockResolvedValue(TESTBENUTZER);
     zeige();
+    const knopf = await screen.findByRole("button", { name: "Anmelden" });
 
-    expect(await screen.findByRole("button", { name: "Anmelden" })).toBeDisabled();
+    expect(knopf).toBeEnabled();
+    await userEvent.click(knopf);
+
+    expect(anmelden).not.toHaveBeenCalled();
+    expect(screen.getByLabelText("Benutzername")).toHaveAccessibleDescription(
+      "Bitte den Benutzernamen eintragen",
+    );
+    expect(screen.getByLabelText("Benutzername")).toHaveFocus();
+    expect(screen.getByLabelText("Passwort")).toHaveAccessibleDescription(
+      "Bitte das Passwort eintragen",
+    );
+  });
+
+  it("nimmt den Hinweis am Feld zurück, sobald etwas darin steht", async () => {
+    zeige();
+    await userEvent.click(await screen.findByRole("button", { name: "Anmelden" }));
+    await userEvent.type(screen.getByLabelText("Benutzername"), "p");
+
+    expect(screen.getByLabelText("Benutzername")).not.toHaveAttribute("aria-invalid");
   });
 
   it("sagt, was bei vergessenem Passwort zu tun ist", async () => {

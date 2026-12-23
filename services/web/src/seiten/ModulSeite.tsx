@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { Navigate, useParams } from "react-router-dom";
 
 import { Anmeldeformular } from "../anmeldung/Anmeldeformular";
@@ -9,6 +10,7 @@ import {
   Etikett,
   Hinweis,
   Inhaltsbreite,
+  KnopfWeg,
   Leerzustand,
   Platzhalter,
   Seitenkopf,
@@ -87,9 +89,26 @@ export function ModulSeite() {
     return <Navigate to={`/modul/${modul.id}/${erste}`} replace />;
   }
 
-  // Eine erfundene Adresse fuehrt nicht ins Leere, sondern an den Anfang.
-  if (unterseite && bereiche.length > 0 && !bereiche.some((b) => b.id === unterseite)) {
-    return <Navigate to={`/modul/${modul.id}/${erste}`} replace />;
+  // Eine erfundene oder veraltete Adresse sagt, dass es sie nicht gibt.
+  // Vorher ging es stillschweigend zum ersten Bereich - ein alter Link sah
+  // dann aus wie ein Fehler in der Anwendung.
+  const ersterBereich = bereiche[0];
+  if (unterseite && ersterBereich && !bereiche.some((b) => b.id === unterseite)) {
+    return (
+      <Inhaltsbreite breite="normal">
+        <Seitenkopf titel="Bereich nicht gefunden" />
+        <Leerzustand
+          titel={`${modul.titel} hat keinen Bereich „${unterseite}“`}
+          aktion={
+            <KnopfWeg to={`/modul/${modul.id}/${ersterBereich.id}`} auspraegung="primaer">
+              {`Zu „${ersterBereich.wort}“`}
+            </KnopfWeg>
+          }
+        >
+          Vielleicht ein alter Link. Die Bereiche stehen oben in der Leiste.
+        </Leerzustand>
+      </Inhaltsbreite>
+    );
   }
 
   // Die Überschrift ist der BEREICH, nicht das Artefakt: Das Artefakt steht
@@ -119,11 +138,22 @@ export function ModulSeite() {
           früher gar keine Unterseiten gab. */}
       <div className={stil.inhalt}>
         {eigene ? (
-          <eigene.Komponente
-            modul={modul}
-            unterseite={unterseite}
-            pfad={pfad || undefined}
-          />
+          // Die Oberfläche kommt als eigenes Stück nach (register.ts). Der
+          // Platzhalter hält die Höhe, damit nichts springt, wenn sie da ist.
+          <Suspense
+            fallback={
+              <div role="status" aria-label="Wird geladen" className={stil.laden}>
+                <Platzhalter breite="60%" hoehe="1.5rem" />
+                <Platzhalter breite="100%" hoehe="12rem" />
+              </div>
+            }
+          >
+            <eigene.Komponente
+              modul={modul}
+              unterseite={unterseite}
+              pfad={pfad || undefined}
+            />
+          </Suspense>
         ) : (
           <GenerischeAnsicht modul={modul} />
         )}

@@ -8,6 +8,9 @@ interface Props {
   form?: "rund" | "feld";
   /** Im Akzent gefasst: das geöffnete Artefakt, das eigene Konto. */
   betont?: boolean;
+  /** Ein fertiges Kürzel - wenn erst die Nachbarn entscheiden, wie viele
+   *  Buchstaben es braucht (Navigation: Sc, Sp, St). */
+  kuerzel?: string | undefined;
 }
 
 /**
@@ -22,7 +25,7 @@ interface Props {
  * darf das Feld nicht verlassen - genau das war der Fehler, als hier noch
  * der Symbolname aus dem Manifest stand und über dem Titel lag.
  */
-export function Monogramm({ name, form = "rund", betont = false }: Props) {
+export function Monogramm({ name, form = "rund", betont = false, kuerzel: fest }: Props) {
   return (
     <span
       className={[
@@ -33,7 +36,7 @@ export function Monogramm({ name, form = "rund", betont = false }: Props) {
         .join(" ")}
       aria-hidden="true"
     >
-      {kuerzel(name)}
+      {fest ?? kuerzel(name)}
     </span>
   );
 }

@@ -20,7 +20,6 @@ import {
 } from "./api";
 import { CodeTeilen } from "./CodeTeilen";
 import { Dashboard } from "./Dashboard";
-import { Symbol } from "./Symbol";
 import stil from "./Quiz.module.css";
 
 /**
@@ -225,7 +224,6 @@ function Start({
   const gross = liste.phase === "fertig" && liste.kataloge.length === 0;
   const hochladen = (
     <label className={stil.hochladeknopf} data-gross={gross || undefined}>
-      <Symbol name="hochladen" />
       <span>{gross ? "Eigenes Quiz hochladen" : "Eigenes Quiz"}</span>
       <input
         type="file"
@@ -257,7 +255,7 @@ function Start({
       <div className={stil.startgitter}>
         <section className={stil.startkarte} aria-labelledby="neu">
           <h2 id="neu" className={stil.startTitel}>
-            <Symbol name="start" /> Neue Runde
+            Neue Runde
           </h2>
           {liste.phase === "laedt" && (
             <div role="status" aria-label="Kataloge werden geladen">
@@ -309,7 +307,7 @@ function Start({
                 disabled={!gewaehlt || sendet}
                 onClick={() => void los(() => starteRunde(gewaehlt))}
               >
-                <Symbol name="start" gefuellt /> Runde starten
+                Runde starten
               </button>
             )}
             {hochladen}
@@ -322,7 +320,7 @@ function Start({
 
         <section className={stil.startkarte} aria-labelledby="zurueck">
           <h2 id="zurueck" className={stil.startTitel}>
-            <Symbol name="schluessel" /> Zurück in deine Runde
+            Zurück in deine Runde
           </h2>
           <form className={stil.formular} onSubmit={(e) => void uebernehmen(e)}>
             <Feld

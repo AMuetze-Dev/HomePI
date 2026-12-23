@@ -2,7 +2,17 @@ import { useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 
 import { meldung } from "../../api/client";
-import { Abschnitt, Etikett, Feld, Hinweis, Karte, Knopf, Platzhalter } from "../../ui";
+import {
+  Abschnitt,
+  Dateiwahl,
+  Etikett,
+  Feld,
+  Hinweis,
+  Karte,
+  Knopf,
+  Platzhalter,
+  useBestaetigung,
+} from "../../ui";
 import type { Ton } from "../../ui";
 import {
   entferneBankApp,
@@ -180,6 +190,7 @@ function Inhalt({
   onAbgerufen: (() => void) | undefined;
 }) {
   const nurLesen = useNurLesen();
+  const [bestaetige, bestaetigung] = useBestaetigung();
   const abrufbar = stand.zugaenge.some(
     (z) => z.freigabe === "aktiv" || z.freigabe === "laeuft_ab",
   );
@@ -193,6 +204,7 @@ function Inhalt({
 
   return (
     <Karte>
+      {bestaetigung}
       <div className={stil.bank}>
         {stand.zugaenge.length === 0 ? (
           <p className={stil.leise}>
@@ -224,15 +236,14 @@ function Inhalt({
                 <button
                   type="button"
                   className={stil.textknopf}
-                  onClick={() => {
-                    if (
-                      !window.confirm(
-                        "App entfernen? Deine Verbindungen werden dann nicht mehr abgerufen, bis du sie neu hinterlegst.",
-                      )
-                    )
-                      return;
-                    void tun(() => entferneBankApp());
-                  }}
+                  onClick={() =>
+                    void bestaetige({
+                      titel: "App entfernen?",
+                      text: "Deine Verbindungen werden dann nicht mehr abgerufen, bis du sie neu hinterlegst.",
+                      ja: "App entfernen",
+                      gefaehrlich: true,
+                    }).then((ja) => ja && tun(() => entferneBankApp()))
+                  }
                 >
                   entfernen
                 </button>
@@ -281,8 +292,10 @@ function Zugangszeile({
   onErneuern: () => void;
 }) {
   const erneuerbar = z.freigabe === "laeuft_ab" || z.freigabe === "abgelaufen";
+  const [bestaetige, bestaetigung] = useBestaetigung();
   return (
     <li className={`${stil.kontozeile} ${stil.bankzeile}`} aria-label={z.bank}>
+      {bestaetigung}
       <div className={stil.kontokopf}>
         <span className={stil.name}>{z.bank}</span>
         <span className={stil.leise}>
@@ -309,15 +322,13 @@ function Zugangszeile({
           <Knopf
             groesse="sm"
             auspraegung="leise"
-            onClick={() => {
-              if (
-                !window.confirm(
-                  `${z.bank} trennen? Die Buchungen bleiben, es kommen nur keine neuen mehr dazu.`,
-                )
-              )
-                return;
-              void tun(() => trenneBank(z.id));
-            }}
+            onClick={() =>
+              void bestaetige({
+                titel: `${z.bank} trennen?`,
+                text: "Die Buchungen bleiben, es kommen nur keine neuen mehr dazu.",
+                ja: "Trennen",
+              }).then((ja) => ja && tun(() => trenneBank(z.id)))
+            }
           >
             Trennen
           </Knopf>
@@ -512,14 +523,11 @@ function Einrichten({
         <Hinweis ton="fehler">{stand.hindernis}</Hinweis>
       ) : (
         <div className={stil.einlesezeile}>
-          <label className={stil.dateifeld}>
-            <span className={stil.kennname}>Schlüsseldatei (.pem)</span>
-            <input
-              type="file"
-              accept=".pem,application/x-pem-file,text/plain"
-              onChange={(e) => void datei(e.target.files?.[0])}
-            />
-          </label>
+          <Dateiwahl
+            beschriftung="Schlüsseldatei (.pem)"
+            accept=".pem,application/x-pem-file,text/plain"
+            onDateien={(dateien) => void datei(dateien[0])}
+          />
           <Feld
             beschriftung="App-ID"
             value={appId}

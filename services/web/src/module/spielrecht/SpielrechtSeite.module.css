@@ -106,7 +106,7 @@
 .auswahl:focus-visible {
   outline: none;
   border-color: var(--farbe-fokus);
-  box-shadow: 0 0 0 3px var(--farbe-auswahl);
+  box-shadow: var(--fokus-schatten);
 }
 
 /* ── Höhere Mannschaften ────────────────────────────────────────────── */

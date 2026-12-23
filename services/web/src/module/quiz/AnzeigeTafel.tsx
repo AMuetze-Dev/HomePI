@@ -44,7 +44,10 @@ export function AnzeigeTafel() {
     };
     return (
       <Tafel titel="Anzeigetafel">
-        <Karte>
+        {/* Die Tafel selbst ist bildschirmbreit, der Einstieg nicht: Ein
+            sechsstelliges Codefeld über 1.800 px war eine Zeile, die man
+            suchen musste. */}
+        <Karte className={stil.einstieg}>
           <form className={stil.formular} onSubmit={absenden}>
             <p>
               Für den Beamer: Frage, Countdown und Rangliste einer Runde - groß und ohne

@@ -104,26 +104,30 @@ export function ErgebnisseTafel({ staffeln }: { staffeln: Staffel[] }) {
         </Karte>
       )}
 
-      <ul className={stil.kennzahlen} aria-label="Bilanz">
-        <li className={stil.kennzahl}>
-          <span className={stil.zahl}>{werte.spiele}</span>
-          <span className={stil.zahlName}>Spiele</span>
-        </li>
-        <li className={stil.kennzahl}>
-          <span className={stil.zahl}>{werte.abgehakt}</span>
-          <span className={stil.zahlName}>abgehakt</span>
-        </li>
-        <li className={stil.kennzahl}>
-          <span className={stil.zahl}>{werte.befunde}</span>
-          <span className={stil.zahlName}>Befunde</span>
-        </li>
-        <li className={stil.kennzahl}>
-          <span className={werte.offen > 0 ? stil.zahlWarnend : stil.zahl}>
-            {werte.offen}
-          </span>
-          <span className={stil.zahlName}>noch offen</span>
-        </li>
-      </ul>
+      {/* Erst wenn es etwas zu zählen gibt: Vier Nullen über dem
+          Leerzustand sahen aus wie ein Ergebnis. */}
+      {(werte.spiele > 0 || werte.befunde > 0) && (
+        <ul className={stil.kennzahlen} aria-label="Bilanz">
+          <li className={stil.kennzahl}>
+            <span className={stil.zahl}>{werte.spiele}</span>
+            <span className={stil.zahlName}>Spiele</span>
+          </li>
+          <li className={stil.kennzahl}>
+            <span className={stil.zahl}>{werte.abgehakt}</span>
+            <span className={stil.zahlName}>abgehakt</span>
+          </li>
+          <li className={stil.kennzahl}>
+            <span className={stil.zahl}>{werte.befunde}</span>
+            <span className={stil.zahlName}>Befunde</span>
+          </li>
+          <li className={stil.kennzahl}>
+            <span className={werte.offen > 0 ? stil.zahlWarnend : stil.zahl}>
+              {werte.offen}
+            </span>
+            <span className={stil.zahlName}>noch offen</span>
+          </li>
+        </ul>
+      )}
 
       {/* Vor den Befunden: Karten gibt es auch in einer Saison ohne einen
           einzigen Befund, und nach ihnen fragt ein Verein zuerst. */}

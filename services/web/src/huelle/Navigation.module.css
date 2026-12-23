@@ -67,7 +67,7 @@
 }
 
 .schliessen:focus-visible {
-  outline: 2px solid var(--farbe-fokus);
+  outline: var(--fokus-ring);
   outline-offset: 2px;
 }
 
@@ -177,7 +177,7 @@
 .uebersichtHier:focus-visible,
 .artefakt:focus-visible,
 .artefaktHier:focus-visible {
-  outline: 2px solid var(--farbe-fokus);
+  outline: var(--fokus-ring);
   outline-offset: 2px;
   border-radius: var(--rundung-sm);
 }
@@ -277,7 +277,7 @@
 
 .bereich:focus-visible,
 .bereichHier:focus-visible {
-  outline: 2px solid var(--farbe-fokus);
+  outline: var(--fokus-ring);
   outline-offset: 2px;
   border-radius: var(--rundung-sm);
 }

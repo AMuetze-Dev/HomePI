@@ -1,0 +1,97 @@
+/* Nur Tokens (docs/08-design.md). Übernommen aus dem Dialog des Quiz, der
+   bis hierher der einzige gestaltete war. */
+
+.dialog {
+  width: min(28rem, 100% - 2 * var(--raum-4));
+  max-height: calc(100dvh - 2 * var(--raum-6));
+  /* Der globale Reset nimmt dem <dialog> sein margin: auto - und damit die Mitte. */
+  margin: auto;
+  padding: 0;
+  border: 1px solid var(--farbe-rand);
+  border-radius: var(--rundung-lg);
+  background: var(--farbe-flaeche-erhoben);
+  color: var(--farbe-text);
+  box-shadow: var(--schatten-lg);
+  animation: einblenden var(--dauer-normal) var(--verlauf-eintritt);
+}
+
+.dialog[data-breit="true"] {
+  width: min(52rem, 100% - 2 * var(--raum-4));
+}
+
+.dialog::backdrop {
+  background: color-mix(in srgb, var(--ton-950) 55%, transparent);
+  backdrop-filter: blur(var(--raum-1));
+}
+
+.inhalt {
+  display: flex;
+  flex-direction: column;
+  gap: var(--raum-5);
+  padding: var(--raum-6);
+}
+
+.kopf {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--raum-3);
+}
+
+.titel {
+  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: var(--gewicht-halbfett);
+  letter-spacing: var(--laufweite-eng);
+  overflow-wrap: anywhere;
+}
+
+.text {
+  margin: 0;
+  color: var(--farbe-text-gedaempft);
+  line-height: var(--zeile-weit);
+}
+
+/* Die Antwort rechts, Abbrechen davor: die Handlung steht dort, wo der
+   Blick nach dem Lesen landet. Auf dem Telefon untereinander, volle Breite. */
+.knoepfe {
+  display: flex;
+  flex-wrap: wrap-reverse;
+  justify-content: flex-end;
+  gap: var(--raum-2) var(--raum-3);
+}
+
+/* Zwei Klassen, damit es die Primärausprägung sicher überstimmt. */
+.knoepfe .gefahr {
+  background: var(--signal-fehler-flaeche);
+  border-color: var(--signal-fehler);
+  color: var(--signal-fehler);
+}
+
+.knoepfe .gefahr:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--signal-fehler) 18%, transparent);
+  border-color: var(--signal-fehler);
+}
+
+@media (width < 34rem) {
+  .knoepfe > * {
+    flex: 1 1 100%;
+  }
+}
+
+@keyframes einblenden {
+  from {
+    opacity: 0;
+    transform: translateY(var(--raum-1));
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dialog {
+    animation: none;
+  }
+}

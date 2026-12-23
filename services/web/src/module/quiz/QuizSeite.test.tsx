@@ -360,7 +360,10 @@ describe("Kataloge", () => {
     const anlegen = vi.spyOn(api, "legeFrageAn").mockResolvedValue(frage());
     zeige(<QuizSeite unterseite="kataloge" />, "/modul/quiz/kataloge", LEITUNG);
 
-    await userEvent.type(await screen.findByLabelText("Neuer Katalog"), "Kneipenquiz");
+    await userEvent.click(await screen.findByRole("button", { name: "Katalog anlegen" }));
+    // Das Formular steht direkt unter dem Kopf und hat den Fokus.
+    expect(screen.getByLabelText("Titel")).toHaveFocus();
+    await userEvent.type(screen.getByLabelText("Titel"), "Kneipenquiz");
     await userEvent.click(screen.getByRole("button", { name: "Anlegen" }));
     expect(await screen.findByText("Noch keine Fragen")).toBeInTheDocument();
 
@@ -448,7 +451,6 @@ describe("Kataloge", () => {
       .spyOn(api, "sortiereFragen")
       .mockResolvedValue({ ...katalog(), fragen: [] });
     const hochladen = vi.spyOn(api, "ladeBildHoch").mockResolvedValue(frage());
-    vi.spyOn(window, "confirm").mockReturnValue(true);
     const loeschen = vi.spyOn(api, "loescheFrage").mockResolvedValue();
     zeige(
       <QuizSeite unterseite="kataloge" />,
@@ -462,7 +464,15 @@ describe("Kataloge", () => {
     expect(sortieren).toHaveBeenCalledWith("k1", ["f2", "f1"]);
 
     await userEvent.click(screen.getByRole("button", { name: "Frage 1 löschen" }));
-    expect(loeschen).toHaveBeenCalledWith("f1");
+    // Erst die Rückfrage im Stil der Oberfläche, nicht window.confirm.
+    expect(loeschen).not.toHaveBeenCalled();
+    await userEvent.click(
+      within(screen.getByRole("alertdialog", { name: "Frage 1 löschen?" })).getByRole(
+        "button",
+        { name: "Löschen" },
+      ),
+    );
+    await waitFor(() => expect(loeschen).toHaveBeenCalledWith("f1"));
 
     await userEvent.click(screen.getByRole("button", { name: "Frage 2 bearbeiten" }));
     const datei = new File(["x"], "bild.png", { type: "image/png" });
@@ -476,7 +486,6 @@ describe("Kataloge", () => {
 
 describe("Seltene Handgriffe", () => {
   it("löscht einen Katalog und ein Bild, setzt das Ziel eines Hotspots", async () => {
-    vi.spyOn(window, "confirm").mockReturnValue(true);
     const hotspot = frage({
       id: "f3",
       hat_bild: true,
@@ -516,7 +525,12 @@ describe("Seltene Handgriffe", () => {
     await userEvent.click(screen.getByRole("button", { name: "Abbrechen" }));
 
     await userEvent.click(screen.getByRole("button", { name: "Katalog löschen" }));
-    expect(katalogWeg).toHaveBeenCalledWith("k1");
+    const rueckfrage = screen.getByRole("alertdialog", { name: /löschen\?/ });
+    expect(rueckfrage).toHaveAccessibleDescription(/nicht rückgängig/);
+    await userEvent.click(
+      within(rueckfrage).getByRole("button", { name: "Katalog löschen" }),
+    );
+    await waitFor(() => expect(katalogWeg).toHaveBeenCalledWith("k1"));
     expect(
       await screen.findByRole("heading", { name: "Fragenkataloge" }),
     ).toBeInTheDocument();

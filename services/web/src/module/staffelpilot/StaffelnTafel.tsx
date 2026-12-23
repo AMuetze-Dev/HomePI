@@ -1,6 +1,18 @@
 import { useState } from "react";
 
-import { Etikett, Feld, Hinweis, Karte, Knopf, Leerzustand, Tafel } from "../../ui";
+import {
+  Aufklappung,
+  Auswahl,
+  Etikett,
+  Feld,
+  Hinweis,
+  Karte,
+  Knopf,
+  Knopfzeile,
+  Leerzustand,
+  Tafel,
+  useAufklappung,
+} from "../../ui";
 import { type Altersklasse, type NeueStaffel, type Staffel } from "./api";
 import { MannschaftenListe } from "./MannschaftenTafel";
 import stil from "./StaffelpilotSeite.module.css";
@@ -35,12 +47,26 @@ export function StaffelnTafel({
   onAendern: (id: string, daten: Partial<Omit<Staffel, "id">>) => Promise<boolean>;
   onLoeschen: (id: string) => Promise<boolean>;
 }) {
+  // Einmal im Jahr gebraucht - also auf Knopfdruck, und dann oben, wo der
+  // Knopf ist, nicht unter einer langen Liste.
+  const anlegen = useAufklappung();
   return (
-    <Tafel titel="Staffeln">
+    <Tafel
+      titel="Staffeln"
+      aktionen={
+        <Knopf auspraegung="primaer" {...anlegen.knopf}>
+          Staffel anlegen
+        </Knopf>
+      }
+    >
       <p className={stil.vorgangHinweis}>
         Deine Staffeln. Andere Konten sehen sie nicht, auch wenn sie in DFBnet dieselbe
         führen.
       </p>
+
+      <Aufklappung {...anlegen.bereich} titel="Staffel anlegen">
+        <StaffelAnlegen onAnlegen={onAnlegen} onFertig={anlegen.schliessen} />
+      </Aufklappung>
 
       {staffeln.length === 0 ? (
         <Leerzustand titel="Noch keine Staffel angelegt">
@@ -61,8 +87,6 @@ export function StaffelnTafel({
           ))}
         </ul>
       )}
-
-      <StaffelAnlegen onAnlegen={onAnlegen} />
     </Tafel>
   );
 }
@@ -213,8 +237,11 @@ function StaffelKarte({
 
 function StaffelAnlegen({
   onAnlegen,
+  onFertig,
 }: {
   onAnlegen: (daten: NeueStaffel) => Promise<boolean>;
+  /** Angelegt oder abgebrochen - die Aufklappung geht zu. */
+  onFertig: () => void;
 }) {
   const [name, setName] = useState("");
   const [spielklasse, setSpielklasse] = useState("");
@@ -223,72 +250,73 @@ function StaffelAnlegen({
   const [altersklasse, setAltersklasse] = useState<Altersklasse>("maenner");
 
   return (
-    <Karte>
-      <form
-        className={stil.formular}
-        onSubmit={(e) => {
-          e.preventDefault();
-          void onAnlegen({
-            name,
-            spielklasse,
-            saison,
-            spieltage: zahl(spieltage),
-            altersklasse,
-          }).then((geklappt) => {
-            // Ein fehlgeschlagenes Formular behält seine Eingabe.
-            if (!geklappt) return;
-            setName("");
-            setSpielklasse("");
-            setSaison("");
-            setSpieltage("");
-          });
-        }}
+    <form
+      className={stil.formular}
+      onSubmit={(e) => {
+        e.preventDefault();
+        void onAnlegen({
+          name,
+          spielklasse,
+          saison,
+          spieltage: zahl(spieltage),
+          altersklasse,
+        }).then((geklappt) => {
+          // Ein fehlgeschlagenes Formular behält seine Eingabe.
+          if (!geklappt) return;
+          setName("");
+          setSpielklasse("");
+          setSaison("");
+          setSpieltage("");
+          onFertig();
+        });
+      }}
+    >
+      <Feld
+        beschriftung="Name"
+        hinweis="Genau wie in DFBnet."
+        required
+        value={name}
+        onChange={(e) => setName(e.target.value)}
+      />
+      <Feld
+        beschriftung="Spielklasse"
+        required
+        value={spielklasse}
+        onChange={(e) => setSpielklasse(e.target.value)}
+      />
+      <Feld
+        beschriftung="Saison"
+        hinweis="Zum Beispiel 26/27. DFBnet sucht danach."
+        value={saison}
+        onChange={(e) => setSaison(e.target.value)}
+      />
+      <Feld
+        beschriftung="Spieltage"
+        hinweis="Wie viele die Saison hat. Leer heißt: nicht bekannt."
+        inputMode="numeric"
+        value={spieltage}
+        onChange={(e) => setSpieltage(e.target.value)}
+      />
+      <Auswahl
+        beschriftung="Altersklasse"
+        value={altersklasse}
+        onChange={(e) => setAltersklasse(e.target.value as Altersklasse)}
       >
-        <h2 className={stil.formularTitel}>Staffel anlegen</h2>
+        {ALTERSKLASSEN.map(([id, wort]) => (
+          <option key={id} value={id}>
+            {wort}
+          </option>
+        ))}
+      </Auswahl>
 
-        <Feld
-          beschriftung="Name"
-          hinweis="Genau wie in DFBnet."
-          required
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-        />
-        <Feld
-          beschriftung="Spielklasse"
-          required
-          value={spielklasse}
-          onChange={(e) => setSpielklasse(e.target.value)}
-        />
-        <Feld
-          beschriftung="Saison"
-          hinweis="Zum Beispiel 26/27. DFBnet sucht danach."
-          value={saison}
-          onChange={(e) => setSaison(e.target.value)}
-        />
-        <Feld
-          beschriftung="Spieltage"
-          hinweis="Wie viele die Saison hat. Leer heißt: nicht bekannt."
-          inputMode="numeric"
-          value={spieltage}
-          onChange={(e) => setSpieltage(e.target.value)}
-        />
-        <label className={stil.wahl}>
-          <span className={stil.wahlName}>Altersklasse</span>
-          <select
-            className={stil.auswahl}
-            value={altersklasse}
-            onChange={(e) => setAltersklasse(e.target.value as Altersklasse)}
-          >
-            {ALTERSKLASSEN.map(([id, wort]) => (
-              <option key={id} value={id}>
-                {wort}
-              </option>
-            ))}
-          </select>
-        </label>
-
-        <Knopf type="submit">Anlegen</Knopf>
-      </form>
-    </Karte>
+      <Knopfzeile>
+        <Knopf type="submit" auspraegung="primaer">
+          Anlegen
+        </Knopf>
+        <Knopf auspraegung="leise" onClick={onFertig}>
+          Abbrechen
+        </Knopf>
+      </Knopfzeile>
+    </form>
   );
 }

@@ -20,7 +20,7 @@
   border: 1px solid var(--farbe-rand-stark);
   border-radius: var(--rundung-md);
   color: var(--farbe-text);
-  font-size: var(--text-md);
+  font-size: var(--text-eingabe);
   transition:
     border-color var(--dauer-schnell) var(--verlauf),
     box-shadow var(--dauer-schnell) var(--verlauf);
@@ -39,7 +39,7 @@
 .eingabe:focus-visible {
   outline: none;
   border-color: var(--farbe-fokus);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--farbe-fokus) 18%, transparent);
+  box-shadow: var(--fokus-schatten);
 }
 
 /* Nur zum Nachsehen: Ein Feld, in dem man tippen kann und dessen Eingabe
@@ -110,15 +110,30 @@
 }
 
 .zeigen:focus-visible {
-  outline: 2px solid var(--farbe-fokus);
+  outline: var(--fokus-ring);
   outline-offset: -2px;
+}
+
+/* Mehrzeilig: dieselbe Kante, aber die Höhe kommt aus den Zeilen. */
+.mehrzeilig {
+  height: auto;
+  min-height: 5rem;
+  padding-block: var(--raum-2);
+  line-height: var(--zeile-normal);
+  resize: vertical;
+}
+
+/* Die Auswahl behält den Pfeil des Systems; Platz dafür rechts. */
+.auswahl {
+  padding-right: var(--raum-8);
+  cursor: pointer;
 }
 
 /* Am Finger 44 px wie die Knöpfe (siehe Knopf.module.css): Sonst steht ein
    36 px hohes Feld neben einem 44 px hohen Knopf, und die Zeile wackelt.
    Am Ende der Datei, damit es die Höhe oben überstimmt. */
 @media (pointer: coarse) {
-  .eingabe {
+  .eingabe:not(.mehrzeilig) {
     height: 2.75rem;
   }
 }

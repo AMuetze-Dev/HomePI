@@ -26,3 +26,21 @@
 .aktion {
   margin-top: var(--raum-2);
 }
+
+.leer[data-kompakt="true"] {
+  align-items: flex-start;
+  gap: var(--raum-1);
+  padding: var(--raum-4) 0;
+  text-align: left;
+  border: 0;
+  background: none;
+}
+
+.leer[data-kompakt="true"] .titel {
+  font-size: var(--text-md);
+  font-weight: var(--gewicht-mittel);
+}
+
+.leer[data-kompakt="true"] .text {
+  max-width: 60ch;
+}

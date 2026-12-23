@@ -456,7 +456,7 @@ describe("Staffeln", () => {
   it("legt eine an und leert das Formular", async () => {
     mitDaten();
     zeige("staffeln");
-    await screen.findByRole("heading", { name: "Staffel anlegen" });
+    await userEvent.click(await screen.findByRole("button", { name: "Staffel anlegen" }));
 
     await userEvent.type(
       screen.getByRole("textbox", { name: "Name" }),
@@ -476,7 +476,7 @@ describe("Staffeln", () => {
       spieltage: 0,
     });
     await waitFor(() =>
-      expect(screen.getByRole("textbox", { name: "Name" })).toHaveValue(""),
+      expect(screen.queryByRole("textbox", { name: "Name" })).not.toBeInTheDocument(),
     );
   });
 
@@ -486,7 +486,7 @@ describe("Staffeln", () => {
       new ApiError("Eine Staffel namens 'Stadtliga C' gibt es bereits", 409),
     );
     zeige("staffeln");
-    await screen.findByRole("heading", { name: "Staffel anlegen" });
+    await userEvent.click(await screen.findByRole("button", { name: "Staffel anlegen" }));
     await userEvent.type(screen.getByRole("textbox", { name: "Name" }), "Stadtliga C");
     await userEvent.type(
       screen.getByRole("textbox", { name: "Spielklasse" }),
@@ -754,14 +754,18 @@ describe("Die später ergänzten Bereiche", () => {
     mitDaten();
     zeige("statistik");
 
-    expect(await screen.findByRole("list", { name: "Bilanz" })).toBeInTheDocument();
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Statistik" }),
+    ).toBeInTheDocument();
   });
 
   it("führen von der alten Adresse der Ergebnisse zur Statistik", async () => {
     mitDaten();
     zeige("ergebnisse");
 
-    expect(await screen.findByRole("list", { name: "Bilanz" })).toBeInTheDocument();
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Statistik" }),
+    ).toBeInTheDocument();
   });
 
   it("führen zum DFBnet-Zugang in den Einstellungen", async () => {

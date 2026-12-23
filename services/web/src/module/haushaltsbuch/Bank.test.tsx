@@ -285,11 +285,14 @@ describe("Bankverbindung", () => {
   it("trennt erst nach Rückfrage", async () => {
     vi.spyOn(api, "ladeBankstand").mockResolvedValue(stand({ zugaenge: [zugang()] }));
     const trennen = vi.spyOn(api, "trenneBank").mockResolvedValue();
-    const frage = vi.spyOn(window, "confirm").mockReturnValue(true);
     zeige(<Bankverbindung tun={tun} herkunft={HERKUNFT} />);
 
     await userEvent.click(await screen.findByRole("button", { name: "Trennen" }));
-    expect(frage).toHaveBeenCalledWith(expect.stringMatching(/Buchungen bleiben/));
+    const frage = screen.getByRole("alertdialog", { name: /trennen\?/ });
+    expect(frage).toHaveAccessibleDescription(/Buchungen bleiben/);
+    expect(trennen).not.toHaveBeenCalled();
+
+    await userEvent.click(within(frage).getByRole("button", { name: "Trennen" }));
     expect(trennen).toHaveBeenCalledWith("z1");
   });
 

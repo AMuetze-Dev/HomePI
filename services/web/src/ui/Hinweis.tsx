@@ -13,6 +13,9 @@ interface Props {
   dringend?: boolean;
   /** Worum es geht, für Screenreader - wenn auf einer Seite mehrere stehen. */
   beschriftung?: string;
+  /** Die Handlung, die dazugehört - „Erneut versuchen", „Jetzt verbinden".
+   *  Eine Meldung, nach der man nichts tun kann, ist eine Sackgasse. */
+  aktion?: ReactNode;
 }
 
 export function Hinweis({
@@ -20,6 +23,7 @@ export function Hinweis({
   ton = "neutral",
   dringend = false,
   beschriftung,
+  aktion,
 }: Props) {
   return (
     <div
@@ -30,7 +34,8 @@ export function Hinweis({
       <span className={stil.punkt}>
         <Statuspunkt ton={ton} />
       </span>
-      <span>{children}</span>
+      <span className={stil.text}>{children}</span>
+      {aktion && <span className={stil.aktion}>{aktion}</span>}
     </div>
   );
 }

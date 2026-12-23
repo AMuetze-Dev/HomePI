@@ -5,7 +5,8 @@ import { fetchOeffentlicheUrl, type ModulEintrag } from "../api/client";
 import { Anmeldeformular } from "../anmeldung/Anmeldeformular";
 import { useAnmeldung } from "../anmeldung/kontext";
 import { useModule } from "../module/useModule";
-import { Etikett, Knopf, Leerzustand, Platzhalter, Regel } from "../ui";
+import { artefaktKuerzel } from "../huelle/kuerzel";
+import { Etikett, Knopf, Leerzustand, Monogramm, Platzhalter, Regel } from "../ui";
 import { ErsteSchritte } from "./ErsteSchritte";
 import { QrKarte } from "./QrKarte";
 import stil from "./Start.module.css";
@@ -67,9 +68,10 @@ function useQrCode() {
  * Name die Zeile, und was daneben steht, steht nur dann da, wenn es etwas
  * zu melden gibt.
  *
- * Die Nummern sind keine Verzierung: Sie machen aus einer Aufzählung eine
- * Reihenfolge, die über Tage dieselbe bleibt - man greift irgendwann nach
- * „der dritten" statt zu lesen.
+ * Unter dem Namen steht eine Zeile aus dem Manifest, wofür die Anwendung
+ * da ist: Zwölf Namen allein sagen niemandem etwas, der sie nicht schon
+ * kennt. Statt der früheren Nummern steht das Kürzel aus der Navigation
+ * davor - dasselbe Zeichen an beiden Orten, und es sagt etwas.
  */
 export function Start() {
   // Dieselbe Liste, die auch die Navigation zeigt - einmal geholt.
@@ -100,6 +102,7 @@ export function Start() {
   }
 
   const module = zustand.phase === "fertig" ? zustand.module : [];
+  const kuerzel = artefaktKuerzel(module.map((m) => m.titel));
 
   // Nichts zu sehen und niemand angemeldet: dann ist die Anmeldung das, was
   // hier hingehört - und nicht der Hinweis, es sei kein Artefakt vorhanden.
@@ -137,19 +140,20 @@ export function Start() {
             </Leerzustand>
           )}
 
+          {/* Über der Liste, solange etwas offen ist: darunter stand es bei
+              zwölf Anwendungen unter dem Rand, und niemand sah es. */}
+          <ErsteSchritte />
+
           {module.length > 0 && (
             <ul className={stil.liste} aria-label="Anwendungen">
-              <Regel />
               {module.map((modul, i) => (
-                <li key={modul.id}>
-                  <Zeile modul={modul} nummer={i + 1} />
+                <li key={modul.id} className={stil.eintrag}>
                   <Regel />
+                  <Zeile modul={modul} kuerzel={kuerzel[i] ?? "?"} />
                 </li>
               ))}
             </ul>
           )}
-
-          <ErsteSchritte />
         </div>
         {qr.sichtbar && <QrKarte url={qr.url} />}
       </div>
@@ -171,10 +175,10 @@ export function Start() {
   );
 }
 
-function Zeile({ modul, nummer }: { modul: ModulEintrag; nummer: number }) {
-  const zahl = (
-    <span className={stil.nummer} aria-hidden="true">
-      {String(nummer).padStart(2, "0")}
+function Zeile({ modul, kuerzel }: { modul: ModulEintrag; kuerzel: string }) {
+  const zeichen = (
+    <span className={stil.zeichen}>
+      <Monogramm name={modul.titel} kuerzel={kuerzel} form="feld" />
     </span>
   );
 
@@ -184,7 +188,7 @@ function Zeile({ modul, nummer }: { modul: ModulEintrag; nummer: number }) {
   if (modul.status === "fehler") {
     return (
       <div className={stil.zeileGestoert}>
-        {zahl}
+        {zeichen}
         <span className={stil.name}>{modul.titel}</span>
         <span className={stil.meldung}>
           <Etikett ton="fehler">Fehler</Etikett>
@@ -200,8 +204,13 @@ function Zeile({ modul, nummer }: { modul: ModulEintrag; nummer: number }) {
 
   return (
     <Link to={`/modul/${modul.id}`} className={stil.zeile}>
-      {zahl}
-      <span className={stil.name}>{modul.titel}</span>
+      {zeichen}
+      <span className={stil.text}>
+        <span className={stil.name}>{modul.titel}</span>
+        {modul.beschreibung && (
+          <span className={stil.beschreibung}> {modul.beschreibung}</span>
+        )}
+      </span>
     </Link>
   );
 }

@@ -95,7 +95,7 @@
 }
 
 .ausklapp > summary:focus-visible {
-  outline: 2px solid var(--farbe-fokus);
+  outline: var(--fokus-ring);
   outline-offset: 2px;
   border-radius: var(--rundung-sm);
 }
@@ -179,7 +179,7 @@
 }
 
 .textfeld textarea:focus-visible {
-  outline: 2px solid var(--farbe-fokus);
+  outline: var(--fokus-ring);
   outline-offset: 1px;
 }
 

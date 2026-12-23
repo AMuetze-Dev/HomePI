@@ -4,16 +4,17 @@ import { ROLLEN_ERKLAERT, ROLLENWORT } from "../../api/anmeldung";
 import { useAnmeldung } from "../../anmeldung/kontext";
 import {
   Abschnitt,
+  Aufklappung,
   Etikett,
   Feld,
   Hinweis,
-  Karte,
   Knopf,
   Leerzustand,
   Platzhalter,
   Reihe,
   Tabelle,
   Tafel,
+  useAufklappung,
   Zelle,
 } from "../../ui";
 import {
@@ -61,7 +62,9 @@ function KontenTafel() {
   // war vorher dauernd sichtbar: drei Knoepfe je Konto und ein Formular
   // darunter, auch wenn man nur nachsehen wollte, wer was darf.
   const [offenesKonto, setOffenesKonto] = useState<string | null>(null);
-  const [anlegen, setAnlegen] = useState(false);
+  // Direkt unter dem Kopf, mit Fokus im ersten Feld. Unter der Liste lag
+  // es bei vielen Konten außer Sicht, und der Klick schien nichts zu tun.
+  const anlegen = useAufklappung("anlegen");
   // Ein Startpasswort ist genau einmal abrufbar. Es steht deshalb hier oben
   // und nicht in der Zeile, die beim naechsten Laden verschwindet.
   const [start, setStart] = useState<{ name: string; wert: string } | null>(null);
@@ -135,7 +138,7 @@ function KontenTafel() {
       ].join(" · ")}
       aktionen={
         konten.length > 0 && (
-          <Knopf groesse="sm" auspraegung="primaer" onClick={() => setAnlegen(true)}>
+          <Knopf groesse="sm" auspraegung="primaer" {...anlegen.knopf}>
             Konto anlegen
           </Knopf>
         )
@@ -151,11 +154,24 @@ function KontenTafel() {
         <Startpasswort name={start.name} wert={start.wert} onWeg={() => setStart(null)} />
       )}
 
+      <Aufklappung {...anlegen.bereich} titel="Konto anlegen">
+        <Anlegen
+          onAbbrechen={anlegen.schliessen}
+          onAnlegen={async (daten) =>
+            mitFehlerbehandlung(async () => {
+              const neu = await legeKontoAn(daten);
+              setStart({ name: neu.name, wert: neu.startpasswort });
+              anlegen.schliessen();
+            })
+          }
+        />
+      </Aufklappung>
+
       {konten.length === 0 ? (
         <Leerzustand titel="Noch kein Konto">
           Lege das erste an — ohne Konto kommt niemand an eine Anwendung.
           <p className={stil.leerknopf}>
-            <Knopf auspraegung="primaer" onClick={() => setAnlegen(true)}>
+            <Knopf auspraegung="primaer" {...anlegen.knopf}>
               Konto anlegen
             </Knopf>
           </p>
@@ -179,19 +195,6 @@ function KontenTafel() {
             />
           ))}
         </Tabelle>
-      )}
-
-      {anlegen && (
-        <Anlegen
-          onAbbrechen={() => setAnlegen(false)}
-          onAnlegen={async (daten) =>
-            mitFehlerbehandlung(async () => {
-              const neu = await legeKontoAn(daten);
-              setStart({ name: neu.name, wert: neu.startpasswort });
-              setAnlegen(false);
-            })
-          }
-        />
       )}
     </Tafel>
   );
@@ -412,42 +415,38 @@ function Anlegen({
   }
 
   return (
-    <Abschnitt titel="Konto anlegen" id="anlegen" regel>
-      <Karte>
-        <form className={stil.formular} onSubmit={(e) => void absenden(e)}>
-          <div className={stil.felder}>
-            <Feld
-              beschriftung="Benutzername"
-              autoComplete="off"
-              autoCapitalize="none"
-              spellCheck={false}
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-            />
-            <Feld
-              beschriftung="Anzeigename"
-              autoComplete="off"
-              value={anzeigename}
-              onChange={(e) => setAnzeigename(e.target.value)}
-            />
-          </div>
+    <form className={stil.formular} onSubmit={(e) => void absenden(e)}>
+      <div className={stil.felder}>
+        <Feld
+          beschriftung="Benutzername"
+          autoComplete="off"
+          autoCapitalize="none"
+          spellCheck={false}
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+        />
+        <Feld
+          beschriftung="Anzeigename"
+          autoComplete="off"
+          value={anzeigename}
+          onChange={(e) => setAnzeigename(e.target.value)}
+        />
+      </div>
 
-          <p className={stil.leerhinweis}>
-            Der Name genügt. Das Startpasswort erzeugt der Dienst; du gibst es weiter, und
-            der Benutzer ersetzt es beim ersten Anmelden. Rechte hat ein neues Konto
-            zunächst keine — was es darf, vergibst du danach einzeln.
-          </p>
+      <p className={stil.leerhinweis}>
+        Der Name genügt. Das Startpasswort erzeugt der Dienst; du gibst es weiter, und der
+        Benutzer ersetzt es beim ersten Anmelden. Rechte hat ein neues Konto zunächst
+        keine — was es darf, vergibst du danach einzeln.
+      </p>
 
-          <div className={stil.formularfuss}>
-            <Knopf type="button" auspraegung="leise" onClick={onAbbrechen}>
-              Abbrechen
-            </Knopf>
-            <Knopf type="submit" auspraegung="primaer" disabled={!vollstaendig || laeuft}>
-              {laeuft ? "Einen Moment …" : "Anlegen"}
-            </Knopf>
-          </div>
-        </form>
-      </Karte>
-    </Abschnitt>
+      <div className={stil.formularfuss}>
+        <Knopf type="button" auspraegung="leise" onClick={onAbbrechen}>
+          Abbrechen
+        </Knopf>
+        <Knopf type="submit" auspraegung="primaer" disabled={!vollstaendig || laeuft}>
+          {laeuft ? "Einen Moment …" : "Anlegen"}
+        </Knopf>
+      </div>
+    </form>
   );
 }

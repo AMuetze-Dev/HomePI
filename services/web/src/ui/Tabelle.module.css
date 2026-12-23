@@ -96,7 +96,7 @@ button.betont:hover {
 .reihe:focus-visible,
 .betont:focus-visible,
 .leise:focus-visible {
-  outline: 2px solid var(--farbe-fokus);
+  outline: var(--fokus-ring);
   outline-offset: -2px;
 }
 

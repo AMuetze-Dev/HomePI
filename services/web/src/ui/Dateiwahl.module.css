@@ -1,0 +1,64 @@
+/* Nur Tokens (docs/08-design.md). Der Knopf sieht aus wie Knopf.sekundaer. */
+
+.zeile {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--raum-2) var(--raum-3);
+  min-width: 0;
+}
+
+.knopf {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  height: 2.25rem;
+  padding-inline: var(--raum-4);
+  border: 1px solid var(--farbe-rand-stark);
+  border-radius: var(--rundung-md);
+  color: var(--farbe-text);
+  font-size: var(--text-md);
+  font-weight: var(--gewicht-mittel);
+  cursor: pointer;
+  transition:
+    background-color var(--dauer-schnell) var(--verlauf),
+    border-color var(--dauer-schnell) var(--verlauf);
+}
+
+.knopf:hover {
+  background: var(--farbe-flaeche-gedaempft);
+  border-color: var(--farbe-text-leise);
+}
+
+/* Das echte Feld liegt unsichtbar über dem Knopf: Klick, Tastatur und
+   Ablegen einer Datei treffen es. */
+.feld {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.knopf:has(.feld:focus-visible) {
+  outline: var(--fokus-ring);
+  outline-offset: var(--fokus-breite);
+}
+
+.knopf:has(.feld[aria-invalid="true"]) {
+  border-color: var(--signal-fehler);
+}
+
+.name {
+  min-width: 0;
+  font-size: var(--text-sm);
+  color: var(--farbe-text-gedaempft);
+  overflow-wrap: anywhere;
+}
+
+@media (pointer: coarse) {
+  .knopf {
+    height: 2.75rem;
+  }
+}

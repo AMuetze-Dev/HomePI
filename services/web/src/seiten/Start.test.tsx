@@ -59,6 +59,23 @@ describe("Startseite", () => {
     );
   });
 
+  it("sagt je Anwendung in einer Zeile, wofür sie da ist", async () => {
+    // Zwölf Namen ohne Erklärung: „Spielrecht" oder „StaffelPilot" sagt
+    // niemandem etwas, der es nicht schon kennt. Die Zeile kommt aus dem
+    // Manifest - ein neues Artefakt bringt sie mit.
+    zeige([modul({ beschreibung: "Messgeräte im Haus" })]);
+
+    const verweis = await screen.findByRole("link", { name: /Geräte/ });
+    expect(verweis).toHaveAccessibleName("Geräte Messgeräte im Haus");
+  });
+
+  it("nummeriert die Anwendungen nicht mehr", async () => {
+    zeige([modul(), modul({ id: "messwerte", titel: "Messwerte" })]);
+
+    await screen.findByRole("list", { name: "Anwendungen" });
+    expect(screen.queryByText("01")).not.toBeInTheDocument();
+  });
+
   it("zeigt im Erstzustand, was als Nächstes zu tun ist", async () => {
     // Eine leere Flaeche ohne Erklaerung laesst einen ratlos zurueck.
     zeige([]);

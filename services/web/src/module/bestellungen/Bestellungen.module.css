@@ -72,7 +72,7 @@
 }
 
 .taste:focus-visible {
-  outline: 4px solid var(--farbe-fokus);
+  outline: var(--fokus-ring-gross);
   outline-offset: 2px;
 }
 
@@ -478,7 +478,7 @@
 }
 
 .eingabe:focus-visible {
-  outline: 4px solid var(--farbe-fokus);
+  outline: var(--fokus-ring-gross);
   outline-offset: 1px;
 }
 
@@ -545,7 +545,7 @@
 }
 
 .versteckt:focus-visible + label {
-  outline: 4px solid var(--farbe-fokus);
+  outline: var(--fokus-ring-gross);
   outline-offset: 2px;
 }
 

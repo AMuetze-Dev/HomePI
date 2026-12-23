@@ -1,7 +1,17 @@
 import { useCallback, useEffect, useState } from "react";
 
 import { meldung } from "../../api/client";
-import { Abschnitt, Feld, Hinweis, Karte, Knopf, Platzhalter } from "../../ui";
+import {
+  Abschnitt,
+  Aufklappung,
+  Dateiwahl,
+  Feld,
+  Hinweis,
+  Knopf,
+  Platzhalter,
+  useAufklappung,
+  useBestaetigung,
+} from "../../ui";
 import {
   aendereBankkonto,
   entferneBankkonto,
@@ -49,9 +59,10 @@ type Zustand =
 /**
  * Wo die echten Umsätze hereinkommen und ihren Platz bekommen.
  *
- * Von oben nach unten in der Reihenfolge, in der man es braucht: einlesen,
- * was offen blieb zuordnen, Budgets setzen. Konten und Regeln stehen unten
- * - die schaut man an, wenn etwas nicht stimmt, nicht jeden Tag.
+ * Von oben nach unten in der Reihenfolge, wie oft man es braucht: was offen
+ * blieb zuordnen und Budgets setzen jede Woche, Bank und Kontoauszug einmal
+ * im Monat, Konten und Regeln nur, wenn etwas nicht stimmt. Vorher standen
+ * Bank und Auszug oben, und die offenen Buchungen lagen unter dem Rand.
  */
 export function BuchungenTafel({ daten, aktion }: Props) {
   const [zustand, setZustand] = useState<Zustand>({ phase: "laedt" });
@@ -107,13 +118,15 @@ export function BuchungenTafel({ daten, aktion }: Props) {
   const { bestand } = zustand;
   return (
     <div className={stil.flaeche}>
-      <Bankverbindung tun={tun} onGeaendert={() => void laden()} />
-      <Verwaltend>
-        <Einlesen bankkonten={bestand.bankkonten} tun={tun} />
-      </Verwaltend>
       <Offen buchungen={bestand.offen} daten={daten} tun={tun} />
       <Verwaltend>
         <Budgets budgets={bestand.budgets} daten={daten} tun={tun} />
+      </Verwaltend>
+      {/* Die Bank bleibt auf dieser Adresse: Sie ist bei Enable Banking als
+          Rückkehradresse eingetragen (Bank.tsx). Sie steht nur weiter unten. */}
+      <Bankverbindung tun={tun} onGeaendert={() => void laden()} />
+      <Verwaltend>
+        <Einlesen bankkonten={bestand.bankkonten} tun={tun} />
       </Verwaltend>
       <Bankkonten bankkonten={bestand.bankkonten} daten={daten} tun={tun} />
       <Regeln regeln={bestand.regeln} daten={daten} tun={tun} />
@@ -142,6 +155,7 @@ function Einlesen({ bankkonten, tun }: { bankkonten: Bankkonto[]; tun: Tun }) {
   const [konto, setKonto] = useState("");
   const [laeuft, setLaeuft] = useState(false);
   const [ergebnis, setErgebnis] = useState<Einleseergebnis | null>(null);
+  const einlesenAuf = useAufklappung();
 
   async function einlesen() {
     if (!datei) return;
@@ -160,8 +174,11 @@ function Einlesen({ bankkonten, tun }: { bankkonten: Bankkonto[]; tun: Tun }) {
   }
 
   return (
-    <Abschnitt titel="Kontoauszug einlesen">
-      <Karte>
+    <Abschnitt titel="Kontoauszug" beiwort="CSV oder camt.053, ohne Bankverbindung">
+      <div>
+        <Knopf {...einlesenAuf.knopf}>Kontoauszug einlesen</Knopf>
+      </div>
+      <Aufklappung {...einlesenAuf.bereich} titel="Kontoauszug einlesen">
         <div className={stil.einlesen}>
           <p className={stil.satz}>
             Im Onlinebanking die Umsätze als CSV exportieren - DKB, Consorsbank und C24
@@ -170,14 +187,11 @@ function Einlesen({ bankkonten, tun }: { bankkonten: Bankkonto[]; tun: Tun }) {
             Buchungen.
           </p>
           <div className={stil.einlesezeile}>
-            <label className={stil.dateifeld}>
-              <span className={stil.kennname}>Kontoauszug</span>
-              <input
-                type="file"
-                accept=".csv,.txt,.xml,text/csv,application/xml"
-                onChange={(e) => setDatei(e.target.files?.[0] ?? null)}
-              />
-            </label>
+            <Dateiwahl
+              beschriftung="Kontoauszug"
+              accept=".csv,.txt,.xml,text/csv,application/xml"
+              onDateien={(dateien) => setDatei(dateien[0] ?? null)}
+            />
             <Auswahl
               beschriftung="Zu welchem Konto"
               value={konto}
@@ -197,7 +211,7 @@ function Einlesen({ bankkonten, tun }: { bankkonten: Bankkonto[]; tun: Tun }) {
           </div>
           {ergebnis && <Bericht ergebnis={ergebnis} />}
         </div>
-      </Karte>
+      </Aufklappung>
     </Abschnitt>
   );
 }
@@ -417,8 +431,10 @@ function Bankkonten({
   daten: Daten;
   tun: Tun;
 }) {
+  const [bestaetige, bestaetigung] = useBestaetigung();
   return (
     <Abschnitt titel="Bankkonten" beiwort={`${bankkonten.length}`}>
+      {bestaetigung}
       {bankkonten.length === 0 ? (
         <p className={stil.leise}>
           Noch keins. Ein Konto entsteht mit seinem ersten Auszug - erkannt an der IBAN.
@@ -459,15 +475,14 @@ function Bankkonten({
                   <Knopf
                     groesse="sm"
                     auspraegung="leise"
-                    onClick={() => {
-                      if (
-                        !window.confirm(
-                          `${k.name} mit allen ${k.buchungen} Buchungen entfernen? Das lässt sich nicht rückgängig machen.`,
-                        )
-                      )
-                        return;
-                      void tun(() => entferneBankkonto(k.id));
-                    }}
+                    onClick={() =>
+                      void bestaetige({
+                        titel: `${k.name} entfernen?`,
+                        text: `Mit allen ${k.buchungen} Buchungen. Das lässt sich nicht rückgängig machen.`,
+                        ja: "Entfernen",
+                        gefaehrlich: true,
+                      }).then((ja) => ja && tun(() => entferneBankkonto(k.id)))
+                    }
                   >
                     Entfernen
                   </Knopf>

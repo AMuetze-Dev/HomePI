@@ -75,6 +75,23 @@ describe("Verwaltungsseite", () => {
     expect(screen.getAllByRole("status").length).toBeGreaterThan(0);
   });
 
+  it("öffnet das Anlegeformular über der Liste und setzt den Fokus hinein", async () => {
+    // Es ging bisher UNTER der Kontenliste auf. Bei zwanzig Konten lag es
+    // außer Sicht, und der Klick auf „Konto anlegen" schien nichts zu tun.
+    zeige();
+    const knopf = await screen.findByRole("button", { name: "Konto anlegen" });
+    expect(knopf).toHaveAttribute("aria-expanded", "false");
+
+    await userEvent.click(knopf);
+
+    const formular = screen.getByRole("region", { name: "Konto anlegen" });
+    const liste = screen.getByRole("list", { name: "Konten" });
+    expect(
+      formular.compareDocumentPosition(liste) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(screen.getByLabelText("Benutzername")).toHaveFocus();
+  });
+
   it("listet die Konten", async () => {
     zeige();
 

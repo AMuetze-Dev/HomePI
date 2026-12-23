@@ -114,6 +114,7 @@ test.describe("Ein Quizabend", () => {
     await artefakt(page, "Quiz").click();
     await bereich(page, "Kataloge").click();
 
+    await page.getByRole("button", { name: "Katalog anlegen" }).click();
     await page.getByLabel(/Quiz übernehmen/).setInputFiles({
       name: "quiz.json",
       mimeType: "application/json",

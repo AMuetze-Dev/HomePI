@@ -270,6 +270,7 @@ describe("Kataloge, erweitert", () => {
     zeige(<QuizSeite unterseite="kataloge" />, "/modul/quiz/kataloge", LEITUNG);
 
     const datei = new File(["PK"], "quiz.zip", { type: "application/zip" });
+    await userEvent.click(await screen.findByRole("button", { name: "Katalog anlegen" }));
     await userEvent.upload(await screen.findByLabelText(/Quiz übernehmen/), datei);
     expect(importieren).toHaveBeenCalledWith(datei);
     expect(
@@ -288,6 +289,7 @@ describe("Kataloge, erweitert", () => {
       new ApiError("Das ist weder ein ZIP noch eine JSON-Datei.", 422),
     );
     zeige(<QuizSeite unterseite="kataloge" />, "/modul/quiz/kataloge", LEITUNG);
+    await userEvent.click(await screen.findByRole("button", { name: "Katalog anlegen" }));
     await userEvent.upload(
       await screen.findByLabelText(/Quiz übernehmen/),
       new File(["x"], "kaputt.zip", { type: "application/zip" }),

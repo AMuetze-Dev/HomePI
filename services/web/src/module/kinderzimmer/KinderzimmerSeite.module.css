@@ -152,7 +152,7 @@
 
 .auswahl select:focus-visible,
 .textfeld textarea:focus-visible {
-  outline: 2px solid var(--farbe-fokus);
+  outline: var(--fokus-ring);
   outline-offset: 2px;
 }
 
@@ -394,7 +394,7 @@
 }
 
 .schrittwort:focus-visible {
-  outline: 2px solid var(--farbe-fokus);
+  outline: var(--fokus-ring);
   outline-offset: 2px;
   border-radius: var(--rundung-sm);
 }
@@ -450,7 +450,7 @@
 }
 
 .weiter:focus-visible {
-  outline: 2px solid var(--farbe-fokus);
+  outline: var(--fokus-ring);
   outline-offset: 2px;
   border-radius: var(--rundung-sm);
 }
@@ -598,7 +598,7 @@
 }
 
 .bericht summary:focus-visible {
-  outline: 2px solid var(--farbe-fokus);
+  outline: var(--fokus-ring);
   outline-offset: 2px;
   border-radius: var(--rundung-sm);
 }
@@ -674,7 +674,7 @@
   align-items: end;
 }
 
-@media (min-width: 40rem) {
+@media (width >= 40rem) {
   .abendwahl {
     grid-template-columns: minmax(0, 1fr) auto;
   }

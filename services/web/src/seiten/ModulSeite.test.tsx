@@ -223,4 +223,25 @@ describe("Modulseite", () => {
 
     expect(await screen.findByText("tag:abc-123")).toBeInTheDocument();
   });
+
+  it("sagt bei einem unbekannten Bereich, dass es ihn nicht gibt", async () => {
+    // Vorher ging es stillschweigend zum ersten Bereich - ein veralteter
+    // Link sah aus wie ein Fehler in der Anwendung.
+    vi.spyOn(client, "fetchModule").mockResolvedValue([ohneOberflaeche]);
+    vi.spyOn(register, "oberflaecheFuer").mockReturnValue({
+      id: "messwerte",
+      Komponente: () => <p>Meine eigene Ansicht</p>,
+      unterseiten: [{ id: "tag", wort: "Heute" }],
+    });
+
+    zeigeBereich("messwerte", "gibtsnicht");
+
+    expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent(
+      "Bereich nicht gefunden",
+    );
+    expect(screen.getByRole("link", { name: "Zu „Heute“" })).toHaveAttribute(
+      "href",
+      "/modul/messwerte/tag",
+    );
+  });
 });

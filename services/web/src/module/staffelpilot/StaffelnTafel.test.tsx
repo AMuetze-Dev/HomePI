@@ -42,7 +42,32 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+/** Das Formular steht nicht dauernd offen - erst der Knopf im Kopf. */
+async function oeffne() {
+  await userEvent.click(screen.getByRole("button", { name: "Staffel anlegen" }));
+}
+
 describe("Staffeln verwalten", () => {
+  it("zeigt das Anlegeformular erst auf Knopfdruck, direkt unter dem Kopf", async () => {
+    // Vorher stand es dauernd offen unter der Liste - bei zehn Staffeln
+    // zwei Bildschirme tiefer, und es war das Erste, was man sah, wenn
+    // es keine gab.
+    tafel();
+    const knopf = screen.getByRole("button", { name: "Staffel anlegen" });
+
+    expect(knopf).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByRole("textbox", { name: "Name" })).not.toBeInTheDocument();
+
+    await userEvent.click(knopf);
+
+    const formular = screen.getByRole("region", { name: "Staffel anlegen" });
+    const liste = screen.getByRole("list", { name: "Staffeln" });
+    expect(
+      formular.compareDocumentPosition(liste) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(within(formular).getByRole("textbox", { name: "Name" })).toHaveFocus();
+  });
+
   it("sagt beim leeren Stand, warum der Name genau stimmen muss", () => {
     tafel([]);
 
@@ -65,6 +90,7 @@ describe("Staffeln verwalten", () => {
   it("legt eine an und leert das Formular", async () => {
     const { anlegen } = tafel([]);
 
+    await oeffne();
     await userEvent.type(screen.getByRole("textbox", { name: "Name" }), "Ü35");
     await userEvent.type(
       screen.getByRole("textbox", { name: "Spielklasse" }),
@@ -82,12 +108,17 @@ describe("Staffeln verwalten", () => {
         altersklasse: "maenner",
       }),
     );
+    // Angelegt heißt erledigt: das Formular geht zu, und beim nächsten Mal
+    // ist es leer.
+    expect(screen.queryByRole("textbox", { name: "Name" })).not.toBeInTheDocument();
+    await oeffne();
     expect(screen.getByRole("textbox", { name: "Name" })).toHaveValue("");
   });
 
   it("nimmt die Spieltage entgegen", async () => {
     const { anlegen } = tafel([]);
 
+    await oeffne();
     await userEvent.type(screen.getByRole("textbox", { name: "Name" }), "Ü35");
     await userEvent.type(
       screen.getByRole("textbox", { name: "Spielklasse" }),
@@ -106,6 +137,7 @@ describe("Staffeln verwalten", () => {
     // als nichts zu wissen: die U23-Ausnahme fiele an den falschen Spieltagen.
     const { anlegen } = tafel([]);
 
+    await oeffne();
     await userEvent.type(screen.getByRole("textbox", { name: "Name" }), "Ü35");
     await userEvent.type(
       screen.getByRole("textbox", { name: "Spielklasse" }),
@@ -129,6 +161,7 @@ describe("Staffeln verwalten", () => {
       />,
     );
 
+    await oeffne();
     await userEvent.type(screen.getByRole("textbox", { name: "Name" }), "Ü35");
     await userEvent.type(
       screen.getByRole("textbox", { name: "Spielklasse" }),
