@@ -1,6 +1,7 @@
 import { useState, type FormEvent, type MouseEvent } from "react";
 
 import {
+  Beschriftet,
   Druckflaeche,
   Eingabe,
   Feld,
@@ -58,8 +59,7 @@ export function FrageFormular({
 
   return (
     <form className={stil.formular} onSubmit={(e) => void absenden(e)}>
-      <label className={stil.auswahl}>
-        <span>Fragetyp</span>
+      <Beschriftet text="Fragetyp" className={stil.auswahl}>
         <Wahl
           value={d.typ}
           onChange={(e) => setzeDaten(vorlage(e.target.value as Fragetyp))}
@@ -70,7 +70,7 @@ export function FrageFormular({
             </option>
           ))}
         </Wahl>
-      </label>
+      </Beschriftet>
       <Textfeld
         beschriftung="Frage"
         value={frage.text}
@@ -113,7 +113,7 @@ export function FrageFormular({
       <TypFelder daten={d} setzen={setzeDaten} bildAdresse={bildAdresse} />
 
       <div className={stil.knopfzeile}>
-        <Knopf type="submit" disabled={sendet}>
+        <Knopf type="submit" auspraegung="primaer" disabled={sendet}>
           {knopf}
         </Knopf>
         <Knopf type="button" auspraegung="leise" onClick={abbrechen}>

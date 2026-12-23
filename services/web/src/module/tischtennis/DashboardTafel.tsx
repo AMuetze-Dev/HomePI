@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import {
   Abschnitt,
+  Beschriftet,
   Etikett,
   Hinweis,
   Karte,
@@ -380,8 +381,7 @@ function DeinSpiel({
   return (
     <Abschnitt titel="Dein Spiel" id="dein-spiel">
       <div className={stil.deinSpiel}>
-        <label className={stil.ichWahl}>
-          <span className={stil.nebensache}>Ich bin</span>
+        <Beschriftet text="Ich bin" className={stil.ichWahl}>
           <Wahl
             value={ich ?? ""}
             onChange={(e) => onIch(e.target.value === "" ? null : e.target.value)}
@@ -393,7 +393,7 @@ function DeinSpiel({
               </option>
             ))}
           </Wahl>
-        </label>
+        </Beschriftet>
 
         {mein !== null && (
           <p className={stil.deinSpielText} aria-live="polite">

@@ -205,7 +205,7 @@ function ZutatZeile({
                 beiWechsel={setVorrat}
               />
               <div className={stil.handlung}>
-                <Knopf auspraegung="sekundaer" type="submit">
+                <Knopf type="submit" auspraegung="primaer">
                   Speichern
                 </Knopf>
                 {lm && !zutat.geprueft && (

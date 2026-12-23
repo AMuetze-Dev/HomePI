@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 
-import { Abschnitt, Etikett, Hinweis, Knopf } from "../../ui";
+import { Abschnitt, Etikett, Hinweis, Knopf, KnopfWeg } from "../../ui";
 import type {
   Abend,
   AbendAngebot,
@@ -342,10 +342,15 @@ function Zuletzt({ protokoll }: { protokoll: readonly Ereignis[] }) {
             </li>
           ))}
         </ul>
-        <Link to={`${PFAD}/tagebuch`} className={stil.weiter}>
+        <KnopfWeg
+          to={`${PFAD}/tagebuch`}
+          auspraegung="leise"
+          groesse="sm"
+          className={stil.wegStart}
+        >
           Ganzes Tagebuch
           <span aria-hidden="true"> →</span>
-        </Link>
+        </KnopfWeg>
       </div>
     </Abschnitt>
   );

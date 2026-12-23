@@ -77,7 +77,7 @@
 }
 
 .verweis {
-  color: var(--farbe-aktion);
+  color: var(--farbe-akzent-schrift);
   white-space: nowrap;
 }
 

@@ -1,7 +1,14 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
 
-import { Abschnitt, Eingabe, Hinweis, Knopf, Schalter } from "../../ui";
+import {
+  Abschnitt,
+  Beschriftet,
+  Eingabe,
+  Hinweis,
+  Knopf,
+  KnopfWeg,
+  Schalter,
+} from "../../ui";
 import type { Aufnahme, Einstellungen, Spiel, Symbol } from "./api";
 import { Auswahl, Hoerprobe, Regler } from "./bausteine";
 import stil from "./KinderzimmerSeite.module.css";
@@ -222,10 +229,15 @@ export function EinstellungenTafel({
             Was eingeschaltet ist, könnt ihr am Display auswählen. „Rituale“ steht dort
             nicht: Zahnbürste und Gute-Nacht-Figur spielen in jedem Spiel.
           </p>
-          <Link to="/modul/kinderzimmer/spiele" className={stil.weiter}>
+          <KnopfWeg
+            to="/modul/kinderzimmer/spiele"
+            auspraegung="leise"
+            groesse="sm"
+            className={stil.wegStart}
+          >
             Was jedes Spiel fördert, und die geplanten
             <span aria-hidden="true"> →</span>
-          </Link>
+          </KnopfWeg>
           {bereit.map((spiel) => {
             const an = werte.spiele_aktiv.includes(spiel.id);
             return (
@@ -282,8 +294,7 @@ export function EinstellungenTafel({
             {werte.knoepfe.map((knopf) => (
               <li key={knopf.nummer} className={stil.knopfzeile}>
                 <span className={stil.knopfname}>Knopf {knopf.nummer}</span>
-                <label className={stil.farbfeld}>
-                  Farbe
+                <Beschriftet text="Farbe">
                   <Eingabe
                     type="color"
                     breite="inhalt"
@@ -293,7 +304,7 @@ export function EinstellungenTafel({
                       aendereKnopf(knopf.nummer, { farbe: e.target.value.toUpperCase() })
                     }
                   />
-                </label>
+                </Beschriftet>
                 <div className={stil.knopfbelegung}>
                   <Auswahl
                     beschriftung={`Symbol auf Knopf ${knopf.nummer}`}

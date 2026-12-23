@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 
 import {
+  Beschriftet,
   Etikett,
   Feld,
   Hinweis,
@@ -384,8 +385,7 @@ function VorgangInhalt({
         }}
       />
 
-      <label className={stil.textfeldEtikett}>
-        <span>Text</span>
+      <Beschriftet text="Text" className={stil.textfeldEtikett}>
         <Mehrzeiler
           className={stil.textfeld}
           rows={16}
@@ -395,7 +395,7 @@ function VorgangInhalt({
             setKopiert(false);
           }}
         />
-      </label>
+      </Beschriftet>
 
       {offen.art === "sportgericht" && (
         <>

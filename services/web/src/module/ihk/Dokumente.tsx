@@ -1,6 +1,14 @@
 import { useState } from "react";
 
-import { Dateiknopf, Karte, Knopf, Leerzustand, useBestaetigung, Wahl } from "../../ui";
+import {
+  Beschriftet,
+  Dateiknopf,
+  Karte,
+  Knopf,
+  Leerzustand,
+  useBestaetigung,
+  Wahl,
+} from "../../ui";
 import * as api from "./api";
 import stil from "./IhkSeite.module.css";
 import { meldung } from "./zeit";
@@ -96,8 +104,7 @@ export function Dokumente({
     <Karte>
       {bestaetigung}
       <div className={stil.dokumentkopf}>
-        <label className={stil.auswahlgruppe}>
-          <span className={stil.beschriftung}>Dokument</span>
+        <Beschriftet text="Dokument" className={stil.auswahlgruppe}>
           <Wahl value={aktiv.id} onChange={(e) => setGewaehlt(e.target.value)}>
             {p.dokumente.map((d) => (
               <option key={d.id} value={d.id}>
@@ -105,7 +112,7 @@ export function Dokumente({
               </option>
             ))}
           </Wahl>
-        </label>
+        </Beschriftet>
         <Knopf groesse="sm" auspraegung="leise" onClick={() => void entfernen(aktiv)}>
           Entfernen
         </Knopf>

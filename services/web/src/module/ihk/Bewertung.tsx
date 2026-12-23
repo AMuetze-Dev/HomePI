@@ -1,6 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { Chip, Eingabe, Etikett, Karte, Klappkopf, Knopf, Mehrzeiler } from "../../ui";
+import {
+  Beschriftet,
+  Chip,
+  Eingabe,
+  Etikett,
+  Karte,
+  Klappkopf,
+  Knopf,
+  Mehrzeiler,
+} from "../../ui";
 import {
   AbgleichKarte,
   AbgleichKopf,
@@ -426,8 +435,10 @@ function SektionsPunkte({
 
   return (
     <div className={stil.zeilenformular}>
-      <label className={stil.auswahlgruppe}>
-        <span className={stil.beschriftung}>Punkte (0 bis {sektion.max})</span>
+      <Beschriftet
+        text={<>Punkte (0 bis {sektion.max})</>}
+        className={stil.auswahlgruppe}
+      >
         <Eingabe
           breite="zahl"
           groesse="sm"
@@ -440,7 +451,7 @@ function SektionsPunkte({
           onBlur={uebernehmen}
           onKeyDown={(e) => e.key === "Enter" && uebernehmen()}
         />
-      </label>
+      </Beschriftet>
       <Knopf
         groesse="sm"
         disabled={vorschlag === null}

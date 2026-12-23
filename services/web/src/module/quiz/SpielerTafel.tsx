@@ -86,7 +86,12 @@ function CodeFormular({ weiter }: { weiter: (code: string) => void }) {
           maxLength={9}
           className={stil.codefeld}
         />
-        <Knopf type="submit" disabled={code.length !== 6} grund={codeGrund(code)}>
+        <Knopf
+          type="submit"
+          auspraegung="primaer"
+          disabled={code.length !== 6}
+          grund={codeGrund(code)}
+        >
           Weiter
         </Knopf>
         <p className={stil.nebensache}>
@@ -252,6 +257,7 @@ function NamensFormular({
         <div className={stil.knopfzeile}>
           <Knopf
             type="submit"
+            auspraegung="primaer"
             disabled={
               sendet ||
               name.trim() === "" ||
@@ -464,6 +470,7 @@ function Spiel({
               {!sofort && (
                 <Knopf
                   type="submit"
+                  auspraegung="primaer"
                   className={stil.abgabeknopf}
                   disabled={!offen || sendet || !vollstaendig(frage, entwurf)}
                 >

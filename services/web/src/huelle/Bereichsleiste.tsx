@@ -43,15 +43,25 @@ export function Bereichsleiste() {
       });
     // Der aktive Bereich in den Blick: wer über einen Link auf „Statistik"
     // kommt, soll sehen, wo er ist.
-    leiste
-      .querySelector('[aria-current="page"]')
-      ?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
-    messen();
+    const ausrichten = () => {
+      leiste
+        .querySelector('[aria-current="page"]')
+        ?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+      messen();
+    };
+    ausrichten();
     leiste.addEventListener("scroll", messen, { passive: true });
     window.addEventListener("resize", messen);
+    // Die Leiste teilt die Zeile mit Brotkrume und Konto. Laden die nach, wird
+    // sie schmaler, ohne dass sich das Fenster ändert - dann stand der aktive
+    // Bereich abgeschnitten am Rand, und der Verlauf fehlte.
+    const beobachter =
+      typeof ResizeObserver === "function" ? new ResizeObserver(ausrichten) : null;
+    beobachter?.observe(leiste);
     return () => {
       leiste.removeEventListener("scroll", messen);
       window.removeEventListener("resize", messen);
+      beobachter?.disconnect();
     };
   }, [pathname, bereiche.length]);
 

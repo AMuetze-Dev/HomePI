@@ -182,7 +182,7 @@ function StaffelKarte({
               onChange={(e) => setSportgericht(e.target.value)}
             />
             <div className={stil.knoepfe}>
-              <Knopf type="submit" groesse="sm">
+              <Knopf type="submit" auspraegung="primaer" groesse="sm">
                 Speichern
               </Knopf>
               <Knopf

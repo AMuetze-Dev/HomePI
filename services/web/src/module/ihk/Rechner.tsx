@@ -1,7 +1,16 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 
-import { Eingabe, Etikett, Feld, Hinweis, Karte, Tafel, Wahl } from "../../ui";
+import {
+  Beschriftet,
+  Eingabe,
+  Etikett,
+  Feld,
+  Hinweis,
+  Karte,
+  Tafel,
+  Wahl,
+} from "../../ui";
 import * as api from "./api";
 import { Lade } from "./IhkSeite";
 import stil from "./IhkSeite.module.css";
@@ -195,8 +204,7 @@ function Gesamtrechner({ katalog }: { katalog: api.Katalog }) {
   }, [felder, mepBereich, mepPunkte]);
 
   const zahlfeld = (name: Feldname, beschriftung: string) => (
-    <label key={name} className={stil.zahlzeile}>
-      <span>{beschriftung}</span>
+    <Beschriftet text={<>{beschriftung}</>} key={name} className={stil.zahlzeile}>
       <Eingabe
         breite="zahl"
         groesse="sm"
@@ -207,7 +215,7 @@ function Gesamtrechner({ katalog }: { katalog: api.Katalog }) {
         value={felder[name]}
         onChange={(e) => setFelder({ ...felder, [name]: e.target.value })}
       />
-    </label>
+    </Beschriftet>
   );
 
   return (
@@ -223,8 +231,7 @@ function Gesamtrechner({ katalog }: { katalog: api.Katalog }) {
             {zahlfeld("doku", "Dokumentation")}
             {zahlfeld("praesentation", "Präsentation und Fachgespräch")}
             <div className={stil.zeilenformular}>
-              <label className={stil.auswahlgruppe}>
-                <span className={stil.beschriftung}>Ergänzungsprüfung in</span>
+              <Beschriftet text="Ergänzungsprüfung in" className={stil.auswahlgruppe}>
                 <Wahl
                   value={mepBereich}
                   onChange={(e) => setMepBereich(e.target.value as api.MepBereich | "")}
@@ -236,9 +243,8 @@ function Gesamtrechner({ katalog }: { katalog: api.Katalog }) {
                     </option>
                   ))}
                 </Wahl>
-              </label>
-              <label className={stil.auswahlgruppe}>
-                <span className={stil.beschriftung}>Punkte mündlich</span>
+              </Beschriftet>
+              <Beschriftet text="Punkte mündlich" className={stil.auswahlgruppe}>
                 <Eingabe
                   breite="zahl"
                   groesse="sm"
@@ -250,7 +256,7 @@ function Gesamtrechner({ katalog }: { katalog: api.Katalog }) {
                   value={mepPunkte}
                   onChange={(e) => setMepPunkte(e.target.value)}
                 />
-              </label>
+              </Beschriftet>
             </div>
           </div>
 

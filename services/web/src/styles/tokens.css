@@ -84,6 +84,9 @@
 
   --farbe-rand: light-dark(var(--ton-300), var(--dunkel-rand));
   --farbe-rand-stark: light-dark(var(--ton-400), var(--dunkel-rand-stark));
+  /* Die einzige Kante eines leeren Kästchens - 3:1 nach WCAG 1.4.11.
+     --farbe-rand-stark trennt Flächen und ist dafür zu blass. */
+  --farbe-rand-bedien: light-dark(var(--ton-600), var(--ton-500));
 
   /* Die Linie, die in diesem Entwurf die Arbeit der Kästen macht: an beiden
    * Enden ausblendend statt sauber abgeschnitten. Den Verlauf baut
@@ -155,7 +158,7 @@
    * Die dunklen Flächen sind auf den neuen Grund gestimmt - auf #161826 saß
    * das frühere Grünbraun wie ein Fleck.
    */
-  --signal-gut: light-dark(#1a7f52, #45b884);
+  --signal-gut: light-dark(#197a4f, #45b884);
   --signal-gut-flaeche: light-dark(#e9f5ef, #12241f);
   --signal-warnung: light-dark(#8a6212, #d2a44e);
   --signal-warnung-flaeche: light-dark(#fbf3e2, #272014);

@@ -66,7 +66,8 @@ Komponenten.
 | `--farbe-eingabe`                        | die Mulde eines Eingabefeldes, der zweite Knopf         |
 | `--farbe-glas` + `--glas-filter`         | Kopfleiste und Navigation: der Inhalt scheint durch     |
 | `--farbe-flaeche-gedaempft`              | Zeilen beim Zeigen, Felder zum Nachsehen                |
-| `--farbe-rand` / `--farbe-rand-stark`    | Ränder von Kästen und Feldern                           |
+| `--farbe-rand` / `--farbe-rand-stark`    | Trennlinien und Ränder von Flächen (unter 3:1, Absicht) |
+| `--farbe-rand-bedien`                    | die einzige Kante eines Bedienelements, ≥ 3:1           |
 | `--farbe-linie`                          | die ausblendende Trennlinie (`<Regel>`)                 |
 | `--farbe-text` / `-gedaempft` / `-leise` | drei Stufen, mehr braucht es nicht                      |
 | `--farbe-akzent`                         | Linie, Rand, Punkt — der Akzent als **Kante**           |
@@ -255,11 +256,16 @@ wird es dort ein Baustein - dann hat es das nächste auch.
 | den Kopf eines Eintrags, der aufklappt              | `Klappkopf` oder `Druckflaeche` mit eigenem Pfeil |
 | ein Feld mit Beschriftung darüber                   | `Feld`, `Auswahl`, `Textfeld`, `Dateiwahl` |
 | ein Feld, dessen Zeile schon sagt, was hinein gehört | `Eingabe`, `Wahl`, `Mehrzeiler` (mit `aria-label`) |
+| ein solches Feld mit sichtbarer Beschriftung        | `Beschriftet` um `Eingabe`, `Wahl`, `Mehrzeiler` (`verborgen` nur zum Vorlesen) |
 | ein Ankreuzfeld oder eine Option mit Text           | `Kaestchen` (`art="punkt"` für Optionen) |
 | einen Zustand, der sofort gilt                      | `Schalter`               |
 | eine Zahl auf einer Skala                           | `Regler`                 |
 | eine Suche                                          | `Suchfeld`               |
 | Dateien wählen                                      | `Dateiknopf` (in einer Reihe) oder `Dateiwahl` (im Formular) |
+
+**Der Absendeknopf eines Formulars ist dessen Primäraktion** und damit
+`primaer` - außer er wiederholt sich je Zeile („Übernehmen“) oder steht in
+einer Hinzufügen-Zeile neben einer anderen Primäraktion.
 
 Die Klasse eines Artefakts an einem Baustein (`className`) regelt **Lage und
 Größe** - Breite, Abstand, Raster -, nicht das Aussehen. Wer dort Rand,
@@ -311,6 +317,7 @@ Hintergrund oder Fokus nachbaut, hebt die Einheitlichkeit wieder auf.
 | `Regler`        | Schieberegler in der Aktionsfarbe                                |
 | `Suchfeld`      | Kapsel mit Lupe                                                  |
 | `Dateiknopf`    | Knopf, unter dem das echte Dateifeld liegt; dieselbe Datei geht zweimal |
+| `Beschriftet`   | dieselbe Beschriftung wie `Feld`, um ein nacktes Feld herum      |
 
 **Es gibt genau drei Knopf-Ausprägungen, und das ist Absicht.** Sobald eine
 vierte dazukommt, hat die Seite eine Hierarchie zu viel und keine ist mehr klar.

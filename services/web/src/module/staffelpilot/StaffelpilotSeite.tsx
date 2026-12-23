@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, type MouseEvent } from "react";
 import { useNavigate } from "react-router-dom";
 
 import {
+  Beschriftet,
   Etikett,
   Feld,
   Hinweis,
@@ -446,8 +447,7 @@ function StaffelWahl({
   // anderen Filtern. Als eigene Karte darueber war er eine Flaeche fuer ein
   // Auswahlfeld - und stand dabei zwischen Titel und Liste.
   return (
-    <label className={stil.wahl}>
-      <span className="nur-vorlesen">Staffel</span>
+    <Beschriftet text="Staffel" verborgen className={stil.wahl}>
       <Wahl
         groesse="sm"
         className={stil.auswahl}
@@ -461,7 +461,7 @@ function StaffelWahl({
           </option>
         ))}
       </Wahl>
-    </label>
+    </Beschriftet>
   );
 }
 

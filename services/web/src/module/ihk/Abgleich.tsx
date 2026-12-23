@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 
-import { Eingabe, Etikett, Karte, Knopf, Wahl } from "../../ui";
+import { Beschriftet, Eingabe, Etikett, Karte, Knopf, Wahl } from "../../ui";
 import type * as api from "./api";
 import stil from "./IhkSeite.module.css";
 import { note, punkte } from "./zeit";
@@ -171,8 +171,7 @@ function Punktzahl({
   }
 
   return (
-    <label className={stil.auswahlgruppe}>
-      <span className={stil.beschriftung}>{wort}</span>
+    <Beschriftet text={<>{wort}</>} className={stil.auswahlgruppe}>
       <Eingabe
         breite="zahl"
         groesse="sm"
@@ -187,7 +186,7 @@ function Punktzahl({
         onBlur={uebernehmen}
         onKeyDown={(e) => e.key === "Enter" && uebernehmen()}
       />
-    </label>
+    </Beschriftet>
   );
 }
 

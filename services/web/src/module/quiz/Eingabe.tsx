@@ -113,7 +113,7 @@ function Zuordnen({ frage, entwurf, aendern, gesperrt }: TeilProps) {
       {frage.links.map((links, index) => {
         const gewaehlt = entwurf.zuordnung[String(index)] ?? "";
         return (
-          <label key={index} className={stil.zuordnung}>
+          <div key={index} className={stil.zuordnung}>
             <span className={stil.zuordnungLinks}>{links}</span>
             <Wahl
               value={gewaehlt}
@@ -136,7 +136,7 @@ function Zuordnen({ frage, entwurf, aendern, gesperrt }: TeilProps) {
                 </option>
               ))}
             </Wahl>
-          </label>
+          </div>
         );
       })}
     </fieldset>

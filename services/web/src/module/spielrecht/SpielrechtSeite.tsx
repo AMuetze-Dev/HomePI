@@ -4,6 +4,7 @@ import { meldung } from "../../api/client";
 import type { ModulProps } from "../typen";
 import {
   Abschnitt,
+  Beschriftet,
   Etikett,
   Feld,
   Hinweis,
@@ -353,8 +354,7 @@ function Mannschaftswahl({
     );
   }
   return (
-    <label className={stil.wahl}>
-      <span className={stil.wahlName}>Mannschaft</span>
+    <Beschriftet text="Mannschaft" className={stil.wahl}>
       <Wahl value={wert} onChange={(e) => onWahl(e.target.value)}>
         {mannschaften.map((m) => (
           <option key={m.id} value={m.id}>
@@ -362,7 +362,7 @@ function Mannschaftswahl({
           </option>
         ))}
       </Wahl>
-    </label>
+    </Beschriftet>
   );
 }
 
@@ -377,8 +377,7 @@ function Altersklassenwahl({
 }) {
   const gewaehlt = altersklassen.find((k) => k.schluessel === wert);
   return (
-    <label className={stil.wahl}>
-      <span className={stil.wahlName}>Altersklasse</span>
+    <Beschriftet text="Altersklasse" className={stil.wahl}>
       <Wahl value={wert} onChange={(e) => onWahl(e.target.value)}>
         {altersklassen.map((k) => (
           <option key={k.schluessel} value={k.schluessel} disabled={!k.freigegeben}>
@@ -392,7 +391,7 @@ function Altersklassenwahl({
           Frauen und Jugend folgen - ihre Regeln sind noch nicht hinterlegt.
         </span>
       )}
-    </label>
+    </Beschriftet>
   );
 }
 
@@ -551,7 +550,9 @@ function MannschaftBearbeiten({
           onChange={(e) => setSpieltage(e.target.value)}
         />
         <div className={stil.knoepfe}>
-          <Knopf type="submit">Speichern</Knopf>
+          <Knopf type="submit" auspraegung="primaer">
+            Speichern
+          </Knopf>
           <Knopf auspraegung="leise" onClick={() => void loeschen()}>
             Mannschaft löschen
           </Knopf>

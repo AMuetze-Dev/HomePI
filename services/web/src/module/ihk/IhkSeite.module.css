@@ -16,6 +16,8 @@
 
 .zurueck {
   align-self: flex-start;
+  /* Eine Zeile Text allein ist 20 px hoch - zu wenig, um sie sicher zu treffen. */
+  padding-block: var(--raum-1);
   color: var(--farbe-text-gedaempft);
   font-size: var(--text-sm);
   text-decoration: none;
@@ -246,6 +248,8 @@
 
 .zahlzeile {
   display: flex;
+  /* Fach links, Punkte rechts - auch als Beschriftet, das sonst stapelt. */
+  flex-direction: row;
   align-items: center;
   justify-content: space-between;
   gap: var(--raum-3);

@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
 import {
+  Beschriftet,
   Chip,
   Dateiknopf,
   Druckflaeche,
@@ -156,5 +157,25 @@ describe("Bedienelemente", () => {
     );
     await userEvent.type(screen.getByRole("searchbox", { name: "Regel suchen" }), "a");
     expect(suche).toHaveBeenCalledWith("a");
+  });
+
+  it("Beschriftet gibt einem nackten Feld seinen sichtbaren Namen", () => {
+    render(
+      <>
+        <Beschriftet text="Staffel">
+          <Wahl>
+            <option>A</option>
+          </Wahl>
+        </Beschriftet>
+        <Beschriftet text="Punkte für Ida" verborgen>
+          <Eingabe type="number" />
+        </Beschriftet>
+      </>,
+    );
+    expect(screen.getByRole("combobox", { name: "Staffel" })).toBeInTheDocument();
+    expect(screen.getByText("Staffel")).toBeVisible();
+    expect(
+      screen.getByRole("spinbutton", { name: "Punkte für Ida" }),
+    ).toBeInTheDocument();
   });
 });

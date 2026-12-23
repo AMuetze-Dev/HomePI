@@ -2,6 +2,7 @@ import { type ReactNode, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 import {
+  Beschriftet,
   Feld,
   Hinweis,
   Kaestchen,
@@ -155,15 +156,17 @@ export function EinstellungenTafel({ zusatz }: { zusatz?: ReactNode } = {}) {
             onSchalten={(an) => aendern("beispieldaten", an)}
           />
 
-          <label className={stil.textfeldEtikett}>
-            Folgesatz unter jeder Mahnung
+          <Beschriftet
+            text="Folgesatz unter jeder Mahnung"
+            className={stil.textfeldEtikett}
+          >
             <Mehrzeiler
               rows={3}
               value={werte.folgesatz}
               placeholder={werte.vorgabe_folgesatz}
               onChange={(e) => aendern("folgesatz", e.target.value)}
             />
-          </label>
+          </Beschriftet>
           <p className={stil.vorgangHinweis}>
             Auf ihn beruft sich ein späterer Antrag ans Sportgericht. Leer heißt: der
             mitgelieferte Satz gilt.
@@ -176,7 +179,7 @@ export function EinstellungenTafel({ zusatz }: { zusatz?: ReactNode } = {}) {
           )}
           {gespeichert && !fehler && <Hinweis ton="neutral">Gespeichert.</Hinweis>}
 
-          <Knopf type="submit" disabled={laeuft}>
+          <Knopf type="submit" auspraegung="primaer" disabled={laeuft}>
             {laeuft ? "Speichert …" : "Speichern"}
           </Knopf>
         </form>

@@ -4,6 +4,7 @@ import { useNavigate } from "react-router-dom";
 import { meldung } from "../../api/client";
 import {
   Abschnitt,
+  Beschriftet,
   Etikett,
   Hinweis,
   Kaestchen,
@@ -317,8 +318,7 @@ function Planung({ planer }: { planer: Planer }) {
   return (
     <>
       <div className={stil.spielerwahl}>
-        <label className={stil.wahl}>
-          <span className={stil.wahlName}>Spieler</span>
+        <Beschriftet text="Spieler" className={stil.wahl}>
           <Wahl value={passNr} onChange={(e) => spielerWaehlen(e.target.value)}>
             <option value="">Spieler wählen</option>
             {planer.spieler.map((s) => (
@@ -327,7 +327,7 @@ function Planung({ planer }: { planer: Planer }) {
               </option>
             ))}
           </Wahl>
-        </label>
+        </Beschriftet>
         {simulation?.u23 && <Etikett ton="akzent">U23</Etikett>}
       </div>
 

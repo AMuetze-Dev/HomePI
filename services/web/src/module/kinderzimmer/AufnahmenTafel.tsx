@@ -160,6 +160,7 @@ function Ausklappung({
           <div className={stil.handlungen}>
             <Knopf
               type="submit"
+              auspraegung="primaer"
               groesse="sm"
               disabled={!geaendert || titel.trim() === ""}
               grund={

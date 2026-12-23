@@ -105,4 +105,14 @@ describe("Regeln des Designsystems", () => {
       .map(stelle);
     expect(verstoesse).toEqual([]);
   });
+
+  it("die Aktionsfarbe ist eine Fläche, keine Schrift", () => {
+    // --farbe-aktion ist so gewählt, dass Weiß DARAUF 4,5:1 erreicht - nicht
+    // umgekehrt. Als Schrift auf dem dunklen Grund liegt sie bei gut 3:1.
+    // Für Schrift im Akzent gibt es --farbe-akzent-schrift.
+    const verstoesse = zeilen
+      .filter((z) => /(^|[\s;{])color:\s*var\(--farbe-aktion\)/.test(z.text))
+      .map(stelle);
+    expect(verstoesse).toEqual([]);
+  });
 });

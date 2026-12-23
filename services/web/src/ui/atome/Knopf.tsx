@@ -116,7 +116,8 @@ export function KnopfWeg({
   className,
   children,
   ...rest
-}: Aussehen & Omit<LinkProps, "children" | "className"> & { className?: string }) {
+}: Aussehen &
+  Omit<LinkProps, "children" | "className"> & { className?: string | undefined }) {
   return (
     <Link className={klassen(auspraegung, groesse, className)} {...rest}>
       {children}

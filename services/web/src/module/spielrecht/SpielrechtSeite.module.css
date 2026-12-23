@@ -79,17 +79,8 @@
 /* ── Auswahllisten ──────────────────────────────────────────────────── */
 
 .wahl {
-  display: flex;
-  flex-direction: column;
-  gap: var(--raum-2);
   min-width: 0;
   max-width: var(--breite-text);
-}
-
-.wahlName {
-  font-size: var(--text-sm);
-  font-weight: var(--gewicht-mittel);
-  color: var(--farbe-text-gedaempft);
 }
 
 /* ── Höhere Mannschaften ────────────────────────────────────────────── */

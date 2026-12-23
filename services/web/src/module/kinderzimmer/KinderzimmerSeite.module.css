@@ -157,14 +157,6 @@
   color: var(--farbe-text);
 }
 
-.farbfeld {
-  display: flex;
-  flex-direction: column;
-  gap: var(--raum-2);
-  font-size: var(--text-sm);
-  color: var(--farbe-text-gedaempft);
-}
-
 /* Die Farbe des Knopfs als Tupfen in der Liste. Der Wert kommt aus den
    Daten des Geräts, nicht aus der Palette - deshalb inline gesetzt. */
 .tupfen {
@@ -355,6 +347,10 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--raum-2) var(--raum-3);
+}
+
+.wegStart {
+  justify-self: start;
 }
 
 .weiter {

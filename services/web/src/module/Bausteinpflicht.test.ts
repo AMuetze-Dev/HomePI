@@ -50,4 +50,18 @@ describe("Artefakte bauen aus den Bausteinen", () => {
     });
     expect(verstoesse).toEqual([]);
   });
+
+  it("keine eigene Beschriftung um ein Feld - dafür gibt es Beschriftet", () => {
+    // Zwölf Artefakte, vier Arten Beschriftung: mittelfett, ohne Gewicht,
+    // winzig und leise, gar keine eigene Schrift. Ein <label> um Eingabe,
+    // Wahl oder Mehrzeiler ist genau die Stelle, an der das auseinanderlief.
+    const verstoesse = ansichten(MODULE).flatMap((pfad) => {
+      const datei = relative(MODULE, pfad).replaceAll("\\", "/");
+      const text = readFileSync(pfad, "utf-8");
+      return [...text.matchAll(/<label\b[^>]*>([\s\S]*?)<\/label>/g)]
+        .filter((m) => /<(Eingabe|Wahl|Mehrzeiler)\b/.test(m[1] ?? ""))
+        .map((m) => `${datei}:${text.slice(0, m.index).split("\n").length}`);
+    });
+    expect(verstoesse).toEqual([]);
+  });
 });

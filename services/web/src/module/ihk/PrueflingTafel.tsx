@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 
 import {
+  Beschriftet,
   Etikett,
   Feld,
   Hinweis,
@@ -256,8 +257,7 @@ function Stammdaten({
             }
           }}
         />
-        <label className={stil.auswahlgruppe}>
-          <span className={stil.beschriftung}>Korrekturart</span>
+        <Beschriftet text="Korrekturart" className={stil.auswahlgruppe}>
           <Wahl
             value={p.korrekturart}
             onChange={(e) =>
@@ -272,7 +272,7 @@ function Stammdaten({
               <option key={art}>{art}</option>
             ))}
           </Wahl>
-        </label>
+        </Beschriftet>
       </div>
       <ul className={stil.schalterliste}>
         {/* Ob die Doku vorliegt, steht am hinterlegten PDF - von Hand abhaken

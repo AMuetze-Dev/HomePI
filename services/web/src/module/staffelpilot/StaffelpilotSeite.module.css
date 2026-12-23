@@ -85,7 +85,6 @@
    Staffeln" bzw. der gewaehlte Name sagen, worum es geht - ein Woertchen
    "Staffel" davor waere eine Zeile fuer nichts. */
 .wahl {
-  display: block;
   min-width: 0;
 }
 

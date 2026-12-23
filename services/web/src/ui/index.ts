@@ -11,6 +11,7 @@ export { Spielknopf, type Spielton } from "./atome/Spielknopf";
 export { Suchfeld } from "./molekuele/Suchfeld";
 export { Zeichenknopf } from "./atome/Zeichenknopf";
 export { Auswahl } from "./molekuele/Auswahl";
+export { Beschriftet } from "./molekuele/Beschriftet";
 export { useBestaetigung, type Frage } from "./organismen/Bestaetigung";
 export { Dateiknopf } from "./atome/Dateiknopf";
 export { Dateiwahl } from "./molekuele/Dateiwahl";

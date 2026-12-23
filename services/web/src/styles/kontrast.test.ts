@@ -133,3 +133,45 @@ describe.each(GRUENDE)("Spielknöpfe auf dem Grund „%s“", (grund) => {
     },
   );
 });
+
+describe.each(GRUENDE)("Etiketten auf dem Grund „%s“", (grund) => {
+  const werte = werteFuer(grund);
+
+  // Ein getöntes Etikett - „bestätigt", „Verwalter", „prüfen" - schreibt die
+  // Signalfarbe auf ihre eigene, blasse Fläche. Das ist die kleinste Schrift
+  // der Oberfläche (12 px), also gilt 4,5:1 ohne Ausnahme.
+  it.each(["signal-gut", "signal-fehler", "signal-warnung"])(
+    "%s als Schrift auf seiner Fläche erreicht 4,5:1",
+    (signal) => {
+      const [schriftHell, schriftDunkel] = rolle(signal, werte);
+      const [flaecheHell, flaecheDunkel] = rolle(`${signal}-flaeche`, werte);
+      expect(kontrast(schriftHell, flaecheHell)).toBeGreaterThanOrEqual(4.5);
+      expect(kontrast(schriftDunkel, flaecheDunkel)).toBeGreaterThanOrEqual(4.5);
+    },
+  );
+});
+
+describe.each(GRUENDE)("Bedienelemente auf dem Grund „%s“", (grund) => {
+  const werte = werteFuer(grund);
+  const flaechen = {
+    hell: [werte["ton-100"], werte["ton-50"], werte["ton-200"]],
+    dunkel: [werte["ton-950"], werte["dunkel-flaeche"], werte["dunkel-flaeche-erhoben"]],
+  };
+
+  // WCAG 1.4.11: Was ein Bedienelement erkennbar macht - der Fokusring
+  // (--farbe-fokus ist der Akzent), der Rand eines leeren Kästchens -,
+  // braucht 3:1 gegen seine Umgebung. --farbe-rand-stark ist dafür zu blass;
+  // sie trennt Flächen und darf das.
+  it.each(["farbe-akzent", "farbe-rand-bedien"])(
+    "%s erreicht auf jeder Fläche 3:1",
+    (name) => {
+      const [hell, dunkel] = rolle(name, werte);
+      for (const flaeche of flaechen.hell) {
+        expect(kontrast(hell, flaeche ?? "")).toBeGreaterThanOrEqual(3);
+      }
+      for (const flaeche of flaechen.dunkel) {
+        expect(kontrast(dunkel, flaeche ?? "")).toBeGreaterThanOrEqual(3);
+      }
+    },
+  );
+});

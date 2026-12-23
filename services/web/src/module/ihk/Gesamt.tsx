@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 
-import { Eingabe, Etikett, Karte, Knopf, Wahl } from "../../ui";
+import { Beschriftet, Eingabe, Etikett, Karte, Knopf, Wahl } from "../../ui";
 import * as api from "./api";
 import stil from "./IhkSeite.module.css";
 import type { Aendern } from "./PrueflingTafel";
@@ -116,8 +116,7 @@ export function GesamtFormular({
   }
 
   const zahlfeld = (name: Feldname, beschriftung: string) => (
-    <label key={name} className={stil.zahlzeile}>
-      <span>{beschriftung}</span>
+    <Beschriftet text={<>{beschriftung}</>} key={name} className={stil.zahlzeile}>
       <Eingabe
         breite="zahl"
         groesse="sm"
@@ -128,7 +127,7 @@ export function GesamtFormular({
         value={felder[name]}
         onChange={(e) => setFelder({ ...felder, [name]: e.target.value })}
       />
-    </label>
+    </Beschriftet>
   );
 
   const { doku, praesentation, gesamt_ohne_mep, gesamt_mit_mep } = p.auswertung;
@@ -148,8 +147,10 @@ export function GesamtFormular({
 
           <h3 className={stil.sektionstitel}>Mündliche Ergänzungsprüfung</h3>
           <div className={stil.zeilenformular}>
-            <label className={stil.auswahlgruppe}>
-              <span className={stil.beschriftung}>Bereich der Ergänzungsprüfung</span>
+            <Beschriftet
+              text="Bereich der Ergänzungsprüfung"
+              className={stil.auswahlgruppe}
+            >
               <Wahl
                 value={mepBereich}
                 onChange={(e) => setMepBereich(e.target.value as api.MepBereich | "")}
@@ -161,9 +162,8 @@ export function GesamtFormular({
                   </option>
                 ))}
               </Wahl>
-            </label>
-            <label className={stil.auswahlgruppe}>
-              <span className={stil.beschriftung}>Punkte mündlich</span>
+            </Beschriftet>
+            <Beschriftet text="Punkte mündlich" className={stil.auswahlgruppe}>
               <Eingabe
                 breite="zahl"
                 groesse="sm"
@@ -175,7 +175,7 @@ export function GesamtFormular({
                 value={mepPunkte}
                 onChange={(e) => setMepPunkte(e.target.value)}
               />
-            </label>
+            </Beschriftet>
           </div>
           <p className={stil.leise}>
             Schriftlich zählt doppelt, mündlich einfach: (2 × schriftlich + mündlich) / 3.

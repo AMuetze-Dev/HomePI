@@ -10,6 +10,7 @@ import {
 import { meldung } from "../../api/client";
 import { QrKarte } from "../../seiten/QrKarte";
 import {
+  Beschriftet,
   Chip,
   Dialog,
   Druckflaeche,
@@ -896,7 +897,7 @@ function Buehne({
             >
               Mit Timer
             </Kaestchen>
-            <label className={stil.zeitfeld}>
+            <span className={stil.zeitfeld}>
               <Eingabe
                 type="number"
                 breite="zahl"
@@ -911,7 +912,7 @@ function Buehne({
                 onChange={(e) => setZeit(e.target.value)}
               />
               <span aria-hidden="true">s</span>
-            </label>
+            </span>
           </div>
         )}
         {haupt?.aktion.art === "sperren" && (
@@ -1168,8 +1169,11 @@ function PunkteFeld({
         if (wert.trim() !== "") bewerten(antwort, Number(wert));
       }}
     >
-      <label className={stil.punkteLabel}>
-        <span className="nur-vorlesen">Punkte für {antwort.spieler}</span>
+      <Beschriftet
+        text={<>Punkte für {antwort.spieler}</>}
+        verborgen
+        className={stil.punkteLabel}
+      >
         <Eingabe
           breite="zahl"
           groesse="sm"
@@ -1180,7 +1184,7 @@ function PunkteFeld({
           onChange={(e) => setWert(e.target.value)}
           data-offen={antwort.richtig === null}
         />
-      </label>
+      </Beschriftet>
       <Zeichenknopf
         type="submit"
         zeichen="haken"
@@ -1321,8 +1325,11 @@ function TeamDialog({
           {spieler.map((wer) => (
             <li key={wer.id} className={stil.listenzeile}>
               <span className={stil.zeilentext}>{wer.name}</span>
-              <label className={stil.auswahl}>
-                <span className="nur-vorlesen">Team von {wer.name}</span>
+              <Beschriftet
+                text={<>Team von {wer.name}</>}
+                verborgen
+                className={stil.auswahl}
+              >
                 <Wahl
                   value={wer.team_id ?? ""}
                   onChange={(e) => zuordnen(wer, e.target.value || null)}
@@ -1334,7 +1341,7 @@ function TeamDialog({
                     </option>
                   ))}
                 </Wahl>
-              </label>
+              </Beschriftet>
             </li>
           ))}
         </ul>

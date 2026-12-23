@@ -28,14 +28,6 @@
 
 /* ------------------------------------------------------------------ Gerüst */
 
-.turnierwahl {
-  display: flex;
-  flex-direction: column;
-  gap: var(--raum-1);
-  font-size: var(--text-sm);
-  color: var(--farbe-text-gedaempft);
-}
-
 /* Der Kopf eines Abschnitts: Titel und, wenn nötig, ein Nebensatz dazu.
    Die Haarlinie darunter ist das, was die Gliederung trägt - vorher stand
    nur ein fetter Titel da, und bei fünf Abschnitten hintereinander sah die
@@ -235,9 +227,6 @@
 }
 
 .ichWahl {
-  display: flex;
-  flex-direction: column;
-  gap: var(--raum-1);
   min-width: 12rem;
 }
 

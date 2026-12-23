@@ -2,6 +2,7 @@ import { type FormEvent, type ReactNode, useEffect, useState } from "react";
 
 import {
   Abschnitt,
+  Beschriftet,
   Etikett,
   Feld,
   Hinweis,
@@ -376,7 +377,12 @@ function Werte({
       )}
 
       <div className={eigen.knoepfe}>
-        <Knopf type="submit" groesse="sm" disabled={!geaendert || laeuft}>
+        <Knopf
+          type="submit"
+          auspraegung="primaer"
+          groesse="sm"
+          disabled={!geaendert || laeuft}
+        >
           {laeuft ? "Speichert" : "Werte speichern"}
         </Knopf>
         {verstellt && (
@@ -461,25 +467,23 @@ function Saetze({
         fällt weg, wenn sein Wert fehlt. Leer lassen heißt: der mitgelieferte Satz gilt.
       </p>
 
-      <label className={stil.textfeldEtikett}>
-        Sachverhalt
+      <Beschriftet text="Sachverhalt" className={stil.textfeldEtikett}>
         <Mehrzeiler
           rows={3}
           value={sachverhalt}
           placeholder={regel.vorgabe_sachverhalt}
           onChange={(e) => setSachverhalt(e.target.value)}
         />
-      </label>
+      </Beschriftet>
 
-      <label className={stil.textfeldEtikett}>
-        Hinweis
+      <Beschriftet text="Hinweis" className={stil.textfeldEtikett}>
         <Mehrzeiler
           rows={4}
           value={hinweis}
           placeholder={regel.vorgabe_hinweis}
           onChange={(e) => setHinweis(e.target.value)}
         />
-      </label>
+      </Beschriftet>
 
       {fehler && (
         <Hinweis ton="fehler" dringend>

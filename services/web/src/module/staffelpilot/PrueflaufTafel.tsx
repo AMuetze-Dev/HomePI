@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import {
   Abschnitt,
+  Beschriftet,
   Etikett,
   Hinweis,
   Karte,
@@ -174,8 +175,7 @@ export function PrueflaufTafel({
               läuft, wartet der Auftrag.
             </p>
             {staffeln.length > 1 && (
-              <label className={stil.wahl}>
-                <span className={stil.wahlName}>Staffel</span>
+              <Beschriftet text="Staffel" className={stil.wahl}>
                 <Wahl
                   groesse="sm"
                   value={staffelId}
@@ -188,7 +188,7 @@ export function PrueflaufTafel({
                     </option>
                   ))}
                 </Wahl>
-              </label>
+              </Beschriftet>
             )}
             {/* Eine Rangfolge. Vorher sahen alle drei gleich aus, obwohl
                 der erste die taegliche Handlung ist und die beiden anderen

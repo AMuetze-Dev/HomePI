@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Anmeldeformular } from "../../anmeldung/Anmeldeformular";
 import { useAnmeldung } from "../../anmeldung/kontext";
 import {
+  Beschriftet,
   Hinweis,
   Karte,
   KnopfWeg,
@@ -226,8 +227,7 @@ export function TischtennisSeite({ unterseite = "dashboard" }: ModulProps) {
   /* Nur wenn es etwas zu wählen gibt. Ein Auswahlfeld mit einem Eintrag
      ist ein Knopf, der nichts tut. */
   const turnierwahl = turniere.length > 1 && (
-    <label className={stil.turnierwahl}>
-      <span className="nur-vorlesen">Turnier</span>
+    <Beschriftet text="Turnier" verborgen>
       <Wahl value={turnier?.id ?? ""} onChange={(e) => setGewaehlt(e.target.value)}>
         {turniere.map((eintrag) => (
           <option key={eintrag.id} value={eintrag.id}>
@@ -235,7 +235,7 @@ export function TischtennisSeite({ unterseite = "dashboard" }: ModulProps) {
           </option>
         ))}
       </Wahl>
-    </label>
+    </Beschriftet>
   );
 
   const fehlerband = aktionsfehler && (

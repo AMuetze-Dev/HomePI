@@ -10,6 +10,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { meldung } from "../../api/client";
 import {
   Aufklappung,
+  Beschriftet,
   Dateiwahl,
   Dialog,
   Druckflaeche,
@@ -392,8 +393,7 @@ function KatalogBearbeiten({
             onChange={(e) => setSuche(e.target.value)}
           />
           {(kategorien.length > 1 || (kategorien.length > 0 && ohne)) && (
-            <label className={stil.auswahl}>
-              <span className="nur-vorlesen">Kategorie</span>
+            <Beschriftet text="Kategorie" verborgen className={stil.auswahl}>
               <Wahl value={kategorie} onChange={(e) => setKategorie(e.target.value)}>
                 <option value="">Alle Kategorien</option>
                 {kategorien.map((k) => (
@@ -403,7 +403,7 @@ function KatalogBearbeiten({
                 ))}
                 {ohne && <option value={OHNE_KATEGORIE}>Ohne Kategorie</option>}
               </Wahl>
-            </label>
+            </Beschriftet>
           )}
           {gefiltert && (
             <span className={stil.nebensache} role="status">
@@ -911,8 +911,7 @@ function VerlinkenDialog({
         ) : (
           <>
             <div className={stil.suchleiste}>
-              <label className={stil.auswahl}>
-                <span>Aus Katalog</span>
+              <Beschriftet text="Aus Katalog" className={stil.auswahl}>
                 <Wahl value={quelle} onChange={(e) => setQuelle(e.target.value)}>
                   {kataloge.map((k) => (
                     <option key={k.id} value={k.id}>
@@ -920,7 +919,7 @@ function VerlinkenDialog({
                     </option>
                   ))}
                 </Wahl>
-              </label>
+              </Beschriftet>
               <Suchfeld
                 className={stil.suchfeld}
                 beschriftung="In diesem Katalog suchen"

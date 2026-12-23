@@ -62,6 +62,7 @@ export function AnzeigeTafel() {
             />
             <Knopf
               type="submit"
+              auspraegung="primaer"
               disabled={codeAusEingabe(eingabe).length !== 6}
               grund={codeGrund(codeAusEingabe(eingabe))}
             >

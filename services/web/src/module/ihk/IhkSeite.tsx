@@ -10,6 +10,7 @@ import {
   Karte,
   Klappkopf,
   Knopf,
+  KnopfWeg,
   Knopfzeile,
   Leerzustand,
   Platzhalter,
@@ -146,12 +147,12 @@ function TageTafel() {
       beiwort={`${tage.length} ${tage.length === 1 ? "Tag" : "Tage"} · ${anzahl} ${anzahl === 1 ? "Prüfling" : "Prüflinge"}`}
       aktionen={
         <span className={stil.knopfreihe}>
-          <Link to="?fragen" className={stil.verweis}>
+          <KnopfWeg to="?fragen" auspraegung="leise" groesse="sm">
             Fragensammlung
-          </Link>
-          <Link to="?rechner" className={stil.verweis}>
+          </KnopfWeg>
+          <KnopfWeg to="?rechner" auspraegung="leise" groesse="sm">
             Notenrechner
-          </Link>
+          </KnopfWeg>
           <Knopf groesse="sm" auspraegung="primaer" {...anlegen.knopf}>
             Prüfungstag anlegen
           </Knopf>

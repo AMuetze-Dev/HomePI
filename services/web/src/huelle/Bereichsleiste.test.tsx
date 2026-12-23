@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
 
@@ -84,5 +84,41 @@ describe("Bereichsleiste", () => {
     const aktiv = screen.getByRole("link", { current: "page" });
     expect(rollen).toHaveBeenCalled();
     expect(rollen.mock.contexts.at(-1)).toBe(aktiv);
+  });
+
+  it("misst neu, wenn die Leiste selbst schmaler wird", () => {
+    // Die Leiste teilt die Kopfzeile mit Brotkrume und Konto. Laden die nach,
+    // wird sie schmaler, ohne dass das Fenster sich ändert - der letzte
+    // Bereich stand dann abgeschnitten da, ohne Verlauf und ohne Hinweis.
+    let melden: () => void = () => undefined;
+    const vorher = globalThis.ResizeObserver;
+    globalThis.ResizeObserver = class {
+      constructor(rueckruf: () => void) {
+        melden = rueckruf;
+      }
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    } as unknown as typeof ResizeObserver;
+    const rollen = vi.fn();
+    Element.prototype.scrollIntoView = rollen;
+
+    try {
+      zeige("/modul/staffelpilot/leitfaden");
+      const leiste = screen.getByRole("navigation", { name: "Bereiche" });
+      expect(leiste).not.toHaveAttribute("data-mehr-rechts");
+
+      Object.defineProperty(leiste, "clientWidth", { value: 300, configurable: true });
+      Object.defineProperty(leiste, "scrollWidth", { value: 600, configurable: true });
+      rollen.mockClear();
+      act(() => melden());
+
+      expect(leiste).toHaveAttribute("data-mehr-rechts");
+      expect(rollen.mock.contexts.at(-1)).toBe(
+        screen.getByRole("link", { current: "page" }),
+      );
+    } finally {
+      globalThis.ResizeObserver = vorher;
+    }
   });
 });

@@ -1,7 +1,7 @@
 import { useEffect, useId, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 
-import { Chip, Eingabe, Etikett, Hinweis, Knopf, Wahl } from "../../ui";
+import { Chip, Eingabe, Etikett, Hinweis, Knopf, KnopfWeg, Wahl } from "../../ui";
 import * as api from "./api";
 import stil from "./IhkSeite.module.css";
 import { meldung, themenAus } from "./zeit";
@@ -190,9 +190,9 @@ function Ziehen({
           <Knopf groesse="sm" disabled={laeuft} onClick={() => void ziehe(verworfen)}>
             Frage ziehen
           </Knopf>
-          <Link to="?fragen" className={stil.verweis}>
+          <KnopfWeg to="?fragen" auspraegung="leise" groesse="sm">
             Sammlung
-          </Link>
+          </KnopfWeg>
         </div>
       )}
       {fehler && (

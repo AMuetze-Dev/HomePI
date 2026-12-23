@@ -25,7 +25,7 @@
   margin: 0;
   width: 1.25rem;
   height: 1.25rem;
-  border: 1.5px solid var(--farbe-rand-stark);
+  border: 1.5px solid var(--farbe-rand-bedien);
   border-radius: var(--rundung-sm);
   background: var(--farbe-flaeche);
   cursor: inherit;
