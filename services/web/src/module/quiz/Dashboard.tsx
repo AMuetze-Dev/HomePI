@@ -1280,8 +1280,8 @@ function TeamDialog({
     <div className={stil.teamdialog}>
       <div className={stil.formular}>
         <p className={stil.nebensache}>
-          Ohne Teams spielt jeder für sich. Mit Teams wählen neue Spieler beim Beitritt
-          eines, die Punkte der Mitglieder zählen zusammen, und je Team gilt ein Buzzer.
+          Ohne Teams spielt jeder für sich. Mit Teams zählen die Punkte zusammen, je Team
+          gilt ein Buzzer.
         </p>
         {darf && (
           <form className={stil.eroeffnen} onSubmit={(e) => void absenden(e)}>

@@ -144,9 +144,8 @@ function Liste({
   if (daten.posten.length === 0) {
     return (
       <Leerzustand titel="Noch kein Posten">
-        Trage ein, was jeden Monat kommt und geht — Gehalt, Miete, Versicherung. Was
-        seltener abgebucht wird, bekommt ein Intervall; die monatliche Rücklage rechnet
-        das Haushaltsbuch selbst.
+        Was jeden Monat kommt und geht – Gehalt, Miete, Versicherung. Seltenes bekommt ein
+        Intervall.
         <Verwaltend>
           <p className={stil.leerknopf}>
             <Knopf auspraegung="primaer" onClick={onAnlegen}>

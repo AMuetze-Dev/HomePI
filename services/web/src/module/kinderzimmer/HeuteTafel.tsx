@@ -411,8 +411,7 @@ function Einrichtung({
     <Abschnitt titel="Einrichtung" regel>
       <div className={stil.formular}>
         <Hinweis>
-          Vier Schritte, dann spielt das Gerät. Eine dauernde Verbindung braucht es danach
-          nicht – fällt der Pi aus, spielt es mit dem letzten Stand weiter.
+          Vier Schritte, dann spielt das Gerät – auch, wenn der Pi später ausfällt.
         </Hinweis>
         <ol className={stil.schritte} aria-label="Einrichtung">
           {schritte.map((schritt, i) => (

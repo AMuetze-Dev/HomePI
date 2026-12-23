@@ -33,6 +33,10 @@
   color: var(--farbe-aktion-schrift);
 }
 
+.chip[aria-pressed="true"]:hover:not(:disabled) {
+  background: var(--farbe-aktion-hover);
+}
+
 .chip:focus-visible {
   outline: var(--fokus-ring);
   outline-offset: 2px;

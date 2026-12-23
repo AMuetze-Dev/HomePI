@@ -198,9 +198,7 @@ function KatalogListe({
       )}
       {liste.kataloge.length === 0 ? (
         <Leerzustand titel="Noch kein Fragenkatalog">
-          Ein Katalog sammelt die Fragen eines Abends. Leg oben mit „Katalog anlegen“
-          einen an - danach schreibst du die Fragen und eröffnest unter „Runden“ ein Spiel
-          damit.
+          Ein Katalog sammelt die Fragen eines Abends. Leg oben den ersten an.
         </Leerzustand>
       ) : (
         <ul className={stil.liste}>
@@ -379,9 +377,8 @@ function KatalogBearbeiten({
 
       {katalog.fragen.length === 0 && offen !== "neu" && (
         <Leerzustand titel="Noch keine Fragen">
-          Zehn Fragetypen stehen bereit: von Freitext über Schätzfrage und Buzzer bis zum
-          Bild, auf das man tippt. Ein Quiz aus Battle.Net übernimmst du auf der Seite
-          aller Kataloge.
+          Zehn Fragetypen, von Freitext bis zum Bild zum Antippen. Battle.Net-Quiz
+          übernimmst du in der Katalogübersicht.
         </Leerzustand>
       )}
 

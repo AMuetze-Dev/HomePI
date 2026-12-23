@@ -827,8 +827,8 @@ function MeldungenSeite() {
       }
     >
       <p className={stil.erklaerung}>
-        „Passt nicht“ an einem Treffer landet hier. Bis ein Verwalter bestätigt, zählt die
-        Zuordnung weiter; danach fällt das Produkt für diesen Begriff dauerhaft weg.
+        „Passt nicht“ landet hier. Bestätigt ein Verwalter, fällt das Produkt für diesen
+        Begriff weg.
       </p>
       <Segmentwahl
         beschriftung="Welche Meldungen"
@@ -1025,9 +1025,8 @@ function BegriffeSeite() {
       }
     >
       <p className={stil.erklaerung}>
-        Ein Eintrag wie „Milch“ findet jedes Angebot, dessen Name auf Milch endet oder
-        einen Unterbegriff enthält - „Vollmilch“ ja, „Milchschokolade“ nein. Ausschlüsse
-        fangen ab, was nur so aussieht. Was nicht hier steht, wird als Freitext gesucht.
+        „Milch“ findet „Vollmilch“, nicht „Milchschokolade“. Ausschlüsse fangen den Rest
+        ab; alles andere wird als Freitext gesucht.
       </p>
       {aktionsfehler && (
         <Hinweis ton="fehler" dringend>

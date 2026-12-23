@@ -72,9 +72,7 @@ describe("Staffeln verwalten", () => {
     tafel([]);
 
     expect(screen.getByText("Noch keine Staffel angelegt")).toBeInTheDocument();
-    expect(
-      screen.getByText(/sonst findet der Prüfdienst sie dort nicht wieder/),
-    ).toBeInTheDocument();
+    expect(screen.getByText(/sonst findet der Prüfdienst sie nicht/)).toBeInTheDocument();
   });
 
   it("zeigt Spielklasse, Altersklasse, Saison und Zustand", () => {

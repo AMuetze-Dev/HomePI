@@ -3,12 +3,12 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 
 import {
   Aufklappung,
-  Druckflaeche,
   Etikett,
   Feld,
   Formularraster,
   Hinweis,
   Karte,
+  Klappkopf,
   Knopf,
   Knopfzeile,
   Leerzustand,
@@ -184,8 +184,7 @@ function TageTafel() {
 
       {tage.length === 0 ? (
         <Leerzustand titel="Noch kein Prüfungstag">
-          Über „Prüfungstag anlegen“ legst du den ersten an. Darin trägst du die Prüflinge
-          ein und bewertest Dokumentation, Präsentation und Fachgespräch.
+          Leg den ersten an und trag dort die Prüflinge ein.
         </Leerzustand>
       ) : (
         <>
@@ -221,24 +220,23 @@ function TageTafel() {
             return (
               <Karte key={t.id} blank>
                 <div className={stil.tagkopf}>
-                  <Druckflaeche
-                    className={stil.aufklapper}
-                    aria-expanded={istOffen}
+                  <Klappkopf
+                    className={stil.tagklapp}
+                    offen={istOffen}
                     aria-controls={listeId}
                     onClick={() => umschalten(t.id)}
                   >
-                    <span className={stil.pfeil} aria-hidden="true">
-                      {istOffen ? "▾" : "▸"}
+                    <span className={stil.aufklapper}>
+                      <span className={stil.zeilentitel}>{datum(t.datum)}</span>
+                      <span className={stil.leise}>
+                        {[t.ort, t.korrektor].filter(Boolean).join(" · ")}
+                      </span>
+                      <span className={stil.rechts}>
+                        {t.anzahl_prueflinge}{" "}
+                        {t.anzahl_prueflinge === 1 ? "Prüfling" : "Prüflinge"}
+                      </span>
                     </span>
-                    <span className={stil.zeilentitel}>{datum(t.datum)}</span>
-                    <span className={stil.leise}>
-                      {[t.ort, t.korrektor].filter(Boolean).join(" · ")}
-                    </span>
-                    <span className={stil.rechts}>
-                      {t.anzahl_prueflinge}{" "}
-                      {t.anzahl_prueflinge === 1 ? "Prüfling" : "Prüflinge"}
-                    </span>
-                  </Druckflaeche>
+                  </Klappkopf>
                   <Link
                     to={`?tag=${encodeURIComponent(t.id)}`}
                     className={stil.bearbeiten}

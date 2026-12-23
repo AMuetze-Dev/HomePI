@@ -112,8 +112,7 @@ export function UebersichtTafel({ onWechsel }: { onWechsel: (reiter: string) => 
             </span>
           }
         >
-          Ohne Staffel kommen keine Spielberichte herein. Leg die erste an — Name und
-          Spielklasse genau so, wie sie in DFBnet heißen.
+          Leg die erste an – Name und Spielklasse genau wie in DFBnet.
         </Leerzustand>
       )}
 

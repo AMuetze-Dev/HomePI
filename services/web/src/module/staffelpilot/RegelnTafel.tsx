@@ -2,10 +2,10 @@ import { type FormEvent, type ReactNode, useEffect, useState } from "react";
 
 import {
   Abschnitt,
-  Druckflaeche,
   Etikett,
   Feld,
   Hinweis,
+  Klappkopf,
   Knopf,
   Leerzustand,
   Mehrzeiler,
@@ -149,8 +149,8 @@ export function RegelnTafel({ zusatz }: { zusatz?: ReactNode } = {}) {
         {/* Seit dem 30.11.2026 meldet der Prüfdienst sie gleich nach seinem
             Start -- leer heißt also: er lief hier noch nie. */}
         <Leerzustand titel="Noch keine Regeln">
-          Was geprüft wird, meldet der Prüfdienst, sobald er läuft. Steht hier nichts, hat
-          er sich noch nie gemeldet; unter „Prüflauf“ steht, ob er bereit ist.
+          Was geprüft wird, meldet der Prüfdienst, sobald er läuft – ob er bereit ist,
+          steht unter „Prüflauf“.
         </Leerzustand>
         {zusatz}
       </Tafel>
@@ -256,16 +256,13 @@ function Zeile({
   return (
     <li>
       <div className={eigen.zeile}>
-        <Druckflaeche
+        <Klappkopf
           className={[eigen.kopf, regel.aktiv ? undefined : eigen.aus]
             .filter(Boolean)
             .join(" ")}
-          aria-expanded={offen}
+          offen={offen}
           onClick={onKlappen}
         >
-          <span aria-hidden="true" className={eigen.pfeil}>
-            ▸
-          </span>
           <span className={eigen.namen}>
             <span className={eigen.namenzeile}>
               <span>{name}</span>
@@ -278,7 +275,7 @@ function Zeile({
             </span>
             {satz && <span className={eigen.satz}>{satz}</span>}
           </span>
-        </Druckflaeche>
+        </Klappkopf>
         <Schalter
           beschriftung={`${name} prüfen`}
           an={regel.aktiv}

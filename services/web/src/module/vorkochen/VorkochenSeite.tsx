@@ -132,9 +132,8 @@ function Erstzustand({ darf }: { darf: boolean }) {
         ) : undefined
       }
     >
-      Tragt ein, wer wie viele Boxen braucht und mit welchem Ziel. Danach holt das
-      Vorkochen Rezeptideen zum Probieren - oder ihr legt unter „Rezepte“ eigene an, die
-      ihr schon kennt.
+      Tragt ein, wer wie viele Boxen braucht. Danach kommen Rezeptideen – oder eigene
+      unter „Rezepte“.
     </Leerzustand>
   );
 }

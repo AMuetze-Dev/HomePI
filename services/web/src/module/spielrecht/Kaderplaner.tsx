@@ -150,8 +150,7 @@ export function Kaderplaner() {
               </Knopf>
             }
           >
-            Hol die Spieler deiner Mannschaften aus DFBnet. Danach wählst du einen aus und
-            siehst, in welchen Spielen er auflaufen darf.
+            Hol die Spieler deiner Mannschaften aus DFBnet.
           </Leerzustand>
         )}
         {spielerliste && planer.spiele.length > 0 && <Planung planer={planer} />}
@@ -333,10 +332,7 @@ function Planung({ planer }: { planer: Planer }) {
       </div>
 
       {!passNr && (
-        <p className={stil.leise}>
-          Wähl einen Spieler. Dann hakst du an, in welchen Spielen er auflaufen soll, und
-          siehst sofort, was das für die anderen heißt.
-        </p>
+        <p className={stil.leise}>Wähl einen Spieler und hak an, wo er auflaufen soll.</p>
       )}
 
       {fehler && (

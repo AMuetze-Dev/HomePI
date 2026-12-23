@@ -194,9 +194,8 @@ function MannschaftKarte({
       {offen && (
         <div className={stil.befunde}>
           <p className={stil.vorgangHinweis}>
-            Welche Mannschaften desselben Vereins spielen höherklassig? Die Antwort
-            entscheidet, wessen Einsätze als Stammspieler zählen — bei einer
-            Spielgemeinschaft rät der Name falsch.
+            Welche Mannschaften des Vereins spielen höherklassig? Davon hängt ab, wer als
+            Stammspieler zählt.
           </p>
           {/* Was schon eingetragen ist -- und wieder weg kann. Ohne diese
               Liste sah man eine von Hand eingetippte Mannschaft nur im Satz

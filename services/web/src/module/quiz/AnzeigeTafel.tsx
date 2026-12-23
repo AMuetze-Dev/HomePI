@@ -50,8 +50,8 @@ export function AnzeigeTafel() {
         <Karte className={stil.einstieg}>
           <form className={stil.formular} onSubmit={absenden}>
             <p>
-              Für den Beamer: Frage, Countdown und Rangliste einer Runde - groß und ohne
-              Bedienelemente. Die Leitung öffnet sie über das Bildschirm-Symbol.
+              Frage, Countdown und Rangliste für den Beamer – geöffnet über das
+              Bildschirm-Symbol beim Leiten.
             </p>
             <Feld
               beschriftung="Rundencode"

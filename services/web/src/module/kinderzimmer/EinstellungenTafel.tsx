@@ -275,10 +275,8 @@ export function EinstellungenTafel({
       <Abschnitt titel="Knöpfe" beiwort="je Spiel belegt" regel>
         <div className={stil.formular}>
           <p className={stil.nebensache}>
-            Jeder Knopf hat immer dieselbe Farbe und denselben Klang. Fangt mit einem an.
-            Klebt ein Symbol auf dem Knopf, macht er das Geräusch des Symbols. Bei
-            „Vertraute Stimmen“ sagt jeder Knopf, was ihr ihm als Stimme gebt. Am
-            Elternpult lässt sich beides ebenso umstellen.
+            Jeder Knopf hat seine Farbe und seinen Klang. Mit Symbol macht er dessen
+            Geräusch, bei „Vertraute Stimmen“ spricht er.
           </p>
           <ul className={stil.knoepfe} aria-label="Knöpfe">
             {werte.knoepfe.map((knopf) => (
@@ -382,8 +380,7 @@ export function EinstellungenTafel({
           {darfAendern && hatSymbole && (
             <div className={stil.mischen}>
               <p className={stil.nebensache}>
-                Später schwieriger: Mischen verteilt die Symbole zufällig neu, und jedes
-                landet auf einem anderen Knopf. So lernt sie das Bild statt der Stelle.
+                Mischen verteilt die Symbole neu – so lernt sie das Bild statt der Stelle.
               </p>
               <div className={stil.handlungen}>
                 <Knopf

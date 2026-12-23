@@ -95,9 +95,8 @@ export function Kochanzeige() {
     return (
       <Tafel titel="Kochen">
         <Leerzustand titel="Noch nichts eingekauft">
-          Erst die Woche auf die Einkaufsliste setzen. Danach steht hier Schritt für
-          Schritt, was zu tun ist - für alle Rezepte zusammen, in der Reihenfolge, die am
-          wenigsten Zeit kostet.
+          Erst die Woche auf die Einkaufsliste setzen – dann steht hier, was in welcher
+          Reihenfolge zu tun ist.
         </Leerzustand>
       </Tafel>
     );
@@ -478,8 +477,7 @@ function Packkarte({
     <>
       <p className={stil.rezept}>Packen</p>
       <p className={stil.leise}>
-        Wer den Topf wiegt, bekommt genaue Portionen - und beim nächsten Mal stimmen die
-        Mengen besser. Ohne Waage gilt die Schätzung.
+        Wer den Topf wiegt, bekommt genaue Portionen. Ohne Waage gilt die Schätzung.
       </p>
       {fehler && (
         <Hinweis ton="fehler" dringend>

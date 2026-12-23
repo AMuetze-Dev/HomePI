@@ -306,8 +306,7 @@ export function StaffelpilotSeite({ unterseite = "uebersicht" }: ModulProps) {
           titel="Noch keine Staffel angelegt"
           aktion={<Knopf onClick={() => gehe("staffeln")}>Staffeln verwalten</Knopf>}
         >
-          Eine Staffel ist der Ort, an dem Spielberichte ankommen. Leg die erste an — Name
-          und Spielklasse genau so, wie sie in DFBnet heißen.
+          Leg die erste an – Name und Spielklasse genau wie in DFBnet.
         </Leerzustand>
       </Tafel>
     );

@@ -98,49 +98,29 @@
   align-items: stretch;
 }
 
-.aufklapper {
+.tagklapp {
   flex: 1;
   min-width: 0;
+  border-radius: 0;
+}
+
+.aufklapper {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
+  flex: 1 1 auto;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--raum-1) var(--raum-3);
   align-items: baseline;
-  padding: var(--raum-3) var(--raum-4);
-  background: none;
-  border: none;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-  transition: background-color var(--dauer-schnell) var(--verlauf);
 }
 
-.aufklapper:hover {
-  background: var(--farbe-flaeche-gedaempft);
-}
-
-.aufklapper:focus-visible,
 .bearbeiten:focus-visible {
   outline: var(--fokus-ring);
   outline-offset: calc(-1 * var(--fokus-breite));
 }
 
-.aufklapper > :nth-child(n + 3) {
-  grid-column: 2;
-}
-
 @media (width >= 48rem) {
   .aufklapper {
-    grid-template-columns: auto minmax(8rem, auto) minmax(0, 1fr) auto;
+    grid-template-columns: minmax(8rem, auto) minmax(0, 1fr) auto;
   }
-
-  .aufklapper > :nth-child(n + 3) {
-    grid-column: auto;
-  }
-}
-
-.pfeil {
-  color: var(--farbe-text-leise);
 }
 
 .bearbeiten {
@@ -370,27 +350,6 @@
   gap: var(--raum-3);
 }
 
-.sektionskopf {
-  display: flex;
-  width: 100%;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--raum-3);
-  padding: 0;
-  background: none;
-  border: none;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-
-.sektionskopf:focus-visible {
-  outline: none;
-  border-radius: var(--rundung-sm);
-  box-shadow: var(--fokus-schatten);
-}
-
 .summeaktion {
   margin-left: auto;
 }
@@ -402,6 +361,7 @@
 
 .sektionssumme {
   flex: none;
+  margin-left: auto;
   color: var(--farbe-text-gedaempft);
   font-variant-numeric: tabular-nums;
 }

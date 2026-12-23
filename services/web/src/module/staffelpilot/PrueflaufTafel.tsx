@@ -170,9 +170,8 @@ export function PrueflaufTafel({
         {offen === null ? (
           <>
             <p className={stil.vorgangHinweis}>
-              Ein Prüflauf liest die Spielberichte in DFBnet und spielt seine Befunde hier
-              ein. Gearbeitet wird im Prüfdienst — solange der nicht läuft, bleibt der
-              Auftrag auf „Wartet“ stehen.
+              Ein Prüflauf liest die Spielberichte in DFBnet. Solange der Prüfdienst nicht
+              läuft, wartet der Auftrag.
             </p>
             {staffeln.length > 1 && (
               <label className={stil.wahl}>

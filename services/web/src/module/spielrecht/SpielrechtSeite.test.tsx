@@ -312,9 +312,7 @@ describe("Spielrechtsprüfung", () => {
     vi.spyOn(api, "ladeAuftrag").mockReturnValue(new Promise(() => {}));
     render(<SpielrechtSeite />);
     expect(await screen.findByText("Noch kein Spiel")).toBeInTheDocument();
-    expect(
-      screen.getByText(/Hol die Spiele deiner Mannschaft aus DFBnet/),
-    ).toBeInTheDocument();
+    expect(screen.getByText(/Hol die Spiele aus DFBnet/)).toBeInTheDocument();
     // Holen ist der Weg, einmal und als Hauptknopf - der Link ist der Ausweg.
     const holen = screen.getAllByRole("button", { name: "Spiele aus DFBnet holen" });
     expect(holen).toHaveLength(1);

@@ -109,14 +109,11 @@ export function RegeldateienTafel({
     <Huelle eingebettet={eingebettet} anspringen={anspringen}>
       <Karte className={stil.stapel}>
         <p className={stil.vorgangHinweis}>
-          Der Quelltext der Prüfungen. Er wird im Prüfdienst ausgeführt — vor jedem Lauf
-          schreibt er sich die Dateien von hier in seinen Ordner. Was hier steht, ist die
-          Wahrheit; der Ordner ist die Kopie.
+          Der Quelltext der Prüfungen. Der Prüfdienst holt ihn vor jedem Lauf von hier.
         </p>
         <Hinweis ton="warnung">
-          Das ist ausführbarer Code und kein Formular. Eine Datei mit einem Fehler darin
-          lässt der Prüfdienst stehen und meldet sie als fehlerhafte Regel — sie reißt
-          keinen Lauf um, aber sie prüft auch nichts.
+          Ausführbarer Code, kein Formular. Eine fehlerhafte Datei meldet der Prüfdienst
+          als fehlerhafte Regel – sie prüft dann nichts.
         </Hinweis>
         {schreiben ? (
           <Hochladen
@@ -139,9 +136,8 @@ export function RegeldateienTafel({
 
       {dateien.length === 0 ? (
         <Leerzustand titel="Noch keine Regeldateien">
-          Beim ersten Prüflauf übergibt der Prüfdienst seine mitgelieferten Prüfungen
-          hierher — danach stehen sie hier und lassen sich bearbeiten. Einmalig: was hier
-          gelöscht wird, bietet er nicht wieder an.
+          Beim ersten Prüflauf kommen die mitgelieferten Prüfungen hierher. Gelöschte
+          bietet er nicht wieder an.
         </Leerzustand>
       ) : (
         <ul className={stil.liste} aria-label="Regeldateien">
@@ -321,9 +317,7 @@ function DateiKarte({
               </div>
 
               <p className={stil.vorgangHinweis}>
-                Gilt ab dem nächsten Prüflauf — der Prüfdienst holt sich die Dateien,
-                bevor er anfängt. Befunde aus früheren Läufen bleiben stehen: entfernt
-                heißt „wird nicht mehr geprüft" und nicht „ist nie passiert".
+                Gilt ab dem nächsten Prüflauf. Frühere Befunde bleiben stehen.
               </p>
             </>
           )}

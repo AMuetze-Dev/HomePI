@@ -337,7 +337,7 @@ describe("Anzeigetafel", () => {
 describe("Bereiche", () => {
   it("schickt Besucher ohne Recht von den Katalogen zum Leiten", async () => {
     zeige(<QuizSeite unterseite="kataloge" />, "/modul/quiz/kataloge");
-    expect(await screen.findByText(/Eine Runde leiten\s+kann jeder/)).toBeInTheDocument();
+    expect(await screen.findByText(/Leiten kann jeder/)).toBeInTheDocument();
   });
 });
 

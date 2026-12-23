@@ -57,10 +57,8 @@ export function KartenStatistik({ staffelId }: { staffelId: string }) {
     <Karte className={stil.stapel}>
       <h2 className={stil.formularTitel}>Karten</h2>
       <p className={stil.vorgangHinweis}>
-        Aus den Spielberichten, die ein Prüflauf gelesen hat. Fehlen Spiele — weil du
-        mitten in der Saison eingestiegen bist oder der Prüfdienst einen Tag nicht lief —,
-        holt der Knopf die Karten der ganzen Saison nach, auch aus freigegebenen
-        Berichten. Befunde und Haken bleiben, wie sie sind.
+        Aus den gelesenen Spielberichten. Fehlen Spiele, holt der Knopf die ganze Saison
+        nach – Befunde und Haken bleiben.
       </p>
       <div className={stil.knoepfe}>
         <Knopf

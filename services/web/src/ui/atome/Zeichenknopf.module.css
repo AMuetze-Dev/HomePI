@@ -76,8 +76,9 @@
   cursor: not-allowed;
 }
 
-.knopf[aria-pressed="true"] {
-  background: var(--farbe-akzent-spur);
+.knopf[aria-pressed="true"],
+.knopf[aria-pressed="true"]:hover:not(:disabled) {
+  background: var(--farbe-akzent-fuellung);
   color: var(--farbe-akzent-schrift);
 }
 

@@ -141,8 +141,8 @@ function Personen({ daten, aktion }: Props) {
     <Abschnitt titel="Personen" id="personen" regel>
       {daten.personen.length === 0 ? (
         <Leerzustand titel="Noch niemand eingetragen">
-          Wer teilt sich diesen Haushalt? Die Namen hier sind keine Anmeldungen am HomePI
-          — sie sagen nur, zwischen wem eine gemeinsame Rechnung aufgeteilt wird.
+          Wer teilt sich den Haushalt? Nur Namen für die Aufteilung, keine Konten am
+          HomePI.
         </Leerzustand>
       ) : (
         <ul className={stil.zeilenliste} aria-label="Personen">

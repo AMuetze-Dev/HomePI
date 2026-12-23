@@ -67,9 +67,8 @@ export function SymboleTafel({
 
       {symbole.length === 0 ? (
         <Leerzustand titel="Noch kein Symbol">
-          Ein Symbol ist ein Plättchen für einen Knopf, etwa die Kuh. Legt es hier mit
-          seinem Geräusch an und wählt danach unter „Einstellungen“, auf welchem Knopf es
-          klebt.
+          Ein Plättchen für einen Knopf, etwa die Kuh. Hier mit Geräusch anlegen, unter
+          „Einstellungen“ einem Knopf zuordnen.
         </Leerzustand>
       ) : (
         <Tabelle

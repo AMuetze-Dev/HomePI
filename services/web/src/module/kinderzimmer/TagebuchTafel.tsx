@@ -56,8 +56,7 @@ export function TagebuchTafel({
       <Abschnitt titel="Eure Notizen" regel>
         {eintraege.length === 0 ? (
           <Leerzustand titel="Noch nichts notiert">
-            Das erste Mal selbst auf den Knopf gedrückt, gelacht, als Omas Stimme kam?
-            Haltet es hier fest. In ein paar Jahren seid ihr froh darum.
+            Das erste Mal selbst gedrückt, gelacht bei Omas Stimme? Haltet es hier fest.
           </Leerzustand>
         ) : (
           <ul className={stil.eintraege} aria-label="Notizen">

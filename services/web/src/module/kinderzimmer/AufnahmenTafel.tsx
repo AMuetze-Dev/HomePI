@@ -73,9 +73,8 @@ export function AufnahmenTafel({
 
       {aufnahmen.length === 0 ? (
         <Leerzustand titel="Noch keine Aufnahme">
-          Nehmt zuerst eure Stimmen auf, etwa „Hallo, meine Kleine!“, und einen kurzen,
-          freundlichen Klang für den Knopf. Am besten in einem ruhigen Raum, eine
-          Handbreit vom Mikrofon entfernt.
+          Nehmt zuerst eure Stimmen auf und einen kurzen Klang für den Knopf – am besten
+          in einem ruhigen Raum.
         </Leerzustand>
       ) : (
         <Tabelle

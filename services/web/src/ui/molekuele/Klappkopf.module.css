@@ -10,6 +10,11 @@
   transition: background-color var(--dauer-schnell) var(--verlauf);
 }
 
+.buendig {
+  width: calc(100% + var(--raum-4) * 2);
+  margin-inline: calc(var(--raum-4) * -1);
+}
+
 .kopf:hover:not(:disabled) {
   background: var(--farbe-flaeche-gedaempft);
 }

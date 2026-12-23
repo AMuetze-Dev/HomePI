@@ -129,7 +129,9 @@ describe("Turnier: vor dem Auswürfeln", () => {
   it("erklärt im Erstzustand, wozu es Listen gibt", () => {
     aufbauen({ listen: [] });
 
-    expect(screen.getByText(/Noch keine Liste/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/beim nächsten Turnier sind die Namen wieder da/),
+    ).toBeInTheDocument();
   });
 
   it("lädt eine Liste und sagt, was passiert ist", async () => {

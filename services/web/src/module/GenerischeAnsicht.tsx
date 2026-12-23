@@ -51,8 +51,7 @@ export function GenerischeAnsicht({ modul }: { modul: ModulEintrag }) {
         Schnittstelle
       </h2>
       <p className={stil.einleitung}>
-        Diese Anwendung hat noch keine eigene Oberfläche. Solange das so ist, steht hier,
-        was es anbietet — direkt aus seinem Schema gelesen.
+        Noch ohne eigene Oberfläche – hier steht, was die Anwendung anbietet.
       </p>
 
       <Karte blank>

@@ -144,9 +144,8 @@ export function EinstellungenTafel({ zusatz }: { zusatz?: ReactNode } = {}) {
             <span className={stil.schalterText}>
               <span>Beim Prüfen zusehen</span>
               <span className={stil.wahlName}>
-                Der Prüflauf schickt Abbilder der Seite, die er gerade vor sich hat; sie
-                stehen im Prüflauf als Vorschaufenster. Beim Scheitern bleibt das letzte
-                stehen — daran sieht man, woran es lag. Kostet pro Abbild rund 85 KiB.
+                Der Prüflauf zeigt die Seite, die er gerade liest, als Vorschaufenster;
+                beim Scheitern bleibt die letzte stehen. Rund 85 KiB je Abbild.
               </span>
             </span>
           </Kaestchen>
@@ -166,9 +165,8 @@ export function EinstellungenTafel({ zusatz }: { zusatz?: ReactNode } = {}) {
             />
           </label>
           <p className={stil.vorgangHinweis}>
-            Er macht aus der Mahnung eine Mahnung — ein späterer Antrag ans Sportgericht
-            beruft sich auf ihn. Leer lassen heißt: der mitgelieferte Satz gilt, und eine
-            spätere Korrektur daran kommt an.
+            Auf ihn beruft sich ein späterer Antrag ans Sportgericht. Leer heißt: der
+            mitgelieferte Satz gilt.
           </p>
 
           {fehler && (
@@ -223,9 +221,8 @@ function Einrichtungsweg() {
     <Karte>
       <h2 className={stil.formularTitel}>Einrichtung</h2>
       <p className={stil.vorgangHinweis}>
-        Zugang eintragen, prüfen, Staffeln holen — in dieser Reihenfolge und mit
-        Erklärung. Das ist derselbe Weg wie beim ersten Start; nützlich bei einem neuen
-        DFBnet-Zugang oder zum Saisonwechsel.
+        Derselbe Weg wie beim ersten Start – für einen neuen DFBnet-Zugang oder den
+        Saisonwechsel.
       </p>
       <div className={stil.knoepfe}>
         <Knopf groesse="sm" onClick={nochEinmal} disabled={laeuft}>
@@ -298,10 +295,8 @@ function Beispieldaten({
         <span className={stil.schalterText}>
           <span>Beispieldaten annehmen</span>
           <span className={stil.wahlName}>
-            Der Prüfdienst kann zu jeder Staffel Spiele erfinden, statt DFBnet zu lesen —
-            zum Durchklicken. Ausgeschaltet weist das Programm einen solchen Lauf ganz ab,
-            statt die erfundenen Spiele zwischen die echten zu lassen. Aus dieser Liste
-            entstehen Mahnungen.
+            Erfundene Spiele zum Durchklicken. Ausgeschaltet wird ein solcher Lauf
+            abgewiesen – aus dieser Liste entstehen Mahnungen.
           </span>
         </span>
       </Kaestchen>

@@ -435,9 +435,8 @@ function Anlegen({
       </div>
 
       <p className={stil.leerhinweis}>
-        Der Name genügt. Das Startpasswort erzeugt der Dienst; du gibst es weiter, und der
-        Benutzer ersetzt es beim ersten Anmelden. Rechte hat ein neues Konto zunächst
-        keine — was es darf, vergibst du danach einzeln.
+        Der Name genügt. Das Startpasswort erzeugt der Dienst. Rechte hat ein neues Konto
+        noch keine – die vergibst du danach einzeln.
       </p>
 
       <div className={stil.formularfuss}>

@@ -27,8 +27,7 @@ export function QuizSeite({ unterseite = "spielen" }: ModulProps) {
     return (
       <Tafel titel="Fragenkataloge">
         <Hinweis>
-          Kataloge pflegt, wer ein Konto mit Recht auf das Quiz hat. Eine Runde leiten
-          kann jeder - unter „Leiten“, mit einem freigegebenen oder dem eigenen Quiz.
+          Kataloge pflegt, wer Rechte auf das Quiz hat. Leiten kann jeder.
         </Hinweis>
         {zustand === "abgemeldet" && (
           <Anmeldeformular

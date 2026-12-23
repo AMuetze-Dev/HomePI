@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { Chip, Druckflaeche, Eingabe, Etikett, Karte, Knopf, Mehrzeiler } from "../../ui";
+import { Chip, Eingabe, Etikett, Karte, Klappkopf, Knopf, Mehrzeiler } from "../../ui";
 import {
   AbgleichKarte,
   AbgleichKopf,
@@ -204,20 +204,15 @@ function SektionKarte({
     <Karte>
       <section aria-labelledby={`k-${id}`} className={stil.sektion}>
         <h3 id={`k-${id}`} className={stil.sektionstitel}>
-          <Druckflaeche
-            className={stil.sektionskopf}
-            aria-expanded={offen}
+          <Klappkopf
+            buendig
+            offen={offen}
             aria-controls={`inhalt-${id}`}
             onClick={onUmschalten}
           >
-            <span>
-              <span className={stil.pfeil} aria-hidden="true">
-                {offen ? "▾" : "▸"}{" "}
-              </span>
-              {titel}
-            </span>
+            <span>{titel}</span>
             <span className={stil.sektionssumme}>{summe}</span>
-          </Druckflaeche>
+          </Klappkopf>
         </h3>
         {offen && (
           <div id={`inhalt-${id}`} className={stil.sektion}>

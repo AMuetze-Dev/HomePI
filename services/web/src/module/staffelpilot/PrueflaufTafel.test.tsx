@@ -136,7 +136,9 @@ describe("Einen Prüflauf anfordern", () => {
     mitStand();
     render(<PrueflaufTafel staffeln={[staffel()]} />);
 
-    expect(await screen.findByText(/Gearbeitet wird im Prüfdienst/)).toBeInTheDocument();
+    expect(
+      await screen.findByText(/Solange der Prüfdienst nicht läuft/),
+    ).toBeInTheDocument();
   });
 
   it("fordert an", async () => {

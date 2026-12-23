@@ -78,9 +78,8 @@ export function JokerWahl({
   return (
     <div className={stil.formular}>
       <p className={stil.nebensache}>
-        „Für alle“: jeder Spieler bekommt den Joker zu Beginn einmal - mit Teams jedes
-        Team. „Zu verdienen“: nur, wem du ihn schenkst (beim Spieler). Ändern geht
-        jederzeit.
+        „Für alle“: jeder (oder jedes Team) bekommt ihn einmal. „Zu verdienen“: nur, wem
+        du ihn schenkst.
       </p>
       <div className={stil.steuerzeile}>
         <Knopf

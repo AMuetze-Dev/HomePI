@@ -71,9 +71,8 @@ export function StaffelnTafel({
 
       {staffeln.length === 0 ? (
         <Leerzustand titel="Noch keine Staffel angelegt">
-          Eine Staffel ist der Ort, an dem Spielberichte ankommen. Leg die erste an — Name
-          und Spielklasse genau so, wie sie in DFBnet heißen, sonst findet der Prüfdienst
-          sie dort nicht wieder.
+          Leg die erste an – Name und Spielklasse genau wie in DFBnet, sonst findet der
+          Prüfdienst sie nicht.
         </Leerzustand>
       ) : (
         <ul className={stil.liste} aria-label="Staffeln">

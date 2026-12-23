@@ -300,7 +300,7 @@ describe("Figuren", () => {
     zeige("figuren");
 
     expect(await screen.findByText("Noch keine Figur")).toBeInTheDocument();
-    expect(screen.getByText(/Legt eine Figur mit Tag aufs Gerät/)).toBeInTheDocument();
+    expect(screen.getByText(/Legt eine Figur aufs Gerät/)).toBeInTheDocument();
   });
 
   it("legt einen aufgelegten Tag ohne Abtippen als Figur an", async () => {
@@ -407,9 +407,7 @@ describe("Figuren", () => {
 
     expect(screen.queryByLabelText("Stimme beim Auflegen")).not.toBeInTheDocument();
     expect(screen.queryByLabelText("Klang beim Auflegen")).not.toBeInTheDocument();
-    expect(
-      screen.getByText(/spielt die Geschichte, die ihr für heute Abend/),
-    ).toBeInTheDocument();
+    expect(screen.getByText(/Spielt die Geschichte für heute Abend/)).toBeInTheDocument();
   });
 
   it("gibt einem Ritual ein Lied, das in jedem Spiel läuft", async () => {

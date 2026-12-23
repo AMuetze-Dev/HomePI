@@ -227,8 +227,7 @@ function Pruefung() {
               </Knopf>
             }
           >
-            Leg die Mannschaft an, die du trainierst - mit dem Namen, wie er in DFBnet
-            steht. Trainierst du mehrere, legst du jede einzeln an; sie bleiben getrennt.
+            Leg deine Mannschaft an – mit dem Namen aus DFBnet, jede einzeln.
           </Leerzustand>
         )}
 
@@ -304,8 +303,8 @@ function Zugang({
       {erstesMal && (
         <div className={stil.stapelEng}>
           <p>
-            Prüf vor dem Anpfiff, ob jeder auf deinem Spielberichtsbogen spielen darf -
-            nach denselben Regeln, nach denen die Staffelleitung hinterher prüft.
+            Prüf vor dem Anpfiff, ob jeder spielen darf – nach den Regeln der
+            Staffelleitung.
           </p>
           <ol className={stil.anleitung} aria-label="So geht es">
             <li>DFBnet-Zugang des Vereins hinterlegen.</li>
@@ -856,9 +855,8 @@ function MannschaftFlaeche({
                 </Knopf>
               }
             >
-              Hol die Spiele deiner Mannschaft aus DFBnet - die letzte Woche und die
-              nächsten fünf. Ein einzelnes Spiel geht auch per Link aus der
-              Spielbericht-App.
+              Hol die Spiele aus DFBnet – letzte Woche und die nächsten fünf, einzeln auch
+              per Link aus der Spielbericht-App.
             </Leerzustand>
           ) : (
             kommende.length > 0 && (

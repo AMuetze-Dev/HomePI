@@ -135,8 +135,7 @@ export function ErgebnisseTafel({ staffeln }: { staffeln: Staffel[] }) {
 
       {werte.befunde === 0 ? (
         <Leerzustand titel="Noch nichts ausgewertet">
-          Sobald ein Prüflauf Befunde einspielt, steht hier, wie oft was vorgekommen ist —
-          nach Schwere, Regel, Mannschaft und Monat.
+          Sobald ein Prüflauf Befunde einspielt, steht hier, was wie oft vorkam.
         </Leerzustand>
       ) : (
         <>

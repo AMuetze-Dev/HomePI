@@ -262,9 +262,8 @@ export function DashboardTafel({ turnierId }: { turnierId?: string | undefined }
         </summary>
         <div className={stil.klappeninhalt}>
           <p className={stil.nebensache}>
-            Tippe deinen Namen an. Sobald das Spiel vor deinem beginnt, meldet sich dieses
-            Gerät – mit Ton und, wenn du es erlaubst, als Benachrichtigung. Das gilt nur
-            hier und nur, solange diese Seite geöffnet ist.
+            Tippe deinen Namen an. Kurz vor deinem Spiel meldet sich dieses Gerät, solange
+            die Seite offen ist.
           </p>
           <ul className={stil.glocken}>
             {daten.teilnehmer.map((wer) => (

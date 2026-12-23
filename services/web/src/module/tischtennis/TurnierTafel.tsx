@@ -310,8 +310,7 @@ function GespeicherteListen({
 
       {listen.length === 0 ? (
         <p className={stil.nebensache}>
-          Noch keine Liste. Trag die Namen einmal ein und speichere sie - beim nächsten
-          Turnier sind sie mit einem Klick wieder da.
+          Einmal eintragen und speichern – beim nächsten Turnier sind die Namen wieder da.
         </p>
       ) : (
         <Tabelle beschriftung="Gespeicherte Listen" raster="1fr auto" rechtsBuendig>

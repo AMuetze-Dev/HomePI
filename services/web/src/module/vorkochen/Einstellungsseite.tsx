@@ -275,11 +275,9 @@ export function Einstellungsseite() {
             beiWechsel={(an) => aendere({ ideen_selbst: an })}
           />
           <p className={stil.fussnote}>
-            Gemini nutzt den Gratis-Schlüssel aus der Verwaltung („Schlüssel &amp;
-            Dienste“) - ein eigener für das Vorkochen oder der der Gute-Nacht-Geschichten.
-            Gefragt werden nur Ziele und Zutaten, keine Namen. Nährwerte:
-            Bundeslebensmittelschlüssel (BLS) 4.0, Max Rubner-Institut; Markenprodukte:
-            Open Food Facts.
+            Gemini nutzt den Schlüssel aus der Verwaltung. Gefragt werden nur Ziele und
+            Zutaten, keine Namen. Nährwerte: Bundeslebensmittelschlüssel (BLS) 4.0, Max
+            Rubner-Institut; Markenprodukte: Open Food Facts.
           </p>
         </Abschnitt>
 
@@ -297,9 +295,8 @@ export function Einstellungsseite() {
             <Druckerprobe adresse={werte.drucker.trim()} />
           )}
           <p className={stil.fussnote}>
-            Der Pi schickt die Etiketten per IPP direkt an den Drucker - das können fast
-            alle Netzwerkdrucker, die AirPrint oder Mopria kennen. Gedruckt wird auf
-            normales A4, 24 Etiketten je Blatt.
+            Gedruckt wird per IPP auf jedem AirPrint- oder Mopria-Drucker, 24 Etiketten je
+            A4-Blatt.
           </p>
         </Abschnitt>
 

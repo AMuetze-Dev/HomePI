@@ -96,8 +96,7 @@ export function Vorschlaege({
     >
       {vorschlaege.length === 0 ? (
         <p className={stil.leise}>
-          Was regelmäßig abgebucht wird, steht schon im Plan. Neue Vorschläge kommen,
-          sobald sich etwas mindestens dreimal im selben Rhythmus wiederholt.
+          Neue Vorschläge kommen, sobald sich etwas dreimal im selben Rhythmus wiederholt.
         </p>
       ) : (
         <ul className={stil.vorschlagliste} aria-label="Vorschläge">
@@ -350,8 +349,8 @@ export function JahrAnsicht({ jahr, zahlen }: { jahr: number; zahlen: boolean })
   if (stand.monate_mit_buchungen === 0) {
     return (
       <Leerzustand titel={`Noch keine Buchungen für ${jahr}`}>
-        Sobald Kontoauszüge aus diesem Jahr eingelesen sind, steht hier jeder Monat
-        nebeneinander - mit Budgets und dem Vergleich zum Vorjahr.
+        Sobald Kontoauszüge dieses Jahres eingelesen sind, steht hier jeder Monat mit
+        Budget und Vorjahr.
       </Leerzustand>
     );
   }
@@ -583,8 +582,8 @@ export function StatistikAnsicht({ zahlen }: { zahlen: boolean }) {
   if (stat.monate === 0) {
     return (
       <Leerzustand titel="Noch zu wenig für eine Statistik">
-        Gezählt werden nur volle Monate. Sobald ein ganzer Monat mit Buchungen eingelesen
-        ist, stehen hier Median, Schwankung und Auffälligkeiten.
+        Sobald ein voller Monat eingelesen ist, stehen hier Median, Schwankung und
+        Auffälligkeiten.
       </Leerzustand>
     );
   }

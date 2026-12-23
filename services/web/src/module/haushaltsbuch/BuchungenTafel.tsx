@@ -182,10 +182,8 @@ function Einlesen({ bankkonten, tun }: { bankkonten: Bankkonto[]; tun: Tun }) {
       <Aufklappung {...einlesenAuf.bereich} titel="Kontoauszug einlesen">
         <div className={stil.einlesen}>
           <p className={stil.satz}>
-            Im Onlinebanking die Umsätze als CSV exportieren - DKB, Consorsbank und C24
-            können das, Trade Republic unter Profil → Kontoauszüge - oder als camt.053
-            (XML). Zwölf Monate reichen. Dieselbe Datei zweimal ergibt keine doppelten
-            Buchungen.
+            CSV aus dem Onlinebanking (Trade Republic: Profil → Kontoauszüge) oder
+            camt.053. Zwölf Monate reichen; doppelt wird nichts gebucht.
           </p>
           <div className={stil.einlesezeile}>
             <Dateiwahl
@@ -396,8 +394,7 @@ function Budgets({ budgets, daten, tun }: { budgets: Budget[]; daten: Daten; tun
   return (
     <Abschnitt titel="Budgets im Monat">
       <p className={stil.satz}>
-        Was im Monat für den Alltag ausgegeben werden darf - feste Posten wie die Miete
-        zählen hier nicht mit. Leer heißt: kein Budget.
+        Für den Alltag im Monat, ohne feste Posten. Leer heißt: kein Budget.
       </p>
       <div className={stil.budgetraster}>
         {daten.kategorien.map((k) => (

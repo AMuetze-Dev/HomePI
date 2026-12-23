@@ -265,9 +265,8 @@ function Willkommen({
       <p className={stil.ueber}>Einrichtung</p>
       <h1 className={stil.titel}>Zwei Schritte, dann prüft er mit.</h1>
       <p className={stil.satz}>
-        StaffelPilot liest die Spielberichte deiner Staffeln aus DFBnet und prüft sie
-        gegen die Spielordnung. Dafür braucht er genau zwei Dinge — und ohne sie bleibt
-        jede Liste leer.
+        StaffelPilot prüft die Spielberichte deiner Staffeln aus DFBnet. Dafür braucht er
+        zwei Dinge.
       </p>
 
       <ul className={stil.punkte}>
@@ -285,9 +284,8 @@ function Willkommen({
             2
           </span>
           <div>
-            <strong>Deine Staffeln.</strong> Holt er selbst aus „Eigene Staffeln" —
-            abgetippt wird nichts, und genau daran ist die Prüfung schon einmal
-            gescheitert.
+            <strong>Deine Staffeln.</strong> Holt er selbst aus „Eigene Staffeln“ –
+            abgetippt wird nichts.
           </div>
         </li>
       </ul>
@@ -350,9 +348,8 @@ function Zugang({
       <p className={stil.ueber}>Schritt 1 von 2</p>
       <h1 className={stil.titel}>Dein DFBnet-Zugang</h1>
       <p className={stil.satz}>
-        Dieselben Daten, mit denen du dich bei DFBnet anmeldest. Das Passwort wird
-        verschlüsselt abgelegt und kommt nie wieder heraus — auch nicht in diese
-        Oberfläche.
+        Deine DFBnet-Anmeldung. Das Passwort liegt verschlüsselt und wird nie wieder
+        angezeigt.
       </p>
 
       <form
@@ -423,9 +420,7 @@ function Staffeln({
       <p className={stil.ueber}>Schritt 2 von 2</p>
       <h1 className={stil.titel}>Deine Staffeln</h1>
       <p className={stil.satz}>
-        Der Prüfdienst meldet sich an und liest „Eigene Staffeln" — also genau die, für
-        die du zuständig bist. Abgetippt wird nichts: eine Spielklasse, die DFBnet anders
-        schreibt als du, hat die Prüfung schon einmal ins Leere laufen lassen.
+        Der Prüfdienst liest „Eigene Staffeln“ – genau die, für die du zuständig bist.
       </p>
 
       <div className={stil.fuss}>

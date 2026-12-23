@@ -281,8 +281,7 @@ function Start({
             (liste.kataloge.length === 0 ? (
               <>
                 <Leerzustand titel="Noch kein Quiz freigegeben">
-                  Starte mit deinem eigenen Quiz - einem gespeicherten Battle.Net-Quiz
-                  (ZIP oder JSON), einem hier gesicherten ZIP oder einer Tabelle (CSV).
+                  Battle.Net-Quiz (ZIP, JSON), hier gesichertes ZIP oder Tabelle (CSV).
                 </Leerzustand>
               </>
             ) : (

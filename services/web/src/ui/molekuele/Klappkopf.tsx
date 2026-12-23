@@ -6,6 +6,11 @@ import stil from "./Klappkopf.module.css";
 
 interface Props extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, "children"> {
   offen: boolean;
+  /**
+   * In einer Fläche mit Innenabstand: Der Text steht bündig mit dem Inhalt
+   * darunter, die Fläche beim Zeigen reicht in den Rand hinein.
+   */
+  buendig?: boolean;
   /** Der Kopf: Name, und was man vom Inhalt schon sehen soll. */
   children: ReactNode;
 }
@@ -19,11 +24,19 @@ interface Props extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, "children"
  * Der Pfeil rechts dreht sich mit; `aria-expanded` kommt aus `offen` und
  * kann deshalb nicht fehlen.
  */
-export function Klappkopf({ offen, className, children, ...rest }: Props) {
+export function Klappkopf({
+  offen,
+  buendig = false,
+  className,
+  children,
+  ...rest
+}: Props) {
   return (
     <Druckflaeche
       aria-expanded={offen}
-      className={[stil.kopf, className].filter(Boolean).join(" ")}
+      className={[stil.kopf, buendig ? stil.buendig : undefined, className]
+        .filter(Boolean)
+        .join(" ")}
       {...rest}
     >
       <span className={stil.inhalt}>{children}</span>
