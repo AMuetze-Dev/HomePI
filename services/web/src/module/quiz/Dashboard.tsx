@@ -9,7 +9,21 @@ import {
 
 import { meldung } from "../../api/client";
 import { QrKarte } from "../../seiten/QrKarte";
-import { Dialog, Etikett, Feld, Hinweis, Knopf, Platzhalter } from "../../ui";
+import {
+  Chip,
+  Dialog,
+  Druckflaeche,
+  Eingabe,
+  Etikett,
+  Feld,
+  Hinweis,
+  Kaestchen,
+  Knopf,
+  Platzhalter,
+  Spielknopf,
+  Wahl,
+  Zeichenknopf,
+} from "../../ui";
 import { beitrittsAdresse, leitungsAdresse, useBasisAdresse } from "./adresse";
 import {
   bewerteAntwort,
@@ -411,8 +425,7 @@ export function Dashboard({ id, zurueck }: { id: string; zurueck: () => void }) 
                 const problem = bildProblem(f);
                 return (
                   <li key={f.id}>
-                    <button
-                      type="button"
+                    <Druckflaeche
                       className={stil.fragenknopf}
                       aria-current={aktuell ? "true" : undefined}
                       data-gespielt={gespielt || undefined}
@@ -443,7 +456,7 @@ export function Dashboard({ id, zurueck }: { id: string; zurueck: () => void }) 
                           )}
                         </span>
                       </span>
-                    </button>
+                    </Druckflaeche>
                   </li>
                 );
               })}
@@ -493,13 +506,11 @@ export function Dashboard({ id, zurueck }: { id: string; zurueck: () => void }) 
                     : "Die Spieler treten gerade bei. Wähle links eine Frage - sie bleibt verdeckt, bis du sie zeigst."}
                 </p>
                 {!beendet && s.fragen[0] && (
-                  <button
-                    type="button"
-                    className={stil.hauptknopf}
+                  <Spielknopf
                     onClick={() => tu({ art: "frage", frage_id: s.fragen[0]!.id })}
                   >
                     <Symbol name="start" gefuellt /> Mit Frage 1 beginnen
-                  </button>
+                  </Spielknopf>
                 )}
               </div>
             )}
@@ -536,8 +547,7 @@ export function Dashboard({ id, zurueck }: { id: string; zurueck: () => void }) 
                     : offlineSeit(wer.zuletzt_gesehen, s.jetzt);
                   return (
                     <li key={wer.id}>
-                      <button
-                        type="button"
+                      <Druckflaeche
                         className={stil.spielerknopf}
                         onClick={() => setFenster({ spieler: wer })}
                         aria-label={`${wer.name}${weg ? `, offline ${weg}` : ""}, Platz ${wer.rang}, ${wer.punkte} Punkte - Aktionen`}
@@ -558,7 +568,7 @@ export function Dashboard({ id, zurueck }: { id: string; zurueck: () => void }) 
                           {weg && <span className={stil.offline}>{weg}</span>}
                         </span>
                         <span className={stil.platzpunkte}>{wer.punkte}</span>
-                      </button>
+                      </Druckflaeche>
                     </li>
                   );
                 })}
@@ -869,29 +879,28 @@ function Buehne({
 
       <div className={stil.steuerzeile}>
         {haupt && (
-          <button
-            type="button"
-            className={stil.hauptknopf}
+          <Spielknopf
             onClick={() => tu(haupt.aktion)}
             title={`${haupt.wort} (Leertaste)`}
           >
             <Symbol name={haupt.symbol} gefuellt={haupt.symbol === "start"} />
             {haupt.wort}
-          </button>
+          </Spielknopf>
         )}
         {!beendet && s.phase === "bereit" && !problem && (
           <div className={stil.zeitwahl}>
-            <label className={stil.zeitschalter}>
-              <input
-                type="checkbox"
-                checked={timer}
-                onChange={(e) => setTimer(e.target.checked)}
-              />
+            <Kaestchen
+              className={stil.zeitschalter}
+              checked={timer}
+              onChange={(e) => setTimer(e.target.checked)}
+            >
               Mit Timer
-            </label>
+            </Kaestchen>
             <label className={stil.zeitfeld}>
-              <input
+              <Eingabe
                 type="number"
+                breite="zahl"
+                groesse="sm"
                 min={5}
                 max={600}
                 step={5}
@@ -985,24 +994,20 @@ function BuzzerReihe({
       </p>
       {darf && (
         <div className={stil.steuerzeile}>
-          <button
-            type="button"
-            className={stil.hauptknopf}
-            data-ton="gut"
+          <Spielknopf
+            ton="gut"
             disabled={!dran}
             onClick={() => tu({ art: "buzzer", richtig: true })}
           >
             <Symbol name="haken" /> Richtig
-          </button>
-          <button
-            type="button"
-            className={stil.hauptknopf}
-            data-ton="fehler"
+          </Spielknopf>
+          <Spielknopf
+            ton="fehler"
             disabled={!dran}
             onClick={() => tu({ art: "buzzer", richtig: false })}
           >
             <Symbol name="kreuz" /> Falsch - nächster
-          </button>
+          </Spielknopf>
           <SymbolKnopf
             symbol="zurueck"
             name="Buzzer freigeben"
@@ -1133,15 +1138,14 @@ function AntwortKarte({
         (vonHand || aendern ? (
           <PunkteFeld antwort={antwort} bewerten={bewerten} />
         ) : (
-          <button
-            type="button"
+          <Chip
             className={stil.punkteChip}
             aria-label={`Punkte für ${antwort.spieler} ändern`}
             title="Punkte ändern"
             onClick={() => setAendern(true)}
           >
             {antwort.punkte ?? 0} P.
-          </button>
+          </Chip>
         ))}
     </li>
   );
@@ -1166,7 +1170,9 @@ function PunkteFeld({
     >
       <label className={stil.punkteLabel}>
         <span className="nur-vorlesen">Punkte für {antwort.spieler}</span>
-        <input
+        <Eingabe
+          breite="zahl"
+          groesse="sm"
           className={stil.punkteEingabe}
           type="number"
           inputMode="numeric"
@@ -1175,14 +1181,11 @@ function PunkteFeld({
           data-offen={antwort.richtig === null}
         />
       </label>
-      <button
+      <Zeichenknopf
         type="submit"
-        className={stil.symbolknopf}
-        aria-label={`Punkte für ${antwort.spieler} speichern`}
-        title="Speichern"
-      >
-        <Symbol name="haken" />
-      </button>
+        zeichen="haken"
+        beschriftung={`Punkte für ${antwort.spieler} speichern`}
+      />
     </form>
   );
 }
@@ -1320,7 +1323,7 @@ function TeamDialog({
               <span className={stil.zeilentext}>{wer.name}</span>
               <label className={stil.auswahl}>
                 <span className="nur-vorlesen">Team von {wer.name}</span>
-                <select
+                <Wahl
                   value={wer.team_id ?? ""}
                   onChange={(e) => zuordnen(wer, e.target.value || null)}
                 >
@@ -1330,7 +1333,7 @@ function TeamDialog({
                       {t.name}
                     </option>
                   ))}
-                </select>
+                </Wahl>
               </label>
             </li>
           ))}

@@ -1,7 +1,7 @@
-import { useId, useState } from "react";
+import { useState } from "react";
 
 import { meldung } from "../../api/client";
-import { Hinweis } from "../../ui";
+import { Dateiwahl, Hinweis, Kaestchen } from "../../ui";
 import * as api from "./api";
 import stil from "./Bestellungen.module.css";
 import { Kopf } from "./Kopf";
@@ -34,7 +34,6 @@ export function Einlesen({
   onZurueck: () => void;
   onFertig: () => Promise<unknown>;
 }) {
-  const kennung = useId();
   const [datei, setDatei] = useState<File | null>(null);
   const [blaetter, setBlaetter] = useState<api.ImportBlatt[] | null>(null);
   const [ohne, setOhne] = useState<string[]>([]);
@@ -97,24 +96,15 @@ export function Einlesen({
             Jedes Blatt der Datei wird ein Verkäufer mit seinen Produkten. Was schon da
             ist, bleibt. Gelöscht wird nichts.
           </p>
-          <div className={stil.dateiwahl}>
-            <input
-              id={kennung}
-              type="file"
-              className={stil.versteckt}
-              accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-              disabled={laeuft}
-              onChange={(e) => {
-                const gewaehlt = e.target.files?.[0];
-                // Sonst löst dieselbe Datei beim zweiten Versuch nichts aus.
-                e.target.value = "";
-                if (gewaehlt) waehle(gewaehlt);
-              }}
-            />
-            <label htmlFor={kennung} className={stil.taste} data-art="haupt">
-              {laeuft ? "Wird gelesen …" : "Datei auswählen"}
-            </label>
-          </div>
+          <Dateiwahl
+            beschriftung="Datei auswählen"
+            accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+            disabled={laeuft}
+            hinweis={laeuft ? "Wird gelesen …" : undefined}
+            onDateien={([gewaehlt]) => {
+              if (gewaehlt) waehle(gewaehlt);
+            }}
+          />
         </div>
       )}
 
@@ -145,20 +135,19 @@ export function Einlesen({
                   )}
                 </div>
                 {!fertig && (
-                  <label className={stil.haken}>
-                    <input
-                      type="checkbox"
-                      aria-label={`${b.verkaeufer} einlesen`}
-                      checked={!ohne.includes(b.blatt)}
-                      onChange={(e) =>
-                        setOhne((alt) =>
-                          e.target.checked
-                            ? alt.filter((x) => x !== b.blatt)
-                            : [...alt, b.blatt],
-                        )
-                      }
-                    />
-                  </label>
+                  <Kaestchen
+                    className={stil.haken}
+                    groesse="gross"
+                    aria-label={`${b.verkaeufer} einlesen`}
+                    checked={!ohne.includes(b.blatt)}
+                    onChange={(e) =>
+                      setOhne((alt) =>
+                        e.target.checked
+                          ? alt.filter((x) => x !== b.blatt)
+                          : [...alt, b.blatt],
+                      )
+                    }
+                  />
                 )}
               </li>
             ))}

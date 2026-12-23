@@ -1,6 +1,6 @@
 import { useState } from "react";
 
-import { Karte, Knopf, Leerzustand, useBestaetigung } from "../../ui";
+import { Dateiknopf, Karte, Knopf, Leerzustand, useBestaetigung, Wahl } from "../../ui";
 import * as api from "./api";
 import stil from "./IhkSeite.module.css";
 import { meldung } from "./zeit";
@@ -31,13 +31,13 @@ export function Dokumente({
   const [laeuft, setLaeuft] = useState(false);
   const aktiv = p.dokumente.find((d) => d.id === gewaehlt) ?? p.dokumente[0] ?? null;
 
-  async function hochladen(dateien: FileList | null, art: api.DokumentArt) {
-    if (!dateien?.length) return;
+  async function hochladen(dateien: File[], art: api.DokumentArt) {
+    if (!dateien.length) return;
     setLaeuft(true);
     onFehler("");
     try {
       let letztes: api.Dokument | null = null;
-      for (const datei of Array.from(dateien)) {
+      for (const datei of dateien) {
         letztes = await api.ladeDokumentHoch(p.id, art, datei);
       }
       await onGeaendert();
@@ -69,20 +69,16 @@ export function Dokumente({
   const hochladeKnoepfe = (
     <div className={stil.knopfreihe}>
       {(Object.keys(ART_WORT) as api.DokumentArt[]).map((art) => (
-        <label key={art} className={stil.dateiknopf}>
+        <Dateiknopf
+          key={art}
+          groesse="sm"
+          accept="application/pdf"
+          multiple
+          disabled={laeuft}
+          onDateien={(dateien) => void hochladen(dateien, art)}
+        >
           {`${ART_WORT[art]} hochladen`}
-          <input
-            type="file"
-            accept="application/pdf"
-            multiple
-            className="nur-vorlesen"
-            disabled={laeuft}
-            onChange={(e) => {
-              void hochladen(e.target.files, art);
-              e.target.value = "";
-            }}
-          />
-        </label>
+        </Dateiknopf>
       ))}
     </div>
   );
@@ -102,17 +98,13 @@ export function Dokumente({
       <div className={stil.dokumentkopf}>
         <label className={stil.auswahlgruppe}>
           <span className={stil.beschriftung}>Dokument</span>
-          <select
-            className={stil.auswahl}
-            value={aktiv.id}
-            onChange={(e) => setGewaehlt(e.target.value)}
-          >
+          <Wahl value={aktiv.id} onChange={(e) => setGewaehlt(e.target.value)}>
             {p.dokumente.map((d) => (
               <option key={d.id} value={d.id}>
                 {ART_WORT[d.art]}: {d.dateiname}
               </option>
             ))}
-          </select>
+          </Wahl>
         </label>
         <Knopf groesse="sm" auspraegung="leise" onClick={() => void entfernen(aktiv)}>
           Entfernen

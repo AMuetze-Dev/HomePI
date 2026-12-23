@@ -2,15 +2,18 @@ import { type FormEvent, type ReactNode, useEffect, useState } from "react";
 
 import {
   Abschnitt,
+  Druckflaeche,
   Etikett,
   Feld,
   Hinweis,
   Knopf,
   Leerzustand,
+  Mehrzeiler,
   Platzhalter,
   Regel as Linie,
   Schalter,
   Segmentwahl,
+  Suchfeld,
   Tafel,
 } from "../../ui";
 import {
@@ -188,10 +191,9 @@ export function RegelnTafel({ zusatz }: { zusatz?: ReactNode } = {}) {
       </p>
 
       <div className={stil.werkzeugleiste}>
-        <input
-          type="search"
+        <Suchfeld
           className={stil.suchfeld}
-          aria-label="Suchen"
+          beschriftung="Suchen"
           placeholder="Regel suchen"
           value={suche}
           onChange={(e) => setSuche(e.target.value)}
@@ -254,8 +256,7 @@ function Zeile({
   return (
     <li>
       <div className={eigen.zeile}>
-        <button
-          type="button"
+        <Druckflaeche
           className={[eigen.kopf, regel.aktiv ? undefined : eigen.aus]
             .filter(Boolean)
             .join(" ")}
@@ -277,7 +278,7 @@ function Zeile({
             </span>
             {satz && <span className={eigen.satz}>{satz}</span>}
           </span>
-        </button>
+        </Druckflaeche>
         <Schalter
           beschriftung={`${name} prüfen`}
           an={regel.aktiv}
@@ -465,8 +466,7 @@ function Saetze({
 
       <label className={stil.textfeldEtikett}>
         Sachverhalt
-        <textarea
-          className={stil.satzfeld}
+        <Mehrzeiler
           rows={3}
           value={sachverhalt}
           placeholder={regel.vorgabe_sachverhalt}
@@ -476,8 +476,7 @@ function Saetze({
 
       <label className={stil.textfeldEtikett}>
         Hinweis
-        <textarea
-          className={stil.satzfeld}
+        <Mehrzeiler
           rows={4}
           value={hinweis}
           placeholder={regel.vorgabe_hinweis}

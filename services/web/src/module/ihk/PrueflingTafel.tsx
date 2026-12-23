@@ -6,11 +6,12 @@ import {
   Feld,
   Hinweis,
   Karte,
-  KnopfVerweis,
   Knopf,
+  KnopfVerweis,
   Schalter,
   Segmentwahl,
   Tafel,
+  Wahl,
 } from "../../ui";
 import * as api from "./api";
 import { DokuFormular, PraesiFormular } from "./Bewertung";
@@ -257,8 +258,7 @@ function Stammdaten({
         />
         <label className={stil.auswahlgruppe}>
           <span className={stil.beschriftung}>Korrekturart</span>
-          <select
-            className={stil.auswahl}
+          <Wahl
             value={p.korrekturart}
             onChange={(e) =>
               void aendern(() =>
@@ -271,7 +271,7 @@ function Stammdaten({
             {katalog.korrekturarten.map((art) => (
               <option key={art}>{art}</option>
             ))}
-          </select>
+          </Wahl>
         </label>
       </div>
       <ul className={stil.schalterliste}>

@@ -257,48 +257,6 @@
   min-width: 0;
 }
 
-.auswahl,
-.zahlfeld,
-.textfeld {
-  background: var(--farbe-flaeche);
-  border: 1px solid var(--farbe-rand-stark);
-  border-radius: var(--rundung-md);
-  color: var(--farbe-text);
-  font: inherit;
-  font-size: var(--text-md);
-}
-
-.auswahl,
-.zahlfeld {
-  height: 2.25rem;
-  padding-inline: var(--raum-3);
-}
-
-.zahlfeld {
-  width: 6rem;
-  font-variant-numeric: tabular-nums;
-}
-
-.textfeld {
-  width: 100%;
-  padding: var(--raum-2) var(--raum-3);
-  resize: vertical;
-  line-height: var(--zeile-normal);
-}
-
-.auswahl:focus-visible,
-.zahlfeld:focus-visible,
-.textfeld:focus-visible {
-  outline: none;
-  border-color: var(--farbe-fokus);
-  box-shadow: var(--fokus-schatten);
-}
-
-.zahlfeld:disabled {
-  background: var(--farbe-flaeche-gedaempft);
-  color: var(--farbe-text-leise);
-}
-
 .zeilenformular {
   display: flex;
   flex-wrap: wrap;
@@ -318,37 +276,6 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--raum-2);
-}
-
-/* Sieht aus wie <Knopf auspraegung="sekundaer">, ist aber ein Label um ein
-   Dateifeld: Nur so öffnet ein Antippen die Dateiauswahl ohne Skript. */
-.dateiknopf {
-  display: inline-flex;
-  align-items: center;
-  height: 2.25rem;
-  padding-inline: var(--raum-4);
-  border: 1px solid var(--farbe-rand-stark);
-  border-radius: var(--rundung-md);
-  background: var(--farbe-flaeche-erhoben);
-  color: var(--farbe-text);
-  font-size: var(--text-md);
-  font-weight: var(--gewicht-mittel);
-  cursor: pointer;
-}
-
-.dateiknopf:hover {
-  border-color: var(--farbe-text-leise);
-}
-
-.dateiknopf:focus-within {
-  border-color: var(--farbe-fokus);
-  box-shadow: var(--fokus-schatten);
-}
-
-@media (pointer: coarse) {
-  .dateiknopf {
-    min-height: 2.75rem;
-  }
 }
 
 /* ── Prüfling ───────────────────────────────────────────────────────────── */
@@ -535,43 +462,9 @@
 }
 
 .punkt {
+  justify-content: center;
   min-width: 2.25rem;
-  height: 2.25rem;
-  padding-inline: var(--raum-2);
-  border: 1px solid var(--farbe-rand-stark);
-  border-radius: var(--rundung-md);
-  background: var(--farbe-flaeche);
-  color: var(--farbe-text);
-  font: inherit;
-  font-size: var(--text-md);
   font-variant-numeric: tabular-nums;
-  cursor: pointer;
-  transition:
-    background-color var(--dauer-schnell) var(--verlauf),
-    border-color var(--dauer-schnell) var(--verlauf);
-}
-
-.punkt:hover {
-  border-color: var(--farbe-text-leise);
-}
-
-.punkt[aria-pressed="true"] {
-  background: var(--farbe-akzent-fuellung);
-  border-color: var(--farbe-akzent);
-  color: var(--farbe-akzent-schrift);
-  font-weight: var(--gewicht-halbfett);
-}
-
-.punkt:focus-visible {
-  outline: none;
-  box-shadow: var(--fokus-schatten);
-}
-
-@media (pointer: coarse) {
-  .punkt {
-    min-width: 2.75rem;
-    height: 2.75rem;
-  }
 }
 
 /* ── Abgleich mit dem anderen Prüfer ────────────────────────────────────── */
@@ -603,21 +496,8 @@
 }
 
 .abgleichfeld {
-  height: 2.25rem;
   padding-inline: var(--raum-2);
-  background: var(--farbe-flaeche);
-  border: 1px solid var(--farbe-rand-stark);
-  border-radius: var(--rundung-md);
-  color: var(--farbe-text);
-  font: inherit;
-  font-size: var(--text-md);
   font-variant-numeric: tabular-nums;
-}
-
-.abgleichfeld:focus-visible {
-  outline: none;
-  border-color: var(--farbe-fokus);
-  box-shadow: var(--fokus-schatten);
 }
 
 @media (pointer: coarse) {
@@ -892,26 +772,7 @@
   position: absolute;
   top: var(--raum-2);
   right: var(--raum-2);
-  padding: var(--raum-1) var(--raum-2);
-  border: 1px solid var(--farbe-rand-stark);
-  border-radius: var(--rundung-md);
-  background: var(--farbe-flaeche-erhoben);
-  color: var(--farbe-akzent-schrift);
-  font-size: var(--text-sm);
-  font-weight: var(--gewicht-mittel);
   box-shadow: var(--schatten-sm);
-  cursor: pointer;
-}
-
-.seitenmarke:disabled {
-  color: var(--farbe-text-leise);
-  cursor: not-allowed;
-  opacity: 0.7;
-}
-
-.seitenmarke:focus-visible {
-  outline: none;
-  box-shadow: var(--fokus-schatten);
 }
 
 @media (pointer: coarse) {
@@ -958,26 +819,6 @@
 .eingabezeile {
   flex: 1 1 12rem;
   min-width: 0;
-  height: 2.25rem;
-  padding-inline: var(--raum-3);
-  background: var(--farbe-flaeche);
-  border: 1px solid var(--farbe-rand-stark);
-  border-radius: var(--rundung-md);
-  color: var(--farbe-text);
-  font: inherit;
-  font-size: var(--text-md);
-}
-
-/* Allein in einer Spalte darf das Feld nicht in die Höhe wachsen. */
-.suchfeld {
-  flex: none;
-  width: 100%;
-}
-
-.eingabezeile:focus-visible {
-  outline: none;
-  border-color: var(--farbe-fokus);
-  box-shadow: var(--fokus-schatten);
 }
 
 .ziehen {
@@ -986,11 +827,6 @@
   gap: var(--raum-3);
   padding-top: var(--raum-3);
   border-top: 1px solid var(--farbe-rand);
-}
-
-.ziehen .auswahl {
-  flex: 1 1 10rem;
-  min-width: 0;
 }
 
 .gezogen {

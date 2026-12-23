@@ -1,0 +1,45 @@
+.kopf {
+  display: flex;
+  align-items: center;
+  gap: var(--raum-3);
+  width: 100%;
+  min-height: 2.75rem;
+  padding: var(--raum-3) var(--raum-4);
+  border-radius: var(--rundung-md);
+  text-align: left;
+  transition: background-color var(--dauer-schnell) var(--verlauf);
+}
+
+.kopf:hover:not(:disabled) {
+  background: var(--farbe-flaeche-gedaempft);
+}
+
+.kopf:disabled {
+  color: inherit;
+  cursor: default;
+}
+
+.inhalt {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--raum-2) var(--raum-3);
+  min-width: 0;
+}
+
+.pfeil {
+  flex: none;
+  width: 1.125rem;
+  height: 1.125rem;
+  color: var(--farbe-text-leise);
+  transition: transform var(--dauer-normal) var(--verlauf-feder);
+}
+
+.kopf[aria-expanded="true"] .pfeil {
+  transform: rotate(180deg);
+}
+
+.kopf:disabled .pfeil {
+  visibility: hidden;
+}

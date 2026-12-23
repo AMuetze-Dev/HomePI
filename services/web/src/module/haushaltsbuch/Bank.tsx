@@ -233,9 +233,9 @@ function Inhalt({
                 Deine Enable-Banking-App:{" "}
                 <span className={stil.mono}>{stand.app.app_id}</span>
                 {" · "}
-                <button
-                  type="button"
-                  className={stil.textknopf}
+                <Knopf
+                  auspraegung="leise"
+                  groesse="sm"
                   onClick={() =>
                     void bestaetige({
                       titel: "App entfernen?",
@@ -246,7 +246,7 @@ function Inhalt({
                   }
                 >
                   entfernen
-                </button>
+                </Knopf>
               </p>
             </>
           ) : (

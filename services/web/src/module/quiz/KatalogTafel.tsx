@@ -12,16 +12,20 @@ import {
   Aufklappung,
   Dateiwahl,
   Dialog,
+  Druckflaeche,
   Etikett,
   Feld,
   Hinweis,
+  Kaestchen,
   Karte,
   Knopf,
   Leerzustand,
   Platzhalter,
+  Suchfeld,
   Tafel,
   useAufklappung,
   useBestaetigung,
+  Wahl,
 } from "../../ui";
 import {
   aendereFrage,
@@ -202,15 +206,11 @@ function KatalogListe({
         <ul className={stil.liste}>
           {liste.kataloge.map((k) => (
             <li key={k.id} className={stil.listenzeile}>
-              <button
-                type="button"
-                className={stil.zeilenknopf}
-                onClick={() => oeffnen(k.id)}
-              >
+              <Druckflaeche className={stil.zeilenknopf} onClick={() => oeffnen(k.id)}>
                 <span className={stil.zeilentext}>{k.titel}</span>
                 <span className={stil.nebensache}>{k.anzahl_fragen} Fragen</span>
                 {k.freigegeben && <Etikett ton="gut">für alle</Etikett>}
-              </button>
+              </Druckflaeche>
             </li>
           ))}
         </ul>
@@ -387,20 +387,17 @@ function KatalogBearbeiten({
 
       {katalog.fragen.length > 0 && (
         <div className={stil.suchleiste} role="search">
-          <label className={stil.suchfeld}>
-            <span className="nur-vorlesen">Fragen durchsuchen</span>
-            <Symbol name="suche" />
-            <input
-              type="search"
-              value={suche}
-              placeholder="Suchen in Frage, Lösung, Antworten"
-              onChange={(e) => setSuche(e.target.value)}
-            />
-          </label>
+          <Suchfeld
+            className={stil.suchfeld}
+            beschriftung="Fragen durchsuchen"
+            value={suche}
+            placeholder="Suchen in Frage, Lösung, Antworten"
+            onChange={(e) => setSuche(e.target.value)}
+          />
           {(kategorien.length > 1 || (kategorien.length > 0 && ohne)) && (
             <label className={stil.auswahl}>
               <span className="nur-vorlesen">Kategorie</span>
-              <select value={kategorie} onChange={(e) => setKategorie(e.target.value)}>
+              <Wahl value={kategorie} onChange={(e) => setKategorie(e.target.value)}>
                 <option value="">Alle Kategorien</option>
                 {kategorien.map((k) => (
                   <option key={k} value={k}>
@@ -408,7 +405,7 @@ function KatalogBearbeiten({
                   </option>
                 ))}
                 {ohne && <option value={OHNE_KATEGORIE}>Ohne Kategorie</option>}
-              </select>
+              </Wahl>
             </label>
           )}
           {gefiltert && (
@@ -919,24 +916,21 @@ function VerlinkenDialog({
             <div className={stil.suchleiste}>
               <label className={stil.auswahl}>
                 <span>Aus Katalog</span>
-                <select value={quelle} onChange={(e) => setQuelle(e.target.value)}>
+                <Wahl value={quelle} onChange={(e) => setQuelle(e.target.value)}>
                   {kataloge.map((k) => (
                     <option key={k.id} value={k.id}>
                       {k.titel}
                     </option>
                   ))}
-                </select>
+                </Wahl>
               </label>
-              <label className={stil.suchfeld}>
-                <span className="nur-vorlesen">In diesem Katalog suchen</span>
-                <Symbol name="suche" />
-                <input
-                  type="search"
-                  value={suche}
-                  placeholder="Suchen"
-                  onChange={(e) => setSuche(e.target.value)}
-                />
-              </label>
+              <Suchfeld
+                className={stil.suchfeld}
+                beschriftung="In diesem Katalog suchen"
+                value={suche}
+                placeholder="Suchen"
+                onChange={(e) => setSuche(e.target.value)}
+              />
             </div>
             {fragen === null ? (
               <div role="status" aria-label="Fragen werden geladen">
@@ -948,19 +942,19 @@ function VerlinkenDialog({
                   const drin = vorhanden.has(frage.id);
                   return (
                     <li key={frage.id}>
-                      <label className={stil.verlinkzeile} data-drin={drin || undefined}>
-                        <input
-                          type="checkbox"
-                          disabled={drin}
-                          checked={drin || gewaehlt.includes(frage.id)}
-                          onChange={(e) =>
-                            setGewaehlt((vorher) =>
-                              e.target.checked
-                                ? [...vorher, frage.id]
-                                : vorher.filter((x) => x !== frage.id),
-                            )
-                          }
-                        />
+                      <Kaestchen
+                        className={stil.verlinkzeile}
+                        data-drin={drin || undefined}
+                        disabled={drin}
+                        checked={drin || gewaehlt.includes(frage.id)}
+                        onChange={(e) =>
+                          setGewaehlt((vorher) =>
+                            e.target.checked
+                              ? [...vorher, frage.id]
+                              : vorher.filter((x) => x !== frage.id),
+                          )
+                        }
+                      >
                         <span className={stil.zeilentext}>
                           {frage.text}
                           <span className={stil.nebensache}>
@@ -969,7 +963,7 @@ function VerlinkenDialog({
                             {drin && " · schon in diesem Katalog"}
                           </span>
                         </span>
-                      </label>
+                      </Kaestchen>
                     </li>
                   );
                 })}

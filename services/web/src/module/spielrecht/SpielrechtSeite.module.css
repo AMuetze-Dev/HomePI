@@ -83,30 +83,13 @@
   flex-direction: column;
   gap: var(--raum-2);
   min-width: 0;
+  max-width: var(--breite-text);
 }
 
 .wahlName {
   font-size: var(--text-sm);
   font-weight: var(--gewicht-mittel);
   color: var(--farbe-text-gedaempft);
-}
-
-.auswahl {
-  width: 100%;
-  max-width: var(--breite-text);
-  padding: var(--raum-2) var(--raum-3);
-  border: 1px solid var(--farbe-rand-stark);
-  border-radius: var(--rundung-md);
-  background: var(--farbe-flaeche);
-  color: var(--farbe-text);
-  font-family: var(--schrift);
-  font-size: var(--text-md);
-}
-
-.auswahl:focus-visible {
-  outline: none;
-  border-color: var(--farbe-fokus);
-  box-shadow: var(--fokus-schatten);
 }
 
 /* ── Höhere Mannschaften ────────────────────────────────────────────── */
@@ -353,10 +336,4 @@
   flex: 1 1 auto;
   min-width: 0;
   cursor: pointer;
-}
-
-.planWahl input {
-  flex-shrink: 0;
-  width: 1.25rem;
-  height: 1.25rem;
 }

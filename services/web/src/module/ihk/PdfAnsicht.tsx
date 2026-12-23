@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 
-import { Hinweis, Knopf, Platzhalter } from "../../ui";
+import { Chip, Hinweis, Knopf, Platzhalter } from "../../ui";
 import * as api from "./api";
 import stil from "./IhkSeite.module.css";
 import { meldung } from "./zeit";
@@ -238,8 +238,7 @@ function PdfSeite({
         style={sichtbar ? undefined : { height: `${hoehe}px`, width: "100%" }}
       />
       {zitat && (
-        <button
-          type="button"
+        <Chip
           className={stil.seitenmarke}
           disabled={!zitat.hatZiel}
           aria-label={`Seite ${nummer} in die Bemerkung übernehmen`}
@@ -251,7 +250,7 @@ function PdfSeite({
           onClick={() => zitat.zitiere(nummer)}
         >
           S. {nummer}
-        </button>
+        </Chip>
       )}
     </div>
   );

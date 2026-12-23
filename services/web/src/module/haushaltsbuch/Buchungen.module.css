@@ -770,16 +770,6 @@
   overflow-wrap: anywhere;
 }
 
-.textknopf {
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--farbe-akzent);
-  font: inherit;
-  text-decoration: underline;
-  cursor: pointer;
-}
-
 .fehlertext {
   color: var(--signal-fehler);
   font-size: var(--text-sm);

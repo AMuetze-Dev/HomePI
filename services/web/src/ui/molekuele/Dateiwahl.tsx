@@ -1,5 +1,6 @@
 import { useId, useState, type InputHTMLAttributes, type Ref } from "react";
 
+import { Dateiknopf } from "../atome/Dateiknopf";
 import feldStil from "./Feld.module.css";
 import stil from "./Dateiwahl.module.css";
 
@@ -12,18 +13,12 @@ interface Props extends Omit<
   fehler?: string | undefined;
   /** Die gewählten Dateien; leer, wenn die Wahl abgebrochen wurde. */
   onDateien: (dateien: File[]) => void;
-  /** Zum Zurücksetzen, damit dieselbe Datei ein zweites Mal auslöst. */
   ref?: Ref<HTMLInputElement>;
 }
 
 /**
- * Ein Dateifeld im Stil der Knöpfe.
- *
- * Das Feld des Browsers ist je nach System grau, englisch beschriftet und
- * nicht zu gestalten; neun Stellen zeigten es so. Hier bleibt es das echte
- * `<input type="file">` - Tastatur, Screenreader und Ziehen-und-Ablegen
- * bringt es mit - und wird nur unsichtbar über einen gestalteten Knopf
- * gelegt. Daneben steht, was gewählt ist.
+ * Ein Dateifeld mit Beschriftung: der `Dateiknopf`, daneben was gewählt ist,
+ * darunter Hinweis oder Fehler - wie bei jedem anderen Feld.
  */
 export function Dateiwahl({
   beschriftung,
@@ -32,7 +27,6 @@ export function Dateiwahl({
   onDateien,
   className,
   multiple,
-  ref,
   ...rest
 }: Props) {
   const id = useId();
@@ -45,25 +39,19 @@ export function Dateiwahl({
         {beschriftung}
       </span>
       <div className={stil.zeile}>
-        <label className={stil.knopf} htmlFor={id}>
+        <Dateiknopf
+          multiple={multiple}
+          aria-label={beschriftung}
+          aria-describedby={untenId}
+          aria-invalid={fehler ? true : undefined}
+          onDateien={(dateien) => {
+            setNamen(dateien.map((d) => d.name));
+            onDateien(dateien);
+          }}
+          {...rest}
+        >
           {multiple ? "Dateien wählen" : "Datei wählen"}
-          <input
-            ref={ref}
-            id={id}
-            type="file"
-            multiple={multiple}
-            className={stil.feld}
-            aria-label={beschriftung}
-            aria-describedby={untenId}
-            aria-invalid={fehler ? true : undefined}
-            onChange={(e) => {
-              const dateien = Array.from(e.currentTarget.files ?? []);
-              setNamen(dateien.map((d) => d.name));
-              onDateien(dateien);
-            }}
-            {...rest}
-          />
-        </label>
+        </Dateiknopf>
         <span className={stil.name}>
           {namen.length ? namen.join(", ") : "Keine Datei gewählt"}
         </span>

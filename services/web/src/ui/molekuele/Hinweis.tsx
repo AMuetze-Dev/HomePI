@@ -1,8 +1,8 @@
 import type { ReactNode } from "react";
 
 import stil from "./Hinweis.module.css";
-import { type Ton } from "./Statuspunkt";
-import { Zeichen, type ZeichenName } from "./Zeichen";
+import { type Ton } from "../atome/Statuspunkt";
+import { Zeichen, type ZeichenName } from "../atome/Zeichen";
 
 const ZEICHEN: Record<"gut" | "fehler" | "warnung" | "neutral", ZeichenName> = {
   gut: "erfolg",

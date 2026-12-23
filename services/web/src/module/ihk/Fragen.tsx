@@ -7,6 +7,8 @@ import {
   Karte,
   Knopf,
   Leerzustand,
+  Mehrzeiler,
+  Suchfeld,
   Tafel,
   useBestaetigung,
 } from "../../ui";
@@ -116,10 +118,8 @@ export function FragenTafel() {
         </Leerzustand>
       ) : (
         <>
-          <input
-            type="search"
-            className={`${stil.eingabezeile} ${stil.suchfeld}`}
-            aria-label="Fragen durchsuchen"
+          <Suchfeld
+            beschriftung="Fragen durchsuchen"
             placeholder="Fragen durchsuchen …"
             value={suche}
             onChange={(e) => setSuche(e.target.value)}
@@ -216,9 +216,8 @@ function FrageAufnehmen({
               <label htmlFor={stapelId} className={stil.beschriftung}>
                 Eine Frage je Zeile
               </label>
-              <textarea
+              <Mehrzeiler
                 id={stapelId}
-                className={stil.textfeld}
                 rows={8}
                 value={stapel}
                 onChange={(e) => setStapel(e.target.value)}
@@ -229,9 +228,8 @@ function FrageAufnehmen({
               <label htmlFor={textId} className={stil.beschriftung}>
                 Frage
               </label>
-              <textarea
+              <Mehrzeiler
                 id={textId}
-                className={stil.textfeld}
                 rows={2}
                 maxLength={500}
                 value={text}
@@ -379,9 +377,8 @@ function FrageBearbeiten({
         <label htmlFor={textId} className={stil.beschriftung}>
           Text der Frage
         </label>
-        <textarea
+        <Mehrzeiler
           id={textId}
-          className={stil.textfeld}
           rows={2}
           maxLength={500}
           value={text}

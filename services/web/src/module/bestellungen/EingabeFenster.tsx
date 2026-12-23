@@ -1,7 +1,7 @@
 import { useId, useState, type ChangeEvent } from "react";
 
 import { meldung } from "../../api/client";
-import { Hinweis } from "../../ui";
+import { Eingabe, Hinweis, Mehrzeiler } from "../../ui";
 import stil from "./Bestellungen.module.css";
 import { Fenster } from "./Fenster";
 import { Taste } from "./Taste";
@@ -73,9 +73,9 @@ export function EingabeFenster({
             <div key={a.id} className={stil.angabe}>
               <label htmlFor={feld.id}>{a.beschriftung}</label>
               {a.mehrzeilig ? (
-                <textarea rows={3} {...feld} />
+                <Mehrzeiler rows={3} {...feld} />
               ) : (
-                <input type="text" {...feld} />
+                <Eingabe type="text" {...feld} />
               )}
               {a.vorschlaege && a.vorschlaege.length > 0 && (
                 <div className={stil.vorschlaege}>

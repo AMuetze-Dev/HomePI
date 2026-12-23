@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { Etikett, Karte, Knopf } from "../../ui";
+import { Chip, Druckflaeche, Eingabe, Etikett, Karte, Knopf, Mehrzeiler } from "../../ui";
 import {
   AbgleichKarte,
   AbgleichKopf,
@@ -134,9 +134,8 @@ export function Bemerkung({
   }, [entwurf, onSpeichern]);
 
   return (
-    <textarea
+    <Mehrzeiler
       ref={feld}
-      className={stil.textfeld}
       aria-label={beschriftung}
       onFocus={() => zitat?.setzeZiel(einfuegen)}
       placeholder={beschriftung}
@@ -205,8 +204,7 @@ function SektionKarte({
     <Karte>
       <section aria-labelledby={`k-${id}`} className={stil.sektion}>
         <h3 id={`k-${id}`} className={stil.sektionstitel}>
-          <button
-            type="button"
+          <Druckflaeche
             className={stil.sektionskopf}
             aria-expanded={offen}
             aria-controls={`inhalt-${id}`}
@@ -219,7 +217,7 @@ function SektionKarte({
               {titel}
             </span>
             <span className={stil.sektionssumme}>{summe}</span>
-          </button>
+          </Druckflaeche>
         </h3>
         {offen && (
           <div id={`inhalt-${id}`} className={stil.sektion}>
@@ -265,15 +263,14 @@ function Punktwahl({
         className={stil.punkte}
       >
         {optionen(knoten).map((o) => (
-          <button
+          <Chip
             key={o}
-            type="button"
             className={stil.punkt}
-            aria-pressed={wert === o}
+            gewaehlt={wert === o}
             onClick={() => onWahl(wert === o ? null : o)}
           >
             {o}
-          </button>
+          </Chip>
         ))}
       </div>
       {abgleich}
@@ -436,8 +433,9 @@ function SektionsPunkte({
     <div className={stil.zeilenformular}>
       <label className={stil.auswahlgruppe}>
         <span className={stil.beschriftung}>Punkte (0 bis {sektion.max})</span>
-        <input
-          className={stil.zahlfeld}
+        <Eingabe
+          breite="zahl"
+          groesse="sm"
           type="number"
           inputMode="numeric"
           min={0}
@@ -512,17 +510,16 @@ export function PraesiFormular({ katalog, pruefling: p, aendern, sicht }: Props)
                   {katalog.skala.map((stufe) => {
                     const gewaehlt = b.praesi_skala[k.id] === stufe;
                     return (
-                      <button
+                      <Chip
                         key={stufe}
-                        type="button"
                         className={stil.punkt}
-                        aria-pressed={gewaehlt}
+                        gewaehlt={gewaehlt}
                         onClick={() =>
                           setze({ praesi_skala: { [k.id]: gewaehlt ? null : stufe } })
                         }
                       >
                         {prozent(stufe)}
-                      </button>
+                      </Chip>
                     );
                   })}
                 </div>

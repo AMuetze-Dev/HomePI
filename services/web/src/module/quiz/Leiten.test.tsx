@@ -219,7 +219,8 @@ describe("Leiten - Start, ergänzt", () => {
     const hochladen = await within(neu).findByLabelText(
       "Eigenes Quiz hochladen und starten",
     );
-    expect(hochladen.closest("label")).toHaveAttribute("data-gross", "true");
+    // Als Hauptsache sagt der Knopf, was er tut - sonst nur „Eigenes Quiz".
+    expect(hochladen.closest("label")).toHaveTextContent("Eigenes Quiz hochladen");
     expect(within(neu).getByText(/Battle\.Net/)).toBeInTheDocument();
   });
 

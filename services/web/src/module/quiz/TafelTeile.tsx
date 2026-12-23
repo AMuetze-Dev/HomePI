@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 
-import { Knopf } from "../../ui";
+import { Druckflaeche, Kaestchen, Knopf, Wahl } from "../../ui";
 import type { BlockSicht, StatistikSicht, Tafelansicht } from "./api";
 import { jokerName, useJokerKatalog } from "./jokerkatalog";
 import { Symbol } from "./Symbol";
@@ -33,16 +33,15 @@ export function TafelReiter({
   return (
     <div role="tablist" aria-label="Was die Tafel zeigt" className={stil.tafelreiter}>
       {ANSICHTEN.map((a) => (
-        <button
+        <Druckflaeche
           key={a.wert}
-          type="button"
           role="tab"
           aria-selected={ansicht === a.wert}
           className={stil.tafelreiterKnopf}
           onClick={() => waehlen(a.wert)}
         >
           {a.name}
-        </button>
+        </Druckflaeche>
       ))}
     </div>
   );
@@ -327,21 +326,22 @@ export function TafelWahl({
         trotzdem selbst umschalten.
       </legend>
       {ANSICHTEN.map((a) => (
-        <label key={a.wert} className={stil.tafelwahlOption}>
-          <input
-            type="radio"
-            name="tafelansicht"
-            checked={gewaehlt === a.wert}
-            onChange={() => {
-              setGewaehlt(a.wert);
-              waehlen(a.wert);
-            }}
-          />
+        <Kaestchen
+          key={a.wert}
+          className={stil.tafelwahlOption}
+          art="punkt"
+          name="tafelansicht"
+          checked={gewaehlt === a.wert}
+          onChange={() => {
+            setGewaehlt(a.wert);
+            waehlen(a.wert);
+          }}
+        >
           <span>
             <strong>{a.name}</strong>
             <span className={stil.nebensache}> - {a.erklaerung}</span>
           </span>
-        </label>
+        </Kaestchen>
       ))}
     </fieldset>
   );
@@ -376,7 +376,7 @@ export function BlockEndeLeitung({
           .filter((p) => p.spieler_id)
           .map((p) => (
             <div key={p.name} className={stil.steuerzeile}>
-              <select
+              <Wahl
                 aria-label={`Joker für ${p.name}`}
                 value={wahl[p.name] ?? ""}
                 onChange={(e) => setWahl({ ...wahl, [p.name]: e.target.value })}
@@ -387,7 +387,7 @@ export function BlockEndeLeitung({
                     {jokerName(nach, k)}
                   </option>
                 ))}
-              </select>
+              </Wahl>
               <Knopf
                 groesse="sm"
                 auspraegung="sekundaer"

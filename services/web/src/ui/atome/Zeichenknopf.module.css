@@ -1,0 +1,91 @@
+.knopf {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  padding: 0;
+  border: 0;
+  border-radius: var(--rundung-voll);
+  font: inherit;
+  cursor: pointer;
+  transition:
+    background-color var(--dauer-schnell) var(--verlauf),
+    color var(--dauer-schnell) var(--verlauf),
+    transform var(--dauer-schnell) var(--verlauf-feder);
+}
+
+.knopf > svg {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+.md {
+  width: 2.375rem;
+  height: 2.375rem;
+}
+
+.sm {
+  width: 2rem;
+  height: 2rem;
+}
+
+.sm > svg {
+  width: 1rem;
+  height: 1rem;
+}
+
+.leise {
+  background: transparent;
+  color: var(--farbe-text-gedaempft);
+}
+
+.leise:hover:not(:disabled) {
+  background: var(--farbe-flaeche-gedaempft);
+  color: var(--farbe-text);
+}
+
+.getoent {
+  background: var(--farbe-akzent-spur);
+  color: var(--farbe-akzent-schrift);
+}
+
+.getoent:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--farbe-akzent-schrift) 18%, transparent);
+}
+
+.gefuellt {
+  background: var(--farbe-aktion);
+  color: var(--farbe-aktion-schrift);
+}
+
+.gefuellt:hover:not(:disabled) {
+  background: var(--farbe-aktion-hover);
+}
+
+.knopf:active:not(:disabled) {
+  transform: scale(0.92);
+  transition-duration: var(--dauer-sofort);
+}
+
+.knopf:focus-visible {
+  outline: var(--fokus-ring);
+  outline-offset: 2px;
+}
+
+.knopf:disabled {
+  color: var(--farbe-text-leise);
+  cursor: not-allowed;
+}
+
+.knopf[aria-pressed="true"] {
+  background: var(--farbe-akzent-spur);
+  color: var(--farbe-akzent-schrift);
+}
+
+/* Die Fläche am Finger wächst, das Zeichen nicht. */
+@media (pointer: coarse) {
+  .md,
+  .sm {
+    width: 2.75rem;
+    height: 2.75rem;
+  }
+}

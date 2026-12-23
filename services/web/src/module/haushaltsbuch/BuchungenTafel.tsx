@@ -5,6 +5,7 @@ import {
   Abschnitt,
   Aufklappung,
   Dateiwahl,
+  Druckflaeche,
   Feld,
   Hinweis,
   Knopf,
@@ -253,8 +254,7 @@ function Offen({
         <ul className={stil.raster} aria-label="Offene Buchungen">
           {buchungen.map((b) => (
             <li key={b.id} className={stil.offenzeile}>
-              <button
-                type="button"
+              <Druckflaeche
                 className={stil.offenkopf}
                 aria-expanded={offen === b.id}
                 disabled={nurLesen}
@@ -264,7 +264,7 @@ function Offen({
                 <span className={stil.name}>{b.name || "ohne Namen"}</span>
                 <span className={stil.leise}>{b.zweck}</span>
                 <span className={stil.zahl}>{euro(b.betrag)}</span>
-              </button>
+              </Druckflaeche>
               {offen === b.id && (
                 <Zuordnen
                   buchung={b}

@@ -1,0 +1,20 @@
+.suchfeld {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.lupe {
+  position: absolute;
+  left: var(--raum-3);
+  width: 1.125rem;
+  height: 1.125rem;
+  color: var(--farbe-text-leise);
+  pointer-events: none;
+}
+
+.suchfeld .feld {
+  padding-left: var(--raum-10);
+  border-radius: var(--rundung-voll);
+}

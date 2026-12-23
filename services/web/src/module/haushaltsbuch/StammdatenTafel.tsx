@@ -5,6 +5,7 @@ import {
   Aufklappung,
   Etikett,
   Feld,
+  Kaestchen,
   Knopf,
   Leerzustand,
   useAufklappung,
@@ -444,12 +445,11 @@ function Kategorien({ daten, aktion }: Props) {
               placeholder="Mobilität"
               autoComplete="off"
             />
-            <label className={stil.schalter}>
-              <input
-                type="checkbox"
-                checked={spart}
-                onChange={(e) => setSpart(e.target.checked)}
-              />
+            <Kaestchen
+              className={stil.schalter}
+              checked={spart}
+              onChange={(e) => setSpart(e.target.checked)}
+            >
               <span>
                 Zählt als Sparen
                 <span className={stil.unterzeile}>
@@ -457,7 +457,7 @@ function Kategorien({ daten, aktion }: Props) {
                   festen Kosten.
                 </span>
               </span>
-            </label>
+            </Kaestchen>
             <div className={stil.formularfuss}>
               <Knopf type="button" auspraegung="leise" onClick={abbrechen}>
                 Abbrechen

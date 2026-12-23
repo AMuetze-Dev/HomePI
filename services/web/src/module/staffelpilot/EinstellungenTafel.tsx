@@ -1,7 +1,16 @@
 import { type ReactNode, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
-import { Feld, Hinweis, Karte, Knopf, Platzhalter, Tafel } from "../../ui";
+import {
+  Feld,
+  Hinweis,
+  Kaestchen,
+  Karte,
+  Knopf,
+  Mehrzeiler,
+  Platzhalter,
+  Tafel,
+} from "../../ui";
 import {
   type Beispieldatenstand,
   type Einstellungen,
@@ -127,13 +136,11 @@ export function EinstellungenTafel({ zusatz }: { zusatz?: ReactNode } = {}) {
             />
           </div>
 
-          <label className={stil.schalter}>
-            <input
-              type="checkbox"
-              className={stil.schalterKasten}
-              checked={werte.browser_sichtbar}
-              onChange={(e) => aendern("browser_sichtbar", e.target.checked)}
-            />
+          <Kaestchen
+            className={stil.schalter}
+            checked={werte.browser_sichtbar}
+            onChange={(e) => aendern("browser_sichtbar", e.target.checked)}
+          >
             <span className={stil.schalterText}>
               <span>Beim Prüfen zusehen</span>
               <span className={stil.wahlName}>
@@ -142,7 +149,7 @@ export function EinstellungenTafel({ zusatz }: { zusatz?: ReactNode } = {}) {
                 stehen — daran sieht man, woran es lag. Kostet pro Abbild rund 85 KiB.
               </span>
             </span>
-          </label>
+          </Kaestchen>
 
           <Beispieldaten
             an={werte.beispieldaten}
@@ -151,8 +158,7 @@ export function EinstellungenTafel({ zusatz }: { zusatz?: ReactNode } = {}) {
 
           <label className={stil.textfeldEtikett}>
             Folgesatz unter jeder Mahnung
-            <textarea
-              className={stil.satzfeld}
+            <Mehrzeiler
               rows={3}
               value={werte.folgesatz}
               placeholder={werte.vorgabe_folgesatz}
@@ -284,13 +290,11 @@ function Beispieldaten({
 
   return (
     <>
-      <label className={stil.schalter}>
-        <input
-          type="checkbox"
-          className={stil.schalterKasten}
-          checked={an}
-          onChange={(e) => onSchalten(e.target.checked)}
-        />
+      <Kaestchen
+        className={stil.schalter}
+        checked={an}
+        onChange={(e) => onSchalten(e.target.checked)}
+      >
         <span className={stil.schalterText}>
           <span>Beispieldaten annehmen</span>
           <span className={stil.wahlName}>
@@ -300,7 +304,7 @@ function Beispieldaten({
             entstehen Mahnungen.
           </span>
         </span>
-      </label>
+      </Kaestchen>
 
       {stand !== null && stand.anzahl > 0 && (
         <Hinweis ton="warnung">

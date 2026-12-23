@@ -9,6 +9,7 @@ import {
   Leerzustand,
   Platzhalter,
   Tafel,
+  Wahl,
 } from "../../ui";
 import {
   type Auftrag,
@@ -176,8 +177,8 @@ export function PrueflaufTafel({
             {staffeln.length > 1 && (
               <label className={stil.wahl}>
                 <span className={stil.wahlName}>Staffel</span>
-                <select
-                  className={stil.auswahl}
+                <Wahl
+                  groesse="sm"
                   value={staffelId}
                   onChange={(e) => setStaffelId(e.target.value)}
                 >
@@ -187,7 +188,7 @@ export function PrueflaufTafel({
                       {s.name}
                     </option>
                   ))}
-                </select>
+                </Wahl>
               </label>
             )}
             {/* Eine Rangfolge. Vorher sahen alle drei gleich aus, obwohl

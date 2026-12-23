@@ -1,0 +1,104 @@
+.spielknopf {
+  --spiel-farbe: var(--farbe-aktion);
+  --spiel-schrift: var(--farbe-aktion-schrift);
+
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--raum-2);
+  border: 0;
+  border-radius: var(--rundung-lg);
+  background: var(--spiel-farbe);
+  color: var(--spiel-schrift);
+  font: inherit;
+  font-family: var(--schrift-titel);
+  font-weight: var(--gewicht-fett);
+  letter-spacing: var(--laufweite-titel);
+  cursor: pointer;
+  box-shadow:
+    0 1px 0 color-mix(in srgb, var(--farbe-aktion-schrift) 25%, transparent) inset,
+    0 6px 16px -6px color-mix(in srgb, var(--spiel-farbe) 70%, transparent);
+  transition:
+    transform var(--dauer-schnell) var(--verlauf-feder),
+    box-shadow var(--dauer-schnell) var(--verlauf),
+    filter var(--dauer-schnell) var(--verlauf);
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+.spielknopf[data-ton="gut"] {
+  --spiel-farbe: var(--signal-gut);
+}
+
+.spielknopf[data-ton="fehler"] {
+  --spiel-farbe: var(--signal-fehler);
+  --spiel-schrift: var(--farbe-grund);
+}
+
+.spielknopf[data-ton="warnung"] {
+  --spiel-farbe: var(--signal-warnung);
+  --spiel-schrift: var(--farbe-grund);
+}
+
+.spielknopf[data-ton="neutral"] {
+  --spiel-farbe: var(--farbe-eingabe);
+  --spiel-schrift: var(--farbe-text);
+  box-shadow: none;
+}
+
+.spielknopf[data-ton="gut"] {
+  --spiel-schrift: var(--farbe-grund);
+}
+
+.spielknopf:hover:not(:disabled) {
+  filter: brightness(1.06);
+}
+
+.spielknopf:active:not(:disabled) {
+  transform: scale(0.96);
+  box-shadow: none;
+  transition-duration: var(--dauer-sofort);
+}
+
+.spielknopf:focus-visible {
+  outline: var(--fokus-ring-gross);
+  outline-offset: 3px;
+}
+
+.spielknopf:disabled {
+  background: var(--farbe-flaeche-gedaempft);
+  color: var(--farbe-text-leise);
+  box-shadow: none;
+  cursor: not-allowed;
+}
+
+.md {
+  min-height: 2.75rem;
+  padding-inline: var(--raum-5);
+  font-size: var(--text-md);
+}
+
+.lg {
+  min-height: 3.5rem;
+  padding-inline: var(--raum-6);
+  font-size: var(--text-lg);
+}
+
+.xl {
+  min-height: 5rem;
+  padding-inline: var(--raum-8);
+  font-size: var(--text-xl);
+  border-radius: var(--rundung-xl);
+}
+
+.zeichen {
+  width: 1.25em;
+  height: 1.25em;
+  flex: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spielknopf:active:not(:disabled) {
+    transform: none;
+  }
+}

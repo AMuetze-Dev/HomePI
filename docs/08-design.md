@@ -31,7 +31,11 @@ Zeichen für jede Anwendung. Wörter nur, wo ein Wort fehlt.
 ```
 src/styles/tokens.css   alle Werte - Farben, Typo, Maße, Bewegung
 src/styles/basis.css    Reset und Elementgrundlagen
-src/ui/                 Bausteine (Knopf, Karte, Feld, Regel, Marke, …)
+src/ui/atome/           ein Bedienelement oder Zeichen (Knopf, Eingabe, Kaestchen, …)
+src/ui/molekuele/       wenige Atome zu einer Aufgabe (Feld, Suchfeld, Klappkopf, …)
+src/ui/organismen/      eigenständige Abschnitte (Tafel, Tabelle, Dialog, …)
+src/ui/vorlagen/        das Gerüst einer Seite (Inhaltsbreite)
+src/ui/index.ts         die einzige Stelle, aus der Ansichten importieren
 src/huelle/             Rahmen: Kopfleiste, Navigationsfläche, Darstellung
 src/module/register.ts  was jedes Artefakt an Platz und Bereichen anmeldet
 src/seiten/             Ansichten, einschließlich der Einstellungen
@@ -205,6 +209,15 @@ an bei: einer Schriftgröße in `px` oder `rem`, einem Hexwert außerhalb von
 `tokens.css`, einem Umbruchpunkt außerhalb der Reihe unten und einem
 Fokusring aus einer Zahl statt einem Token. **Ausnahmen gibt es keine.**
 
+Zwei weitere Tests halten die Bausteine zusammen:
+
+- `src/ui/Schichten.test.ts` - jede Stufe importiert nur aus sich selbst und
+  den Stufen darunter, und nichts liegt lose in `src/ui`.
+- `src/module/Bausteinpflicht.test.ts` - kein Artefakt schreibt ein rohes
+  `<button>`, `<input>`, `<select>` oder `<textarea>`. Die eine Ausnahme
+  steht dort mit ihrem Grund (der Quelltexteditor des StaffelPilot, dessen
+  Feld deckungsgleich über der Färbung liegt).
+
 Eine Fläche, die nach ihrer **eigenen** Breite umbrechen muss - der
 Leitstand des Quiz am Beamer, die Produktliste der Bestellungen am Tablet -
 misst mit `@container` an sich selbst statt mit `@media` am Fenster. Das
@@ -212,6 +225,47 @@ ist kein Umbruchpunkt der Oberfläche und deshalb frei; es verschiebt sich
 mit, wenn die Hülle mehr oder weniger Platz nimmt.
 
 ## Bausteine
+
+### Vier Stufen
+
+Die Bausteine sind nach **Atomic Design** geordnet. Jede Stufe baut nur aus
+den Stufen darunter; ein Test sorgt dafür.
+
+| Stufe        | Was dort liegt                                               |
+| ------------ | ------------------------------------------------------------ |
+| `atome`      | ein Bedienelement oder Zeichen, sonst nichts                 |
+| `molekuele`  | wenige Atome zu einer Aufgabe: Beschriftung + Feld + Fehler  |
+| `organismen` | eigenständige Abschnitte einer Fläche                        |
+| `vorlagen`   | das Gerüst einer Seite                                       |
+
+Ein Artefakt baut **nur** aus diesen Bausteinen. Vor dem Umbau brachten zwölf
+Artefakte rund 120 eigene Knöpfe und Felder mit, jedes mit eigener Höhe,
+Rundung und Fokusfarbe. Braucht ein Artefakt etwas, das `src/ui` nicht hat,
+wird es dort ein Baustein - dann hat es das nächste auch.
+
+**Was wofür:**
+
+| Ich brauche …                                       | Baustein                 |
+| --------------------------------------------------- | ------------------------ |
+| eine Handlung in einem Formular oder einer Leiste   | `Knopf`                  |
+| eine Handlung, die nur ein Zeichen zeigt            | `Zeichenknopf` (Name ist Pflicht) |
+| einen großen Knopf zum Spielen, Buzzern, Tippen     | `Spielknopf` (`ton`: aktion, gut, fehler, warnung, neutral) |
+| einen Filter, eine Marke zum Antippen, eine Punktzahl | `Chip` (`gewaehlt` nur, wenn er umschaltet) |
+| eine Zeile, Karte oder Fläche, die man antippt      | `Druckflaeche` (ohne eigenes Aussehen) |
+| den Kopf eines Eintrags, der aufklappt              | `Klappkopf` oder `Druckflaeche` mit eigenem Pfeil |
+| ein Feld mit Beschriftung darüber                   | `Feld`, `Auswahl`, `Textfeld`, `Dateiwahl` |
+| ein Feld, dessen Zeile schon sagt, was hinein gehört | `Eingabe`, `Wahl`, `Mehrzeiler` (mit `aria-label`) |
+| ein Ankreuzfeld oder eine Option mit Text           | `Kaestchen` (`art="punkt"` für Optionen) |
+| einen Zustand, der sofort gilt                      | `Schalter`               |
+| eine Zahl auf einer Skala                           | `Regler`                 |
+| eine Suche                                          | `Suchfeld`               |
+| Dateien wählen                                      | `Dateiknopf` (in einer Reihe) oder `Dateiwahl` (im Formular) |
+
+Die Klasse eines Artefakts an einem Baustein (`className`) regelt **Lage und
+Größe** - Breite, Abstand, Raster -, nicht das Aussehen. Wer dort Rand,
+Hintergrund oder Fokus nachbaut, hebt die Einheitlichkeit wieder auf.
+
+### Die Bausteine im Einzelnen
 
 | Komponente      | Zweck                                                            |
 | --------------- | ---------------------------------------------------------------- |
@@ -247,6 +301,16 @@ mit, wenn die Hülle mehr oder weniger Platz nimmt.
 | `DfbnetZugang` (`module/gemeinsam`) | die eine Anmeldung bei DFBnet für Schiri-Quittung, Spielrecht und StaffelPilot |
 | `Kennzahlen` + `Kennzahl` | eine Reihe großer Zahlen, jede mit ihrer Bezeichnung   |
 | `KnopfWeg`      | ein Weg in der Oberfläche, der aussieht wie ein Knopf            |
+| `Zeichenknopf`  | runder Knopf aus einem Zeichen; Beschriftung wird Name und Hinweis |
+| `Spielknopf`    | große, gefüllte Fläche zum Spielen; gibt beim Drücken nach       |
+| `Chip`          | Kapsel zum Antippen; gewählt gefüllt im Akzent                   |
+| `Druckflaeche`  | Knopf ohne Aussehen: `type="button"`, Fokusring, sonst nichts    |
+| `Klappkopf`     | Kopf eines aufklappbaren Eintrags mit drehendem Pfeil            |
+| `Eingabe` / `Wahl` / `Mehrzeiler` | die nackten Felder, auf denen `Feld` & Co. bauen |
+| `Kaestchen`     | gezeichnetes Kästchen oder Optionsfeld mit Text; `gross` am Tablet |
+| `Regler`        | Schieberegler in der Aktionsfarbe                                |
+| `Suchfeld`      | Kapsel mit Lupe                                                  |
+| `Dateiknopf`    | Knopf, unter dem das echte Dateifeld liegt; dieselbe Datei geht zweimal |
 
 **Es gibt genau drei Knopf-Ausprägungen, und das ist Absicht.** Sobald eine
 vierte dazukommt, hat die Seite eine Hierarchie zu viel und keine ist mehr klar.

@@ -1,20 +1,28 @@
-import { useId, type TextareaHTMLAttributes } from "react";
+import { useId, type SelectHTMLAttributes } from "react";
 
+import { Wahl } from "../atome/Eingabe";
 import stil from "./Feld.module.css";
 
-interface Props extends Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, "id"> {
+interface Props extends Omit<SelectHTMLAttributes<HTMLSelectElement>, "id"> {
   beschriftung: string;
   hinweis?: string | undefined;
+  /** Wie bei `Feld`: steht statt des Hinweises und ist mit dem Feld verbunden. */
   fehler?: string | undefined;
 }
 
-/** Ein mehrzeiliges `Feld` - gleiche Beschriftung, gleicher Fehler am Feld. */
-export function Textfeld({
+/**
+ * Eine Auswahlliste mit Beschriftung - das `Feld` für `<select>`.
+ *
+ * Bis hierher konnte `Feld` nur `<input>`, und jedes Artefakt baute seine
+ * Auswahl selbst: 29-mal, mit eigener Höhe, eigener Schrift und meist ohne
+ * verbundenen Hinweis.
+ */
+export function Auswahl({
   beschriftung,
   hinweis,
   fehler,
   className,
-  rows = 4,
+  children,
   ...rest
 }: Props) {
   const id = useId();
@@ -25,14 +33,14 @@ export function Textfeld({
       <label className={stil.beschriftung} htmlFor={id}>
         {beschriftung}
       </label>
-      <textarea
+      <Wahl
         id={id}
-        rows={rows}
-        className={`${stil.eingabe} ${stil.mehrzeilig}`}
         aria-describedby={untenId}
         aria-invalid={fehler ? true : undefined}
         {...rest}
-      />
+      >
+        {children}
+      </Wahl>
       {unten && (
         <span id={untenId} className={fehler ? stil.fehler : stil.hinweis}>
           {unten}

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 
-import { Hinweis, Knopf, Leerzustand, Platzhalter } from "../../ui";
+import { Druckflaeche, Hinweis, Knopf, Leerzustand, Platzhalter } from "../../ui";
 import {
   type Auftrag,
   type UebertragungStand,
@@ -120,11 +120,7 @@ export function UebersichtTafel({ onWechsel }: { onWechsel: (reiter: string) => 
       <ul className={eigen.wege} aria-label="Wohin">
         {WEGE.map((weg) => (
           <li key={weg.ziel}>
-            <button
-              type="button"
-              className={eigen.weg}
-              onClick={() => onWechsel(weg.ziel)}
-            >
+            <Druckflaeche className={eigen.weg} onClick={() => onWechsel(weg.ziel)}>
               <span className={eigen.wegWort}>
                 {weg.wort}
                 <span className={eigen.pfeil} aria-hidden="true">
@@ -132,7 +128,7 @@ export function UebersichtTafel({ onWechsel }: { onWechsel: (reiter: string) => 
                 </span>
               </span>
               <span className={eigen.wegSatz}>{weg.satz}</span>
-            </button>
+            </Druckflaeche>
           </li>
         ))}
       </ul>

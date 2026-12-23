@@ -17,6 +17,7 @@ import {
   Tabelle,
   Tafel,
   useBestaetigung,
+  Wahl,
   Zelle,
 } from "../../ui";
 import { DfbnetZugang } from "../gemeinsam/DfbnetZugang";
@@ -355,17 +356,13 @@ function Mannschaftswahl({
   return (
     <label className={stil.wahl}>
       <span className={stil.wahlName}>Mannschaft</span>
-      <select
-        className={stil.auswahl}
-        value={wert}
-        onChange={(e) => onWahl(e.target.value)}
-      >
+      <Wahl value={wert} onChange={(e) => onWahl(e.target.value)}>
         {mannschaften.map((m) => (
           <option key={m.id} value={m.id}>
             {m.name}
           </option>
         ))}
-      </select>
+      </Wahl>
     </label>
   );
 }
@@ -383,17 +380,13 @@ function Altersklassenwahl({
   return (
     <label className={stil.wahl}>
       <span className={stil.wahlName}>Altersklasse</span>
-      <select
-        className={stil.auswahl}
-        value={wert}
-        onChange={(e) => onWahl(e.target.value)}
-      >
+      <Wahl value={wert} onChange={(e) => onWahl(e.target.value)}>
         {altersklassen.map((k) => (
           <option key={k.schluessel} value={k.schluessel} disabled={!k.freigegeben}>
             {k.freigegeben ? k.name : `${k.name} - folgt`}
           </option>
         ))}
-      </select>
+      </Wahl>
       {gewaehlt?.hinweis && <span className={stil.leise}>{gewaehlt.hinweis}</span>}
       {altersklassen.some((k) => !k.freigegeben) && (
         <span className={stil.leise}>

@@ -1,5 +1,6 @@
 import { useId, useState, type InputHTMLAttributes, type Ref } from "react";
 
+import { Eingabe } from "../atome/Eingabe";
 import stil from "./Feld.module.css";
 
 interface Props extends Omit<InputHTMLAttributes<HTMLInputElement>, "id"> {
@@ -33,9 +34,9 @@ export function Feld({ beschriftung, hinweis, fehler, className, type, ...rest }
   const passwort = type === "password";
 
   const eingabe = (
-    <input
+    <Eingabe
       id={id}
-      className={passwort ? `${stil.eingabe} ${stil.mitKnopf}` : stil.eingabe}
+      className={passwort ? stil.mitKnopf : undefined}
       type={passwort && sichtbar ? "text" : type}
       aria-describedby={untenId}
       aria-invalid={fehler ? true : undefined}

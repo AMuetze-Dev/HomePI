@@ -6,6 +6,7 @@ import {
   Etikett,
   Feld,
   Hinweis,
+  Kaestchen,
   Knopf,
   Leerzustand,
   Platzhalter,
@@ -333,17 +334,16 @@ function Liste({
         {eintraege.map((eintrag) => (
           <li key={eintrag.id} className={stil.eintrag}>
             <div className={stil.zeile}>
-              <label className={stil.abhaken}>
-                <input
-                  type="checkbox"
-                  checked={eintrag.erledigt}
-                  disabled={!darfSchreiben}
-                  onChange={(e) => onAbhaken(eintrag, e.target.checked)}
-                />
+              <Kaestchen
+                className={stil.abhaken}
+                checked={eintrag.erledigt}
+                disabled={!darfSchreiben}
+                onChange={(e) => onAbhaken(eintrag, e.target.checked)}
+              >
                 <span className={eintrag.erledigt ? stil.erledigt : undefined}>
                   {eintrag.text}
                 </span>
-              </label>
+              </Kaestchen>
               {eintrag.anzahl > 1 && (
                 <span className={stil.menge}>{eintrag.anzahl}×</span>
               )}

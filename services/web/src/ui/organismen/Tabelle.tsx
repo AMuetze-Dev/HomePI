@@ -1,6 +1,6 @@
 import { createContext, useContext, type MouseEvent, type ReactNode } from "react";
 
-import { Regel } from "./Regel";
+import { Regel } from "../atome/Regel";
 import stil from "./Tabelle.module.css";
 
 /** Das Spaltenraster reicht die Tabelle an ihre Reihen durch. Es jedem

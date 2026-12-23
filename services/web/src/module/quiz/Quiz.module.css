@@ -39,8 +39,7 @@
   gap: var(--raum-3);
 }
 
-.auswahl,
-.textfeld {
+.auswahl {
   display: flex;
   flex-direction: column;
   gap: var(--raum-1);
@@ -49,31 +48,8 @@
   min-width: 0;
 }
 
-.auswahl select,
-.textfeld textarea,
-.optiontext,
 .punkteEingabe {
-  font: inherit;
-  font-size: var(--text-md);
-  color: var(--farbe-text);
-  background: var(--farbe-flaeche);
-  border: 1px solid var(--farbe-rand);
-  border-radius: var(--rundung-md);
-  padding: var(--raum-2) var(--raum-3);
-  min-width: 0;
   max-width: 100%;
-}
-
-.textfeld textarea {
-  resize: vertical;
-}
-
-.auswahl select:focus-visible,
-.textfeld textarea:focus-visible,
-.optiontext:focus-visible,
-.punkteEingabe:focus-visible {
-  outline: var(--fokus-ring);
-  outline-offset: 1px;
 }
 
 .verweis {
@@ -235,26 +211,15 @@
   overflow-wrap: anywhere;
 }
 
-.option[data-gewaehlt="true"] {
+.option:has(:checked) {
   border-color: var(--farbe-akzent);
   background: var(--farbe-akzent-fuellung);
-}
-
-.option input {
-  width: 1.25rem;
-  height: 1.25rem;
-  flex: none;
-  accent-color: var(--farbe-akzent);
 }
 
 .optionzeile {
   display: flex;
   align-items: center;
   gap: var(--raum-2);
-}
-
-.optiontext {
-  flex: 1;
 }
 
 .schaetzung {
@@ -267,12 +232,6 @@
   display: flex;
   flex-direction: column;
   gap: var(--raum-2);
-}
-
-.regler input {
-  width: 100%;
-  min-height: 2.75rem;
-  accent-color: var(--farbe-akzent);
 }
 
 .reglerGrenzen {
@@ -385,22 +344,8 @@
   width: min(16rem, 70vw);
   aspect-ratio: 1;
   border-radius: var(--rundung-voll);
-  border: 0;
-  background: var(--signal-fehler);
-  color: var(--farbe-aktion-schrift);
-  font: inherit;
   font-size: var(--text-3xl);
-  font-weight: var(--gewicht-halbfett);
-  letter-spacing: var(--laufweite-eng);
   box-shadow: var(--schatten-lg);
-  cursor: pointer;
-  transition:
-    transform var(--dauer-sofort) var(--verlauf),
-    opacity var(--dauer-schnell) var(--verlauf);
-}
-
-.buzzer:active:not(:disabled) {
-  transform: scale(0.96);
 }
 
 /* Schon jemand dran: der Knopf tritt zurück - Anstellen ist nicht Gewinnen. */
@@ -411,16 +356,6 @@
   border: 2px solid var(--signal-fehler);
   font-size: var(--text-xl);
   box-shadow: none;
-}
-
-.buzzer:disabled {
-  opacity: 0.45;
-  cursor: default;
-}
-
-.buzzer:focus-visible {
-  outline: var(--fokus-ring-gross);
-  outline-offset: 4px;
 }
 
 .buzzerstatus {
@@ -544,25 +479,6 @@
   overflow-wrap: anywhere;
 }
 
-.zuordnung select,
-.paarzeile input {
-  font: inherit;
-  font-size: var(--text-md);
-  color: var(--farbe-text);
-  background: var(--farbe-flaeche);
-  border: 1px solid var(--farbe-rand);
-  border-radius: var(--rundung-md);
-  padding: var(--raum-2) var(--raum-3);
-  min-width: 0;
-  width: 100%;
-}
-
-.zuordnung select:focus-visible,
-.paarzeile input:focus-visible {
-  outline: var(--fokus-ring);
-  outline-offset: 1px;
-}
-
 .bildoptionen {
   border: 0;
   margin: 0;
@@ -590,18 +506,16 @@
   cursor: pointer;
 }
 
-.bildoption[data-gewaehlt="true"] {
+.bildoption:has(:checked) {
   border-color: var(--farbe-akzent);
   background: var(--farbe-akzent-fuellung);
 }
 
-.bildoption input {
+.bildoption > :first-child {
   position: absolute;
   top: var(--raum-2);
   left: var(--raum-2);
-  width: 1.25rem;
-  height: 1.25rem;
-  accent-color: var(--farbe-akzent);
+  z-index: 1;
 }
 
 .optionsbild {
@@ -756,12 +670,8 @@
   width: 2.75rem;
   height: 2.75rem;
   padding: 0;
-  border: 1px solid transparent;
-  border-radius: var(--rundung-md);
-  background: none;
+  border-radius: var(--rundung-voll);
   color: var(--farbe-text-gedaempft);
-  font: inherit;
-  cursor: pointer;
   text-decoration: none;
   transition:
     color var(--dauer-schnell) var(--verlauf),
@@ -775,8 +685,8 @@
 }
 
 .symbolknopf[data-aktiv="true"] {
+  background: var(--farbe-akzent-spur);
   color: var(--farbe-akzent-schrift);
-  border-color: var(--farbe-akzent);
 }
 
 .symbolknopf:focus-visible {
@@ -785,8 +695,7 @@
 }
 
 .symbolknopf:disabled {
-  opacity: 0.4;
-  cursor: default;
+  color: var(--farbe-text-leise);
 }
 
 .kapitaelchen {
@@ -1098,72 +1007,6 @@
 .steuerzeile .ton {
   flex: 1 1 14rem;
   width: auto;
-}
-
-/* Die eine Handlung, die jetzt dran ist. */
-.hauptknopf {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--raum-2);
-  min-height: 3rem;
-  padding: 0 var(--raum-6);
-  border: 1px solid transparent;
-  border-radius: var(--rundung-md);
-  background: var(--farbe-aktion);
-  color: var(--farbe-aktion-schrift);
-  font: inherit;
-  font-size: var(--text-md);
-  font-weight: var(--gewicht-halbfett);
-  letter-spacing: var(--laufweite-eng);
-  box-shadow: var(--schatten-sm);
-  cursor: pointer;
-  transition:
-    background-color var(--dauer-schnell) var(--verlauf),
-    transform var(--dauer-sofort) var(--verlauf);
-}
-
-.hauptknopf:hover:not(:disabled) {
-  background: var(--farbe-aktion-hover);
-}
-
-.hauptknopf:active:not(:disabled) {
-  transform: translateY(1px);
-}
-
-.hauptknopf:disabled {
-  opacity: 0.45;
-  cursor: default;
-  box-shadow: none;
-}
-
-.hauptknopf:focus-visible {
-  outline: var(--fokus-ring);
-  outline-offset: 2px;
-}
-
-.hauptknopf[data-ton="gut"],
-.hauptknopf[data-ton="fehler"] {
-  background: var(--farbe-flaeche);
-  box-shadow: none;
-}
-
-.hauptknopf[data-ton="gut"] {
-  color: var(--signal-gut);
-  border-color: var(--signal-gut);
-}
-
-.hauptknopf[data-ton="fehler"] {
-  color: var(--signal-fehler);
-  border-color: var(--signal-fehler);
-}
-
-.hauptknopf[data-ton="gut"]:hover:not(:disabled) {
-  background: var(--signal-gut-flaeche);
-}
-
-.hauptknopf[data-ton="fehler"]:hover:not(:disabled) {
-  background: var(--signal-fehler-flaeche);
 }
 
 .buehnenInhalt {
@@ -1522,18 +1365,18 @@
   border-color: var(--farbe-rand-stark);
 }
 
-.katalogkachel[data-gewaehlt="true"] {
+.katalogkachel:has(:checked) {
   border-color: var(--farbe-akzent);
   background: var(--farbe-akzent-spur);
 }
 
-.katalogkachel input {
+.katalogkachel > :first-child {
   position: absolute;
-  opacity: 0;
-  pointer-events: none;
+  top: var(--raum-3);
+  right: var(--raum-3);
 }
 
-.katalogkachel:has(input:focus-visible) {
+.katalogkachel:has(:focus-visible) {
   outline: var(--fokus-ring);
   outline-offset: 2px;
 }
@@ -1541,45 +1384,6 @@
 .katalogtitel {
   font-weight: var(--gewicht-mittel);
   overflow-wrap: anywhere;
-}
-
-.hochladeknopf {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  gap: var(--raum-2);
-  min-height: 3rem;
-  padding: 0 var(--raum-5);
-  border: 1px dashed var(--farbe-rand-stark);
-  border-radius: var(--rundung-md);
-  color: var(--farbe-text-gedaempft);
-  cursor: pointer;
-  transition:
-    color var(--dauer-schnell) var(--verlauf),
-    border-color var(--dauer-schnell) var(--verlauf);
-}
-
-.hochladeknopf:hover {
-  color: var(--farbe-text);
-  border-color: var(--farbe-akzent);
-}
-
-.hochladeknopf input {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  opacity: 0;
-  cursor: pointer;
-}
-
-.hochladeknopf:has(input:focus-visible) {
-  outline: var(--fokus-ring);
-  outline-offset: 2px;
-}
-
-.hochladeknopf:has(input:disabled) {
-  opacity: 0.5;
-  cursor: default;
 }
 
 /* ================================================================ Anzeigetafel
@@ -2038,31 +1842,8 @@ li[data-richtig="true"] > .optionsbuchstabe {
 }
 
 .suchfeld {
-  display: flex;
-  align-items: center;
-  gap: var(--raum-2);
   flex: 1 1 16rem;
   min-width: 0;
-  padding: 0 var(--raum-3);
-  border: 1px solid var(--farbe-rand);
-  border-radius: var(--rundung-md);
-  background: var(--farbe-flaeche);
-  color: var(--farbe-text-gedaempft);
-}
-
-.suchfeld:focus-within {
-  border-color: var(--farbe-akzent);
-}
-
-.suchfeld input {
-  flex: 1;
-  min-width: 0;
-  min-height: 2.5rem;
-  border: 0;
-  background: none;
-  color: var(--farbe-text);
-  font: inherit;
-  outline: none;
 }
 
 /* Ein Bildfeld, das auch Strg+V annimmt - erkennbar am Fokusrahmen. */
@@ -2187,13 +1968,6 @@ li[data-richtig="true"] > .optionsbuchstabe {
   gap: var(--raum-2);
   font-size: var(--text-sm);
   cursor: pointer;
-}
-
-.jokerwahl input {
-  flex: none;
-  width: 1.125rem;
-  height: 1.125rem;
-  accent-color: var(--farbe-akzent);
 }
 
 .jokerknopf {
@@ -2806,28 +2580,8 @@ li[data-richtig="true"] > .optionsbuchstabe {
 }
 
 .reaktionsknopf {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 2.75rem;
-  height: 2.75rem;
-  border: 1px solid var(--farbe-linie);
-  border-radius: var(--rundung-voll);
-  background: none;
   font-size: var(--text-xl);
   line-height: 1;
-  cursor: pointer;
-  transition: opacity var(--dauer-normal);
-}
-
-.reaktionsknopf:disabled {
-  opacity: 0.35;
-  cursor: default;
-}
-
-.reaktionsknopf:focus-visible {
-  outline: var(--fokus-ring);
-  outline-offset: 2px;
 }
 
 /* Reaktionen auf der Tafel: am rechten unteren Rand, klein, verblassend. */
@@ -3131,37 +2885,12 @@ li[data-richtig="true"] .stimmenBalken > span {
   cursor: pointer;
 }
 
-.zeitschalter input {
-  width: 1.125rem;
-  height: 1.125rem;
-  accent-color: var(--farbe-akzent);
-}
-
 .zeitfeld {
   display: inline-flex;
   align-items: center;
   gap: var(--raum-1);
   font-family: var(--schrift-mono);
   color: var(--farbe-text-gedaempft);
-}
-
-.zeitfeld input {
-  width: 4.5rem;
-  padding: var(--raum-1) var(--raum-2);
-  font: inherit;
-  color: var(--farbe-text);
-  background: var(--farbe-flaeche);
-  border: 1px solid var(--farbe-rand);
-  border-radius: var(--rundung-sm);
-}
-
-.zeitfeld input:disabled {
-  opacity: 0.45;
-}
-
-.zeitfeld input:focus-visible {
-  outline: var(--fokus-ring);
-  outline-offset: 1px;
 }
 
 .verteilung {
@@ -3228,29 +2957,12 @@ li[data-richtig="true"] .stimmenBalken > span {
 .punkteChip {
   align-self: flex-start;
   margin-top: var(--raum-1);
-  padding: var(--raum-1) var(--raum-3);
-  border: 1px solid var(--farbe-rand);
-  border-radius: var(--rundung-voll);
-  background: none;
-  color: var(--farbe-text-gedaempft);
-  font: inherit;
   font-family: var(--schrift-mono);
-  font-size: var(--text-sm);
-  cursor: pointer;
 }
 
 .antwortkarte[data-richtig="true"] .punkteChip {
+  background: var(--signal-gut-flaeche);
   color: var(--signal-gut);
-  border-color: var(--signal-gut);
-}
-
-.punkteChip:hover {
-  color: var(--farbe-text);
-}
-
-.punkteChip:focus-visible {
-  outline: var(--fokus-ring);
-  outline-offset: 2px;
 }
 
 .rueckfrage {
@@ -3294,52 +3006,6 @@ li[data-richtig="true"] .stimmenBalken > span {
   align-items: center;
   justify-content: center;
   gap: var(--raum-2);
-}
-
-.teilenknopf {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--raum-2);
-  min-height: 2.5rem;
-  padding: 0 var(--raum-4);
-  border: 1px solid var(--farbe-rand);
-  border-radius: var(--rundung-md);
-  background: none;
-  color: var(--farbe-text);
-  font: inherit;
-  font-size: var(--text-sm);
-  cursor: pointer;
-}
-
-.teilenknopf:hover {
-  border-color: var(--farbe-rand-stark);
-}
-
-.teilenknopf:focus-visible {
-  outline: var(--fokus-ring);
-  outline-offset: 2px;
-}
-
-/* ================================================================ Start, ergänzt */
-
-/* Gibt es nichts Freigegebenes, ist das eigene Quiz der Weg - groß. */
-.hochladeknopf[data-gross="true"] {
-  flex: 1 1 100%;
-  flex-direction: column;
-  justify-content: center;
-  gap: var(--raum-2);
-  min-height: 8rem;
-  padding: var(--raum-6);
-  border-width: 2px;
-  font-size: var(--text-lg);
-  color: var(--farbe-text);
-  text-align: center;
-}
-
-.hochladeknopf[data-gross="true"] .symbol {
-  width: 2rem;
-  height: 2rem;
-  color: var(--farbe-akzent-schrift);
 }
 
 /* ================================================================ Handy, ergänzt */
@@ -3432,10 +3098,8 @@ li[data-richtig="true"] .stimmenBalken > span {
   .sortierzeile,
   .symbolknopf,
   .fragenknopf,
-  .hauptknopf,
   .spielerknopf,
   .katalogkachel,
-  .hochladeknopf,
   .tafeloptionen li,
   .fortschrittsbalken > span,
   .bestenbalken > span,

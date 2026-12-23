@@ -1,5 +1,5 @@
 import { Hinweis } from "./Hinweis";
-import { Knopf } from "./Knopf";
+import { Knopf } from "../atome/Knopf";
 
 interface Props {
   /** Die Meldung des Backends, wörtlich. */

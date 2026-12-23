@@ -4,7 +4,18 @@ import { useSearchParams } from "react-router-dom";
 import { meldung } from "../../api/client";
 import { useAnmeldung } from "../../anmeldung/kontext";
 import { QrKarte } from "../../seiten/QrKarte";
-import { Feld, Hinweis, Knopf, Leerzustand, Platzhalter, Tafel } from "../../ui";
+import {
+  Dateiknopf,
+  Druckflaeche,
+  Feld,
+  Hinweis,
+  Kaestchen,
+  Knopf,
+  Leerzustand,
+  Platzhalter,
+  Spielknopf,
+  Tafel,
+} from "../../ui";
 import { leitungsAdresse, useBasisAdresse } from "./adresse";
 import {
   ladeMeineRunden,
@@ -223,19 +234,18 @@ function Start({
 
   const gross = liste.phase === "fertig" && liste.kataloge.length === 0;
   const hochladen = (
-    <label className={stil.hochladeknopf} data-gross={gross || undefined}>
-      <span>{gross ? "Eigenes Quiz hochladen" : "Eigenes Quiz"}</span>
-      <input
-        type="file"
-        accept=".zip,.json,.csv,application/zip,application/json,text/csv"
-        aria-label="Eigenes Quiz hochladen und starten"
-        disabled={sendet}
-        onChange={(e) => {
-          const datei = e.target.files?.[0];
-          if (datei) void los(() => starteEigenes(datei));
-        }}
-      />
-    </label>
+    <Dateiknopf
+      auspraegung={gross ? "primaer" : "sekundaer"}
+      className={gross ? stil.hochladeGross : undefined}
+      accept=".zip,.json,.csv,application/zip,application/json,text/csv"
+      aria-label="Eigenes Quiz hochladen und starten"
+      disabled={sendet}
+      onDateien={([datei]) => {
+        if (datei) void los(() => starteEigenes(datei));
+      }}
+    >
+      {gross ? "Eigenes Quiz hochladen" : "Eigenes Quiz"}
+    </Dateiknopf>
   );
 
   // Die Runden dieses Geraets zuerst, dann die des Kontos - jede einmal.
@@ -279,36 +289,31 @@ function Start({
               <fieldset className={stil.katalogwahl}>
                 <legend className={stil.nebensache}>Quiz wählen</legend>
                 {liste.kataloge.map((k) => (
-                  <label
+                  <Kaestchen
                     key={k.id}
                     className={stil.katalogkachel}
-                    data-gewaehlt={gewaehlt === k.id}
+                    art="punkt"
+                    name="katalog"
+                    checked={gewaehlt === k.id}
+                    onChange={() => setGewaehlt(k.id)}
                   >
-                    <input
-                      type="radio"
-                      name="katalog"
-                      checked={gewaehlt === k.id}
-                      onChange={() => setGewaehlt(k.id)}
-                    />
                     <span className={stil.katalogtitel}>{k.titel}</span>
                     <span className={stil.nebensache}>
                       {k.anzahl_fragen} Fragen
                       {k.beschreibung ? ` · ${k.beschreibung}` : ""}
                     </span>
-                  </label>
+                  </Kaestchen>
                 ))}
               </fieldset>
             ))}
           <div className={stil.steuerzeile}>
             {liste.phase === "fertig" && liste.kataloge.length > 0 && (
-              <button
-                type="button"
-                className={stil.hauptknopf}
+              <Spielknopf
                 disabled={!gewaehlt || sendet}
                 onClick={() => void los(() => starteRunde(gewaehlt))}
               >
                 Runde starten
-              </button>
+              </Spielknopf>
             )}
             {hochladen}
           </div>
@@ -348,8 +353,7 @@ function Start({
               <ul className={stil.liste} aria-labelledby="meine">
                 {runden.map((r) => (
                   <li key={r.id}>
-                    <button
-                      type="button"
+                    <Druckflaeche
                       className={stil.zeilenknopf}
                       onClick={() => oeffnen(r.id)}
                     >
@@ -360,7 +364,7 @@ function Start({
                           ? "beendet"
                           : `${r.anzahl_spieler} Spieler`}
                       </span>
-                    </button>
+                    </Druckflaeche>
                   </li>
                 ))}
               </ul>

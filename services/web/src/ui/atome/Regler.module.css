@@ -1,0 +1,24 @@
+.regler {
+  width: 100%;
+  min-height: 2rem;
+  margin: 0;
+  accent-color: var(--farbe-aktion);
+  cursor: pointer;
+}
+
+.regler:disabled {
+  accent-color: var(--farbe-text-leise);
+  cursor: not-allowed;
+}
+
+.regler:focus-visible {
+  outline: var(--fokus-ring);
+  outline-offset: 2px;
+  border-radius: var(--rundung-sm);
+}
+
+@media (pointer: coarse) {
+  .regler {
+    min-height: 2.75rem;
+  }
+}

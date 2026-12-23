@@ -3,6 +3,7 @@ import { type ReactNode, useCallback, useEffect, useRef, useState } from "react"
 import {
   Abschnitt,
   Dateiwahl,
+  Druckflaeche,
   Etikett,
   Hinweis,
   Karte,
@@ -256,12 +257,7 @@ function DateiKarte({
 
   return (
     <Karte className={stil.stapel}>
-      <button
-        type="button"
-        className={stil.kopf}
-        onClick={onOeffnen}
-        aria-expanded={offen}
-      >
+      <Druckflaeche className={stil.kopf} onClick={onOeffnen} aria-expanded={offen}>
         <span className={stil.paarung}>{datei.name}</span>
         <span className={stil.zeile}>
           <Etikett mono>{datei.zeilen} Zeilen</Etikett>
@@ -269,7 +265,7 @@ function DateiKarte({
             {datei.aktiv ? "läuft" : "stillgelegt"}
           </Etikett>
         </span>
-      </button>
+      </Druckflaeche>
 
       {offen && (
         <div className={stil.detail}>

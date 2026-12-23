@@ -3,6 +3,7 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 
 import {
   Aufklappung,
+  Druckflaeche,
   Etikett,
   Feld,
   Formularraster,
@@ -220,8 +221,7 @@ function TageTafel() {
             return (
               <Karte key={t.id} blank>
                 <div className={stil.tagkopf}>
-                  <button
-                    type="button"
+                  <Druckflaeche
                     className={stil.aufklapper}
                     aria-expanded={istOffen}
                     aria-controls={listeId}
@@ -238,7 +238,7 @@ function TageTafel() {
                       {t.anzahl_prueflinge}{" "}
                       {t.anzahl_prueflinge === 1 ? "Prüfling" : "Prüflinge"}
                     </span>
-                  </button>
+                  </Druckflaeche>
                   <Link
                     to={`?tag=${encodeURIComponent(t.id)}`}
                     className={stil.bearbeiten}

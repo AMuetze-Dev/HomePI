@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-import { Regel } from "./Regel";
+import { Regel } from "../atome/Regel";
 import stil from "./Abschnitt.module.css";
 
 interface Props {

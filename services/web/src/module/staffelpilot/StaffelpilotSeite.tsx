@@ -14,6 +14,7 @@ import {
   Statuspunkt,
   Tabelle,
   Tafel,
+  Wahl,
   Zelle,
 } from "../../ui";
 import {
@@ -448,7 +449,8 @@ function StaffelWahl({
   return (
     <label className={stil.wahl}>
       <span className="nur-vorlesen">Staffel</span>
-      <select
+      <Wahl
+        groesse="sm"
         className={stil.auswahl}
         value={gewaehlt}
         onChange={(e) => onWahl(e.target.value)}
@@ -459,7 +461,7 @@ function StaffelWahl({
             {s.name}
           </option>
         ))}
-      </select>
+      </Wahl>
     </label>
   );
 }

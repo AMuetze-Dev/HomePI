@@ -7,6 +7,7 @@ import {
   Knopf,
   KnopfVerweis,
   Leerzustand,
+  Mehrzeiler,
   Platzhalter,
   Reihe,
   Segmentwahl,
@@ -386,7 +387,7 @@ function VorgangInhalt({
 
       <label className={stil.textfeldEtikett}>
         <span>Text</span>
-        <textarea
+        <Mehrzeiler
           className={stil.textfeld}
           rows={16}
           value={text}

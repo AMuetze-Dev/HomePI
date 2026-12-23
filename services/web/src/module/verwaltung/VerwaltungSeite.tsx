@@ -15,6 +15,7 @@ import {
   Tabelle,
   Tafel,
   useAufklappung,
+  Wahl,
   Zelle,
 } from "../../ui";
 import {
@@ -351,9 +352,9 @@ function Rechte({
               )}
             </label>
 
-            <select
+            <Wahl
               id={feldId}
-              className={stil.auswahl}
+              groesse="sm"
               value={aktuell}
               disabled={gesperrt}
               onChange={(e) => {
@@ -371,7 +372,7 @@ function Rechte({
                   {ROLLENWORT[rolle]}
                 </option>
               ))}
-            </select>
+            </Wahl>
           </li>
         );
       })}

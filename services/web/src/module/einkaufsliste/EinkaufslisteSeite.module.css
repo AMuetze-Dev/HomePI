@@ -59,18 +59,8 @@
 
 .abhaken {
   display: flex;
-  align-items: center;
-  gap: var(--raum-3);
   min-width: 0;
   min-height: 2.75rem;
-  cursor: pointer;
-}
-
-.abhaken input {
-  flex: none;
-  width: 1.25rem;
-  height: 1.25rem;
-  accent-color: var(--farbe-akzent);
 }
 
 .abhaken span {

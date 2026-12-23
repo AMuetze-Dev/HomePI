@@ -2,8 +2,10 @@ import { useEffect, useRef, useState } from "react";
 
 import {
   Abschnitt,
+  Auswahl as UiAuswahl,
   Etikett,
   Feld,
+  Kaestchen,
   Karte,
   Knopf,
   Leerzustand,
@@ -521,12 +523,11 @@ function PostenFormular({
             />
 
             {anlageMoeglich && (
-              <label className={stil.schalter}>
-                <input
-                  type="checkbox"
-                  checked={anlage}
-                  onChange={(e) => setAnlage(e.target.checked)}
-                />
+              <Kaestchen
+                className={stil.schalter}
+                checked={anlage}
+                onChange={(e) => setAnlage(e.target.checked)}
+              >
                 <span>
                   Aus dem Überschuss anlegen
                   <span className={stil.unterzeile}>
@@ -534,7 +535,7 @@ function PostenFormular({
                     Gewichten in die Depots.
                   </span>
                 </span>
-              </label>
+              </Kaestchen>
             )}
 
             {anlage && anlageMoeglich ? (
@@ -616,19 +617,18 @@ function PostenFormular({
               placeholder="1"
             />
 
-            <label className={stil.schalter}>
-              <input
-                type="checkbox"
-                checked={variabel}
-                onChange={(e) => setVariabel(e.target.checked)}
-              />
+            <Kaestchen
+              className={stil.schalter}
+              checked={variabel}
+              onChange={(e) => setVariabel(e.target.checked)}
+            >
               <span>
                 Frei verfügbar
                 <span className={stil.unterzeile}>
                   Zählt nicht zu den festen Kosten — der Puffer, der übrig bleiben darf.
                 </span>
               </span>
-            </label>
+            </Kaestchen>
 
             {gemeinschaftlich && (
               <fieldset className={stil.anteile}>
@@ -711,19 +711,16 @@ export function Auswahl({
   optionen: readonly (readonly [string, string])[];
 }) {
   return (
-    <label className={stil.wahl}>
-      <span className={stil.wahlName}>{beschriftung}</span>
-      <select
-        className={stil.auswahl}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-      >
-        {optionen.map(([wert, wort]) => (
-          <option key={wert} value={wert}>
-            {wort}
-          </option>
-        ))}
-      </select>
-    </label>
+    <UiAuswahl
+      beschriftung={beschriftung}
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+    >
+      {optionen.map(([wert, wort]) => (
+        <option key={wert} value={wert}>
+          {wort}
+        </option>
+      ))}
+    </UiAuswahl>
   );
 }

@@ -117,3 +117,19 @@ describe.each(GRUENDE)("Akzent auf dem Grund „%s“", (grund) => {
     }
   });
 });
+
+describe.each(GRUENDE)("Spielknöpfe auf dem Grund „%s“", (grund) => {
+  const werte = werteFuer(grund);
+
+  // Ein Spielknopf in „gut", „fehler" oder „warnung" ist eine gefüllte
+  // Fläche in der Signalfarbe; die Schrift darauf ist die Farbe des Grunds.
+  it.each(["signal-gut", "signal-fehler", "signal-warnung"])(
+    "die Schrift auf %s erreicht 4,5:1",
+    (signal) => {
+      const [flaecheHell, flaecheDunkel] = rolle(signal, werte);
+      const [schriftHell, schriftDunkel] = rolle("farbe-grund", werte);
+      expect(kontrast(schriftHell, flaecheHell)).toBeGreaterThanOrEqual(4.5);
+      expect(kontrast(schriftDunkel, flaecheDunkel)).toBeGreaterThanOrEqual(4.5);
+    },
+  );
+});

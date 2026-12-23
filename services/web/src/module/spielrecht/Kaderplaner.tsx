@@ -6,11 +6,13 @@ import {
   Abschnitt,
   Etikett,
   Hinweis,
+  Kaestchen,
   Karte,
   Knopf,
   Leerzustand,
   Platzhalter,
   Tafel,
+  Wahl,
 } from "../../ui";
 import { Ablauf } from "./Ablauf";
 import { offen, paarung, tagDeutsch } from "./anzeige";
@@ -318,18 +320,14 @@ function Planung({ planer }: { planer: Planer }) {
       <div className={stil.spielerwahl}>
         <label className={stil.wahl}>
           <span className={stil.wahlName}>Spieler</span>
-          <select
-            className={stil.auswahl}
-            value={passNr}
-            onChange={(e) => spielerWaehlen(e.target.value)}
-          >
+          <Wahl value={passNr} onChange={(e) => spielerWaehlen(e.target.value)}>
             <option value="">Spieler wählen</option>
             {planer.spieler.map((s) => (
               <option key={s.pass_nr} value={s.pass_nr}>
                 {s.name}
               </option>
             ))}
-          </select>
+          </Wahl>
         </label>
         {simulation?.u23 && <Etikett ton="akzent">U23</Etikett>}
       </div>
@@ -429,12 +427,11 @@ function Planspiel({
   return (
     <li className={stil.spielerZeile}>
       <div className={stil.planKopf}>
-        <label className={stil.planWahl}>
-          <input
-            type="checkbox"
-            checked={gewaehlt}
-            onChange={(e) => onWahl(e.target.checked)}
-          />
+        <Kaestchen
+          className={stil.planWahl}
+          checked={gewaehlt}
+          onChange={(e) => onWahl(e.target.checked)}
+        >
           <span className={stil.spielZelle}>
             <span className={stil.leise}>
               {tagDeutsch(spiel.datum)}
@@ -443,7 +440,7 @@ function Planspiel({
             </span>
             <span className={stil.paarung}>{paarung(spiel)}</span>
           </span>
-        </label>
+        </Kaestchen>
         {urteil && <Etikett ton={urteil.ton}>{urteil.wort}</Etikett>}
       </div>
       {ergebnis?.befunde.map((b, i) => (

@@ -1,0 +1,23 @@
+/* :where() nimmt den Regeln jede Gewichtung: Die Klasse des Aufrufers
+   gewinnt immer, egal in welcher Reihenfolge die Dateien geladen werden. */
+:where(.druckflaeche) {
+  appearance: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: inherit;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+:where(.druckflaeche):focus-visible {
+  outline: var(--fokus-ring);
+  outline-offset: 2px;
+}
+
+:where(.druckflaeche):disabled {
+  cursor: not-allowed;
+}

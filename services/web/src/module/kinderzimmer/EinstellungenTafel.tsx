@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 
-import { Abschnitt, Hinweis, Knopf, Schalter } from "../../ui";
+import { Abschnitt, Eingabe, Hinweis, Knopf, Schalter } from "../../ui";
 import type { Aufnahme, Einstellungen, Spiel, Symbol } from "./api";
 import { Auswahl, Hoerprobe, Regler } from "./bausteine";
 import stil from "./KinderzimmerSeite.module.css";
@@ -286,8 +286,9 @@ export function EinstellungenTafel({
                 <span className={stil.knopfname}>Knopf {knopf.nummer}</span>
                 <label className={stil.farbfeld}>
                   Farbe
-                  <input
+                  <Eingabe
                     type="color"
+                    breite="inhalt"
                     value={knopf.farbe.toLowerCase()}
                     disabled={!darfAendern}
                     onChange={(e) =>

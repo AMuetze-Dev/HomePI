@@ -3,6 +3,7 @@ import { useState } from "react";
 import {
   Aufklappung,
   Auswahl,
+  Druckflaeche,
   Etikett,
   Feld,
   Hinweis,
@@ -121,8 +122,7 @@ function StaffelKarte({
 
   return (
     <Karte className={stil.stapel}>
-      <button
-        type="button"
+      <Druckflaeche
         className={stil.kopf}
         onClick={() => setOffen(!offen)}
         aria-expanded={offen}
@@ -136,7 +136,7 @@ function StaffelKarte({
             {staffel.aktiv ? "aktiv" : "stillgelegt"}
           </Etikett>
         </span>
-      </button>
+      </Druckflaeche>
 
       {offen && (
         <div className={stil.detail}>

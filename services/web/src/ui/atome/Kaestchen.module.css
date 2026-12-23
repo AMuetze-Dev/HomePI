@@ -1,0 +1,122 @@
+.kaestchen {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--raum-3);
+  min-height: 2rem;
+  cursor: pointer;
+  color: var(--farbe-text);
+}
+
+.kaestchen:has(:disabled) {
+  cursor: not-allowed;
+  color: var(--farbe-text-leise);
+}
+
+.kasten {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+}
+
+.feld {
+  grid-area: 1 / 1;
+  appearance: none;
+  margin: 0;
+  width: 1.25rem;
+  height: 1.25rem;
+  border: 1.5px solid var(--farbe-rand-stark);
+  border-radius: var(--rundung-sm);
+  background: var(--farbe-flaeche);
+  cursor: inherit;
+  transition:
+    background-color var(--dauer-schnell) var(--verlauf),
+    border-color var(--dauer-schnell) var(--verlauf),
+    transform var(--dauer-schnell) var(--verlauf-feder);
+}
+
+.rund {
+  border-radius: var(--rundung-voll);
+}
+
+.feld:hover:not(:disabled) {
+  border-color: var(--farbe-aktion);
+}
+
+.feld:active:not(:disabled) {
+  transform: scale(0.9);
+}
+
+.feld:checked {
+  background: var(--farbe-aktion);
+  border-color: var(--farbe-aktion);
+}
+
+.feld:focus-visible {
+  outline: var(--fokus-ring);
+  outline-offset: 2px;
+}
+
+.feld:disabled {
+  background: var(--farbe-flaeche-gedaempft);
+  border-color: var(--farbe-rand);
+}
+
+.feld:checked:disabled {
+  background: var(--farbe-text-leise);
+  border-color: var(--farbe-text-leise);
+}
+
+/* Haken und Punkt liegen über dem Feld und fangen keinen Klick. */
+.marke {
+  grid-area: 1 / 1;
+  display: grid;
+  place-items: center;
+  width: 0.875rem;
+  height: 0.875rem;
+  color: var(--farbe-aktion-schrift);
+  pointer-events: none;
+  opacity: 0;
+  transform: scale(0.6);
+  transition:
+    opacity var(--dauer-schnell) var(--verlauf),
+    transform var(--dauer-schnell) var(--verlauf-feder);
+}
+
+.feld:checked + .marke {
+  opacity: 1;
+  transform: none;
+}
+
+.punkt {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: var(--rundung-voll);
+  background: currentColor;
+}
+
+.text {
+  min-width: 0;
+}
+
+.gross .feld {
+  width: 2.25rem;
+  height: 2.25rem;
+  border-width: 2px;
+}
+
+.gross .marke {
+  width: 1.5rem;
+  height: 1.5rem;
+}
+
+.gross .punkt {
+  width: 0.875rem;
+  height: 0.875rem;
+}
+
+@media (pointer: coarse) {
+  .kaestchen {
+    min-height: 2.75rem;
+  }
+}

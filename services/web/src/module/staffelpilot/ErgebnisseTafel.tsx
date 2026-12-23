@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 
-import { Hinweis, Karte, Leerzustand, Platzhalter, Tafel } from "../../ui";
+import { Hinweis, Karte, Leerzustand, Platzhalter, Tafel, Wahl } from "../../ui";
 import { type Auswertung, type Posten, type Staffel, ladeErgebnisse } from "./api";
 import { BefundeListe } from "./BefundeTafel";
 import { KartenStatistik } from "./KartenStatistik";
@@ -88,8 +88,8 @@ export function ErgebnisseTafel({ staffeln }: { staffeln: Staffel[] }) {
         <Karte className={stil.stapel}>
           <label className={stil.wahl}>
             <span className={stil.wahlName}>Staffel</span>
-            <select
-              className={stil.auswahl}
+            <Wahl
+              groesse="sm"
               value={staffelId}
               onChange={(e) => setStaffelId(e.target.value)}
             >
@@ -99,7 +99,7 @@ export function ErgebnisseTafel({ staffeln }: { staffeln: Staffel[] }) {
                   {s.name}
                 </option>
               ))}
-            </select>
+            </Wahl>
           </label>
         </Karte>
       )}

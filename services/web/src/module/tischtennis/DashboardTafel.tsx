@@ -9,6 +9,7 @@ import {
   Leerzustand,
   Platzhalter,
   Tafel,
+  Wahl,
 } from "../../ui";
 import { ladeDashboard, type Dashboard, type Spiel } from "./api";
 import {
@@ -382,7 +383,7 @@ function DeinSpiel({
       <div className={stil.deinSpiel}>
         <label className={stil.ichWahl}>
           <span className={stil.nebensache}>Ich bin</span>
-          <select
+          <Wahl
             value={ich ?? ""}
             onChange={(e) => onIch(e.target.value === "" ? null : e.target.value)}
           >
@@ -392,7 +393,7 @@ function DeinSpiel({
                 {wer.name}
               </option>
             ))}
-          </select>
+          </Wahl>
         </label>
 
         {mein !== null && (

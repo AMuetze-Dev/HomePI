@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, type ReactNode } from "react";
 
 import stil from "./Dialog.module.css";
-import { Knopf } from "./Knopf";
+import { Knopf } from "../atome/Knopf";
 
 interface Props {
   titel: string;

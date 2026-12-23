@@ -1,30 +1,46 @@
-.gruppe {
-  display: flex;
-  flex-direction: column;
-  gap: var(--raum-2);
-  min-width: 0;
-}
-
-.beschriftung {
-  font-size: var(--text-sm);
-  font-weight: var(--gewicht-mittel);
-  color: var(--farbe-text-gedaempft);
-  letter-spacing: 0;
-}
-
+/* Die eine Kante aller Felder. Feld, Auswahl, Textfeld, Suchfeld und jedes
+   nackte Feld in einer Tabellenzeile sehen dadurch gleich aus - vorher
+   brachte jedes Artefakt seine eigene Höhe, Rundung und Fokusfarbe mit. */
 .eingabe {
-  width: 100%;
   height: 2.625rem;
   padding-inline: var(--raum-4);
   background-color: var(--farbe-eingabe);
   border: 1px solid transparent;
   border-radius: var(--rundung-md);
   color: var(--farbe-text);
+  font: inherit;
   font-size: var(--text-eingabe);
+  min-width: 0;
   transition:
     border-color var(--dauer-schnell) var(--verlauf),
     background var(--dauer-schnell) var(--verlauf),
     box-shadow var(--dauer-schnell) var(--verlauf);
+}
+
+.voll {
+  width: 100%;
+}
+
+.zahl {
+  width: 5.5rem;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.inhalt {
+  width: auto;
+}
+
+.klein {
+  height: 2.25rem;
+  padding-inline: var(--raum-3);
+}
+
+/* Die Farbwahl des Systems: ein Tupfen in derselben Kante. */
+.eingabe[type="color"] {
+  width: 3rem;
+  padding: var(--raum-1);
+  cursor: pointer;
 }
 
 .eingabe::placeholder {
@@ -48,15 +64,11 @@
    beim Verlassen verfaellt, ist ein Versprechen, das niemand haelt. Deshalb
    sieht es anders aus als eines, in das etwas gehoert - markieren und
    kopieren bleibt moeglich, denn genau dafuer steht es da. */
-.eingabe:read-only {
+.eingabe:read-only:not(select) {
   background-color: transparent;
   border-color: var(--farbe-rand);
   color: var(--farbe-text-gedaempft);
   cursor: default;
-}
-
-.eingabe:read-only:hover {
-  border-color: var(--farbe-rand);
 }
 
 .eingabe:disabled {
@@ -65,56 +77,8 @@
   cursor: not-allowed;
 }
 
-.hinweis {
-  font-size: var(--text-sm);
-  color: var(--farbe-text-leise);
-}
-
-.fehler {
-  font-size: var(--text-sm);
-  color: var(--signal-fehler);
-}
-
 .eingabe[aria-invalid="true"] {
   border-color: var(--signal-fehler);
-}
-
-/* Passwort: Feld und Knopf zum Anzeigen in einer Zeile. Der Knopf liegt
-   IM Feld, damit die Breite gleich bleibt wie bei jedem anderen. */
-.zeile {
-  position: relative;
-  display: flex;
-}
-
-.mitKnopf {
-  padding-right: 6.5rem;
-}
-
-.zeigen {
-  position: absolute;
-  top: 50%;
-  right: var(--raum-1);
-  transform: translateY(-50%);
-  min-height: 2rem;
-  padding-inline: var(--raum-3);
-  border: 0;
-  border-radius: var(--rundung-sm);
-  background: none;
-  color: var(--farbe-akzent-schrift);
-  font: inherit;
-  font-size: var(--text-sm);
-  font-weight: var(--gewicht-mittel);
-  cursor: pointer;
-}
-
-.zeigen:hover {
-  color: var(--farbe-text);
-  background: var(--farbe-flaeche-gedaempft);
-}
-
-.zeigen:focus-visible {
-  outline: var(--fokus-ring);
-  outline-offset: -2px;
 }
 
 /* Mehrzeilig: dieselbe Kante, aber die Höhe kommt aus den Zeilen. */
@@ -126,11 +90,10 @@
   resize: vertical;
 }
 
-/* Die Auswahl behält den Pfeil des Systems; Platz dafür rechts. */
+/* Eigener Pfeil statt des Betriebssystems: Der native Pfeil sitzt auf jedem
+   System anders und bringt im Dunkeln eine eigene Hintergrundfarbe mit.
+   Zwei Verlaeufe zeichnen ein Winkelzeichen in Textfarbe. */
 .auswahl {
-  /* Eigener Pfeil statt des Betriebssystems: Der native Pfeil sitzt auf
-     jedem System anders und bringt im Dunkeln eine eigene Hintergrundfarbe
-     mit. Zwei Verlaeufe zeichnen ein Winkelzeichen in Textfarbe. */
   appearance: none;
   padding-right: var(--raum-10);
   background-image:
@@ -144,9 +107,8 @@
   cursor: pointer;
 }
 
-/* Am Finger 44 px wie die Knöpfe (siehe Knopf.module.css): Sonst steht ein
-   36 px hohes Feld neben einem 44 px hohen Knopf, und die Zeile wackelt.
-   Am Ende der Datei, damit es die Höhe oben überstimmt. */
+/* Am Finger 44 px wie die Knöpfe: Sonst steht ein 36 px hohes Feld neben
+   einem 44 px hohen Knopf, und die Zeile wackelt. */
 @media (pointer: coarse) {
   .eingabe:not(.mehrzeilig) {
     height: 2.875rem;

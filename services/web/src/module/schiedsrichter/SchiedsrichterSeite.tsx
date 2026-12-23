@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import {
+  Druckflaeche,
   Etikett,
   Hinweis,
   Karte,
@@ -372,8 +373,7 @@ function Spielliste({
         const vorbei = spiel.datum < heute;
         return (
           <li key={spiel.id}>
-            <button
-              type="button"
+            <Druckflaeche
               className={vorbei ? `${stil.spiel} ${stil.vorbei}` : stil.spiel}
               onClick={() => onWahl(spiel)}
               aria-label={`Quittung für ${spiel.heim} gegen ${spiel.gast} am ${datumDeutsch(spiel.datum)}`}
@@ -396,7 +396,7 @@ function Spielliste({
                   {spiel.gespann.map((p) => `${p.rolle} ${p.name}`).join(" · ")}
                 </span>
               </span>
-            </button>
+            </Druckflaeche>
           </li>
         );
       })}

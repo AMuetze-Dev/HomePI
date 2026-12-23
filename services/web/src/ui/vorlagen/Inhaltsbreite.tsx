@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-import type { Breite } from "../module/typen";
+import type { Breite } from "../../module/typen";
 import stil from "./Inhaltsbreite.module.css";
 
 interface Props {

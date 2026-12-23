@@ -2,7 +2,7 @@ import { useCallback, useId, useRef, useState, type ReactNode } from "react";
 
 import { Dialog } from "./Dialog";
 import dialogStil from "./Dialog.module.css";
-import { Knopf } from "./Knopf";
+import { Knopf } from "../atome/Knopf";
 
 export interface Frage {
   titel: string;

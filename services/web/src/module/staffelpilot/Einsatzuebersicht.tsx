@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
-import { Hinweis, Knopf, KnopfVerweis } from "../../ui";
+import { Druckflaeche, Hinweis, Knopf, KnopfVerweis } from "../../ui";
 import {
   einsatzuebersichtAdresse,
   ladeEinsatzuebersichten,
@@ -113,8 +113,7 @@ export function EinsatzuebersichtMenue({
         const mannschaft = mannschaftVon(spiel, seite);
         return (
           <div key={seite} className={stil.gruppe}>
-            <button
-              type="button"
+            <Druckflaeche
               className={stil.eintrag}
               onClick={() => {
                 zurueck();
@@ -122,7 +121,7 @@ export function EinsatzuebersichtMenue({
               }}
             >
               Für {mannschaft} {fertig ? "neu erstellen" : "erstellen"}
-            </button>
+            </Druckflaeche>
             {fertig && (
               <a
                 className={stil.eintrag}

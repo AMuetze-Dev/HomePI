@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 
-import { Etikett, Hinweis, Karte, Knopf, Platzhalter } from "../../ui";
+import { Druckflaeche, Etikett, Hinweis, Karte, Knopf, Platzhalter } from "../../ui";
 import { type BefundZeile, type Schwere, ladeAlleBefunde } from "./api";
 import { alsDatum } from "./datum";
 import stil from "./StaffelpilotSeite.module.css";
@@ -60,15 +60,14 @@ export function BefundeListe({ staffelId }: { staffelId?: string | undefined }) 
 
   return (
     <Karte className={stil.stapel}>
-      <button
-        type="button"
+      <Druckflaeche
         className={stil.kopf}
         onClick={() => setOffenAufgeklappt(!offen)}
         aria-expanded={offen}
       >
         <span className={stil.paarung}>Jeder Befund einzeln</span>
         <span className={stil.datum}>{offen ? "zuklappen" : "aufklappen"}</span>
-      </button>
+      </Druckflaeche>
 
       {offen && (
         <div className={stil.detail}>

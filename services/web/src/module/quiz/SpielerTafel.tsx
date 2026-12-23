@@ -6,10 +6,12 @@ import {
   Etikett,
   Feld,
   Hinweis,
+  Kaestchen,
   Karte,
   Knopf,
   Leerzustand,
   Platzhalter,
+  Spielknopf,
   Tafel,
 } from "../../ui";
 import { codeAusEingabe, codeGrund, useRundenstand } from "./abruf";
@@ -288,13 +290,14 @@ function Teamwahl({
     <fieldset className={stil.optionen} disabled={gesperrt}>
       <legend className={stil.nebensache}>Dein Team</legend>
       {teams.map((t) => (
-        <label key={t.id} className={stil.option} data-gewaehlt={gewaehlt === t.id}>
-          <input
-            type="radio"
-            name="team"
-            checked={gewaehlt === t.id}
-            onChange={() => waehlen(t.id)}
-          />
+        <Kaestchen
+          key={t.id}
+          className={stil.option}
+          art="punkt"
+          name="team"
+          checked={gewaehlt === t.id}
+          onChange={() => waehlen(t.id)}
+        >
           <span>
             {t.name}
             <span className={stil.nebensache}>
@@ -302,7 +305,7 @@ function Teamwahl({
               · {t.mitglieder} {t.mitglieder === 1 ? "Person" : "Personen"}
             </span>
           </span>
-        </label>
+        </Kaestchen>
       ))}
     </fieldset>
   );
@@ -541,15 +544,16 @@ function Buzzer({
 
   return (
     <div className={stil.buzzerbereich}>
-      <button
-        type="button"
+      <Spielknopf
+        ton="fehler"
+        groesse="xl"
         className={stil.buzzer}
         data-nachruecken={nachruecken || undefined}
         onClick={druecken}
         disabled={sendet || position !== null || stand.phase !== "offen"}
       >
         {nachruecken ? "Anstellen" : "Buzzer"}
-      </button>
+      </Spielknopf>
       <p role="status" className={stil.buzzerstatus}>
         {stand.phase === "offen" ? status : "Der Buzzer ist gesperrt."}
       </p>

@@ -1,6 +1,12 @@
 import { useId, useRef, useState, type TextareaHTMLAttributes } from "react";
 
-import { Etikett, Knopf } from "../../ui";
+import {
+  Auswahl as UiAuswahl,
+  Etikett,
+  Knopf,
+  Regler as UiRegler,
+  Textfeld as UiTextfeld,
+} from "../../ui";
 import { aufnahmeAdresse, type Geraet } from "./api";
 import stil from "./KinderzimmerSeite.module.css";
 
@@ -27,23 +33,19 @@ export function Auswahl<W extends string>({
   beiWahl: (wert: W) => void;
   disabled?: boolean;
 }) {
-  const id = useId();
   return (
-    <div className={stil.auswahl}>
-      <label htmlFor={id}>{beschriftung}</label>
-      <select
-        id={id}
-        value={wert}
-        disabled={disabled}
-        onChange={(e) => beiWahl(e.target.value as W)}
-      >
-        {optionen.map(([w, wort]) => (
-          <option key={w} value={w}>
-            {wort}
-          </option>
-        ))}
-      </select>
-    </div>
+    <UiAuswahl
+      beschriftung={beschriftung}
+      value={wert}
+      disabled={disabled}
+      onChange={(e) => beiWahl(e.target.value as W)}
+    >
+      {optionen.map(([w, wort]) => (
+        <option key={w} value={w}>
+          {wort}
+        </option>
+      ))}
+    </UiAuswahl>
   );
 }
 
@@ -51,13 +53,7 @@ export function Textfeld({
   beschriftung,
   ...rest
 }: { beschriftung: string } & Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, "id">) {
-  const id = useId();
-  return (
-    <div className={stil.textfeld}>
-      <label htmlFor={id}>{beschriftung}</label>
-      <textarea id={id} {...rest} />
-    </div>
-  );
+  return <UiTextfeld beschriftung={beschriftung} {...rest} />;
 }
 
 export function Regler({
@@ -84,9 +80,8 @@ export function Regler({
     <div className={stil.regler}>
       <label htmlFor={id}>{beschriftung}</label>
       <div className={stil.reglerzeile}>
-        <input
+        <UiRegler
           id={id}
-          type="range"
           min={min}
           max={max}
           value={wert}

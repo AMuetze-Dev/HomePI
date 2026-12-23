@@ -2,6 +2,7 @@ import { useState } from "react";
 
 import {
   Abschnitt,
+  Druckflaeche,
   Etikett,
   Feld,
   Hinweis,
@@ -189,8 +190,7 @@ function Teilnehmerliste({
               return (
                 <li key={wer.id} className={stil.namenszeile}>
                   <div className={stil.namensinhalt}>
-                    <button
-                      type="button"
+                    <Druckflaeche
                       className={stil.namenskopf}
                       aria-expanded={istOffen}
                       onClick={() => setOffen(istOffen ? null : wer.id)}
@@ -199,7 +199,7 @@ function Teilnehmerliste({
                         {String(stelle + 1).padStart(2, "0")}
                       </span>
                       <span className={stil.namenstext}>{wer.name}</span>
-                    </button>
+                    </Druckflaeche>
                     {istOffen && (
                       <Knopf
                         groesse="sm"

@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 
-import { Etikett, Karte, Knopf } from "../../ui";
+import { Eingabe, Etikett, Karte, Knopf, Wahl } from "../../ui";
 import * as api from "./api";
 import stil from "./IhkSeite.module.css";
 import type { Aendern } from "./PrueflingTafel";
@@ -118,8 +118,9 @@ export function GesamtFormular({
   const zahlfeld = (name: Feldname, beschriftung: string) => (
     <label key={name} className={stil.zahlzeile}>
       <span>{beschriftung}</span>
-      <input
-        className={stil.zahlfeld}
+      <Eingabe
+        breite="zahl"
+        groesse="sm"
         type="number"
         inputMode="numeric"
         min={0}
@@ -149,8 +150,7 @@ export function GesamtFormular({
           <div className={stil.zeilenformular}>
             <label className={stil.auswahlgruppe}>
               <span className={stil.beschriftung}>Bereich der Ergänzungsprüfung</span>
-              <select
-                className={stil.auswahl}
+              <Wahl
                 value={mepBereich}
                 onChange={(e) => setMepBereich(e.target.value as api.MepBereich | "")}
               >
@@ -160,12 +160,13 @@ export function GesamtFormular({
                     {b.label}
                   </option>
                 ))}
-              </select>
+              </Wahl>
             </label>
             <label className={stil.auswahlgruppe}>
               <span className={stil.beschriftung}>Punkte mündlich</span>
-              <input
-                className={stil.zahlfeld}
+              <Eingabe
+                breite="zahl"
+                groesse="sm"
                 type="number"
                 inputMode="numeric"
                 min={0}

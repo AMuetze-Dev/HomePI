@@ -6,6 +6,7 @@ import {
   Abschnitt,
   Feld,
   Hinweis,
+  Kaestchen,
   Knopf,
   Platzhalter,
   Schalter,
@@ -241,20 +242,19 @@ export function Einstellungsseite() {
             {(Object.keys(GERAETNAME) as Geraet[])
               .filter((g) => g !== "hand")
               .map((g) => (
-                <label key={g} className={stil.wahl}>
-                  <input
-                    type="checkbox"
-                    checked={werte.geraete.includes(g)}
-                    onChange={(e) =>
-                      aendere({
-                        geraete: e.target.checked
-                          ? [...werte.geraete, g]
-                          : werte.geraete.filter((x) => x !== g),
-                      })
-                    }
-                  />
+                <Kaestchen
+                  key={g}
+                  checked={werte.geraete.includes(g)}
+                  onChange={(e) =>
+                    aendere({
+                      geraete: e.target.checked
+                        ? [...werte.geraete, g]
+                        : werte.geraete.filter((x) => x !== g),
+                    })
+                  }
+                >
                   {GERAETNAME[g]}
-                </label>
+                </Kaestchen>
               ))}
           </fieldset>
         </Abschnitt>

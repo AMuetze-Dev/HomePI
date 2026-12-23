@@ -2,7 +2,17 @@ import { useCallback, useEffect, useRef, useState, type PointerEvent } from "rea
 import { useNavigate } from "react-router-dom";
 
 import { useDarf } from "../../anmeldung/kontext";
-import { Etikett, Feld, Hinweis, Knopf, Leerzustand, Platzhalter, Tafel } from "../../ui";
+import {
+  Druckflaeche,
+  Etikett,
+  Feld,
+  Hinweis,
+  Knopf,
+  Leerzustand,
+  Platzhalter,
+  Tafel,
+  Zeichenknopf,
+} from "../../ui";
 import * as api from "./api";
 import { ARTNAME, GERAETNAME, type Ablauf, type Kochschritt, type Plan } from "./api";
 import { dauer, gramm, meldung, restzeit } from "./darstellung";
@@ -291,14 +301,12 @@ function Karten({
                 <strong role={fertig ? "alert" : undefined}>
                   {fertig ? "fertig" : restzeit(t.ende - jetzt)}
                 </strong>
-                <button
-                  type="button"
-                  className={stil.timerWeg}
-                  aria-label={`Timer ${t.wort} beenden`}
+                <Zeichenknopf
+                  zeichen="schliessen"
+                  groesse="sm"
+                  beschriftung={`Timer ${t.wort} beenden`}
                   onClick={() => setTimer(timer.filter((x) => x.id !== t.id))}
-                >
-                  ×
-                </button>
+                />
               </li>
             );
           })}
@@ -309,8 +317,7 @@ function Karten({
         <ol className={stil.uebersicht}>
           {ablauf.schritte.map((s, i) => (
             <li key={s.nummer}>
-              <button
-                type="button"
+              <Druckflaeche
                 className={i === index ? stil.aktuell : undefined}
                 aria-current={i === index ? "step" : undefined}
                 onClick={() => {
@@ -322,19 +329,16 @@ function Karten({
                 <span>
                   <strong>{s.rezept}</strong> {s.text}
                 </span>
-              </button>
+              </Druckflaeche>
             </li>
           ))}
           <li>
-            <button
-              type="button"
-              onClick={() => (gehe(anzahl - 1), setUebersicht(false))}
-            >
+            <Druckflaeche onClick={() => (gehe(anzahl - 1), setUebersicht(false))}>
               <span className={stil.uhr}>{ablauf.schritte.at(-1)?.uhr ?? "0:00"}</span>
               <span>
                 <strong>Packen</strong>
               </span>
-            </button>
+            </Druckflaeche>
           </li>
         </ol>
       ) : (

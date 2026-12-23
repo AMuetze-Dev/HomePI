@@ -2,7 +2,15 @@ import { useCallback, useEffect, useState } from "react";
 
 import { Anmeldeformular } from "../../anmeldung/Anmeldeformular";
 import { useAnmeldung } from "../../anmeldung/kontext";
-import { Hinweis, Karte, KnopfWeg, Leerzustand, Platzhalter, Tafel } from "../../ui";
+import {
+  Hinweis,
+  Karte,
+  KnopfWeg,
+  Leerzustand,
+  Platzhalter,
+  Tafel,
+  Wahl,
+} from "../../ui";
 import type { ModulProps } from "../typen";
 import {
   aendereTurnier,
@@ -220,13 +228,13 @@ export function TischtennisSeite({ unterseite = "dashboard" }: ModulProps) {
   const turnierwahl = turniere.length > 1 && (
     <label className={stil.turnierwahl}>
       <span className="nur-vorlesen">Turnier</span>
-      <select value={turnier?.id ?? ""} onChange={(e) => setGewaehlt(e.target.value)}>
+      <Wahl value={turnier?.id ?? ""} onChange={(e) => setGewaehlt(e.target.value)}>
         {turniere.map((eintrag) => (
           <option key={eintrag.id} value={eintrag.id}>
             {eintrag.name}
           </option>
         ))}
-      </select>
+      </Wahl>
     </label>
   );
 

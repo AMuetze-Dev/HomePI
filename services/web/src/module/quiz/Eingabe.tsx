@@ -1,6 +1,6 @@
 import { useState, type MouseEvent } from "react";
 
-import { Feld, Knopf } from "../../ui";
+import { Druckflaeche, Feld, Kaestchen, Knopf, Regler, Wahl } from "../../ui";
 import type { Element, OeffentlicheFrage } from "./api";
 import type { Entwurf } from "./entwurf";
 import stil from "./Quiz.module.css";
@@ -115,7 +115,7 @@ function Zuordnen({ frage, entwurf, aendern, gesperrt }: TeilProps) {
         return (
           <label key={index} className={stil.zuordnung}>
             <span className={stil.zuordnungLinks}>{links}</span>
-            <select
+            <Wahl
               value={gewaehlt}
               aria-label={`Gegenstück zu ${links}`}
               onChange={(e) => {
@@ -135,7 +135,7 @@ function Zuordnen({ frage, entwurf, aendern, gesperrt }: TeilProps) {
                   {rechts.text}
                 </option>
               ))}
-            </select>
+            </Wahl>
           </label>
         );
       })}
@@ -151,8 +151,7 @@ function Schaetzung({ frage, entwurf, aendern, gesperrt }: TeilProps) {
         <span>
           Deine Schätzung: <strong>{entwurf.zahl.replace(".", ",") + einheit}</strong>
         </span>
-        <input
-          type="range"
+        <Regler
           min={frage.minimum ?? 0}
           max={frage.maximum ?? 100}
           step={frage.schritt ?? 1}
@@ -206,18 +205,15 @@ function Auswahl({
         // Ohne Alternativtext waere das Bild fuer einen Screenreader stumm.
         const name = option || `Bild ${index + 1}`;
         return (
-          <label
+          <Kaestchen
             key={index}
             className={mitBild ? stil.bildoption : stil.option}
-            data-gewaehlt={entwurf.auswahl.includes(index)}
+            art={frage.mehrfach ? "haken" : "punkt"}
+            name="auswahl"
+            checked={entwurf.auswahl.includes(index)}
+            onChange={() => waehle(index)}
+            aria-label={mitBild ? name : undefined}
           >
-            <input
-              type={frage.mehrfach ? "checkbox" : "radio"}
-              name="auswahl"
-              checked={entwurf.auswahl.includes(index)}
-              onChange={() => waehle(index)}
-              aria-label={mitBild ? name : undefined}
-            />
             {mitBild && medienAdresse ? (
               <img
                 src={medienAdresse(`option-${index}`)}
@@ -227,7 +223,7 @@ function Auswahl({
             ) : (
               <span>{option}</span>
             )}
-          </label>
+          </Kaestchen>
         );
       })}
     </fieldset>
@@ -256,8 +252,7 @@ function Hotspot({ bildAdresse, entwurf, aendern, gesperrt }: Omit<Props, "frage
   }
   return (
     <div className={stil.hotspot}>
-      <button
-        type="button"
+      <Druckflaeche
         className={stil.hotspotFlaeche}
         onClick={tippen}
         disabled={gesperrt}
@@ -271,7 +266,7 @@ function Hotspot({ bildAdresse, entwurf, aendern, gesperrt }: Omit<Props, "frage
             aria-hidden="true"
           />
         )}
-      </button>
+      </Druckflaeche>
       <p className={stil.nebensache} role="status">
         {entwurf.x === null
           ? "Tippe auf die Stelle im Bild."

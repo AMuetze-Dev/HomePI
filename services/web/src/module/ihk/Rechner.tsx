@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 
-import { Etikett, Feld, Hinweis, Karte, Tafel } from "../../ui";
+import { Eingabe, Etikett, Feld, Hinweis, Karte, Tafel, Wahl } from "../../ui";
 import * as api from "./api";
 import { Lade } from "./IhkSeite";
 import stil from "./IhkSeite.module.css";
@@ -197,8 +197,9 @@ function Gesamtrechner({ katalog }: { katalog: api.Katalog }) {
   const zahlfeld = (name: Feldname, beschriftung: string) => (
     <label key={name} className={stil.zahlzeile}>
       <span>{beschriftung}</span>
-      <input
-        className={stil.zahlfeld}
+      <Eingabe
+        breite="zahl"
+        groesse="sm"
         type="number"
         inputMode="numeric"
         min={0}
@@ -224,8 +225,7 @@ function Gesamtrechner({ katalog }: { katalog: api.Katalog }) {
             <div className={stil.zeilenformular}>
               <label className={stil.auswahlgruppe}>
                 <span className={stil.beschriftung}>Ergänzungsprüfung in</span>
-                <select
-                  className={stil.auswahl}
+                <Wahl
                   value={mepBereich}
                   onChange={(e) => setMepBereich(e.target.value as api.MepBereich | "")}
                 >
@@ -235,12 +235,13 @@ function Gesamtrechner({ katalog }: { katalog: api.Katalog }) {
                       {b.label}
                     </option>
                   ))}
-                </select>
+                </Wahl>
               </label>
               <label className={stil.auswahlgruppe}>
                 <span className={stil.beschriftung}>Punkte mündlich</span>
-                <input
-                  className={stil.zahlfeld}
+                <Eingabe
+                  breite="zahl"
+                  groesse="sm"
                   type="number"
                   inputMode="numeric"
                   min={0}
