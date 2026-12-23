@@ -153,8 +153,8 @@ test.describe("Ein Staffelleiter richtet ein und prüft", () => {
     await bereich(page, "Einstellungen").click();
     await expect(page.getByRole("heading", { name: "DFBnet-Zugang" })).toBeVisible();
 
-    await page.getByLabel(/DFBnet-Benutzername/).fill("beispiel");
-    await page.getByLabel(/DFBnet-Passwort/).fill("nur-ein-platzhalter");
+    await page.getByLabel("Benutzerkennung").fill("beispiel");
+    await page.getByLabel("Passwort", { exact: true }).fill("nur-ein-platzhalter");
     await page.getByRole("button", { name: "Zugang hinterlegen" }).click();
 
     await expect(page.getByText(/Hinterlegt für/)).toBeVisible();

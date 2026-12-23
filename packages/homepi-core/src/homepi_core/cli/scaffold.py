@@ -214,13 +214,26 @@ def _im_register_eintragen(wurzel: Path, name: str, klasse: str) -> None:
 
     zeilen = inhalt.splitlines()
 
-    importzeile = f'import {{ {klasse}Seite }} from "./{name}/{klasse}Seite";'
-    if importzeile not in zeilen:
-        # Hinter den letzten vorhandenen Import, nicht an den Dateianfang:
-        # sonst steht der neue vor allen anderen und die Reihenfolge zerfaellt
-        # mit jedem Artefakt weiter.
-        letzter = max((i for i, z in enumerate(zeilen) if z.startswith("import ")), default=-1)
-        zeilen.insert(letzter + 1, importzeile)
+    # Verzoegert geladen wie alle anderen Oberflaechen: Ein statischer Import
+    # legte das Artefakt in das Buendel, das schon die Startseite holt.
+    if 'import { lazy } from "react";' not in zeilen:
+        zeilen.insert(0, 'import { lazy } from "react";')
+
+    anfang = f"const {klasse}Seite = lazy(() =>"
+    if anfang not in zeilen:
+        liste = next(i for i, z in enumerate(zeilen) if z.startswith("export const OBERFLAECHEN"))
+        # Vor den Kommentar, der die Liste erklaert - nicht dazwischen.
+        ziel = liste
+        if ziel > 0 and zeilen[ziel - 1].strip().endswith("*/"):
+            while ziel > 0 and not zeilen[ziel - 1].lstrip().startswith("/*"):
+                ziel -= 1
+            ziel -= 1
+        zeilen[ziel:ziel] = [
+            anfang,
+            f'  import("./{name}/{klasse}Seite").then((m) => ({{ default: m.{klasse}Seite }})),',
+            ");",
+            "",
+        ]
 
     index = next(i for i, z in enumerate(zeilen) if z.startswith("export const OBERFLAECHEN"))
     zeilen.insert(index + 1, eintrag)

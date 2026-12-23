@@ -1,6 +1,6 @@
 import { useId, useState } from "react";
 
-import { Feld, Hinweis, Karte, Knopf } from "../../ui";
+import { Feld, Hinweis, Karte, Knopf, useBestaetigung } from "../../ui";
 import type { Einstellungen, Modus, Turnier } from "./api";
 import stil from "./TischtennisSeite.module.css";
 import { dauer } from "./zeit";
@@ -71,6 +71,7 @@ export function EinstellungenTafel({
   const [name, setName] = useState("");
   const [werte, setWerte] = useState<Einstellungen>(turnier ?? VORGABE);
   const [laeuft, setLaeuft] = useState(false);
+  const [bestaetige, bestaetigung] = useBestaetigung();
 
   const planung = turnier === null || turnier.zustand === "planung";
   const modus = MODI.find((eintrag) => eintrag.wert === werte.modus) ?? GRUPPEN_KO;
@@ -96,6 +97,7 @@ export function EinstellungenTafel({
 
   return (
     <>
+      {bestaetigung}
       <Karte>
         <h2 className={stil.kartentitel}>
           {turnier === null ? "Turnier anlegen" : "Einstellungen"}
@@ -258,7 +260,19 @@ export function EinstellungenTafel({
             <Knopf auspraegung="sekundaer" onClick={onBeenden}>
               Beenden
             </Knopf>
-            <Knopf auspraegung="leise" onClick={onLoeschen}>
+            <Knopf
+              auspraegung="leise"
+              onClick={() => {
+                void bestaetige({
+                  titel: `„${turnier.name}“ löschen?`,
+                  text: "Teilnehmer, Spiele und Ergebnisse gehen verloren. Das lässt sich nicht rückgängig machen.",
+                  ja: "Turnier löschen",
+                  gefaehrlich: true,
+                }).then((ja) => {
+                  if (ja) onLoeschen();
+                });
+              }}
+            >
               Löschen
             </Knopf>
           </div>

@@ -57,15 +57,14 @@ export function FragenListe({
                     );
                   })}
                 </div>
-                <button
-                  type="button"
-                  className={stil.entfernen}
+                <Knopf
+                  groesse="sm"
+                  auspraegung="leise"
                   aria-label={`„${f.text}“ entfernen`}
-                  title="Frage entfernen"
                   onClick={() => onAendern(fragen.filter((g) => g.id !== f.id))}
                 >
-                  ✕
-                </button>
+                  Entfernen
+                </Knopf>
               </div>
             </li>
           ))}

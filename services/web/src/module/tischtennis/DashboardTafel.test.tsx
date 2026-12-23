@@ -160,7 +160,7 @@ describe("Dashboard", () => {
     await userEvent.click(await screen.findByRole("button", { name: "Anna" }));
 
     expect(window.localStorage.getItem("homepi.tischtennis.glocke")).toContain("p1");
-    expect(screen.getByRole("button", { name: /Anna/ })).toHaveAttribute(
+    expect(screen.getByRole("button", { name: "Anna" })).toHaveAttribute(
       "aria-pressed",
       "true",
     );
@@ -183,7 +183,9 @@ describe("Dashboard", () => {
 
     const tische = within(await screen.findByRole("region", { name: "An den Tischen" }));
     expect(tische.getByText("gleich dran")).toBeInTheDocument();
-    expect(tische.getByLabelText("Glocke an")).toBeInTheDocument();
+    // Als Wort, nicht als Emoji: die Oberfläche bleibt typografisch.
+    expect(tische.getByText("Glocke an")).toBeInTheDocument();
+    expect(document.body).not.toHaveTextContent("\u{1F514}");
     // Die Meldung geht aus einem Effekt hinaus, also nach dem Zeichnen. Ohne
     // Warten war das auf einem ausgelasteten CI-Runner rot (03.12.2026).
     await waitFor(() => expect(meldeSpion).toHaveBeenCalled());

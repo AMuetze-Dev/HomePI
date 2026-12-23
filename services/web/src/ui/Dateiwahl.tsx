@@ -1,4 +1,4 @@
-import { useId, useState, type InputHTMLAttributes } from "react";
+import { useId, useState, type InputHTMLAttributes, type Ref } from "react";
 
 import feldStil from "./Feld.module.css";
 import stil from "./Dateiwahl.module.css";
@@ -12,6 +12,8 @@ interface Props extends Omit<
   fehler?: string | undefined;
   /** Die gewählten Dateien; leer, wenn die Wahl abgebrochen wurde. */
   onDateien: (dateien: File[]) => void;
+  /** Zum Zurücksetzen, damit dieselbe Datei ein zweites Mal auslöst. */
+  ref?: Ref<HTMLInputElement>;
 }
 
 /**
@@ -30,6 +32,7 @@ export function Dateiwahl({
   onDateien,
   className,
   multiple,
+  ref,
   ...rest
 }: Props) {
   const id = useId();
@@ -45,6 +48,7 @@ export function Dateiwahl({
         <label className={stil.knopf} htmlFor={id}>
           {multiple ? "Dateien wählen" : "Datei wählen"}
           <input
+            ref={ref}
             id={id}
             type="file"
             multiple={multiple}

@@ -1,8 +1,8 @@
 import { type ReactNode, useEffect, useRef, useState } from "react";
 
-import { Abschnitt, Feld, Hinweis, Karte, Knopf, Platzhalter, Tafel } from "../../ui";
+import { Abschnitt, Hinweis, Knopf, Platzhalter, Tafel, useBestaetigung } from "../../ui";
+import { DfbnetZugang } from "../gemeinsam/DfbnetZugang";
 import { type ZugangStand, ladeZugang, loescheZugang, speichereZugang } from "./api";
-import stil from "./StaffelpilotSeite.module.css";
 import { meldung } from "../../api/client";
 
 /**
@@ -23,56 +23,34 @@ export function ZugangKarte({
   anspringen?: boolean;
 } = {}) {
   const [stand, setStand] = useState<ZugangStand | null>(null);
-  const [benutzer, setBenutzer] = useState("");
-  const [passwort, setPasswort] = useState("");
   const [fehler, setFehler] = useState("");
-  const [gespeichert, setGespeichert] = useState(false);
+  // Nach dem Entfernen beginnt das Formular von vorn - mit leerer Kennung.
+  const [runde, setRunde] = useState(0);
+  const [bestaetige, bestaetigung] = useBestaetigung();
 
   useEffect(() => {
     const controller = new AbortController();
     ladeZugang(controller.signal)
-      .then((s) => {
-        setStand(s);
-        setBenutzer(s.benutzer);
-      })
+      .then(setStand)
       .catch((f: unknown) => {
         if (!controller.signal.aborted) setFehler(meldung(f));
       });
     return () => controller.abort();
   }, []);
 
-  async function auffrischen() {
-    const frisch = await ladeZugang();
-    setStand(frisch);
-    // Den Benutzernamen **nicht** aus der Antwort übernehmen: im Feld steht,
-    // was der Staffelleiter gerade tippt. Nur nach dem Löschen wird es
-    // ausdrücklich geleert.
-  }
-
-  async function absenden(ereignis: React.FormEvent) {
-    ereignis.preventDefault();
-    setFehler("");
-    setGespeichert(false);
-    try {
-      await speichereZugang(benutzer, passwort);
-      // Das Passwortfeld leeren: was dort stünde, wäre ab jetzt eine Kopie
-      // von etwas, das nirgends mehr im Klartext liegt.
-      setPasswort("");
-      setGespeichert(true);
-      await auffrischen();
-    } catch (f) {
-      setFehler(meldung(f));
-    }
-  }
-
   async function entfernen() {
+    const ja = await bestaetige({
+      titel: "DFBnet-Zugang löschen?",
+      text: "Der Prüfdienst kann sich danach nicht mehr bei DFBnet anmelden.",
+      ja: "Zugang löschen",
+      gefaehrlich: true,
+    });
+    if (!ja) return;
     setFehler("");
-    setGespeichert(false);
     try {
       await loescheZugang();
-      setBenutzer("");
-      setPasswort("");
-      await auffrischen();
+      setStand(await ladeZugang());
+      setRunde((r) => r + 1);
     } catch (f) {
       setFehler(meldung(f));
     }
@@ -95,72 +73,52 @@ export function ZugangKarte({
 
   return (
     <Huelle eingebettet={eingebettet} anspringen={anspringen}>
-      <Karte>
-        <form className={stil.formular} onSubmit={(e) => void absenden(e)}>
-          <p className={stil.vorgangHinweis}>
-            Damit meldet sich der Prüfdienst an, wenn du etwas anforderst oder zur
-            Übertragung freigibst. Das Passwort wird verschlüsselt abgelegt und kommt nie
-            wieder heraus — auch nicht in dieses Formular.
-          </p>
-
-          {stand !== null && !stand.schluessel_vorhanden && (
-            <Hinweis ton="warnung" dringend>
-              Es ist kein Schlüssel hinterlegt (<code>STAFFELPILOT_SCHLUESSEL</code>).
-              Ohne ihn wird hier nichts gespeichert — lieber gar nicht als im Klartext.
-            </Hinweis>
-          )}
-
-          {stand?.gespeichert && (
-            <Hinweis ton="neutral">
-              Hinterlegt für <strong>{stand.benutzer}</strong>.
-            </Hinweis>
-          )}
-
-          <Feld
-            beschriftung="DFBnet-Benutzername"
-            value={benutzer}
-            autoComplete="off"
-            onChange={(e) => {
-              setBenutzer(e.target.value);
-              setGespeichert(false);
-            }}
-          />
-          <Feld
-            beschriftung="DFBnet-Passwort"
-            type="password"
-            value={passwort}
-            autoComplete="new-password"
-            hinweis={
-              stand?.gespeichert ? "Leer lassen ändert nichts am Passwort." : undefined
-            }
-            onChange={(e) => {
-              setPasswort(e.target.value);
-              setGespeichert(false);
-            }}
-          />
-
-          {fehler && (
-            <Hinweis ton="fehler" dringend>
-              {fehler}
-            </Hinweis>
-          )}
-          {gespeichert && !fehler && <Hinweis ton="neutral">Zugang hinterlegt.</Hinweis>}
-
-          <div className={stil.knoepfe}>
-            <Knopf
-              type="submit"
-              disabled={!benutzer || !passwort || stand?.schluessel_vorhanden === false}
-            >
-              Zugang hinterlegen
-            </Knopf>
-            {stand?.gespeichert && (
-              <Knopf auspraegung="leise" onClick={() => void entfernen()}>
-                Entfernen
-              </Knopf>
+      {bestaetigung}
+      <DfbnetZugang
+        key={runde}
+        beschreibung="Damit meldet sich der Prüfdienst an, wenn du etwas anforderst oder zur Übertragung freigibst. Das Passwort wird verschlüsselt abgelegt und kommt nie wieder heraus — auch nicht in dieses Formular."
+        vorFeldern={
+          <>
+            {stand !== null && !stand.schluessel_vorhanden && (
+              <Hinweis ton="warnung" dringend>
+                Es ist kein Schlüssel hinterlegt (<code>STAFFELPILOT_SCHLUESSEL</code>).
+                Ohne ihn wird hier nichts gespeichert — lieber gar nicht als im Klartext.
+              </Hinweis>
             )}
-          </div>
-        </form>
-      </Karte>
+            {stand?.gespeichert && (
+              <Hinweis ton="neutral">
+                Hinterlegt für <strong>{stand.benutzer}</strong>.
+              </Hinweis>
+            )}
+            {fehler && (
+              <Hinweis ton="fehler" dringend>
+                {fehler}
+              </Hinweis>
+            )}
+          </>
+        }
+        kennung={stand?.benutzer ?? ""}
+        passwortHinweis={
+          stand?.gespeichert ? "Leer lassen ändert nichts am Passwort." : undefined
+        }
+        gesperrt={stand?.schluessel_vorhanden === false}
+        knopf="Zugang hinterlegen"
+        bestaetigen
+        onSenden={async (benutzer, passwort) => {
+          setFehler("");
+          await speichereZugang(benutzer, passwort);
+          // Den Benutzernamen im Feld lässt das Formular stehen: Dort steht,
+          // was der Staffelleiter gerade getippt hat.
+          setStand(await ladeZugang());
+        }}
+        weitere={
+          stand?.gespeichert && (
+            <Knopf auspraegung="leise" onClick={() => void entfernen()}>
+              Entfernen
+            </Knopf>
+          )
+        }
+      />
     </Huelle>
   );
 }

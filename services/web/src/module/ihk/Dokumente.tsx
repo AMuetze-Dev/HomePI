@@ -1,6 +1,6 @@
 import { useState } from "react";
 
-import { Karte, Knopf, Leerzustand } from "../../ui";
+import { Karte, Knopf, Leerzustand, useBestaetigung } from "../../ui";
 import * as api from "./api";
 import stil from "./IhkSeite.module.css";
 import { meldung } from "./zeit";
@@ -26,6 +26,7 @@ export function Dokumente({
   onGeaendert: () => Promise<void>;
   onFehler: (nachricht: string) => void;
 }) {
+  const [bestaetige, bestaetigung] = useBestaetigung();
   const [gewaehlt, setGewaehlt] = useState<string | null>(null);
   const [laeuft, setLaeuft] = useState(false);
   const aktiv = p.dokumente.find((d) => d.id === gewaehlt) ?? p.dokumente[0] ?? null;
@@ -49,7 +50,12 @@ export function Dokumente({
   }
 
   async function entfernen(dokument: api.Dokument) {
-    if (!window.confirm(`${dokument.dateiname} entfernen?`)) return;
+    const ja = await bestaetige({
+      titel: `${dokument.dateiname} entfernen?`,
+      ja: "Entfernen",
+      gefaehrlich: true,
+    });
+    if (!ja) return;
     onFehler("");
     try {
       await api.entferneDokument(p.id, dokument.id);
@@ -92,6 +98,7 @@ export function Dokumente({
 
   return (
     <Karte>
+      {bestaetigung}
       <div className={stil.dokumentkopf}>
         <label className={stil.auswahlgruppe}>
           <span className={stil.beschriftung}>Dokument</span>

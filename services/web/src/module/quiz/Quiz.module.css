@@ -813,6 +813,7 @@
 }
 
 .leiste {
+  container: leiste / inline-size;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -892,6 +893,17 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--raum-1);
+}
+
+/* Die Spalten richten sich nach der Fläche, nicht nach dem Fenster: Am
+   Beamer und im Tablet steht dieselbe Ansicht in sehr verschiedenen
+   Breiten, und die Hülle nimmt davon unterschiedlich viel. */
+.rasterflaeche {
+  container: raster / inline-size;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
 }
 
 .dashboardRaster {
@@ -1391,53 +1403,8 @@
   background: var(--signal-gut);
 }
 
-/* ================================================================ Dialog */
-
-.dialog {
-  width: min(28rem, 100% - 2 * var(--raum-4));
-  max-height: calc(100dvh - 2 * var(--raum-6));
-  /* Der globale Reset nimmt dem <dialog> sein margin: auto - und damit die Mitte. */
-  margin: auto;
-  padding: 0;
-  border: 1px solid var(--farbe-rand);
-  border-radius: var(--rundung-lg);
-  background: var(--farbe-flaeche-erhoben);
-  color: var(--farbe-text);
-  box-shadow: var(--schatten-lg);
-  animation: einblenden var(--dauer-normal) var(--verlauf-eintritt);
-}
-
-.dialog[data-breit="true"] {
-  width: min(52rem, 100% - 2 * var(--raum-4));
-}
-
-.dialog::backdrop {
-  background: color-mix(in srgb, var(--ton-950) 55%, transparent);
-  backdrop-filter: blur(var(--raum-1));
-}
-
-.dialogInhalt {
-  display: flex;
-  flex-direction: column;
-  gap: var(--raum-5);
-  padding: var(--raum-6);
-}
-
-.dialogKopf {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--raum-3);
-  margin: calc(-1 * var(--raum-2)) calc(-1 * var(--raum-2)) 0 0;
-}
-
-.dialogTitel {
-  margin: 0;
-  font-size: var(--text-lg);
-  font-weight: var(--gewicht-halbfett);
-  letter-spacing: var(--laufweite-eng);
-  overflow-wrap: anywhere;
-}
+/* ================================================================ Dialog-Inhalte
+   Der Dialog selbst ist ui/Dialog. */
 
 .dialogMitte {
   display: flex;
@@ -3102,7 +3069,22 @@ li[data-richtig="true"] .stimmenBalken > span {
   gap: var(--raum-2);
 }
 
-@media (width >= 80rem), (hover: none) and (width >= 48rem) {
+/* Mit Wort, sobald die Leiste Platz hat - oder am Finger, wo es keinen
+   Tooltip gibt. */
+@container leiste (width >= 76rem) {
+  .symbolknopf[data-text="true"] {
+    display: inline-flex;
+    align-items: center;
+    width: auto;
+    padding-inline: var(--raum-3);
+  }
+
+  .symbolText {
+    display: inline;
+  }
+}
+
+@media (hover: none) and (width >= 48rem) {
   .symbolknopf[data-text="true"] {
     display: inline-flex;
     align-items: center;
@@ -3387,7 +3369,7 @@ li[data-richtig="true"] .stimmenBalken > span {
    Unter 60 rem stapeln sich die Spalten, und die Seite darf scrollen: Auf
    dem Handy ist das Dashboard eine Liste, die Bühne steht oben. */
 
-@media (max-width: 75rem) {
+@container raster (width < 71rem) {
   .dashboardRaster {
     grid-template-columns: minmax(11rem, 14rem) minmax(0, 1fr) minmax(12rem, 16rem);
   }
@@ -3463,7 +3445,6 @@ li[data-richtig="true"] .stimmenBalken > span {
     transition: none;
   }
 
-  .dialog,
   .antwortkarte,
   .tafelfrage,
   .lobbyNamen li {

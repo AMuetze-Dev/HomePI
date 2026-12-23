@@ -1,7 +1,7 @@
 import { useState } from "react";
 
 import { meldung } from "../../api/client";
-import { Etikett, Hinweis, Knopf } from "../../ui";
+import { Dialog, Etikett, Hinweis, Knopf } from "../../ui";
 import {
   setzeJoker,
   type JokerEintrag,
@@ -11,7 +11,6 @@ import {
   type OeffentlicheFrage,
   type Rundenstand,
 } from "./api";
-import { Dialog } from "./Dialog";
 import { jokerName, useJokerKatalog, useNeueJoker } from "./jokerkatalog";
 import stil from "./Quiz.module.css";
 
@@ -295,7 +294,7 @@ function JokerDialog({
   }
 
   return (
-    <Dialog titel="Joker" offen schliessen={schliessen}>
+    <Dialog titel="Joker" offen onSchliessen={schliessen}>
       <div className={stil.formular}>
         {fehler && (
           <Hinweis ton="fehler" dringend>

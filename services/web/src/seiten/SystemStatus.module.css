@@ -26,7 +26,7 @@
   color: var(--farbe-text-leise);
 }
 
-@media (width < 30rem) {
+@media (width < 34rem) {
   .version {
     margin-left: 0;
   }

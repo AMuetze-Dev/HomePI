@@ -2,6 +2,7 @@ import { type ReactNode, useCallback, useEffect, useRef, useState } from "react"
 
 import {
   Abschnitt,
+  Dateiwahl,
   Etikett,
   Hinweis,
   Karte,
@@ -182,8 +183,8 @@ function Hochladen({
   const [laeuft, setLaeuft] = useState(false);
   const [abgelehnt, setAbgelehnt] = useState("");
 
-  async function gewaehlt(dateien: FileList | null) {
-    const datei = dateien?.[0];
+  async function gewaehlt(dateien: readonly File[]) {
+    const datei = dateien[0];
     if (!datei) return;
     setAbgelehnt("");
 
@@ -210,16 +211,13 @@ function Hochladen({
 
   return (
     <>
-      <label className={stil.textfeldEtikett}>
-        Datei hochladen
-        <input
-          ref={feld}
-          type="file"
-          accept=".py,text/x-python"
-          onChange={(e) => void gewaehlt(e.target.files)}
-          disabled={laeuft}
-        />
-      </label>
+      <Dateiwahl
+        ref={feld}
+        beschriftung="Datei hochladen"
+        accept=".py,text/x-python"
+        onDateien={(dateien) => void gewaehlt(dateien)}
+        disabled={laeuft}
+      />
       {abgelehnt && <Hinweis ton="warnung">{abgelehnt}</Hinweis>}
     </>
   );

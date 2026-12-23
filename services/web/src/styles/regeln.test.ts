@@ -11,10 +11,9 @@ import { describe, expect, it } from "vitest";
  * dokumentiert sind. Dieser Test liest jede CSS-Datei unter src/ und zählt,
  * was gegen eine Regel verstößt.
  *
- * Die Ausnahmelisten unten sind kein Freibrief, sondern ein Rest: Sie nennen
- * die Stellen, die beim Einführen schon da waren und noch nicht gezogen sind.
- * Der Test verlangt GLEICHHEIT - eine neue Stelle fällt auf, und eine
- * behobene muss aus der Liste, damit sie nicht wieder hineinrutscht.
+ * Ausnahmen gibt es keine mehr. Wo eine Fläche nach ihrer eigenen Breite
+ * umbricht (Quiz-Leitstand, Bestellungen), misst sie mit @container an
+ * sich selbst - das ist kein Umbruchpunkt des Fensters und hier frei.
  */
 
 const wurzel = resolve(__dirname, "..");
@@ -41,8 +40,8 @@ const zeilen: Zeile[] = cssDateien(wurzel).flatMap((pfad) => {
 });
 
 /**
- * Eine Stelle als Datei und Inhalt, nicht als Zeilennummer: Sonst verschöbe
- * jede Änderung weiter oben in derselben Datei die Ausnahmeliste.
+ * Eine Stelle als Datei und Inhalt: So nennt ein roter Lauf, was gegen
+ * welche Regel verstößt, ohne dass man Zeilen zählen muss.
  */
 const stelle = (z: Zeile) => `${z.datei} ${z.text.trim()}`;
 
@@ -56,6 +55,9 @@ const UMBRUCH = new Set([
   "(width >= 48rem)",
   "(width < 60rem)",
   "(width >= 60rem)",
+  // Die Höhe nur für das Tablet im Querformat: Dort soll im Ziffernfeld
+  // nichts zu scrollen sein (Bestellungen).
+  "(height < 48rem)",
   "(pointer: coarse)",
   "(pointer: fine)",
   "(hover: none)",
@@ -64,36 +66,12 @@ const UMBRUCH = new Set([
   "print",
 ]);
 
-/** Noch nicht gezogen: Bestellungen bekommt eine eigene Stufe „gross". */
-const SCHRIFT_REST = [
-  "module/bestellungen/Bestellungen.module.css font-size: 1.75rem;",
-  "module/bestellungen/Bestellungen.module.css font-size: 2.5rem;",
-  "module/bestellungen/Bestellungen.module.css font-size: 2.25rem;",
-  "module/bestellungen/Bestellungen.module.css font-size: 1.75rem;",
-  "module/bestellungen/Bestellungen.module.css font-size: 2.75rem;",
-  "module/bestellungen/Bestellungen.module.css font-size: 2.25rem;",
-  "module/bestellungen/Bestellungen.module.css font-size: 1.75rem;",
-];
-
-/** Noch nicht gezogen: Maße, die eine Fläche eigens braucht. */
-const UMBRUCH_REST = [
-  "module/bestellungen/Bestellungen.module.css @media (width >= 68rem) {",
-  "module/bestellungen/Bestellungen.module.css @media (height < 48rem) and (width >= 48rem) {",
-  "module/ihk/IhkSeite.module.css @media (width >= 72rem) {",
-  "module/ihk/IhkSeite.module.css @media (width >= 56rem) {",
-  "module/kinderzimmer/KinderzimmerSeite.module.css @media (max-width: 30rem) {",
-  // Leitstand und Anzeigetafel des Quiz: gemessen am Beamer, nicht am Telefon.
-  "module/quiz/Quiz.module.css @media (width >= 80rem), (hover: none) and (width >= 48rem) {",
-  "module/quiz/Quiz.module.css @media (max-width: 75rem) {",
-  "seiten/SystemStatus.module.css @media (width < 30rem) {",
-];
-
 describe("Regeln des Designsystems", () => {
   it("Schriftgrößen kommen aus Tokens, nicht als px- oder rem-Zahl", () => {
     const verstoesse = zeilen
       .filter((z) => /font-size:\s*[\d.]+(px|rem)\b/.test(z.text))
       .map(stelle);
-    expect(verstoesse).toEqual(SCHRIFT_REST);
+    expect(verstoesse).toEqual([]);
   });
 
   it("keine Farbe als Hexwert außerhalb von tokens.css", () => {
@@ -114,7 +92,7 @@ describe("Regeln des Designsystems", () => {
           .some((teil) => !UMBRUCH.has(teil.trim()));
       })
       .map(stelle);
-    expect(verstoesse).toEqual(UMBRUCH_REST);
+    expect(verstoesse).toEqual([]);
   });
 
   it("der Fokusring kommt aus einem Token, nicht aus einer Zahl", () => {

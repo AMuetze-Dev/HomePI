@@ -179,7 +179,15 @@ describe("Prüfungstage", () => {
     vi.spyOn(api, "legeTagAn").mockResolvedValue(tag());
     zeige();
 
-    await userEvent.type(await screen.findByLabelText("Ort"), "Köln");
+    // Das Formular steht nicht dauernd offen, sondern kommt auf Knopfdruck -
+    // mit dem Fokus im ersten Feld.
+    const oeffnen = await screen.findByRole("button", { name: "Prüfungstag anlegen" });
+    expect(screen.queryByLabelText("Ort")).not.toBeInTheDocument();
+    await userEvent.click(oeffnen);
+    expect(oeffnen).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByLabelText("Datum")).toHaveFocus();
+
+    await userEvent.type(screen.getByLabelText("Ort"), "Köln");
     await userEvent.click(screen.getByRole("button", { name: "Tag anlegen" }));
 
     expect(api.legeTagAn).toHaveBeenCalledWith(
@@ -195,7 +203,10 @@ describe("Prüfungstage", () => {
     );
     zeige();
 
-    await userEvent.type(await screen.findByLabelText("Ort"), "Köln");
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Prüfungstag anlegen" }),
+    );
+    await userEvent.type(screen.getByLabelText("Ort"), "Köln");
     await userEvent.click(screen.getByRole("button", { name: "Tag anlegen" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Datum fehlt (datum)");
@@ -250,18 +261,23 @@ describe("Prüfungstag", () => {
     vi.spyOn(api, "ladeTag").mockResolvedValue({ tag: tag(), prueflinge: [] });
     vi.spyOn(api, "ladeTage").mockResolvedValue([]);
     vi.spyOn(api, "entferneTag").mockResolvedValue(undefined);
-    const frage = vi
-      .spyOn(window, "confirm")
-      .mockReturnValueOnce(false)
-      .mockReturnValueOnce(true);
     zeige("?tag=t1");
 
     const knopf = await screen.findByRole("button", { name: "Tag entfernen" });
     await userEvent.click(knopf);
+    await userEvent.click(
+      within(
+        screen.getByRole("alertdialog", { name: /Prüfungstag .* entfernen\?/ }),
+      ).getByRole("button", { name: "Abbrechen" }),
+    );
     expect(api.entferneTag).not.toHaveBeenCalled();
 
     await userEvent.click(knopf);
-    expect(frage).toHaveBeenCalledTimes(2);
+    await userEvent.click(
+      within(screen.getByRole("alertdialog")).getByRole("button", {
+        name: "Tag entfernen",
+      }),
+    );
     expect(api.entferneTag).toHaveBeenCalledWith("t1");
     expect(await screen.findByText(/Noch kein Prüfungstag/)).toBeInTheDocument();
   });
@@ -286,11 +302,15 @@ describe("Prüfungstag", () => {
   it("entfernt einen Prüfling nach Rückfrage", async () => {
     vi.spyOn(api, "ladeTag").mockResolvedValue({ tag: tag(), prueflinge: [kurz()] });
     vi.spyOn(api, "entfernePruefling").mockResolvedValue(undefined);
-    vi.spyOn(window, "confirm").mockReturnValue(true);
     zeige("?tag=t1");
 
     await userEvent.click(
       await screen.findByRole("button", { name: "Muster, Max entfernen" }),
+    );
+    await userEvent.click(
+      within(
+        screen.getByRole("alertdialog", { name: "Muster, Max entfernen?" }),
+      ).getByRole("button", { name: "Entfernen" }),
     );
 
     expect(api.entfernePruefling).toHaveBeenCalledWith("p1");

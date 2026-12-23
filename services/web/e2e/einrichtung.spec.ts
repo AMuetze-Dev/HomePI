@@ -130,8 +130,8 @@ test.describe("Eine Staffelleiterin richtet ein", () => {
     await page.getByRole("button", { name: /Los geht/ }).click();
 
     await expect(page.getByRole("heading", { name: "Dein DFBnet-Zugang" })).toBeVisible();
-    await page.getByLabel("DFBnet-Benutzername").fill("beispiel");
-    await page.getByLabel("Passwort").fill("nur-ein-platzhalter");
+    await page.getByLabel("Benutzerkennung").fill("beispiel");
+    await page.getByLabel("Passwort", { exact: true }).fill("nur-ein-platzhalter");
     await page.getByRole("button", { name: "Speichern und anmelden" }).click();
 
     // Zuerst wartet er -- und sagt das, statt einen Fortschritt

@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -177,18 +177,22 @@ describe("Schiri-Quittung", () => {
   it("entfernt den Zugang erst nach Rückfrage", async () => {
     vi.spyOn(api, "ladeUeberblick").mockResolvedValue(ueberblick());
     vi.spyOn(api, "loescheZugang").mockResolvedValue(undefined);
-    const frage = vi
-      .spyOn(window, "confirm")
-      .mockReturnValueOnce(false)
-      .mockReturnValueOnce(true);
     render(<SchiedsrichterSeite />);
 
     await userEvent.click(
       await screen.findByRole("button", { name: "Zugang entfernen" }),
     );
+    const rueckfrage = screen.getByRole("alertdialog", {
+      name: "DFBnet-Zugang löschen?",
+    });
+    await userEvent.click(within(rueckfrage).getByRole("button", { name: "Abbrechen" }));
     expect(api.loescheZugang).not.toHaveBeenCalled();
     await userEvent.click(screen.getByRole("button", { name: "Zugang entfernen" }));
-    expect(frage).toHaveBeenCalledTimes(2);
+    await userEvent.click(
+      within(screen.getByRole("alertdialog")).getByRole("button", {
+        name: "Zugang löschen",
+      }),
+    );
     expect(api.loescheZugang).toHaveBeenCalledTimes(1);
   });
 

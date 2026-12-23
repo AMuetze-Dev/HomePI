@@ -178,6 +178,13 @@
   --text-3xl: 2rem;
   /* Die Begrüßung auf der Startseite und sonst nichts. */
   --text-4xl: 2.5rem;
+  /* Die große Stufe: Bestellungen, bedient am Tablet von einer unsicheren
+   * Hand (kein Text unter --text-xl). Nur dort - der Rest der Oberfläche
+   * bleibt dicht. */
+  --text-gross-1: 1.75rem;
+  --text-gross-2: 2.25rem;
+  --text-gross-3: 2.5rem;
+  --text-gross-4: 2.75rem;
   /* Schrift in Eingabefeldern. Am Finger 16 px: darunter zoomt iOS Safari
    * beim Antippen die ganze Seite heran, und man scrollt danach seitwärts
    * zurück. Mit der Maus bleibt es die Basisgröße der Oberfläche. */

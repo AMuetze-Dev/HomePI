@@ -225,10 +225,10 @@ export function DashboardTafel({ turnierId }: { turnierId?: string | undefined }
                         {spiel.heim ?? spiel.heim_herkunft} gegen{" "}
                         {spiel.gast ?? spiel.gast_herkunft}
                         {istGeweckt(spiel, glocken) && (
-                          <span aria-label="Glocke an" title="Glocke an">
+                          <>
                             {" "}
-                            🔔
-                          </span>
+                            <Etikett ton="akzent">Glocke an</Etikett>
+                          </>
                         )}
                       </span>
                       <span className={stil.nebensache}>
@@ -274,7 +274,7 @@ export function DashboardTafel({ turnierId }: { turnierId?: string | undefined }
                   aria-pressed={glocken.includes(wer.id)}
                   onClick={() => void glockeUmschalten(wer.id)}
                 >
-                  {glocken.includes(wer.id) ? `🔔 ${wer.name}` : wer.name}
+                  {wer.name}
                 </Knopf>
               </li>
             ))}
@@ -424,7 +424,7 @@ function DeinSpiel({
             aria-pressed={glocke}
             onClick={onGlocke}
           >
-            {glocke ? "🔔 Glocke an" : "Glocke"}
+            {glocke ? "Glocke an" : "Glocke"}
           </Knopf>
         )}
       </div>

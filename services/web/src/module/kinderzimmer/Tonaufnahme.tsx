@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 
-import { Hinweis, Knopf } from "../../ui";
+import { Dateiwahl, Hinweis, Knopf } from "../../ui";
 import * as audio from "./audio";
 import stil from "./KinderzimmerSeite.module.css";
 import { dauer, spieldauer } from "./texte";
@@ -160,17 +160,13 @@ export function Tonaufnahme({
       </div>
 
       {!nimmtAuf && (
-        <label className={stil.dateiwahl}>
-          Oder eine Tondatei wählen
-          <input
-            type="file"
-            accept="audio/*"
-            onChange={(e) => {
-              const datei = e.target.files?.[0];
-              if (datei) void verarbeite(datei);
-            }}
-          />
-        </label>
+        <Dateiwahl
+          beschriftung="Oder eine Tondatei wählen"
+          accept="audio/*"
+          onDateien={([datei]) => {
+            if (datei) void verarbeite(datei);
+          }}
+        />
       )}
 
       {problem && (

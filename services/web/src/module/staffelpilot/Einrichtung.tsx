@@ -363,7 +363,7 @@ function Zugang({
         }}
       >
         <Feld
-          beschriftung="DFBnet-Benutzername"
+          beschriftung="Benutzerkennung"
           value={benutzer}
           autoComplete="off"
           onChange={(e) => onBenutzer(e.target.value)}

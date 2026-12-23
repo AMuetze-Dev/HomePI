@@ -328,14 +328,23 @@ describe("Spielrechtsprüfung", () => {
   it("entfernt den Zugang erst nach Rückfrage", async () => {
     vi.spyOn(api, "ladeUeberblick").mockResolvedValue(ueberblick());
     vi.spyOn(api, "loescheZugang").mockResolvedValue(undefined);
-    vi.spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValueOnce(true);
     render(<SpielrechtSeite />);
 
     await userEvent.click(
       await screen.findByRole("button", { name: "Zugang entfernen" }),
     );
+    const rueckfrage = screen.getByRole("alertdialog", {
+      name: "DFBnet-Zugang löschen?",
+    });
+    expect(rueckfrage).toHaveTextContent("Mannschaften und Spiele bleiben.");
+    await userEvent.click(within(rueckfrage).getByRole("button", { name: "Abbrechen" }));
     expect(api.loescheZugang).not.toHaveBeenCalled();
     await userEvent.click(screen.getByRole("button", { name: "Zugang entfernen" }));
+    await userEvent.click(
+      within(screen.getByRole("alertdialog")).getByRole("button", {
+        name: "Zugang löschen",
+      }),
+    );
     expect(api.loescheZugang).toHaveBeenCalledTimes(1);
   });
 

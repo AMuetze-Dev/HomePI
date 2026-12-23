@@ -128,6 +128,12 @@ den Systemstapel, der auf jeder Plattform nativ optimiert rendert.
 | `--text-3xl` | 32 px | Artefakte auf der Startseite (zweispaltig ab 60 rem: `--text-2xl`) |
 | `--text-4xl` | 40 px | die Begrüßung, und sonst nichts |
 | `--text-eingabe` | 14 px, am Finger 16 px | Schrift in Eingabefeldern |
+| `--text-gross-1` … `-4` | 28 / 36 / 40 / 44 px | **nur** Bestellungen (siehe unten) |
+
+Bestellungen ist bewusst eine eigene, große Stufe: bedient am Tablet, von
+einer unsicheren Hand, kein Text unter `--text-xl`. Diese Größen stehen als
+`--text-gross-*` in `tokens.css` statt als Zahlen im Modul - sonst wüchse
+neben jeder Stufe eine zweite aus Literalen.
 
 `--text-eingabe` ist die eine Ausnahme von der Basisgröße: Unter 16 px zoomt
 iOS Safari beim Antippen eines Feldes die ganze Seite heran, und man scrollt
@@ -181,10 +187,13 @@ Modul-CSS und daneben drei andere Formen.
 `src/styles/regeln.test.ts` liest jede CSS-Datei unter `src/` und schlägt
 an bei: einer Schriftgröße in `px` oder `rem`, einem Hexwert außerhalb von
 `tokens.css`, einem Umbruchpunkt außerhalb der Reihe unten und einem
-Fokusring aus einer Zahl statt einem Token. Seine Ausnahmelisten sind ein
-Rest aus der Zeit vor dem Test und verlangen **Gleichheit**: Eine neue
-Stelle fällt auf, und eine behobene muss aus der Liste, damit sie nicht
-wieder hineinrutscht.
+Fokusring aus einer Zahl statt einem Token. **Ausnahmen gibt es keine.**
+
+Eine Fläche, die nach ihrer **eigenen** Breite umbrechen muss - der
+Leitstand des Quiz am Beamer, die Produktliste der Bestellungen am Tablet -
+misst mit `@container` an sich selbst statt mit `@media` am Fenster. Das
+ist kein Umbruchpunkt der Oberfläche und deshalb frei; es verschiebt sich
+mit, wenn die Hülle mehr oder weniger Platz nimmt.
 
 ## Bausteine
 
@@ -217,6 +226,7 @@ wieder hineinrutscht.
 | `Dialog`        | Fenster auf dem nativen `<dialog>`, Fokus kehrt zurück           |
 | `useBestaetigung` | Rückfrage im Stil der Oberfläche statt `window.confirm`       |
 | `Ladefehler`    | die Meldung des Backends wörtlich und „Erneut versuchen"         |
+| `DfbnetZugang` (`module/gemeinsam`) | die eine Anmeldung bei DFBnet für Schiri-Quittung, Spielrecht und StaffelPilot |
 | `Kennzahlen` + `Kennzahl` | eine Reihe großer Zahlen, jede mit ihrer Bezeichnung   |
 | `KnopfWeg`      | ein Weg in der Oberfläche, der aussieht wie ein Knopf            |
 
@@ -324,6 +334,12 @@ const ja = await bestaetige({ titel: "Konto entfernen?", text: "…", ja: "Entfe
 
 `gefaehrlich` färbt Rand und Schrift in der Fehlerfarbe — weiterhin keine
 gefüllte Fläche.
+
+`window.confirm` kommt in der Oberfläche nicht mehr vor, und jeder Dialog
+steht auf `ui/Dialog` - mit einer Ausnahme: Das `Fenster` der Bestellungen
+bleibt eigen. Es lässt sich während der Einweisung nicht schließen, schließt
+nicht beim Tipp daneben (das passiert einer unsicheren Hand aus Versehen)
+und trägt die große Schrift dieser Fläche.
 
 ### Ein Zustand steht im Text, auch wenn die Farbe ihn schon sagt
 
@@ -494,6 +510,9 @@ Vier Umbruchpunkte, mehr braucht es nicht:
 | < 48 rem  | Seitenränder schrumpfen, die Linien blenden kürzer aus       |
 | < 40 rem  | Tabellenzeilen werden zu Karten, Einstellungszeilen stapeln  |
 | < 34 rem  | Formularzeile wird zum Stapel                                |
+
+Dazu eine Höhe: `height < 48rem` - das Tablet im Querformat, in dem das
+Ziffernfeld der Bestellungen ohne Scrollen stehen muss.
 
 Unterhalb von 60 rem stehen Artefakte und Bereiche untereinander statt
 nebeneinander — zwei Spalten à 180 px wären zwei zu schmale Spalten. Die

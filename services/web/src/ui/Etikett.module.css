@@ -1,4 +1,7 @@
+/* Ein Etikett ist so breit wie sein Wort - auch als Kind eines Rasters,
+   das sonst auf die ganze Spalte streckt (Kinderzimmer, Einrichtung). */
 .etikett {
+  justify-self: start;
   display: inline-flex;
   align-items: center;
   gap: var(--raum-2);

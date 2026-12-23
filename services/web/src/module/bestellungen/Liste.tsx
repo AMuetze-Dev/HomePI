@@ -52,46 +52,48 @@ export function Liste({ verkaeufer, onMenge, oben, ...tun }: Props) {
           </Taste>
         </div>
       ) : (
-        <ul className={stil.produkte} data-spalten="zwei">
-          {verkaeufer.produkte.map((p) => (
-            <li key={p.id} className={stil.reihe} data-drin={p.menge > 0 || undefined}>
-              <div className={stil.produkt}>
-                <strong>{p.name}</strong>
-                <span className={stil.leise}>{p.packung}</span>
-              </div>
-              <div className={stil.menge}>
-                <Taste
-                  zaehlt
-                  taste={`minus:${p.id}`}
-                  className={stil.schritt}
-                  aria-label={`${p.name} weniger`}
-                  disabled={p.menge <= 0}
-                  onClick={() => onMenge(p.id, weniger(p.menge))}
-                >
-                  −
-                </Taste>
-                <Taste
-                  taste={`zahl:${p.id}`}
-                  className={stil.zahl}
-                  data-null={p.menge === 0 || undefined}
-                  aria-label={`${p.name}: ${mengeText(p.menge)}, Menge eintippen`}
-                  onClick={() => setZiffern(p)}
-                >
-                  {mengeText(p.menge)}
-                </Taste>
-                <Taste
-                  zaehlt
-                  taste={`plus:${p.id}`}
-                  className={stil.schritt}
-                  aria-label={`${p.name} mehr`}
-                  onClick={() => onMenge(p.id, mehr(p.menge))}
-                >
-                  +
-                </Taste>
-              </div>
-            </li>
-          ))}
-        </ul>
+        <div className={stil.produktflaeche}>
+          <ul className={stil.produkte} data-spalten="zwei">
+            {verkaeufer.produkte.map((p) => (
+              <li key={p.id} className={stil.reihe} data-drin={p.menge > 0 || undefined}>
+                <div className={stil.produkt}>
+                  <strong>{p.name}</strong>
+                  <span className={stil.leise}>{p.packung}</span>
+                </div>
+                <div className={stil.menge}>
+                  <Taste
+                    zaehlt
+                    taste={`minus:${p.id}`}
+                    className={stil.schritt}
+                    aria-label={`${p.name} weniger`}
+                    disabled={p.menge <= 0}
+                    onClick={() => onMenge(p.id, weniger(p.menge))}
+                  >
+                    −
+                  </Taste>
+                  <Taste
+                    taste={`zahl:${p.id}`}
+                    className={stil.zahl}
+                    data-null={p.menge === 0 || undefined}
+                    aria-label={`${p.name}: ${mengeText(p.menge)}, Menge eintippen`}
+                    onClick={() => setZiffern(p)}
+                  >
+                    {mengeText(p.menge)}
+                  </Taste>
+                  <Taste
+                    zaehlt
+                    taste={`plus:${p.id}`}
+                    className={stil.schritt}
+                    aria-label={`${p.name} mehr`}
+                    onClick={() => onMenge(p.id, mehr(p.menge))}
+                  >
+                    +
+                  </Taste>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
 
       <div className={stil.werkzeuge}>

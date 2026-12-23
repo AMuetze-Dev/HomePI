@@ -16,8 +16,10 @@ import {
   Segmentwahl,
   Tabelle,
   Tafel,
+  useBestaetigung,
   Zelle,
 } from "../../ui";
+import { DfbnetZugang } from "../gemeinsam/DfbnetZugang";
 import {
   aendereMannschaft,
   fuegeSpielHinzu,
@@ -63,6 +65,7 @@ export function SpielrechtSeite({ unterseite }: ModulProps) {
 }
 
 function Pruefung() {
+  const [bestaetige, bestaetigung] = useBestaetigung();
   const [zustand, setZustand] = useState<Zustand>({ phase: "laedt" });
   const [gewaehlt, setGewaehlt] = useState<string | null>(null);
   const [zugangAendern, setZugangAendern] = useState(false);
@@ -180,7 +183,13 @@ function Pruefung() {
     ueberblick.mannschaften.find((m) => m.id === gewaehlt) ?? ueberblick.mannschaften[0];
 
   async function abmelden() {
-    if (!window.confirm("DFBnet-Zugang hier löschen? Mannschaften und Spiele bleiben.")) {
+    const ja = await bestaetige({
+      titel: "DFBnet-Zugang löschen?",
+      text: "Mannschaften und Spiele bleiben.",
+      ja: "Zugang löschen",
+      gefaehrlich: true,
+    });
+    if (!ja) {
       return;
     }
     await handeln(loescheZugang);
@@ -188,6 +197,7 @@ function Pruefung() {
 
   return (
     <Tafel titel="Spielrechtsprüfung" beiwort={mannschaft ? mannschaft.name : undefined}>
+      {bestaetigung}
       <div className={stil.stapel}>
         {aktionsfehler && (
           <Hinweis ton="fehler" dringend>
@@ -288,24 +298,6 @@ function Zugang({
   onGespeichert: (u: Ueberblick) => void;
   onAbbrechen?: (() => void) | undefined;
 }) {
-  const [benutzer, setBenutzer] = useState(kennung);
-  const [passwort, setPasswort] = useState("");
-  const [fehler, setFehler] = useState("");
-  const [sendet, setSendet] = useState(false);
-
-  async function absenden(e: FormEvent) {
-    e.preventDefault();
-    setFehler("");
-    setSendet(true);
-    try {
-      onGespeichert(await setzeZugang(benutzer, passwort));
-    } catch (f) {
-      setFehler(meldung(f));
-    } finally {
-      setSendet(false);
-    }
-  }
-
   return (
     <div className={stil.stapel}>
       {erstesMal && (
@@ -323,54 +315,16 @@ function Zugang({
           </ol>
         </div>
       )}
-      <Karte>
-        <form className={stil.formular} onSubmit={(e) => void absenden(e)}>
-          <div>
-            <h2 className={stil.titel}>
-              {erstesMal ? "DFBnet verbinden" : "DFBnet-Zugang ändern"}
-            </h2>
-            <p className={stil.leise}>
-              Mit dieser Kennung liest HomePI die Aufstellung aus dem Spielbericht. Es
-              wird nur gelesen, nie etwas eingetragen. Das Passwort liegt verschlüsselt
-              auf dem Pi und wird nie wieder angezeigt.
-            </p>
-          </div>
-          {fehler && (
-            <Hinweis ton="fehler" dringend>
-              {fehler}
-            </Hinweis>
-          )}
-          <Feld
-            beschriftung="Benutzerkennung"
-            autoComplete="username"
-            value={benutzer}
-            onChange={(e) => setBenutzer(e.target.value)}
-            required
-          />
-          <Feld
-            beschriftung="Passwort"
-            type="password"
-            autoComplete="current-password"
-            value={passwort}
-            onChange={(e) => setPasswort(e.target.value)}
-            required
-          />
-          <div className={stil.knoepfe}>
-            <Knopf
-              type="submit"
-              auspraegung="primaer"
-              disabled={sendet || !benutzer || !passwort}
-            >
-              {sendet ? "Wird gespeichert …" : "Zugang speichern"}
-            </Knopf>
-            {onAbbrechen && (
-              <Knopf auspraegung="leise" onClick={onAbbrechen} disabled={sendet}>
-                Abbrechen
-              </Knopf>
-            )}
-          </div>
-        </form>
-      </Karte>
+      <DfbnetZugang
+        titel={erstesMal ? "DFBnet verbinden" : "DFBnet-Zugang ändern"}
+        beschreibung="Mit dieser Kennung liest HomePI die Aufstellung aus dem Spielbericht. Es wird nur gelesen, nie etwas eingetragen. Das Passwort liegt verschlüsselt auf dem Pi und wird nie wieder angezeigt."
+        kennung={kennung}
+        knopf="Zugang speichern"
+        onSenden={async (benutzer, passwort) =>
+          onGespeichert(await setzeZugang(benutzer, passwort))
+        }
+        onAbbrechen={onAbbrechen}
+      />
     </div>
   );
 }
@@ -549,6 +503,7 @@ function MannschaftBearbeiten({
   altersklassen: Altersklasse[];
   onHandeln: (aktion: () => Promise<unknown>) => Promise<boolean>;
 }) {
+  const [bestaetige, bestaetigung] = useBestaetigung();
   const [name, setName] = useState(mannschaft.name);
   const [altersklasse, setAltersklasse] = useState(mannschaft.altersklasse);
   const [spieltage, setSpieltage] = useState(
@@ -567,18 +522,19 @@ function MannschaftBearbeiten({
   }
 
   async function loeschen() {
-    if (
-      !window.confirm(
-        `„${mannschaft.name}“ samt ihren Spielen und Prüfungen löschen? Das lässt sich nicht rückgängig machen.`,
-      )
-    ) {
-      return;
-    }
+    const ja = await bestaetige({
+      titel: `„${mannschaft.name}“ löschen?`,
+      text: "Ihre Spiele und Prüfungen gehen mit. Das lässt sich nicht rückgängig machen.",
+      ja: "Mannschaft löschen",
+      gefaehrlich: true,
+    });
+    if (!ja) return;
     await onHandeln(() => loescheMannschaft(mannschaft.id));
   }
 
   return (
     <details className={stil.aufklapp}>
+      {bestaetigung}
       <summary>Mannschaft bearbeiten</summary>
       <form className={stil.formular} onSubmit={(e) => void speichern(e)}>
         <Feld
@@ -794,6 +750,7 @@ function MannschaftFlaeche({
   onPruefen: (s: Spiel) => void;
   onGegnerPruefen: (s: Spiel) => void;
 }) {
+  const [bestaetige, bestaetigung] = useBestaetigung();
   const spiele = ueberblick.spiele.filter((s) => s.mannschaft_id === mannschaft.id);
   const auftraege = ueberblick.auftraege.filter((a) => a.mannschaft_id === mannschaft.id);
   const naechstes = ueberblick.naechste[mannschaft.id];
@@ -833,9 +790,13 @@ function MannschaftFlaeche({
             onPruefen={() => onPruefen(s)}
             onGegnerPruefen={() => onGegnerPruefen(s)}
             onEntfernen={() => {
-              if (window.confirm(`${paarung(s)} aus der Liste entfernen?`)) {
-                void onHandeln(() => loescheSpiel(s.id));
-              }
+              void bestaetige({
+                titel: `${paarung(s)} entfernen?`,
+                text: "Das Spiel verschwindet aus der Liste.",
+                ja: "Entfernen",
+              }).then((ja) => {
+                if (ja) void onHandeln(() => loescheSpiel(s.id));
+              });
             }}
           />
         }
@@ -869,6 +830,7 @@ function MannschaftFlaeche({
 
   return (
     <div className={stil.stapel}>
+      {bestaetigung}
       <HoehereMannschaften
         key={`${mannschaft.id}-${String(mannschaft.hoehere_bestaetigt)}-${mannschaft.vorschlag.join("|")}`}
         mannschaft={mannschaft}

@@ -50,13 +50,6 @@
   gap: var(--raum-2);
 }
 
-.zugang {
-  display: flex;
-  flex-direction: column;
-  gap: var(--raum-4);
-  max-width: var(--breite-text);
-}
-
 /* ── Abruf ──────────────────────────────────────────────────────────── */
 
 .abruf {

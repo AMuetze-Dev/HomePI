@@ -11,6 +11,7 @@ import { meldung } from "../../api/client";
 import {
   Aufklappung,
   Dateiwahl,
+  Dialog,
   Etikett,
   Feld,
   Hinweis,
@@ -49,7 +50,6 @@ import {
   verlinkeFragen,
   entferneVerweis,
 } from "./api";
-import { Dialog } from "./Dialog";
 import { FrageFormular } from "./FrageFormular";
 import { kategorienVon, OHNE_KATEGORIE, passt } from "./katalogsuche";
 import { Symbol } from "./Symbol";
@@ -895,7 +895,7 @@ function VerlinkenDialog({
 
   const sichtbar = (fragen ?? []).filter((f) => passt(f, suche, ""));
   return (
-    <Dialog titel="Fragen verlinken" offen schliessen={schliessen} breit>
+    <Dialog titel="Fragen verlinken" offen onSchliessen={schliessen} breit>
       <div className={stil.formular}>
         <p className={stil.nebensache}>
           Verlinkte Fragen bearbeitest du in ihrem Katalog - eine Korrektur dort gilt hier

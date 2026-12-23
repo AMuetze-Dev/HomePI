@@ -2,14 +2,19 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 
 import {
+  Aufklappung,
   Etikett,
   Feld,
+  Formularraster,
   Hinweis,
   Karte,
   Knopf,
+  Knopfzeile,
   Leerzustand,
   Platzhalter,
   Tafel,
+  useAufklappung,
+  useBestaetigung,
 } from "../../ui";
 import * as api from "./api";
 import stil from "./IhkSeite.module.css";
@@ -98,6 +103,7 @@ function TageTafel() {
   // null heißt: noch nichts angetippt, es gilt die Voreinstellung.
   const [offen, setOffen] = useState<Set<string> | null>(null);
   const [begriff, setBegriff] = useState("");
+  const anlegen = useAufklappung();
 
   if (zustand.phase === "laedt") return <Lade titel="Prüfungstage" />;
   if (zustand.phase === "fehler") {
@@ -145,6 +151,9 @@ function TageTafel() {
           <Link to="?rechner" className={stil.verweis}>
             Notenrechner
           </Link>
+          <Knopf groesse="sm" auspraegung="primaer" {...anlegen.knopf}>
+            Prüfungstag anlegen
+          </Knopf>
         </span>
       }
     >
@@ -154,10 +163,28 @@ function TageTafel() {
         </Hinweis>
       )}
 
+      <Aufklappung {...anlegen.bereich} titel="Prüfungstag anlegen">
+        <TagAnlegen
+          onAbbrechen={anlegen.schliessen}
+          onAnlegen={async (daten) => {
+            setFehler("");
+            try {
+              const neu = await api.legeTagAn(daten);
+              await laden();
+              setOffen(new Set([...aufgeklappt, neu.id]));
+              return true;
+            } catch (e) {
+              setFehler(meldung(e));
+              return false;
+            }
+          }}
+        />
+      </Aufklappung>
+
       {tage.length === 0 ? (
         <Leerzustand titel="Noch kein Prüfungstag">
-          Lege unten einen Prüfungstag an. Darin trägst du die Prüflinge ein und bewertest
-          Dokumentation, Präsentation und Fachgespräch.
+          Über „Prüfungstag anlegen“ legst du den ersten an. Darin trägst du die Prüflinge
+          ein und bewertest Dokumentation, Präsentation und Fachgespräch.
         </Leerzustand>
       ) : (
         <>
@@ -242,21 +269,6 @@ function TageTafel() {
           })}
         </>
       )}
-
-      <TagAnlegen
-        onAnlegen={async (daten) => {
-          setFehler("");
-          try {
-            const neu = await api.legeTagAn(daten);
-            await laden();
-            setOffen(new Set([...aufgeklappt, neu.id]));
-            return true;
-          } catch (e) {
-            setFehler(meldung(e));
-            return false;
-          }
-        }}
-      />
     </Tafel>
   );
 }
@@ -358,7 +370,15 @@ function Teilstand({
   );
 }
 
-function TagAnlegen({ onAnlegen }: { onAnlegen: (d: api.NeuerTag) => Promise<boolean> }) {
+/** Bleibt nach dem Anlegen offen: Prüfungstage kommen oft in Folge, und der
+ *  Korrektor ist an jedem derselbe. */
+function TagAnlegen({
+  onAnlegen,
+  onAbbrechen,
+}: {
+  onAnlegen: (d: api.NeuerTag) => Promise<boolean>;
+  onAbbrechen: () => void;
+}) {
   const [daten, setDaten] = useState<api.NeuerTag>({
     datum: heute(),
     ort: "",
@@ -382,43 +402,44 @@ function TagAnlegen({ onAnlegen }: { onAnlegen: (d: api.NeuerTag) => Promise<boo
   }
 
   return (
-    <section aria-labelledby="tag-anlegen" className={stil.stapel}>
-      <h2 id="tag-anlegen" className={stil.abschnittstitel}>
-        Prüfungstag anlegen
-      </h2>
-      <Karte>
-        <form onSubmit={(e) => void absenden(e)} className={stil.formular}>
-          <Feld
-            beschriftung="Datum"
-            type="date"
-            value={daten.datum}
-            onChange={(e) => setDaten({ ...daten, datum: e.target.value })}
-            required
-          />
-          <Feld
-            beschriftung="Ort"
-            value={daten.ort}
-            onChange={(e) => setDaten({ ...daten, ort: e.target.value })}
-            autoComplete="off"
-          />
-          <Feld
-            beschriftung="Korrektor"
-            value={daten.korrektor}
-            onChange={(e) => setDaten({ ...daten, korrektor: e.target.value })}
-            autoComplete="name"
-          />
+    <form onSubmit={(e) => void absenden(e)}>
+      <Formularraster>
+        <Feld
+          beschriftung="Datum"
+          type="date"
+          value={daten.datum}
+          onChange={(e) => setDaten({ ...daten, datum: e.target.value })}
+          required
+        />
+        <Feld
+          beschriftung="Ort"
+          value={daten.ort}
+          onChange={(e) => setDaten({ ...daten, ort: e.target.value })}
+          autoComplete="off"
+        />
+        <Feld
+          beschriftung="Korrektor"
+          value={daten.korrektor}
+          onChange={(e) => setDaten({ ...daten, korrektor: e.target.value })}
+          autoComplete="name"
+        />
+        <Knopfzeile>
           <Knopf type="submit" auspraegung="primaer" disabled={laeuft || !daten.datum}>
             {laeuft ? "Wird angelegt …" : "Tag anlegen"}
           </Knopf>
-        </form>
-      </Karte>
-    </section>
+          <Knopf auspraegung="leise" onClick={onAbbrechen}>
+            Abbrechen
+          </Knopf>
+        </Knopfzeile>
+      </Formularraster>
+    </form>
   );
 }
 
 // ── Einen Prüfungstag bearbeiten ─────────────────────────────────────────────
 
 function TagTafel({ tagId }: { tagId: string }) {
+  const [bestaetige, bestaetigung] = useBestaetigung();
   const holen = useCallback(
     (signal?: AbortSignal) => api.ladeTag(tagId, signal),
     [tagId],
@@ -457,13 +478,13 @@ function TagTafel({ tagId }: { tagId: string }) {
   }
 
   async function entfernen() {
-    if (
-      !window.confirm(
-        `Prüfungstag ${datum(tag.datum)} mit allen Prüflingen und Bewertungen entfernen?`,
-      )
-    ) {
-      return;
-    }
+    const ja = await bestaetige({
+      titel: `Prüfungstag ${datum(tag.datum)} entfernen?`,
+      text: "Alle Prüflinge und Bewertungen dieses Tages gehen mit.",
+      ja: "Tag entfernen",
+      gefaehrlich: true,
+    });
+    if (!ja) return;
     setFehler("");
     try {
       await api.entferneTag(tag.id);
@@ -483,6 +504,7 @@ function TagTafel({ tagId }: { tagId: string }) {
         </Knopf>
       }
     >
+      {bestaetigung}
       <Link to={zurueck} className={stil.zurueck}>
         ← Prüfungstage
       </Link>
@@ -518,13 +540,14 @@ function TagTafel({ tagId }: { tagId: string }) {
                     auspraegung="leise"
                     aria-label={`${p.name} entfernen`}
                     onClick={() => {
-                      if (
-                        window.confirm(
-                          `${p.name} mit Bewertung und Dokumenten entfernen?`,
-                        )
-                      ) {
-                        void mitFehler(() => api.entfernePruefling(p.id));
-                      }
+                      void bestaetige({
+                        titel: `${p.name} entfernen?`,
+                        text: "Bewertung und Dokumente gehen mit.",
+                        ja: "Entfernen",
+                        gefaehrlich: true,
+                      }).then((ja) => {
+                        if (ja) void mitFehler(() => api.entfernePruefling(p.id));
+                      });
                     }}
                   >
                     Entfernen

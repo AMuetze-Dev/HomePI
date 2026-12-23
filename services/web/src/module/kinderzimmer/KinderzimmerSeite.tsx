@@ -75,10 +75,47 @@ interface Daten {
   abendangebot: AbendAngebot[];
 }
 
-type Zustand =
-  | { phase: "laedt" }
-  | { phase: "fertig"; daten: Daten }
-  | { phase: "fehler"; nachricht: string };
+type Teil = keyof Daten;
+
+/** Was jeder Bereich zeigt - und damit, was er holt. */
+const UEBERSICHT: readonly Teil[] = [
+  "einstellungen",
+  "figuren",
+  "aufnahmen",
+  "geraete",
+  "unbekannte",
+  "protokoll",
+  "abend",
+  "abendangebot",
+];
+
+const BEDARF: Record<string, readonly Teil[]> = {
+  uebersicht: UEBERSICHT,
+  spiele: ["uebersicht"],
+  figuren: ["figuren", "unbekannte", "aufnahmen", "symbole", "einstellungen"],
+  aufnahmen: ["aufnahmen", "figuren", "einstellungen"],
+  tagebuch: ["tagebuch", "protokoll"],
+  einstellungen: ["uebersicht", "einstellungen", "aufnahmen", "symbole", "geraete"],
+};
+
+const LADER: { [T in Teil]: (signal?: AbortSignal) => Promise<Daten[T]> } = {
+  uebersicht: (signal) => ladeUebersicht(signal),
+  einstellungen: (signal) => ladeEinstellungen(signal),
+  figuren: (signal) => ladeFiguren(signal),
+  symbole: (signal) => ladeSymbole(signal),
+  unbekannte: (signal) => ladeUnbekannte(signal),
+  aufnahmen: (signal) => ladeAufnahmen(signal),
+  geraete: (signal) => ladeGeraete(signal),
+  protokoll: (signal) => ladeProtokoll(signal),
+  tagebuch: (signal) => ladeTagebuch(signal),
+  abend: (signal) => ladeAbend(signal),
+  abendangebot: (signal) => ladeAbendangebot(signal),
+};
+
+async function ladeTeile(teile: readonly Teil[], signal?: AbortSignal) {
+  const werte = await Promise.all(teile.map((teil) => LADER[teil](signal)));
+  return Object.fromEntries(teile.map((teil, i) => [teil, werte[i]])) as Partial<Daten>;
+}
 
 /** Die Wörter stehen ein zweites Mal im Register - die Fläche braucht ihren
  *  Titel schon, solange sie lädt. */
@@ -97,60 +134,24 @@ const UMZUG: Record<string, string> = {
   geraete: "einstellungen",
 };
 
-async function ladeAlles(signal?: AbortSignal): Promise<Daten> {
-  const [
-    uebersicht,
-    einstellungen,
-    figuren,
-    symbole,
-    unbekannte,
-    aufnahmen,
-    geraete,
-    protokoll,
-    tagebuch,
-    abend,
-    abendangebot,
-  ] = await Promise.all([
-    ladeUebersicht(signal),
-    ladeEinstellungen(signal),
-    ladeFiguren(signal),
-    ladeSymbole(signal),
-    ladeUnbekannte(signal),
-    ladeAufnahmen(signal),
-    ladeGeraete(signal),
-    ladeProtokoll(signal),
-    ladeTagebuch(signal),
-    ladeAbend(signal),
-    ladeAbendangebot(signal),
-  ]);
-  return {
-    uebersicht,
-    einstellungen,
-    figuren,
-    symbole,
-    unbekannte,
-    aufnahmen,
-    geraete,
-    protokoll,
-    tagebuch,
-    abend,
-    abendangebot,
-  };
-}
-
 /**
  * Die Redaktion für das Spielgerät im Kinderzimmer.
  *
  * Das Gerät spielt allein; hier wird gepflegt, was es beim nächsten
- * Abgleich holt, und gelesen, was es gemeldet hat. Alle Bereiche teilen
- * dieselben Daten - eine Aufnahme, die hier entsteht, steht im nächsten
- * Moment bei den Figuren zur Wahl. Deshalb wird einmal alles geladen und
- * nicht je Bereich.
+ * Abgleich holt, und gelesen, was es gemeldet hat.
+ *
+ * Jeder Bereich holt, was er zeigt (BEDARF), und holt es bei jedem Wechsel
+ * frisch - eine Aufnahme, die hier entsteht, steht beim nächsten Blick auf
+ * die Figuren zur Wahl. Was schon einmal da war, bleibt bis dahin stehen:
+ * ein Wechsel zeigt Bekanntes sofort statt eines Skeletts. Bis hierher
+ * holte jeder Bereich alle elf Abrufe, und das Tagebuch wartete auf die
+ * Figuren.
  */
 export function KinderzimmerSeite({ unterseite: adresse = "uebersicht" }: ModulProps) {
   const unterseite = UMZUG[adresse] ?? adresse;
   const { darf } = useAnmeldung();
-  const [zustand, setZustand] = useState<Zustand>({ phase: "laedt" });
+  const [vorrat, setVorrat] = useState<Partial<Daten>>({});
+  const [ladefehler, setLadefehler] = useState("");
   // Getrennt vom Ladezustand: ein Fehler bei einer Aktion darf die Liste
   // nicht gegen eine Fehlerseite austauschen.
   const [aktionsfehler, setAktionsfehler] = useState("");
@@ -170,20 +171,28 @@ export function KinderzimmerSeite({ unterseite: adresse = "uebersicht" }: ModulP
     null,
   );
 
-  const laden = useCallback(async (signal?: AbortSignal) => {
-    try {
-      setZustand({ phase: "fertig", daten: await ladeAlles(signal) });
-    } catch (fehler) {
-      if (signal?.aborted) return;
-      setZustand({ phase: "fehler", nachricht: meldung(fehler) });
-    }
-  }, []);
+  const bedarf = BEDARF[unterseite] ?? UEBERSICHT;
+
+  const laden = useCallback(
+    async (signal?: AbortSignal) => {
+      try {
+        const neu = await ladeTeile(bedarf, signal);
+        setVorrat((alt) => ({ ...alt, ...neu }));
+        setLadefehler("");
+      } catch (fehler) {
+        if (signal?.aborted) return;
+        setLadefehler(meldung(fehler));
+      }
+    },
+    [bedarf],
+  );
 
   useEffect(() => {
+    if (unterseite === "geschichten") return;
     const controller = new AbortController();
     void laden(controller.signal);
     return () => controller.abort();
-  }, [laden]);
+  }, [laden, unterseite]);
 
   // Ein Bereichswechsel schließt offene Formulare und die alte Meldung -
   // aber NICHT den Entwurf der Einstellungen. Der ist der Grund, warum er
@@ -219,7 +228,19 @@ export function KinderzimmerSeite({ unterseite: adresse = "uebersicht" }: ModulP
   // übrigen Bereichen nichts.
   if (unterseite === "geschichten") return <GeschichtenSeite darfAendern={darfAendern} />;
 
-  if (zustand.phase === "laedt") {
+  const vollstaendig = bedarf.every((teil) => teil in vorrat);
+
+  if (!vollstaendig && ladefehler) {
+    return (
+      <Tafel titel={titel}>
+        <Hinweis ton="fehler" dringend>
+          {ladefehler}
+        </Hinweis>
+      </Tafel>
+    );
+  }
+
+  if (!vollstaendig) {
     return (
       <Tafel titel={titel}>
         <div className={stil.laden} role="status" aria-label="Kinderzimmer wird geladen">
@@ -230,20 +251,12 @@ export function KinderzimmerSeite({ unterseite: adresse = "uebersicht" }: ModulP
     );
   }
 
-  if (zustand.phase === "fehler") {
-    return (
-      <Tafel titel={titel}>
-        <Hinweis ton="fehler" dringend>
-          {zustand.nachricht}
-        </Hinweis>
-      </Tafel>
-    );
-  }
-
-  const { daten } = zustand;
-  const fehlerband = aktionsfehler && (
+  // Vollständig für diesen Bereich: Er greift nur auf die Teile aus BEDARF
+  // zu, und die sind da.
+  const daten = vorrat as Daten;
+  const fehlerband = (aktionsfehler || ladefehler) && (
     <Hinweis ton="fehler" dringend>
-      {aktionsfehler}
+      {aktionsfehler || ladefehler}
     </Hinweis>
   );
 

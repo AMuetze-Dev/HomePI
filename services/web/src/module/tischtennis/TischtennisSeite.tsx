@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 
 import { Anmeldeformular } from "../../anmeldung/Anmeldeformular";
 import { useAnmeldung } from "../../anmeldung/kontext";
-import { Hinweis, Karte, Leerzustand, Platzhalter, Tafel } from "../../ui";
+import { Hinweis, Karte, KnopfWeg, Leerzustand, Platzhalter, Tafel } from "../../ui";
 import type { ModulProps } from "../typen";
 import {
   aendereTurnier,
@@ -237,10 +237,12 @@ export function TischtennisSeite({ unterseite = "dashboard" }: ModulProps) {
   );
 
   if (turnier === null) {
+    // Angelegt wird an genau einem Ort: unter Einstellungen. Der Bereich
+    // Turnier zeigte dasselbe Formular ein zweites Mal.
     return (
       <Tafel titel={titel} aktionen={turnierwahl || undefined}>
         {fehlerband}
-        {darfEinrichten ? (
+        {darfEinrichten && unterseite === "einstellungen" ? (
           <EinstellungenTafel
             turnier={null}
             onAnlegen={(name, einstellungen) =>
@@ -251,8 +253,19 @@ export function TischtennisSeite({ unterseite = "dashboard" }: ModulProps) {
             onLoeschen={() => undefined}
           />
         ) : (
-          <Leerzustand titel="Noch kein Turnier">
-            Ein Turnier legt an, wer diese Anwendung verwaltet.
+          <Leerzustand
+            titel="Noch kein Turnier"
+            aktion={
+              darfEinrichten && (
+                <KnopfWeg to="/modul/tischtennis/einstellungen" auspraegung="primaer">
+                  Turnier anlegen
+                </KnopfWeg>
+              )
+            }
+          >
+            {darfEinrichten
+              ? "Name, Modus und Tische legst du unter Einstellungen fest; danach trägst du hier die Teilnehmer ein."
+              : "Ein Turnier legt an, wer diese Anwendung verwaltet."}
           </Leerzustand>
         )}
       </Tafel>
