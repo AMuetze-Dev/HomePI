@@ -203,7 +203,7 @@ describe("Mitspielen ohne Konto", () => {
     zeige(<QuizSeite unterseite="spielen" />, "/modul/quiz/spielen?code=ABC234");
 
     await userEvent.click(await screen.findByRole("button", { name: "Buzzer" }));
-    expect(druck).toHaveBeenCalledWith("ABC234");
+    expect(druck).toHaveBeenCalledWith("ABC234", expect.any(Number));
     expect(
       await screen.findByText("Du bist auf Platz 2 in der Reihe."),
     ).toBeInTheDocument();
@@ -266,7 +266,7 @@ describe("Anzeigetafel", () => {
   it("fragt ohne Code nach einem", async () => {
     vi.spyOn(api, "ladeRundenstand").mockResolvedValue(rundenstand());
     zeige(<QuizSeite unterseite="tafel" />, "/modul/quiz/tafel");
-    await userEvent.type(screen.getByLabelText("Rundencode"), "abc234");
+    await userEvent.type(await screen.findByLabelText("Rundencode"), "abc234");
     await userEvent.click(screen.getByRole("button", { name: "Anzeigen" }));
     expect(
       await screen.findByRole("heading", { name: "Kneipenquiz" }),

@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 
 import { meldung } from "../../api/client";
@@ -38,6 +38,7 @@ import { Bilanz, Reaktionsleiste } from "./AbschlussTeile";
 import { Rangliste } from "./Rangliste";
 import { JokerHinweise, JokerKnopf } from "./JokerTeile";
 import { Verbindung } from "./Verbindung";
+import { useEntsperrt, useVorrat, useVorratKontext, VorratKontext } from "./vorrat";
 import stil from "./Quiz.module.css";
 
 /**
@@ -105,6 +106,12 @@ function CodeFormular({ weiter }: { weiter: (code: string) => void }) {
 
 function Runde({ code, zurueck }: { code: string; zurueck: () => void }) {
   const { abruf, uebernehmen, getrennt } = useRundenstand(code);
+  // Die Bilder der Runde schon vorab holen - verschlüsselt, mit der Frage
+  // kommt der Schlüssel. Pausiert, solange eine Frage offen ist.
+  const vorrat = useVorrat(
+    code,
+    abruf.phase === "fertig" && abruf.stand.phase === "offen",
+  );
 
   if (abruf.phase === "laedt") {
     return (
@@ -166,7 +173,9 @@ function Runde({ code, zurueck }: { code: string; zurueck: () => void }) {
         </>
       }
     >
-      <Spiel stand={stand} versatz={versatz} uebernehmen={uebernehmen} />
+      <VorratKontext.Provider value={vorrat}>
+        <Spiel stand={stand} versatz={versatz} uebernehmen={uebernehmen} />
+      </VorratKontext.Provider>
       <Verbindung getrennt={getrennt} />
     </Tafel>
   );
@@ -331,6 +340,13 @@ function Spiel({
   const [fehler, setFehler] = useState("");
   const [sendet, setSendet] = useState(false);
   const schluessel = frage ? `${frage.nummer}:${frage.text ?? ""}` : "";
+  const entsperrt = useEntsperrt(
+    useVorratKontext(),
+    frage && frage.text !== null ? frage.nummer : null,
+    stand.schluessel,
+  );
+  // Welches Bild schon zu sehen ist - ab dann misst der Buzzer.
+  const [geladen, setGeladen] = useState<string | null>(null);
 
   // Neue Frage, neuer Entwurf - aus der gespeicherten Antwort, falls es eine
   // gibt. Am Schlüssel und nicht an jedem Abruf, sonst überschriebe der
@@ -410,9 +426,11 @@ function Spiel({
     bereich && bereich.length === 2
       ? { ...frage, minimum: bereich[0]!, maximum: bereich[1]! }
       : frage;
+  // Aus dem Vorrat, sonst die kleine Fassung übers Netz. Solange noch
+  // entschlüsselt wird (Millisekunden), keinen Abruf anstoßen.
   const bild =
-    stand.bild_sichtbar && frage.hat_bild
-      ? rundenbildAdresse(stand.code, frage.nummer)
+    stand.bild_sichtbar && frage.hat_bild && entsperrt.bereit
+      ? (entsperrt.urls.bild ?? rundenbildAdresse(stand.code, frage.nummer, "klein"))
       : null;
   const abgegeben = ich?.antwort?.eingeloggt ?? false;
   const sofort =
@@ -428,7 +446,12 @@ function Spiel({
         </>
       )}
       {bild && frage.typ !== "hotspot" && (
-        <img src={bild} alt="Bild zur Frage" className={stil.bild} />
+        <img
+          src={bild}
+          alt="Bild zur Frage"
+          className={stil.bild}
+          onLoad={() => setGeladen(bild)}
+        />
       )}
 
       {stand.phase === "aufgeloest" ? (
@@ -437,11 +460,15 @@ function Spiel({
         <Buzzer
           stand={stand}
           sendet={sendet}
-          druecken={() => void handeln(() => buzzere(stand.code))}
+          bildDa={
+            !stand.bild_sichtbar || !frage.hat_bild || (bild !== null && geladen === bild)
+          }
+          druecken={(reaktion) => void handeln(() => buzzere(stand.code, reaktion))}
         />
       ) : (
         entwurf &&
-        !ohneEingabe && (
+        !ohneEingabe &&
+        entsperrt.bereit && (
           <form
             className={stil.formular}
             onSubmit={(e) => {
@@ -463,7 +490,13 @@ function Spiel({
               bildAdresse={bild}
               gesperrt={!offen}
               medienAdresse={(schluessel) =>
-                rundenmediumAdresse(stand.code, schluessel, frage.nummer)
+                entsperrt.urls[schluessel] ??
+                rundenmediumAdresse(
+                  stand.code,
+                  schluessel,
+                  frage.nummer,
+                  schluessel.startsWith("option-") ? "klein" : "voll",
+                )
               }
             />
             <div className={stil.abgabeleiste}>
@@ -523,19 +556,49 @@ export function FrageKopf({ stand, versatz }: { stand: Rundenstand; versatz: num
   );
 }
 
+/** Mehr glaubt der Server ohnehin nicht (zehn Minuten). */
+const LAENGSTE_REAKTION = 600_000;
+
 function Buzzer({
   stand,
   sendet,
+  bildDa,
   druecken,
 }: {
   stand: Rundenstand;
   sendet: boolean;
-  druecken: () => void;
+  /** Ist das Bild zur Frage schon zu sehen (oder gibt es keins)? */
+  bildDa: boolean;
+  druecken: (reaktionMs: number | undefined) => void;
 }) {
   const ich = stand.ich;
   const position = ich?.buzzer_position ?? null;
+  const nummer = stand.frage?.nummer ?? null;
+  const kann = stand.phase === "offen" && position === null;
+
+  // Ab wann dieses Handy die Frage zeigte - mit Bild erst, wenn es da ist.
+  // Gemessen wird hier, ohne Netz: Wer schlechten Empfang hat, verliert
+  // nicht, weil sein Druck länger unterwegs ist.
+  const seit = useRef<number | null>(null);
+  useEffect(() => {
+    seit.current = null;
+  }, [nummer]);
+  useEffect(() => {
+    if (kann && bildDa) seit.current ??= performance.now();
+  }, [kann, bildDa, nummer]);
+
+  function drueckenGemessen() {
+    const start = seit.current;
+    const dauer = start === null ? undefined : Math.round(performance.now() - start);
+    druecken(
+      dauer !== undefined && dauer >= 0 && dauer <= LAENGSTE_REAKTION ? dauer : undefined,
+    );
+  }
+
   let status = "Wer zuerst drückt, antwortet.";
-  if (position !== null) {
+  if (position !== null && stand.buzzer_wertet) {
+    status = "Gedrückt - wird ausgewertet …";
+  } else if (position !== null) {
     status =
       ich?.buzzer_urteil === "falsch"
         ? "Leider falsch."
@@ -556,8 +619,8 @@ function Buzzer({
         groesse="xl"
         className={stil.buzzer}
         data-nachruecken={nachruecken || undefined}
-        onClick={druecken}
-        disabled={sendet || position !== null || stand.phase !== "offen"}
+        onClick={drueckenGemessen}
+        disabled={sendet || !kann}
       >
         {nachruecken ? "Anstellen" : "Buzzer"}
       </Spielknopf>

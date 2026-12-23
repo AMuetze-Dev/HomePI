@@ -12,7 +12,20 @@ import uuid
 from collections.abc import Sequence
 from typing import Any
 
-from sqlalchemy import Select, delete, func, select, true, union_all, update
+from sqlalchemy import (
+    BigInteger,
+    Select,
+    String,
+    cast,
+    delete,
+    func,
+    literal,
+    literal_column,
+    select,
+    true,
+    union_all,
+    update,
+)
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -22,6 +35,8 @@ from .modelle import (
     Antwort,
     Bild,
     Buzzer,
+    Buzzerstart,
+    Buzzerwertung,
     Frage,
     Freigabe,
     Herkunft,
@@ -38,6 +53,7 @@ from .modelle import (
     Team,
     Teammitglied,
     Verweis,
+    Vorrat,
 )
 from .schemas import FrageEingabe, KatalogEingabe
 
@@ -487,14 +503,58 @@ async def druecke(sitzung: AsyncSession, runde_id: uuid.UUID, frage_id: uuid.UUI
 
 
 async def druecken(
-    sitzung: AsyncSession, runde_id: uuid.UUID, frage_id: uuid.UUID, spieler_id: uuid.UUID
+    sitzung: AsyncSession,
+    runde_id: uuid.UUID,
+    frage_id: uuid.UUID,
+    spieler_id: uuid.UUID,
+    *,
+    wertung_ms: int,
+    verstrichen_ms: int,
 ) -> None:
     try:
         async with sitzung.begin_nested():
-            sitzung.add(Buzzer(runde_id=runde_id, frage_id=frage_id, spieler_id=spieler_id))
+            druck = Buzzer(runde_id=runde_id, frage_id=frage_id, spieler_id=spieler_id)
+            sitzung.add(druck)
+            await sitzung.flush()
+            sitzung.add(
+                Buzzerwertung(
+                    buzzer_id=druck.id, wertung_ms=wertung_ms, verstrichen_ms=verstrichen_ms
+                )
+            )
             await sitzung.flush()
     except IntegrityError as fehler:
         raise dienst.AntwortNichtMoeglich("Du hast schon gebuzzert.") from fehler
+
+
+async def wertungen(
+    sitzung: AsyncSession, buzzer_ids: Sequence[uuid.UUID]
+) -> dict[uuid.UUID, Buzzerwertung]:
+    if not buzzer_ids:
+        return {}
+    ergebnis = await sitzung.scalars(
+        select(Buzzerwertung).where(Buzzerwertung.buzzer_id.in_(buzzer_ids))
+    )
+    return {w.buzzer_id: w for w in ergebnis}
+
+
+async def buzzerstart(
+    sitzung: AsyncSession, runde_id: uuid.UUID, frage_id: uuid.UUID
+) -> dt.datetime | None:
+    eintrag = await sitzung.get(Buzzerstart, (runde_id, frage_id))
+    return eintrag.offen_seit if eintrag else None
+
+
+async def buzzerstart_setzen(
+    sitzung: AsyncSession, runde_id: uuid.UUID, frage_id: uuid.UUID, offen_seit: dt.datetime
+) -> None:
+    await sitzung.execute(
+        insert(Buzzerstart)
+        .values(runde_id=runde_id, frage_id=frage_id, offen_seit=offen_seit)
+        .on_conflict_do_update(
+            index_elements=[Buzzerstart.runde_id, Buzzerstart.frage_id],
+            set_={"offen_seit": offen_seit},
+        )
+    )
 
 
 async def buzzer_loeschen(sitzung: AsyncSession, runde_id: uuid.UUID, frage_id: uuid.UUID) -> None:
@@ -1010,3 +1070,53 @@ async def buzzer_von_loeschen(
         )
     )
     await sitzung.flush()
+
+
+# ------------------------------------------------------------- Vorrat
+
+
+async def vorratsgeheimnis(sitzung: AsyncSession, runde_id: uuid.UUID, neu: bytes) -> bytes:
+    """Das Geheimnis der Runde; ``neu`` gilt nur, wenn es noch keines gibt."""
+    vorhanden = await sitzung.get(Vorrat, runde_id)
+    if vorhanden is not None:
+        return vorhanden.geheimnis
+    await sitzung.execute(
+        insert(Vorrat).values(runde_id=runde_id, geheimnis=neu).on_conflict_do_nothing()
+    )
+    geheimnis = await sitzung.scalar(select(Vorrat.geheimnis).where(Vorrat.runde_id == runde_id))
+    assert geheimnis is not None
+    return geheimnis
+
+
+async def vorratsquellen(
+    sitzung: AsyncSession, frage_ids: Sequence[uuid.UUID]
+) -> list[tuple[uuid.UUID, str, int]]:
+    """Bilder und Antwortbilder dieser Fragen: Frage, Teil und Fassung.
+
+    Ohne den Inhalt - der waere bei zwanzig Handys zwanzigmal Megabytes aus
+    der Datenbank. Die Fassung ist ``xmin``: Postgres vergibt sie bei jedem
+    Schreiben der Zeile neu, ein neues Bild hat also eine neue.
+    """
+    if not frage_ids:
+        return []
+    bilder = select(Bild.frage_id, literal("bild", String), _xmin(Bild)).where(
+        Bild.frage_id.in_(frage_ids)
+    )
+    medien = select(Medium.frage_id, Medium.schluessel, _xmin(Medium)).where(
+        Medium.frage_id.in_(frage_ids), Medium.schluessel.like("option-%")
+    )
+    ergebnis = await sitzung.execute(union_all(bilder, medien))
+    return [(frage_id, teil, int(fassung)) for frage_id, teil, fassung in ergebnis]
+
+
+def _xmin(tabelle: type[Bild] | type[Medium]) -> Any:
+    # xid hat keinen Weg nach bigint ausser ueber Text.
+    return cast(cast(literal_column(f"{tabelle.__tablename__}.xmin"), String), BigInteger)
+
+
+async def vorratsinhalt(sitzung: AsyncSession, frage_id: uuid.UUID, teil: str) -> bytes | None:
+    if teil == "bild":
+        bild = await sitzung.get(Bild, frage_id)
+        return bild.inhalt if bild else None
+    medium = await sitzung.get(Medium, (frage_id, teil))
+    return medium.inhalt if medium else None

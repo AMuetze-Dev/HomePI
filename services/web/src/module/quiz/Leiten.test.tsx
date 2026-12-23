@@ -466,6 +466,63 @@ describe("Dashboard", () => {
     expect(steuern).toHaveBeenCalledWith("r1", { art: "buzzer/zuruecksetzen" });
   });
 
+  it("urteilt erst, wenn feststeht, wer zuerst war", async () => {
+    // Ein späterer Druck mit schnellerer Reaktion kann noch vorbeiziehen -
+    // ein Urteil jetzt träfe womöglich den Falschen.
+    const buzzerfrage = steuerung().fragen[1]!;
+    vi.spyOn(api, "ladeSteuerung").mockResolvedValue(
+      steuerung({
+        frage: buzzerfrage,
+        antworten: [],
+        buzzer_wertet: true,
+        buzzer: [{ spieler_id: "s1", spieler: "Anna", position: 1, urteil: "wartet" }],
+      }),
+    );
+    dashboard();
+    expect(await screen.findByText("Gedrückt - wird ausgewertet …")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Richtig" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Falsch - nächster" })).toBeDisabled();
+  });
+
+  it("zeigt je Druck die Reaktion und wie viel Netz ausgeglichen wurde", async () => {
+    const buzzerfrage = steuerung().fragen[1]!;
+    vi.spyOn(api, "ladeSteuerung").mockResolvedValue(
+      steuerung({
+        frage: buzzerfrage,
+        antworten: [],
+        buzzer: [
+          {
+            spieler_id: "s2",
+            spieler: "Ben",
+            position: 1,
+            urteil: "wartet",
+            reaktion_ms: 500,
+            ausgleich_ms: 820,
+          },
+          {
+            spieler_id: "s1",
+            spieler: "Anna",
+            position: 2,
+            urteil: "wartet",
+            reaktion_ms: 800,
+            ausgleich_ms: 40,
+          },
+          // Vor der Messung gedrückt: keine Zeit, kein Fehler.
+          { spieler_id: "s3", spieler: "Cleo", position: 3, urteil: "wartet" },
+        ],
+      }),
+    );
+    dashboard();
+    const liste = await screen.findByRole("list", { name: "Buzzer-Reihenfolge" });
+    const [ben, anna, cleo] = within(liste).getAllByRole("listitem");
+    expect(ben).toHaveTextContent("0,50 s");
+    expect(ben).toHaveTextContent("Netz +0,82 s");
+    expect(anna).toHaveTextContent("0,80 s");
+    // Ein paar Millisekunden Ausgleich sind kein Hinweis wert.
+    expect(anna).not.toHaveTextContent("Netz");
+    expect(cleo).not.toHaveTextContent(" s");
+  });
+
   it("wartet beim Buzzer auf den ersten Druck", async () => {
     const buzzerfrage = steuerung().fragen[1]!;
     vi.spyOn(api, "ladeSteuerung").mockResolvedValue(

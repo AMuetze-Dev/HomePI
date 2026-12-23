@@ -384,3 +384,52 @@ class Korrektur(Base):
     angelegt: Mapped[dt.datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
+
+
+# --------------------------------------------------- schlechtes Netz
+# Eigene Tabellen statt Spalten an quiz_buzzer und quiz_runden: die laufen
+# schon auf dem Pi, neue Tabellen legt ``homepi schema anlegen`` ohne
+# Migration an.
+
+
+class Buzzerstart(Base):
+    """Wann der Buzzer einer Frage freigegeben wurde - der Nullpunkt, an dem
+    der Server misst, wie lange ein Druck unterwegs war."""
+
+    __tablename__ = "quiz_buzzerstarts"
+
+    runde_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("quiz_runden.id", ondelete="CASCADE"), primary_key=True
+    )
+    frage_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("quiz_fragen.id", ondelete="CASCADE"), primary_key=True
+    )
+    offen_seit: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class Buzzerwertung(Base):
+    """Die Zeit, nach der ein Druck zaehlt (dienst.buzzer_wertung)."""
+
+    __tablename__ = "quiz_buzzerwertungen"
+
+    buzzer_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("quiz_buzzer.id", ondelete="CASCADE"), primary_key=True
+    )
+    wertung_ms: Mapped[int] = mapped_column(Integer, nullable=False)
+    #: Was der Server sah: Freigabe bis Eingang, Netz eingeschlossen.
+    verstrichen_ms: Mapped[int] = mapped_column(Integer, nullable=False)
+
+
+class Vorrat(Base):
+    """Das Geheimnis einer Runde, aus dem die Schluessel ihrer Bilder folgen.
+
+    Je Runde ein eigenes: Wer eine Runde mitgespielt hat, kann den Vorrat
+    der naechsten mit demselben Katalog nicht vorab oeffnen.
+    """
+
+    __tablename__ = "quiz_vorrat"
+
+    runde_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("quiz_runden.id", ondelete="CASCADE"), primary_key=True
+    )
+    geheimnis: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)

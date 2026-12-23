@@ -29,14 +29,15 @@ import dataclasses
 import datetime as dt
 import functools
 import random
+import secrets
 import uuid
 from collections import defaultdict
 from collections.abc import AsyncIterator, Callable, Coroutine, Hashable
 from dataclasses import dataclass
-from typing import Annotated, Any, cast
+from typing import Annotated, Any, Literal, cast
 
 import anyio
-from fastapi import APIRouter, Depends, Request, Response, status
+from fastapi import APIRouter, Body, Depends, Request, Response, status
 from fastapi.params import Depends as Abhaengigkeit
 from fastapi.responses import StreamingResponse
 from fastapi.routing import APIRoute
@@ -48,9 +49,9 @@ from homepi_core.deps import DbSitzung, Einstellungen
 from pydantic import TypeAdapter
 from starlette.background import BackgroundTask, BackgroundTasks
 
-from . import abschluss, austausch, dienst, joker, speicher, statistik, urkunde
+from . import abschluss, austausch, dienst, joker, speicher, statistik, urkunde, vorrat
 from .kanal import kanal
-from .modelle import Frage, Katalog, Runde, Spieler
+from .modelle import Buzzer, Buzzerwertung, Frage, Katalog, Runde, Spieler
 from .schemas import (
     AntwortEingabe,
     AntwortSicht,
@@ -63,6 +64,7 @@ from .schemas import (
     BildSichtbar,
     BlockPlatz,
     BlockSicht,
+    BuzzerDruck,
     BuzzerSicht,
     BuzzerUrteil,
     EigeneAntwort,
@@ -117,6 +119,7 @@ from .schemas import (
     Uebersicht,
     VerweiseEingabe,
     VerweisQuelle,
+    Vorratsteil,
     Wiederkehrcode,
     ZahlDaten,
     Zeigen,
@@ -145,6 +148,9 @@ COOKIE_PRAEFIX = "homepi_quiz_"
 COOKIE_DAUER = dt.timedelta(days=2)
 
 _FRAGEDATEN: TypeAdapter[FrageDaten] = TypeAdapter(FrageDaten)
+
+#: Wie gross ein Bild zum Handy kommt.
+Groesse = Literal["voll", "klein"]
 
 
 async def _melden(runde_id: uuid.UUID) -> None:
@@ -296,6 +302,108 @@ async def _aufraeumen(sitzung: DbSitzung) -> None:
 
 def _jetzt() -> dt.datetime:
     return dt.datetime.now(dt.UTC)
+
+
+# ------------------------------------------------------- Buzzer, fair
+
+
+def _ms(dauer: dt.timedelta) -> int:
+    return int(dauer.total_seconds() * 1000)
+
+
+@dataclass(slots=True)
+class Buzzerlage:
+    """Die Druecke einer Frage, in der Reihenfolge, in der sie zaehlen."""
+
+    druecke: list[Buzzer]
+    wertung: dict[uuid.UUID, Buzzerwertung]
+    #: So lange kann der Erste noch ueberholt werden. 0: Er ist sicher dran.
+    wartezeit_ms: int
+
+    @property
+    def wertet(self) -> bool:
+        return self.wartezeit_ms > 0
+
+    @property
+    def dran(self) -> Buzzer | None:
+        if self.wertet:
+            return None
+        return dienst.buzzer_dran([(d, d.urteil) for d in self.druecke])
+
+
+async def _buzzerlage(sitzung: DbSitzung, runde_id: uuid.UUID, frage_id: uuid.UUID) -> Buzzerlage:
+    druecke = await speicher.druecke(sitzung, runde_id, frage_id)
+    wertung = await speicher.wertungen(sitzung, [d.id for d in druecke])
+    reihe = dienst.buzzer_reihe(
+        [(d, wertung[d.id].wertung_ms if d.id in wertung else None, d.reihe) for d in druecke]
+    )
+    kopf = dienst.buzzer_dran([(d, d.urteil) for d in reihe])
+    warten = 0
+    if kopf is not None and kopf.id in wertung:
+        start = await speicher.buzzerstart(sitzung, runde_id, frage_id)
+        if start is not None:
+            warten = dienst.buzzer_wartezeit(
+                wertung[kopf.id].wertung_ms, verstrichen_ms=_ms(_jetzt() - start)
+            )
+    return Buzzerlage(reihe, wertung, warten)
+
+
+def _wecken_nach(runde_id: uuid.UUID, ms: int) -> None:
+    """Steht fest, wer dran ist, sollen es alle sofort sehen - nicht erst,
+    wenn ihr Handy im Ruhetakt wieder nachfragt."""
+    if ms > 0:
+        asyncio.get_running_loop().call_later(ms / 1000 + 0.05, kanal.melden, runde_id)
+
+
+# ------------------------------------------------------- Vorrat
+
+#: Kleine Fassungen, einmal gerechnet fuer alle Handys. Knapp 50 MB reichen
+#: fuer mehrere Kataloge voller Fotos.
+_KLEIN = vorrat.Zwischenspeicher(grenze=48 * 1024 * 1024)
+_RECHNET: dict[Hashable, asyncio.Lock] = {}
+
+
+async def _kleinbild(
+    sitzung: DbSitzung, frage_id: uuid.UUID, teil: str, fassung: int
+) -> tuple[bytes, str] | None:
+    """Die kleine Fassung, gerechnet ausserhalb der Ereignisschleife.
+
+    Zwanzig Handys, die gleichzeitig fragen, warten auf eine Rechnung.
+    """
+    kennung = (frage_id, teil, fassung)
+    if not _KLEIN.kennt(kennung):
+        sperre = _RECHNET.setdefault(kennung, asyncio.Lock())
+        async with sperre:
+            if not _KLEIN.kennt(kennung):
+                inhalt = await speicher.vorratsinhalt(sitzung, frage_id, teil)
+                klein = await anyio.to_thread.run_sync(vorrat.kleinbild, inhalt) if inhalt else None
+                _KLEIN.ablegen(kennung, klein)
+                if not _KLEIN.kennt(kennung) and klein is not None:
+                    # Zu gross fuer den Speicher - dann eben ohne ihn.
+                    _RECHNET.pop(kennung, None)
+                    return klein
+        _RECHNET.pop(kennung, None)
+    return _KLEIN.holen(kennung)
+
+
+async def _geheimnis(sitzung: DbSitzung, runde_id: uuid.UUID) -> bytes:
+    return await speicher.vorratsgeheimnis(sitzung, runde_id, secrets.token_bytes(32))
+
+
+async def _schluessel(
+    sitzung: DbSitzung, runde: Runde, frage: FrageAusgabe, phase: Phase
+) -> dict[str, str]:
+    """Die Schluessel zu dem, was von dieser Frage gerade oeffentlich ist."""
+    teile = []
+    if frage.hat_bild and dienst.bild_oeffentlich(phase, runde.bild_sichtbar):
+        teile.append("bild")
+    teile += [
+        m for m in frage.medien if m.startswith("option-") and dienst.medium_oeffentlich(m, phase)
+    ]
+    if not teile:
+        return {}
+    geheimnis = await _geheimnis(sitzung, runde.id)
+    return {t: vorrat.als_text(vorrat.schluessel(geheimnis, frage.id, t)) for t in teile}
 
 
 def _angegebene_laenge(request: Request) -> int:
@@ -685,6 +793,7 @@ async def _steuerung(sitzung: DbSitzung, runde: Runde) -> Steuerung:
 
     antworten: list[AntwortSicht] = []
     buzzer: list[BuzzerSicht] = []
+    buzzer_wertet = False
     if aktuell is not None:
         _, frage = aktuell
         for eintrag in await speicher.antworten(sitzung, runde.id, frage.id):
@@ -701,15 +810,18 @@ async def _steuerung(sitzung: DbSitzung, runde: Runde) -> Steuerung:
                 )
             )
         antworten.sort(key=lambda a: a.spieler.casefold())
-        for position, druck in enumerate(
-            await speicher.druecke(sitzung, runde.id, frage.id), start=1
-        ):
+        buzzerlage = await _buzzerlage(sitzung, runde.id, frage.id)
+        buzzer_wertet = buzzerlage.wertet
+        for position, druck in enumerate(buzzerlage.druecke, start=1):
+            wertung = buzzerlage.wertung.get(druck.id)
             buzzer.append(
                 BuzzerSicht(
                     spieler_id=druck.spieler_id,
                     spieler=namen.get(druck.spieler_id, "?"),
                     position=position,
                     urteil=druck.urteil,  # type: ignore[arg-type]
+                    reaktion_ms=wertung.wertung_ms if wertung else None,
+                    ausgleich_ms=wertung.verstrichen_ms - wertung.wertung_ms if wertung else None,
                 )
             )
 
@@ -736,6 +848,7 @@ async def _steuerung(sitzung: DbSitzung, runde: Runde) -> Steuerung:
         ],
         antworten=antworten,
         buzzer=buzzer,
+        buzzer_wertet=buzzer_wertet,
         teams=_teamplaetze(lage),
         joker=_in_reihe({k for k, start in arten.items() if start}),
         joker_verdienen=_in_reihe({k for k, start in arten.items() if not start}),
@@ -905,6 +1018,8 @@ async def _rundenstand(
     sicht = None
     anzahl_antworten = 0
     dran: str | None = None
+    wertet = False
+    schluessel: dict[str, str] = {}
     druecke: list[tuple[uuid.UUID, str]] = []
     if aktuell is not None:
         index, frage = aktuell
@@ -914,11 +1029,12 @@ async def _rundenstand(
                 frage.daten, [e.wert for e in await speicher.antworten(sitzung, runde.id, frage.id)]
             )
         anzahl_antworten = await speicher.anzahl_antworten(sitzung, runde.id, frage.id)
-        druecke = [
-            (d.spieler_id, d.urteil) for d in await speicher.druecke(sitzung, runde.id, frage.id)
-        ]
-        wer = dienst.buzzer_dran(druecke)
+        buzzerlage = await _buzzerlage(sitzung, runde.id, frage.id)
+        druecke = [(d.spieler_id, d.urteil) for d in buzzerlage.druecke]
+        wer = buzzerlage.dran.spieler_id if buzzerlage.dran else None
         dran = next((p.name for p in plaetze if p.schluessel == wer), None)
+        wertet = buzzerlage.wertet
+        schluessel = await _schluessel(sitzung, runde, frage, phase)
 
     ich = None
     if spieler is not None:
@@ -975,6 +1091,8 @@ async def _rundenstand(
         ],
         anzahl_antworten=anzahl_antworten,
         buzzer=dran,
+        buzzer_wertet=wertet,
+        schluessel=schluessel,
         ich=ich,
         teams=_teamplaetze(lage),
         beitritt_offen=runde.beitritt_offen,
@@ -1493,14 +1611,80 @@ async def rundenstand(
     response_class=Response,
     responses={200: {"content": {"image/*": {}}}},
 )
-async def oeffentliches_bild(zugriff: RundenZugriff, sitzung: DbSitzung) -> Response:
+async def oeffentliches_bild(
+    zugriff: RundenZugriff, sitzung: DbSitzung, groesse: Groesse = "voll"
+) -> Response:
+    """``groesse=klein``: fuer Handys, die keinen Vorrat haben (ohne https
+    kein WebCrypto) - dann wenigstens wenige Kilobyte statt Megabytes."""
     runde = zugriff.runde
     if runde.frage_id is None or not dienst.bild_oeffentlich(_phase(runde), runde.bild_sichtbar):
         raise dienst.BildFehlt("Gerade wird kein Bild gezeigt.")
+    if groesse == "klein" and (klein := await _klein_von(sitzung, runde.frage_id, "bild")):
+        return Response(content=klein[0], media_type=klein[1])
     bild = await speicher.bild(sitzung, runde.frage_id)
     if bild is None:
         raise dienst.BildFehlt("Gerade wird kein Bild gezeigt.")
     return Response(content=bild.inhalt, media_type=bild.mime)
+
+
+async def _klein_von(
+    sitzung: DbSitzung, frage_id: uuid.UUID, teil: str
+) -> tuple[bytes, str] | None:
+    fassung = next(
+        (f for _, t, f in await speicher.vorratsquellen(sitzung, [frage_id]) if t == teil), None
+    )
+    return None if fassung is None else await _kleinbild(sitzung, frage_id, teil, fassung)
+
+
+@router.get(
+    "/runden/{code}/vorrat",
+    summary="Bilder der Runde, die sich vorab laden lassen (verschlüsselt)",
+)
+async def vorratsliste(zugriff: RundenZugriff, sitzung: DbSitzung) -> list[Vorratsteil]:
+    """Ohne den Schluessel sind die Dateien Rauschen - deshalb darf sie jeder
+    mit dem Code der Runde laden, lange bevor die Frage gezeigt wird."""
+    eintraege = await _eintraege(sitzung, zugriff.runde.katalog_id)
+    nummer = {e.frage.id: i for i, e in enumerate(eintraege, start=1)}
+    teile: list[Vorratsteil] = []
+    for frage_id, teil, fassung in await speicher.vorratsquellen(sitzung, list(nummer)):
+        klein = await _kleinbild(sitzung, frage_id, teil, fassung)
+        if klein is not None:
+            teile.append(
+                Vorratsteil(
+                    frage=nummer[frage_id],
+                    teil=teil,
+                    mime=klein[1],
+                    version=vorrat.version(klein[0]),
+                )
+            )
+    return sorted(teile, key=lambda t: (t.frage, t.teil))
+
+
+@router.get(
+    "/runden/{code}/vorrat/{frage}/{teil}",
+    summary="Ein Bild aus dem Vorrat, verschlüsselt",
+    response_class=Response,
+    responses={200: {"content": {"application/octet-stream": {}}}},
+)
+async def vorratsdatei(
+    frage: int, teil: str, zugriff: RundenZugriff, sitzung: DbSitzung
+) -> Response:
+    eintraege = await _eintraege(sitzung, zugriff.runde.katalog_id)
+    if not 1 <= frage <= len(eintraege):
+        raise dienst.BildFehlt("Dieses Bild gibt es nicht.")
+    frage_id = eintraege[frage - 1].frage.id
+    klein = await _klein_von(sitzung, frage_id, teil)
+    if klein is None:
+        raise dienst.BildFehlt("Dieses Bild gibt es nicht.")
+    geheim = vorrat.verschluesseln(
+        vorrat.schluessel(await _geheimnis(sitzung, zugriff.runde.id), frage_id, teil), klein[0]
+    )
+    # Die Adresse traegt die Version: Bleibt sie gleich, bleibt der Inhalt.
+    return Response(
+        content=geheim,
+        media_type="application/octet-stream",
+        headers={"Cache-Control": "private, max-age=86400"},
+    )
 
 
 @router.post("/runden/{code}/beitreten", summary="Mit eigenem Namen beitreten")
@@ -1578,7 +1762,13 @@ async def antworten(
 
 
 @router.post("/runden/{code}/buzzer", summary="Buzzer drücken")
-async def buzzern(zugriff: SpielerZugriff, sitzung: DbSitzung) -> Rundenstand:
+async def buzzern(
+    zugriff: SpielerZugriff,
+    sitzung: DbSitzung,
+    daten: Annotated[BuzzerDruck | None, Body()] = None,
+) -> Rundenstand:
+    """Ohne Koerper zaehlt der Eingang beim Server - so drueckt ein Handy,
+    das noch die alte Seite geladen hat."""
     runde, spieler = zugriff.runde, zugriff.spieler
     assert spieler is not None
     frage = await _aktuelle_frage(sitzung, runde)
@@ -1593,7 +1783,24 @@ async def buzzern(zugriff: SpielerZugriff, sitzung: DbSitzung) -> Rundenstand:
         team_schon_gedrueckt=mein_team is not None
         and any(team_von.get(d.spieler_id) == mein_team for d in druecke),
     )
-    await speicher.druecken(sitzung, runde.id, frage.id, spieler.id)
+    jetzt = _jetzt()
+    start = await speicher.buzzerstart(sitzung, runde.id, frage.id)
+    if start is None:
+        # Gezeigt, bevor es diese Messung gab: ab hier wird gezaehlt.
+        start = jetzt
+        await speicher.buzzerstart_setzen(sitzung, runde.id, frage.id, start)
+    verstrichen = max(0, _ms(jetzt - start))
+    await speicher.druecken(
+        sitzung,
+        runde.id,
+        frage.id,
+        spieler.id,
+        wertung_ms=dienst.buzzer_wertung(
+            daten.reaktion_ms if daten else None, verstrichen_ms=verstrichen
+        ),
+        verstrichen_ms=verstrichen,
+    )
+    _wecken_nach(runde.id, (await _buzzerlage(sitzung, runde.id, frage.id)).wartezeit_ms)
     return await _rundenstand(sitzung, runde, spieler)
 
 
@@ -1604,11 +1811,17 @@ async def buzzern(zugriff: SpielerZugriff, sitzung: DbSitzung) -> Rundenstand:
     responses={200: {"content": {"image/*": {}, "audio/*": {}}}},
 )
 async def oeffentliches_medium(
-    schluessel: str, zugriff: RundenZugriff, sitzung: DbSitzung
+    schluessel: str, zugriff: RundenZugriff, sitzung: DbSitzung, groesse: Groesse = "voll"
 ) -> Response:
     runde = zugriff.runde
     if runde.frage_id is None or not dienst.medium_oeffentlich(schluessel, _phase(runde)):
         raise dienst.BildFehlt("Gerade wird nichts gezeigt.")
+    if (
+        groesse == "klein"
+        and schluessel.startswith("option-")
+        and (klein := await _klein_von(sitzung, runde.frage_id, schluessel))
+    ):
+        return Response(content=klein[0], media_type=klein[1])
     eintrag = await speicher.medium(sitzung, runde.frage_id, schluessel)
     if eintrag is None:
         raise dienst.BildFehlt("Gerade wird nichts gezeigt.")
@@ -2273,6 +2486,8 @@ async def zeigen(runde_id: uuid.UUID, daten: Zeigen, sitzung: DbSitzung) -> Steu
     dienst.pruefe_zeigbar(frage)
     runde.frist = dienst.frist_fuer(frage.zeitlimit, daten.timer, _jetzt(), sekunden=daten.sekunden)
     runde.bild_sichtbar = frage.hat_bild
+    if frage.daten.typ == "buzzer":
+        await speicher.buzzerstart_setzen(sitzung, runde.id, frage.id, _jetzt())
     await speicher.speichern(sitzung, runde)
     return await _steuerung(sitzung, runde)
 
@@ -2330,9 +2545,9 @@ async def bild_umschalten(
 async def buzzer_urteil(runde_id: uuid.UUID, daten: BuzzerUrteil, sitzung: DbSitzung) -> Steuerung:
     runde = await speicher.runde(sitzung, runde_id)
     frage = await _aktuelle_frage(sitzung, runde)
-    druecke = await speicher.druecke(sitzung, runde.id, frage.id)
-    dran = dienst.buzzer_dran([(d, d.urteil) for d in druecke])
-    dienst.pruefe_buzzer_urteil(frage.daten.typ, _phase(runde), dran)
+    buzzerlage = await _buzzerlage(sitzung, runde.id, frage.id)
+    dran = buzzerlage.dran
+    dienst.pruefe_buzzer_urteil(frage.daten.typ, _phase(runde), dran, wertet=buzzerlage.wertet)
     assert dran is not None
     if daten.richtig:
         dran.urteil, dran.punkte = "richtig", frage.punkte
@@ -2343,6 +2558,8 @@ async def buzzer_urteil(runde_id: uuid.UUID, daten: BuzzerUrteil, sitzung: DbSit
         # Der Naechste in der Reihe ist dran; wer noch nicht gedrueckt hat,
         # darf es jetzt noch.
         dran.urteil, dran.punkte = "falsch", 0
+        await sitzung.flush()
+        _wecken_nach(runde.id, (await _buzzerlage(sitzung, runde.id, frage.id)).wartezeit_ms)
     await speicher.speichern(sitzung, runde)
     return await _steuerung(sitzung, runde)
 
@@ -2356,6 +2573,8 @@ async def buzzer_zuruecksetzen(runde_id: uuid.UUID, sitzung: DbSitzung) -> Steue
     runde = await speicher.runde(sitzung, runde_id)
     frage = await _aktuelle_frage(sitzung, runde)
     await speicher.buzzer_loeschen(sitzung, runde.id, frage.id)
+    # Neue Freigabe, neuer Nullpunkt: gemessen wird ab jetzt.
+    await speicher.buzzerstart_setzen(sitzung, runde.id, frage.id, _jetzt())
     return await _steuerung(sitzung, runde)
 
 

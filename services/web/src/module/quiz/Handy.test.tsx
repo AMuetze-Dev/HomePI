@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -124,9 +124,90 @@ describe("Buzzer am Handy", () => {
     expect(knopf).toHaveAttribute("data-nachruecken", "true");
     expect(screen.getByText(/Ben ist dran/)).toBeInTheDocument();
     await userEvent.click(knopf);
-    expect(buzzere).toHaveBeenCalledWith("ABC234");
+    expect(buzzere).toHaveBeenCalledWith("ABC234", expect.any(Number));
     expect(
       await screen.findByText("Du bist auf Platz 2 in der Reihe."),
     ).toBeInTheDocument();
+  });
+});
+
+describe("Buzzer bei schlechtem Netz", () => {
+  // Wer zuerst beim Server ankommt, war nicht unbedingt zuerst: Das Handy
+  // misst selbst, wie lange es vom Anzeigen bis zum Druck dauerte.
+  const buzzerfrage = oeffentlicheFrage({ typ: "buzzer", optionen: [] });
+  let uhr = 0;
+  beforeEach(() => {
+    uhr = 1000;
+    vi.spyOn(performance, "now").mockImplementation(() => uhr);
+  });
+
+  it("schickt die Zeit vom Anzeigen bis zum Druck mit", async () => {
+    vi.spyOn(api, "ladeRundenstand").mockResolvedValue(
+      rundenstand({ frage: buzzerfrage }),
+    );
+    const buzzere = vi
+      .spyOn(api, "buzzere")
+      .mockResolvedValue(rundenstand({ frage: buzzerfrage }));
+    handy();
+    const knopf = await screen.findByRole("button", { name: "Buzzer" });
+    await act(() => Promise.resolve()); // Effekte laufen, bevor jemand tippt
+    uhr = 1420;
+    fireEvent.click(knopf);
+    expect(buzzere).toHaveBeenCalledWith("ABC234", 420);
+  });
+
+  it("mit Bild zählt erst, wenn das Bild zu sehen ist", async () => {
+    vi.spyOn(api, "ladeRundenstand").mockResolvedValue(
+      rundenstand({ frage: { ...buzzerfrage, hat_bild: true }, bild_sichtbar: true }),
+    );
+    const buzzere = vi
+      .spyOn(api, "buzzere")
+      .mockResolvedValue(rundenstand({ frage: buzzerfrage }));
+    handy();
+    const bild = await screen.findByRole("img", { name: "Bild zur Frage" });
+    await act(() => Promise.resolve());
+    uhr = 4000; // so lange brauchte das Bild übers Netz
+    fireEvent.load(bild);
+    await act(() => Promise.resolve());
+    uhr = 4300;
+    fireEvent.click(screen.getByRole("button", { name: "Buzzer" }));
+    expect(buzzere).toHaveBeenCalledWith("ABC234", 300);
+  });
+
+  it("kam das Bild nie an, misst es nichts - dann zählt der Eingang beim Server", async () => {
+    vi.spyOn(api, "ladeRundenstand").mockResolvedValue(
+      rundenstand({ frage: { ...buzzerfrage, hat_bild: true }, bild_sichtbar: true }),
+    );
+    const buzzere = vi
+      .spyOn(api, "buzzere")
+      .mockResolvedValue(rundenstand({ frage: buzzerfrage }));
+    handy();
+    fireEvent.click(await screen.findByRole("button", { name: "Buzzer" }));
+    expect(buzzere).toHaveBeenCalledWith("ABC234", undefined);
+  });
+
+  it("nach dem Druck: wird ausgewertet, bis feststeht, wer zuerst war", async () => {
+    vi.spyOn(api, "ladeRundenstand").mockResolvedValue(
+      rundenstand({
+        frage: buzzerfrage,
+        buzzer_wertet: true,
+        ich: { ...rundenstand().ich!, buzzer_position: 1, buzzer_urteil: "wartet" },
+      }),
+    );
+    handy();
+    expect(await screen.findByText("Gedrückt - wird ausgewertet …")).toBeInTheDocument();
+    expect(screen.queryByText(/Du bist dran/)).not.toBeInTheDocument();
+  });
+
+  it("ohne Vorrat kommt das Bild klein, nicht in voller Größe", async () => {
+    vi.spyOn(api, "ladeRundenstand").mockResolvedValue(
+      rundenstand({
+        frage: oeffentlicheFrage({ typ: "bild", hat_bild: true }),
+        bild_sichtbar: true,
+      }),
+    );
+    handy();
+    const bild = await screen.findByRole("img", { name: "Bild zur Frage" });
+    expect(bild.getAttribute("src")).toContain("groesse=klein");
   });
 });

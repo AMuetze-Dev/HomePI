@@ -4,7 +4,9 @@ version = "0.1.0"
 description = "HomePI-Artefakt: Quiz"
 requires-python = ">=3.12"
 dependencies = [
+    "cryptography>=44",
     "homepi-core",
+    "pillow>=11",
     "reportlab>=4.2",
 ]
 
@@ -46,6 +48,7 @@ addopts = "-q --strict-markers --strict-config -m 'not integration and not smoke
 markers = [
     "integration: braucht eine echte Postgres-Instanz",
     "smoke: spricht mit einer laufenden Instanz",
+    "buzzer_wartet: der Buzzer wartet den Netzausgleich ab (sonst sofort entschieden)",
 ]
 
 # Die Schwelle steht beim Projekt, nicht in der CI - so gilt sie auch lokal.

@@ -943,3 +943,65 @@ class TestVerweise:
             str(neu),
         ]
         assert dienst.ersetze_erledigt([str(andere)], alt, neu) == [str(andere)]
+
+
+@pytest.mark.buzzer_wartet
+class TestFairerBuzzer:
+    """Wer schlechtes Netz hat, soll nicht verlieren, nur weil sein Druck
+    laenger unterwegs ist. Gemessen wird auf dem Handy - von dem Moment, in
+    dem es den Buzzer zeigte, bis zum Druck. Der Server glaubt das nur in
+    Grenzen: hoechstens ``BUZZER_AUSGLEICH_MS`` gutgeschrieben."""
+
+    A = dienst.BUZZER_AUSGLEICH_MS
+
+    def test_ohne_messung_zaehlt_was_der_server_sah(self) -> None:
+        assert dienst.buzzer_wertung(None, verstrichen_ms=900) == 900
+
+    def test_die_messung_des_handys_zaehlt(self) -> None:
+        # Gezeigt, nach 400 ms gedrueckt, nach 1300 ms beim Server.
+        assert dienst.buzzer_wertung(400, verstrichen_ms=1300) == 400
+
+    def test_langsames_netz_schlaegt_schnelles_mit_spaeterem_druck(self) -> None:
+        schnelles_netz = dienst.buzzer_wertung(700, verstrichen_ms=750)
+        schlechtes_netz = dienst.buzzer_wertung(500, verstrichen_ms=1600)
+        assert schlechtes_netz < schnelles_netz
+
+    def test_nie_mehr_als_der_ausgleich(self) -> None:
+        # Ein Handy, das "0 ms" behauptet, gewinnt nicht gegen jeden.
+        assert dienst.buzzer_wertung(0, verstrichen_ms=self.A + 3000) == 3000
+
+    def test_nie_langsamer_als_beim_server(self) -> None:
+        # Eine Messung ueber dem, was der Server sah, ist falsch - die Uhr
+        # des Handys sprang. Dann gilt die Zeit des Servers.
+        assert dienst.buzzer_wertung(5000, verstrichen_ms=1200) == 1200
+
+    def test_negative_zeiten_gibt_es_nicht(self) -> None:
+        assert dienst.buzzer_wertung(-50, verstrichen_ms=300) == 0
+        # Der Server hat die Freigabe nach dem Druck vermerkt (Uhr, Rennen).
+        assert dienst.buzzer_wertung(None, verstrichen_ms=-20) == 0
+        assert dienst.buzzer_wertung(100, verstrichen_ms=-20) == 0
+
+    def test_genau_an_der_grenze(self) -> None:
+        assert dienst.buzzer_wertung(0, verstrichen_ms=self.A) == 0
+        assert dienst.buzzer_wertung(0, verstrichen_ms=self.A + 1) == 1
+
+    def test_entschieden_erst_wenn_keiner_mehr_davor_kommen_kann(self) -> None:
+        # Kopf mit 400 ms: Ein spaeterer Druck hat mindestens
+        # verstrichen - A. Erst ab 400 + A kann keiner mehr davor.
+        assert dienst.buzzer_wartezeit(400, verstrichen_ms=500) == 400 + self.A - 500
+        assert dienst.buzzer_wartezeit(400, verstrichen_ms=400 + self.A) == 0
+        assert dienst.buzzer_wartezeit(400, verstrichen_ms=400 + self.A + 999) == 0
+
+    def test_ein_spaeterer_druck_kann_den_entschiedenen_nicht_mehr_ueberholen(self) -> None:
+        kopf = dienst.buzzer_wertung(400, verstrichen_ms=450)
+        entschieden_ab = kopf + dienst.buzzer_wartezeit(kopf, verstrichen_ms=kopf)
+        for spaeter in range(entschieden_ab, entschieden_ab + 5000, 37):
+            assert dienst.buzzer_wertung(0, verstrichen_ms=spaeter) >= kopf
+
+    def test_reihenfolge_nach_wertung_dann_eingang(self) -> None:
+        druecke = [("a", 900, 1), ("b", 400, 2), ("c", 400, 3), ("d", None, 0)]
+        assert dienst.buzzer_reihe(druecke) == ["b", "c", "a", "d"]
+
+    def test_kein_urteil_solange_ausgewertet_wird(self) -> None:
+        with pytest.raises(dienst.AktionNichtMoeglich, match="ausgewertet"):
+            dienst.pruefe_buzzer_urteil("buzzer", "offen", None, wertet=True)

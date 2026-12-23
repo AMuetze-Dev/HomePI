@@ -11,6 +11,7 @@ from homepi_core.auth import speicher as auth_speicher
 from homepi_core.testing.datenbank import datenbank_fuer_tests
 from httpx import ASGITransport, AsyncClient
 
+from homepi_quiz import dienst
 from homepi_quiz import modul as artefakt
 
 #: Nur fuer Tests. Die Konten werden in der Fixture unten angelegt.
@@ -24,6 +25,18 @@ OHNE_RECHT = "fremder"
 LESER = "zuschauer"
 
 Spielerfabrik = Callable[[], AbstractAsyncContextManager[AsyncClient]]
+
+
+@pytest.fixture(autouse=True)
+def buzzer_ohne_wartezeit(request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Die meisten Tests pruefen, WER dran ist, nicht das Warten darauf.
+
+    Ohne Ausgleich zaehlt der Eingang beim Server, und der Erste ist sofort
+    dran - wie vor dem fairen Buzzer. Wer das Warten pruefen will, setzt den
+    Marker ``buzzer_wartet`` (tests/integration/test_netz.py).
+    """
+    if request.node.get_closest_marker("buzzer_wartet") is None:
+        monkeypatch.setattr(dienst, "BUZZER_AUSGLEICH_MS", 0)
 
 
 @pytest.fixture

@@ -13,7 +13,8 @@ oeffentliches Quiz nicht zum Selbstbedienungsladen wird:
 * **Was die Spieler sehen.** Die Loesung erst nach dem Aufloesen, die
   Reihenfolge beim Sortieren nicht ueber die Kennungen der Elemente.
 * **Wann geantwortet werden darf.** Der Server entscheidet ueber Frist und
-  Buzzer-Reihenfolge, nicht die Uhr des Handys.
+  Buzzer-Reihenfolge. Beim Buzzer zaehlt die Reaktion, die das Handy
+  misst - aber nur in den Grenzen dessen, was der Server selbst sah.
 """
 
 from __future__ import annotations
@@ -729,6 +730,48 @@ def buzzer_dran[K: Hashable](druecke: Sequence[tuple[K, Urteil]]) -> K | None:
     return next((spieler for spieler, urteil in druecke if urteil == "wartet"), None)
 
 
+#: So viel Netz gleicht der Buzzer hoechstens aus. Reicht fuer ein Handy im
+#: Keller mit einer Sekunde Laufzeit hin und zurueck; mehr waere eine
+#: Einladung, mit einem manipulierten Handy jeden zu schlagen.
+BUZZER_AUSGLEICH_MS = 2000
+
+
+def buzzer_wertung(reaktion_ms: int | None, *, verstrichen_ms: int) -> int:
+    """Die Zeit, nach der ein Druck zaehlt.
+
+    ``verstrichen_ms``: vom Freigeben des Buzzers bis zum Eintreffen beim
+    Server - darin steckt das Netz zweimal. ``reaktion_ms``: vom Anzeigen auf
+    dem Handy bis zum Druck - ohne Netz. Die Messung des Handys gilt, aber
+    nie mehr als ``BUZZER_AUSGLEICH_MS`` unter dem, was der Server sah, und
+    nie darueber: Wer laenger brauchte, als bis zum Server verging, hat eine
+    springende Uhr.
+    """
+    verstrichen = max(0, verstrichen_ms)
+    if reaktion_ms is None:
+        return verstrichen
+    return min(verstrichen, max(reaktion_ms, verstrichen - BUZZER_AUSGLEICH_MS, 0))
+
+
+def buzzer_wartezeit(wertung_ms: int, *, verstrichen_ms: int) -> int:
+    """Wie lange der Erste in der Reihe noch ueberholt werden kann.
+
+    Ein spaeterer Druck zaehlt mindestens ``verstrichen - AUSGLEICH``. Sobald
+    das ueber der Wertung des Ersten liegt, ist er sicher dran.
+    """
+    return max(0, wertung_ms + BUZZER_AUSGLEICH_MS - verstrichen_ms)
+
+
+def buzzer_reihe[K](druecke: Sequence[tuple[K, int | None, int]]) -> list[K]:
+    """Nach Wertung, bei Gleichstand nach Eingang; Druecke ohne Wertung
+    (vor dieser Regel gedrueckt) hinten."""
+    return [
+        wer
+        for wer, _, _ in sorted(
+            druecke, key=lambda d: (d[1] is None, d[1] if d[1] is not None else 0, d[2])
+        )
+    ]
+
+
 def pruefe_buzzer_erlaubt(
     status: Rundenstatus,
     phase: Phase,
@@ -749,11 +792,15 @@ def pruefe_buzzer_erlaubt(
         raise AntwortNichtMoeglich("Dein Team hat schon gebuzzert.")
 
 
-def pruefe_buzzer_urteil(typ: str, phase: Phase, dran: object | None) -> None:
+def pruefe_buzzer_urteil(
+    typ: str, phase: Phase, dran: object | None, *, wertet: bool = False
+) -> None:
     if typ != "buzzer":
         raise AktionNichtMoeglich("Das ist keine Buzzerfrage.")
     if phase not in ("offen", "gesperrt"):
         raise AktionNichtMoeglich("Die Frage ist nicht offen.")
+    if wertet:
+        raise AktionNichtMoeglich("Der Buzzer wird noch ausgewertet - einen Moment.")
     if dran is None:
         raise AktionNichtMoeglich("Gerade ist niemand dran.")
 

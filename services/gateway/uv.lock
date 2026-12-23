@@ -1035,13 +1035,17 @@ name = "homepi-quiz"
 version = "0.1.0"
 source = { editable = "../../modules/quiz" }
 dependencies = [
+    { name = "cryptography" },
     { name = "homepi-core" },
+    { name = "pillow" },
     { name = "reportlab" },
 ]
 
 [package.metadata]
 requires-dist = [
+    { name = "cryptography", specifier = ">=44" },
     { name = "homepi-core", editable = "../../packages/homepi-core" },
+    { name = "pillow", specifier = ">=11" },
     { name = "reportlab", specifier = ">=4.2" },
 ]
 

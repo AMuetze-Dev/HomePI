@@ -221,8 +221,40 @@ Server-Sent Events statt WebSocket: Handy, Tafel und Leitung hören auf
 nur "geändert" mit einer Versionsnummer, den Stand holt sich jedes Gerät über
 die gewohnten Endpunkte. Alle 20 s fragt es trotzdem nach, ohne EventSource
 alle anderthalb Sekunden. Die Frist rechnet mit der Uhr des Servers (`jetzt`
-in jeder Antwort), die Buzzer-Reihenfolge ist die Reihenfolge des Eintreffens
-(Sequenz in der Datenbank), nicht die Uhr des Handys.
+in jeder Antwort). Die Buzzer-Reihenfolge steht unter "Schlechtes Netz".
+
+## Schlechtes Netz
+
+Wer schwachen Empfang hat, soll nicht verlieren. Zwei Stellen, an denen er
+bisher hinten lag:
+
+- **Bilder.** Ein Bild ist erst mit der Frage öffentlich - wer es dann erst
+  laden muss, rät Sekunden später. Jetzt holt jedes Gerät die Bilder der
+  Runde schon vorher, **klein** (WebP, längste Kante 960 px) und
+  **verschlüsselt** (AES-GCM): `GET /runden/{code}/vorrat` listet sie,
+  `/vorrat/{frage}/{teil}` liefert sie, eins nach dem anderen, leise, und
+  nicht, solange eine Frage offen ist. Mit der Frage steht im Rundenstand nur
+  `schluessel` - je Teil (`bild`, `option-0` …) sechzehn Byte, und nur für das,
+  was gerade öffentlich ist. Je Runde ein eigenes Geheimnis
+  (`quiz_vorrat`); die kleinen Fassungen rechnet das Gateway einmal und
+  hält sie im Speicher. Ohne WebCrypto (eine Seite ohne https) gibt es keinen
+  Vorrat; dann kommt das Bild wenigstens klein (`?groesse=klein`). Die Tafel
+  zeigt erst klein und tauscht gegen die scharfe Fassung, sobald sie da ist.
+- **Buzzer.** Bisher war dran, wer zuerst beim Server ankam. Jetzt misst das
+  Handy, wie lange es vom Anzeigen des Buzzers (mit Bild: ab dem Moment, in
+  dem das Bild zu sehen ist) bis zum Druck dauerte, und schickt das mit. Der
+  Server glaubt das nur in Grenzen: höchstens **2 s** gutgeschrieben
+  (`dienst.BUZZER_AUSGLEICH_MS`), nie langsamer als das, was er selbst sah.
+  Bis kein späterer Druck den Ersten mehr überholen kann, heißt es "wird
+  ausgewertet" und die Leitung kann nicht urteilen; danach meldet der Server
+  den Stand von selbst. Die Leitung sieht je Druck die Zeit und wie viel
+  Netz ausgeglichen wurde. Ein manipuliertes Handy kann sich so höchstens
+  die 2 s erschummeln - das ist der Preis dafür, dass ein Handy im Keller
+  mitspielen kann. Ein Handy mit der alten Seite schickt keine Zeit; für
+  dessen Druck zählt der Eingang.
+
+Wer mitspielt, lädt nur das Mitspielen: Leitung, Tafel und Kataloge sind
+eigene Pakete (rund 17 statt 38 kB gzip für das Quiz am Handy).
 
 ## Ende des Abends
 
@@ -280,7 +312,9 @@ Browser-Kontext, Namensschutz, Antwort, Auflösung, Podest, 375 px.
 
 ## Ausrollen
 
-Tabellen `quiz_*`. Seit Teams und Medien zusätzlich eine Spalte an einer
+Tabellen `quiz_*`. Für den fairen Buzzer und den Bildervorrat kamen
+`quiz_buzzerstarts`, `quiz_buzzerwertungen` und `quiz_vorrat` dazu - neue
+Tabellen, die `homepi schema anlegen` ohne Migration anlegt. Seit Teams und Medien zusätzlich eine Spalte an einer
 schon laufenden Tabelle - auf dem Pi **in dieser Reihenfolge**:
 
 ```bash

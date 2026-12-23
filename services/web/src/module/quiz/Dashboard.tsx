@@ -979,11 +979,15 @@ function BuzzerReihe({
   darf: boolean;
   tu: (aktion: Aktion) => void;
 }) {
-  const dran = s.buzzer.find((b) => b.urteil === "wartet");
+  // Solange ein späterer Druck noch vorbeiziehen kann, ist niemand dran.
+  const wertet = s.buzzer_wertet ?? false;
+  const dran = wertet ? undefined : s.buzzer.find((b) => b.urteil === "wartet");
   return (
     <div className={stil.buzzerpult}>
       <p className={stil.buzzerDran} role="status">
-        {dran ? (
+        {wertet ? (
+          "Gedrückt - wird ausgewertet …"
+        ) : dran ? (
           <>
             <strong>{dran.spieler}</strong> ist dran
           </>
@@ -1017,11 +1021,18 @@ function BuzzerReihe({
         </div>
       )}
       {s.buzzer.length > 0 && (
-        <ol className={stil.buzzerliste}>
+        <ol className={stil.buzzerliste} aria-label="Buzzer-Reihenfolge">
           {s.buzzer.map((b) => (
             <li key={b.spieler_id} data-urteil={b.urteil}>
               <span className={stil.rang}>{b.position}</span>
               <span className={stil.platzname}>{b.spieler}</span>
+              {b.reaktion_ms != null && (
+                <span className={stil.nebensache}>
+                  {sekunden(b.reaktion_ms)}
+                  {(b.ausgleich_ms ?? 0) >= SPUERBARER_AUSGLEICH &&
+                    ` · Netz +${sekunden(b.ausgleich_ms ?? 0)}`}
+                </span>
+              )}
               <span className={stil.nebensache}>{b.urteil}</span>
             </li>
           ))}
@@ -1029,6 +1040,16 @@ function BuzzerReihe({
       )}
     </div>
   );
+}
+
+/** Ab so viel Ausgleich lohnt der Hinweis: Hier hat das Netz mitgespielt. */
+const SPUERBARER_AUSGLEICH = 200;
+
+function sekunden(ms: number): string {
+  return `${(ms / 1000).toLocaleString("de-DE", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })} s`;
 }
 
 function Antworten({

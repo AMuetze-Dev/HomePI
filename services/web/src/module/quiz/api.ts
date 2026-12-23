@@ -165,6 +165,10 @@ export interface BuzzerSicht {
   spieler: string;
   position: number;
   urteil: Urteil;
+  /** Die Zeit, nach der der Druck zählt (auf dem Handy gemessen, begrenzt). */
+  reaktion_ms?: number | null;
+  /** So viel Netz wurde ihm gutgeschrieben. */
+  ausgleich_ms?: number | null;
 }
 
 export interface Steuerung {
@@ -179,6 +183,8 @@ export interface Steuerung {
   spieler: SpielerSicht[];
   antworten: AntwortSicht[];
   buzzer: BuzzerSicht[];
+  /** Gedrückt, aber ein späterer Druck könnte noch vorbeiziehen. */
+  buzzer_wertet?: boolean;
   teams: TeamPlatz[];
   joker: string[];
   joker_einsaetze: JokerSicht[];
@@ -401,6 +407,10 @@ export interface Rundenstand {
   rangliste: Platz[];
   anzahl_antworten: number;
   buzzer: string | null;
+  /** Gedrückt ist, aber wer dran ist, steht noch nicht fest. */
+  buzzer_wertet?: boolean;
+  /** Schlüssel zum Vorrat, je Teil der gezeigten Frage - nur, was offen ist. */
+  schluessel?: Record<string, string>;
   ich: Ich | null;
   teams: TeamPlatz[];
   beitritt_offen: boolean;
@@ -467,8 +477,10 @@ export function rundenmediumAdresse(
   rundencode: string,
   schluessel: string,
   frage: number,
+  groesse: "voll" | "klein" = "voll",
 ): string {
-  return adresse(`${code(rundencode)}/medien/${schluessel}?frage=${frage}`);
+  const klein = groesse === "klein" ? "&groesse=klein" : "";
+  return adresse(`${code(rundencode)}/medien/${schluessel}?frage=${frage}${klein}`);
 }
 
 export function antworte(
@@ -478,14 +490,48 @@ export function antworte(
   return sende<Rundenstand>("PUT", `${code(rundencode)}/antwort`, eingabe);
 }
 
-export function buzzere(rundencode: string): Promise<Rundenstand> {
-  return sende<Rundenstand>("POST", `${code(rundencode)}/buzzer`);
+/**
+ * `reaktionMs`: vom Anzeigen des Buzzers bis zum Druck, auf diesem Gerät
+ * gemessen - ohne Netz. Der Server rechnet damit, wer zuerst war.
+ */
+export function buzzere(rundencode: string, reaktionMs?: number): Promise<Rundenstand> {
+  return sende<Rundenstand>(
+    "POST",
+    `${code(rundencode)}/buzzer`,
+    reaktionMs === undefined ? undefined : { reaktion_ms: reaktionMs },
+  );
+}
+
+/** Ein Bild, das sich vorab verschlüsselt laden lässt. */
+export interface Vorratsteil {
+  frage: number;
+  teil: string;
+  mime: string;
+  version: string;
+}
+
+export function ladeVorrat(
+  rundencode: string,
+  signal?: AbortSignal,
+): Promise<Vorratsteil[]> {
+  return anfrage<Vorratsteil[]>(`${code(rundencode)}/vorrat`, {}, signal);
+}
+
+export function vorratsAdresse(rundencode: string, teil: Vorratsteil): string {
+  return adresse(
+    `${code(rundencode)}/vorrat/${teil.frage}/${encodeURIComponent(teil.teil)}?v=${teil.version}`,
+  );
 }
 
 /** Adresse fürs `<img>`; die Frage hängt daran, damit ein neues Bild auch
  *  neu geladen wird und nicht das der vorigen Frage stehen bleibt. */
-export function rundenbildAdresse(rundencode: string, frage: number): string {
-  return adresse(`${code(rundencode)}/bild?frage=${frage}`);
+export function rundenbildAdresse(
+  rundencode: string,
+  frage: number,
+  groesse: "voll" | "klein" = "voll",
+): string {
+  const klein = groesse === "klein" ? "&groesse=klein" : "";
+  return adresse(`${code(rundencode)}/bild?frage=${frage}${klein}`);
 }
 
 // ------------------------------------------------------------- Kataloge
