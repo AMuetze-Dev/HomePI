@@ -364,8 +364,14 @@ function Abrufen({
   const offen = bericht?.reduce((s, a) => s + a.offen, 0) ?? 0;
   return (
     <div className={stil.bankabruf}>
-      <Knopf auspraegung="leise" onClick={() => void abrufen()} disabled={laeuft}>
-        {laeuft ? "Ruft ab …" : "Jetzt abrufen"}
+      <Knopf
+        arbeitet={laeuft}
+        arbeitsText="Ruft ab …"
+        auspraegung="leise"
+        onClick={() => void abrufen()}
+        disabled={laeuft}
+      >
+        Jetzt abrufen
       </Knopf>
       <span className={stil.leise}>Sonst jede Nacht um halb sechs von selbst.</span>
       {bericht && (

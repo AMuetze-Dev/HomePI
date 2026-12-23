@@ -115,12 +115,14 @@ export function Anmeldeformular({ titel = "Anmelden", beschreibung }: Props) {
           )}
 
           <Knopf
+            arbeitet={laeuft}
+            arbeitsText="Einen Moment …"
             type="submit"
             auspraegung="primaer"
             className={stil.knopf}
             aria-disabled={laeuft || undefined}
           >
-            {laeuft ? "Einen Moment …" : "Anmelden"}
+            Anmelden
           </Knopf>
         </form>
 

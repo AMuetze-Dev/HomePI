@@ -443,8 +443,14 @@ function Anlegen({
         <Knopf type="button" auspraegung="leise" onClick={onAbbrechen}>
           Abbrechen
         </Knopf>
-        <Knopf type="submit" auspraegung="primaer" disabled={!vollstaendig || laeuft}>
-          {laeuft ? "Einen Moment …" : "Anlegen"}
+        <Knopf
+          arbeitet={laeuft}
+          arbeitsText="Einen Moment …"
+          type="submit"
+          auspraegung="primaer"
+          disabled={!vollstaendig || laeuft}
+        >
+          Anlegen
         </Knopf>
       </div>
     </form>

@@ -348,13 +348,14 @@ function Druckerprobe({ adresse }: { adresse: string }) {
     <div className={stil.stapel}>
       <div className={stil.handlung}>
         <Knopf
+          arbeitet={ergebnis.art === "fragt"}
+          arbeitsText="Frage den Drucker …"
           groesse="sm"
           auspraegung="sekundaer"
           type="button"
-          disabled={ergebnis.art === "fragt"}
           onClick={() => void frage()}
         >
-          {ergebnis.art === "fragt" ? "Frage den Drucker …" : "Drucker prüfen"}
+          Drucker prüfen
         </Knopf>
       </div>
       {ergebnis.art === "ok" &&

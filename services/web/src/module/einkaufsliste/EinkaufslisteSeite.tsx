@@ -435,13 +435,15 @@ function AlexaZeile({
       </span>
       {darfSchreiben && (
         <Knopf
+          arbeitet={gleichtAb}
+          arbeitsText="Wird abgeglichen …"
           auspraegung="sekundaer"
           groesse="sm"
           onClick={onAbgleichen}
           disabled={gleichtAb || offline}
           grund={offline ? "Offline" : undefined}
         >
-          {gleichtAb ? "Wird abgeglichen …" : "Alexa abgleichen"}
+          Alexa abgleichen
         </Knopf>
       )}
     </div>
@@ -523,11 +525,13 @@ function Empfehlungen({
         aktion={
           darfSchreiben ? (
             <Knopf
+              arbeitet={ruftAb}
+              arbeitsText="Wird abgerufen …"
               auspraegung="sekundaer"
               onClick={onAbrufen}
               disabled={ruftAb || offline}
             >
-              {ruftAb ? "Wird abgerufen …" : "Jetzt abrufen"}
+              Jetzt abrufen
             </Knopf>
           ) : undefined
         }
@@ -741,13 +745,15 @@ function Abrufe({
       {darfSchreiben && (
         <div className={stil.fuss}>
           <Knopf
+            arbeitet={ruftAb}
+            arbeitsText="Wird abgerufen …"
             auspraegung="sekundaer"
             groesse="sm"
             onClick={onAbrufen}
             disabled={ruftAb || offline}
             grund={offline ? "Offline" : undefined}
           >
-            {ruftAb ? "Wird abgerufen …" : "Neu abrufen"}
+            Neu abrufen
           </Knopf>
         </div>
       )}
@@ -975,8 +981,14 @@ function BegriffFormular({
         onChange={(e) => setAus(e.target.value)}
       />
       <div className={stil.formknoepfe}>
-        <Knopf type="submit" auspraegung="primaer" disabled={!name.trim() || laeuft}>
-          {laeuft ? "Wird gespeichert …" : "Speichern"}
+        <Knopf
+          arbeitet={laeuft}
+          arbeitsText="Wird gespeichert …"
+          type="submit"
+          auspraegung="primaer"
+          disabled={!name.trim() || laeuft}
+        >
+          Speichern
         </Knopf>
         {onEntfernen && (
           <Knopf type="button" auspraegung="sekundaer" onClick={onEntfernen}>

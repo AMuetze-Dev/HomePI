@@ -16,6 +16,10 @@ type Props = Aussehen &
   Omit<ButtonHTMLAttributes<HTMLButtonElement>, "children"> & {
     /** Warum der Knopf gesperrt ist - erscheint beim Darüberfahren, nur solange er es ist. */
     grund?: string | undefined;
+    /** Läuft gerade, was der Knopf ausgelöst hat? Dann ist er gesperrt und sagt `arbeitsText`. */
+    arbeitet?: boolean | undefined;
+    /** Was er währenddessen sagt, etwa „Wird gespeichert …". */
+    arbeitsText?: string | undefined;
   };
 
 type VerweisProps = Aussehen &
@@ -39,16 +43,62 @@ function klassen(
  * - sekundaer: gleichwertige Alternativen daneben
  * - leise:     alles, was nur mitläuft
  */
+/**
+ * Beide Beschriftungen liegen in derselben Zelle; die gerade nicht gilt, ist
+ * unsichtbar und wird nicht vorgelesen. So ist der Knopf immer so breit wie
+ * die längere, und nichts neben ihm springt, wenn er zu arbeiten beginnt.
+ */
+function Beschriftung({
+  arbeitet,
+  arbeitsText,
+  children,
+}: {
+  arbeitet: boolean;
+  arbeitsText: string | undefined;
+  children: ReactNode;
+}) {
+  if (arbeitsText === undefined) return <>{children}</>;
+  return (
+    <span className={stil.wechsel}>
+      <span
+        aria-hidden={arbeitet || undefined}
+        className={arbeitet ? stil.ruhend : undefined}
+      >
+        {children}
+      </span>
+      <span
+        aria-hidden={!arbeitet || undefined}
+        className={arbeitet ? undefined : stil.ruhend}
+      >
+        {arbeitsText}
+      </span>
+    </span>
+  );
+}
+
 export function Knopf(props: Props) {
   const {
     auspraegung = "sekundaer",
     groesse = "md",
     type = "button",
     className,
-    children,
+    children: beschriftung,
     grund,
-    ...rest
+    arbeitet = false,
+    arbeitsText,
+    disabled,
+    ...ohneZustand
   } = props;
+  const rest = {
+    ...ohneZustand,
+    disabled: disabled || arbeitet,
+    "aria-busy": arbeitet || undefined,
+  };
+  const children = (
+    <Beschriftung arbeitet={arbeitet} arbeitsText={arbeitsText}>
+      {beschriftung}
+    </Beschriftung>
+  );
   // Die Hülle hängt daran, OB ein Grund übergeben wird, nicht an seinem
   // Wert: Aufrufer schreiben grund={fehlt ? "…" : undefined}. Hinge sie am
   // Wert, baute React den Knopf neu, sobald er frei wird - und der Fokus

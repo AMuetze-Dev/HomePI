@@ -181,8 +181,13 @@ export function GesamtFormular({
             Schriftlich zählt doppelt, mündlich einfach: (2 × schriftlich + mündlich) / 3.
           </p>
           <div className={stil.knopfreihe}>
-            <Knopf type="submit" auspraegung="primaer" disabled={laeuft}>
-              {laeuft ? "Wird gespeichert …" : "Teilnoten speichern"}
+            <Knopf
+              arbeitet={laeuft}
+              arbeitsText="Wird gespeichert …"
+              type="submit"
+              auspraegung="primaer"
+            >
+              Teilnoten speichern
             </Knopf>
           </div>
         </form>

@@ -167,12 +167,14 @@ function Eintragsformular({
             Abbrechen
           </Knopf>
           <Knopf
+            arbeitet={laeuft}
+            arbeitsText="Wird gespeichert …"
             type="submit"
             auspraegung="primaer"
             disabled={laeuft || text.trim() === ""}
             grund={text.trim() === "" ? "Erst etwas schreiben" : undefined}
           >
-            {laeuft ? "Wird gespeichert …" : "Notiz speichern"}
+            Notiz speichern
           </Knopf>
         </div>
       </form>

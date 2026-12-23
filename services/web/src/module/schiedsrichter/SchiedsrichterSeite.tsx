@@ -294,8 +294,8 @@ function Abrufleiste({
               ? `Stand DFBnet: ${wannGeholt(ueberblick.spiele_geholt)}`
               : "Noch nicht aus DFBnet geholt"}
         </p>
-        <Knopf groesse="sm" onClick={onAbrufen} disabled={laeuft}>
-          {laeuft ? "Läuft …" : "Neu holen"}
+        <Knopf arbeitet={laeuft} arbeitsText="Läuft …" groesse="sm" onClick={onAbrufen}>
+          Neu holen
         </Knopf>
       </div>
 

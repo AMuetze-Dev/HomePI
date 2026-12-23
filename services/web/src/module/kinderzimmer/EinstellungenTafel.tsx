@@ -441,8 +441,13 @@ export function EinstellungenTafel({
               </span>
             )
           )}
-          <Knopf type="submit" auspraegung="primaer" disabled={laeuft}>
-            {laeuft ? "Wird gespeichert …" : "Einstellungen speichern"}
+          <Knopf
+            arbeitet={laeuft}
+            arbeitsText="Wird gespeichert …"
+            type="submit"
+            auspraegung="primaer"
+          >
+            Einstellungen speichern
           </Knopf>
         </div>
       )}

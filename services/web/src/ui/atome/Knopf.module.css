@@ -107,3 +107,16 @@
 .fuellend {
   flex: 1 1 auto;
 }
+
+/* --- Arbeitend: zwei Beschriftungen in einer Zelle, siehe Knopf.tsx --- */
+.wechsel {
+  display: inline-grid;
+}
+
+.wechsel > * {
+  grid-area: 1 / 1;
+}
+
+.ruhend {
+  visibility: hidden;
+}

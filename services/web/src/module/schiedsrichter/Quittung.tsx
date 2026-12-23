@@ -251,11 +251,13 @@ export function Quittung({ spiel, onZurueck }: { spiel: Spiel; onZurueck: () => 
               )}
             </div>
             <Knopf
+              arbeitet={pdfLaeuft}
+              arbeitsText="PDF entsteht …"
               auspraegung="primaer"
               onClick={() => void pdf()}
               disabled={pdfLaeuft || !!rechenfehler}
             >
-              {pdfLaeuft ? "PDF entsteht …" : "PDF herunterladen"}
+              PDF herunterladen
             </Knopf>
           </div>
           {pdfFehler && (

@@ -267,6 +267,8 @@ function NeueAufnahme({
             Abbrechen
           </Knopf>
           <Knopf
+            arbeitet={laeuft}
+            arbeitsText="Wird hochgeladen …"
             type="submit"
             auspraegung="primaer"
             disabled={!wav || titel.trim() === "" || laeuft}
@@ -278,7 +280,7 @@ function NeueAufnahme({
                   : undefined
             }
           >
-            {laeuft ? "Wird hochgeladen …" : "Aufnahme speichern"}
+            Aufnahme speichern
           </Knopf>
         </div>
       </form>

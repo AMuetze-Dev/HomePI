@@ -423,8 +423,14 @@ function TagAnlegen({
           autoComplete="name"
         />
         <Knopfzeile>
-          <Knopf type="submit" auspraegung="primaer" disabled={laeuft || !daten.datum}>
-            {laeuft ? "Wird angelegt …" : "Tag anlegen"}
+          <Knopf
+            arbeitet={laeuft}
+            arbeitsText="Wird angelegt …"
+            type="submit"
+            auspraegung="primaer"
+            disabled={laeuft || !daten.datum}
+          >
+            Tag anlegen
           </Knopf>
           <Knopf auspraegung="leise" onClick={onAbbrechen}>
             Abbrechen
@@ -612,8 +618,14 @@ function TagBearbeiten({
           onChange={(e) => setDaten({ ...daten, korrektor: e.target.value })}
           autoComplete="name"
         />
-        <Knopf type="submit" auspraegung="primaer" disabled={laeuft || !daten.datum}>
-          {laeuft ? "Wird gespeichert …" : "Speichern"}
+        <Knopf
+          arbeitet={laeuft}
+          arbeitsText="Wird gespeichert …"
+          type="submit"
+          auspraegung="primaer"
+          disabled={laeuft || !daten.datum}
+        >
+          Speichern
         </Knopf>
       </form>
     </Karte>
@@ -652,8 +664,14 @@ function PrueflingAnlegen({
             autoComplete="off"
             required
           />
-          <Knopf type="submit" auspraegung="primaer" disabled={!name.trim() || laeuft}>
-            {laeuft ? "Wird angelegt …" : "Prüfling anlegen"}
+          <Knopf
+            arbeitet={laeuft}
+            arbeitsText="Wird angelegt …"
+            type="submit"
+            auspraegung="primaer"
+            disabled={!name.trim() || laeuft}
+          >
+            Prüfling anlegen
           </Knopf>
         </form>
       </Karte>

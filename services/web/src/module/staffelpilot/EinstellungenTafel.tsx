@@ -179,8 +179,13 @@ export function EinstellungenTafel({ zusatz }: { zusatz?: ReactNode } = {}) {
           )}
           {gespeichert && !fehler && <Hinweis ton="neutral">Gespeichert.</Hinweis>}
 
-          <Knopf type="submit" auspraegung="primaer" disabled={laeuft}>
-            {laeuft ? "Speichert …" : "Speichern"}
+          <Knopf
+            arbeitet={laeuft}
+            arbeitsText="Speichert …"
+            type="submit"
+            auspraegung="primaer"
+          >
+            Speichern
           </Knopf>
         </form>
       </Karte>
@@ -228,8 +233,13 @@ function Einrichtungsweg() {
         Saisonwechsel.
       </p>
       <div className={stil.knoepfe}>
-        <Knopf groesse="sm" onClick={nochEinmal} disabled={laeuft}>
-          {laeuft ? "Einen Moment …" : "Einrichtung noch einmal durchlaufen"}
+        <Knopf
+          arbeitet={laeuft}
+          arbeitsText="Einen Moment …"
+          groesse="sm"
+          onClick={nochEinmal}
+        >
+          Einrichtung noch einmal durchlaufen
         </Knopf>
       </div>
       {fehler && (
@@ -310,8 +320,14 @@ function Beispieldaten({
           {stand.anzahl === 1 ? "Spiel" : "Spiele"}. Echte Spiele bleiben beim Entfernen
           stehen.
           <div className={stil.knoepfe}>
-            <Knopf groesse="sm" onClick={() => void aufraeumen()} disabled={laeuft}>
-              {laeuft ? "Entfernt …" : "Beispieldaten entfernen"}
+            <Knopf
+              arbeitet={laeuft}
+              arbeitsText="Entfernt …"
+              groesse="sm"
+              onClick={() => void aufraeumen()}
+              disabled={laeuft}
+            >
+              Beispieldaten entfernen
             </Knopf>
           </div>
         </Hinweis>

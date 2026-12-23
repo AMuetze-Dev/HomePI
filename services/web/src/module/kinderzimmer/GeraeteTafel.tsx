@@ -127,12 +127,14 @@ export function GeraeteTafel({
                 Abbrechen
               </Knopf>
               <Knopf
+                arbeitet={laeuft}
+                arbeitsText="Wird angelegt …"
                 type="submit"
                 auspraegung="primaer"
                 disabled={laeuft || name.trim() === ""}
                 grund={name.trim() === "" ? "Erst einen Namen eintragen" : undefined}
               >
-                {laeuft ? "Wird angelegt …" : "Gerät anlegen"}
+                Gerät anlegen
               </Knopf>
             </div>
           </form>

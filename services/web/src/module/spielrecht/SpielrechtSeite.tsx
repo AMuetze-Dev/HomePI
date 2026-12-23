@@ -470,11 +470,13 @@ function MannschaftAnlegen({
         />
         <div className={stil.knoepfe}>
           <Knopf
+            arbeitet={sendet}
+            arbeitsText="Wird angelegt …"
             type="submit"
             auspraegung="primaer"
             disabled={sendet || name.trim().length < 2}
           >
-            {sendet ? "Wird angelegt …" : "Anlegen"}
+            Anlegen
           </Knopf>
           <Knopf auspraegung="leise" onClick={onAbbrechen} disabled={sendet}>
             Abbrechen
@@ -1069,8 +1071,14 @@ function SpielHinzufuegen({
           required
         />
         <div className={stil.knoepfe}>
-          <Knopf type="submit" auspraegung="primaer" disabled={sendet || !link.trim()}>
-            {sendet ? "Wird hinzugefügt …" : "Hinzufügen"}
+          <Knopf
+            arbeitet={sendet}
+            arbeitsText="Wird hinzugefügt …"
+            type="submit"
+            auspraegung="primaer"
+            disabled={sendet || !link.trim()}
+          >
+            Hinzufügen
           </Knopf>
           <Knopf auspraegung="leise" onClick={onAbbrechen} disabled={sendet}>
             Abbrechen

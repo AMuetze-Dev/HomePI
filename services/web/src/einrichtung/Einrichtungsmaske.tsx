@@ -172,13 +172,15 @@ export function Einrichtungsmaske({ onFertig }: Props) {
         )}
 
         <Knopf
+          arbeitet={laeuft}
+          arbeitsText="Einen Moment …"
           type="submit"
           auspraegung="primaer"
           className={stil.knopf}
           disabled={laeuft || !vollstaendig}
           grund={grund}
         >
-          {laeuft ? "Einen Moment …" : "Einrichten"}
+          Einrichten
         </Knopf>
 
         <p className={stil.fuss}>

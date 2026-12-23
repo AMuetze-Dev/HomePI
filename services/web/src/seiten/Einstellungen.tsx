@@ -313,8 +313,14 @@ function Passwortzeile() {
       )}
 
       <div className={stil.knoepfe}>
-        <Knopf type="submit" auspraegung="primaer" disabled={laeuft || !vollstaendig}>
-          {laeuft ? "Einen Moment …" : "Passwort setzen"}
+        <Knopf
+          arbeitet={laeuft}
+          arbeitsText="Einen Moment …"
+          type="submit"
+          auspraegung="primaer"
+          disabled={laeuft || !vollstaendig}
+        >
+          Passwort setzen
         </Knopf>
         <Knopf auspraegung="leise" onClick={schliessen}>
           Abbrechen

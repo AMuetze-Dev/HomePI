@@ -64,4 +64,17 @@ describe("Artefakte bauen aus den Bausteinen", () => {
     });
     expect(verstoesse).toEqual([]);
   });
+
+  it("ein Knopf tauscht beim Arbeiten nicht seine Beschriftung - dafür gibt es arbeitet", () => {
+    // "Speichern" gegen "Wird gespeichert …" macht den Knopf breiter und
+    // schiebt seine Nachbarn beiseite. `arbeitet` + `arbeitsText` hält die Breite.
+    const verstoesse = ansichten(MODULE).flatMap((pfad) => {
+      const datei = relative(MODULE, pfad).replaceAll("\\", "/");
+      const text = readFileSync(pfad, "utf-8");
+      return [
+        ...text.matchAll(/\{[^{}?]+\?\s*"[^"]*…"\s*:\s*"[^"]+"\s*\}\s*<\/Knopf>/g),
+      ].map((m) => `${datei}:${text.slice(0, m.index).split("\n").length}`);
+    });
+    expect(verstoesse).toEqual([]);
+  });
 });

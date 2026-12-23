@@ -309,12 +309,14 @@ function Stimmfeld({
         />
         <div className={stil.hoerprobe}>
           <Knopf
+            arbeitet={probe === "laedt"}
+            arbeitsText="Lädt …"
             aria-label={`${wort} probehören`}
             disabled={stimmeFehlt || probe === "laedt"}
             grund={stimmeFehlt ? "Der Schlüssel für Gemini fehlt noch" : undefined}
             onClick={() => void spiele()}
           >
-            {probe === "laedt" ? "Lädt …" : "Probehören"}
+            Probehören
           </Knopf>
           <audio ref={klang} preload="none" src={stimmprobeAdresse(stimme.google)} />
         </div>

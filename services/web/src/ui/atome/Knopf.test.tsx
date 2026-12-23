@@ -43,3 +43,36 @@ describe("Knopf, der frei wird", () => {
     expect(screen.getByRole("button", { name: "Weiter" })).toBe(vorher);
   });
 });
+
+describe("Ein arbeitender Knopf", () => {
+  it("sagt, was er tut, ist solange gesperrt und meldet sich beschäftigt", () => {
+    const { rerender } = render(
+      <Knopf arbeitet={false} arbeitsText="Wird gespeichert …">
+        Speichern
+      </Knopf>,
+    );
+    expect(screen.getByRole("button", { name: "Speichern" })).toBeEnabled();
+
+    rerender(
+      <Knopf arbeitet arbeitsText="Wird gespeichert …">
+        Speichern
+      </Knopf>,
+    );
+    const knopf = screen.getByRole("button", { name: "Wird gespeichert …" });
+    expect(knopf).toBeDisabled();
+    expect(knopf).toHaveAttribute("aria-busy", "true");
+  });
+
+  it("behält seine Breite: beide Beschriftungen liegen übereinander", () => {
+    // Wer "Speichern" gegen "Wird gespeichert …" tauscht, schiebt die
+    // Nachbarn beiseite - genau in dem Moment, in dem man hinsieht.
+    render(
+      <Knopf arbeitet={false} arbeitsText="Wird gespeichert …">
+        Speichern
+      </Knopf>,
+    );
+    const knopf = screen.getByRole("button");
+    expect(knopf).toHaveTextContent("Speichern");
+    expect(knopf).toHaveTextContent("Wird gespeichert …");
+  });
+});

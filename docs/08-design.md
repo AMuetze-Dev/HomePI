@@ -276,6 +276,7 @@ Hintergrund oder Fokus nachbaut, hebt die Einheitlichkeit wieder auf.
 | Komponente      | Zweck                                                            |
 | --------------- | ---------------------------------------------------------------- |
 | `Knopf`         | drei Ausprägungen: `primaer`, `sekundaer`, `leise`               |
+|                 | `arbeitet` + `arbeitsText`: gesperrt, sagt was läuft, gleich breit |
 | `Karte`         | abgegrenzte Fläche; `blank` für Inhalte mit eigenem Innenabstand |
 | `Feld`          | Eingabe mit verbundener Beschriftung                             |
 | `Tafel`         | der Kopf einer Fläche: Titel, Zahl daneben, Handlungen rechts    |
