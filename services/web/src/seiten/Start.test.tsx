@@ -59,14 +59,23 @@ describe("Startseite", () => {
     );
   });
 
-  it("sagt je Anwendung in einer Zeile, wofür sie da ist", async () => {
-    // Zwölf Namen ohne Erklärung: „Spielrecht" oder „StaffelPilot" sagt
-    // niemandem etwas, der es nicht schon kennt. Die Zeile kommt aus dem
-    // Manifest - ein neues Artefakt bringt sie mit.
+  it("nennt je Anwendung nur ihren Namen", async () => {
+    // Die Kachel traegt Symbol und Namen, sonst nichts: Eine Zeile Erklaerung
+    // unter zwoelf Namen ist eine Wand aus Text, die man nach dem zweiten
+    // Besuch nicht mehr liest. Das Symbol ist Schmuck und wird nicht vorgelesen.
     zeige([modul({ beschreibung: "Messgeräte im Haus" })]);
 
     const verweis = await screen.findByRole("link", { name: /Geräte/ });
-    expect(verweis).toHaveAccessibleName("Geräte Messgeräte im Haus");
+    expect(verweis).toHaveAccessibleName("Geräte");
+    expect(screen.queryByText(/Messgeräte im Haus/)).not.toBeInTheDocument();
+  });
+
+  it("begrüßt ohne einen Satz zur Anzahl", async () => {
+    zeige([modul(), modul({ id: "messwerte", titel: "Messwerte" })]);
+
+    await screen.findByRole("heading", { level: 1 });
+    expect(screen.queryByText(/in diesem Haus/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/wofür du berechtigt bist/)).not.toBeInTheDocument();
   });
 
   it("nummeriert die Anwendungen nicht mehr", async () => {

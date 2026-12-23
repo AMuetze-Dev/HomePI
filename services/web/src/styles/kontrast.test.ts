@@ -90,3 +90,30 @@ describe.each(GRUENDE)("Schrift auf dem Grund „%s“", (grund) => {
     },
   );
 });
+
+describe.each(GRUENDE)("Akzent auf dem Grund „%s“", (grund) => {
+  const werte = werteFuer(grund);
+
+  it("die Schrift auf dem gefüllten Primärknopf erreicht 4,5:1", () => {
+    // Die Primäraktion ist eine gefüllte Fläche im Akzent - ihre Beschriftung
+    // muss darauf so gut lesbar sein wie Text auf dem Grund.
+    const [flaecheHell, flaecheDunkel] = rolle("farbe-aktion", werte);
+    const [schriftHell, schriftDunkel] = rolle("farbe-aktion-schrift", werte);
+    expect(kontrast(schriftHell, flaecheHell)).toBeGreaterThanOrEqual(4.5);
+    expect(kontrast(schriftDunkel, flaecheDunkel)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it("Akzent als Schrift erreicht auf jeder Fläche 4,5:1", () => {
+    const [hell, dunkel] = rolle("farbe-akzent-schrift", werte);
+    for (const flaeche of [werte["ton-100"], werte["ton-50"], werte["ton-200"]]) {
+      expect(kontrast(hell, flaeche ?? "")).toBeGreaterThanOrEqual(4.5);
+    }
+    for (const flaeche of [
+      werte["ton-950"],
+      werte["dunkel-flaeche"],
+      werte["dunkel-flaeche-erhoben"],
+    ]) {
+      expect(kontrast(dunkel, flaeche ?? "")).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+});

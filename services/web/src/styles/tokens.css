@@ -13,11 +13,12 @@
  * genau dort entstehen die Abweichungen, die man später nicht mehr findet.
  *
  * ── Woher die Werte kommen ─────────────────────────────────────────────
- * Die Stufen stammen aus dem Entwurf „Nocturne": ein ruhiger, dichter Grund
- * in Blaugrau, ein einziger Akzent in Blauviolett, Kontrast aus den
- * Tonleitern statt aus Sättigung. Dunkel ist die Fassung, für die der
- * Entwurf gezeichnet wurde; die hellen Werte sind in derselben Farbfamilie
- * daraus abgeleitet, damit der Umschalter weiter etwas zu schalten hat.
+ * Entwurf „Lumen": ein tiefer, fast schwarzer Grund und darauf helle,
+ * weich gerundete Flächen; hell dasselbe umgekehrt - Papierweiß auf einem
+ * Hauch Grau. Ein einziger Akzent in Indigo, der als FLÄCHE auftritt, wo
+ * gehandelt wird (der Primärknopf), und sonst als Schrift und Ring. Farbe
+ * darüber hinaus tragen nur die Zeichen der Artefakte - sie machen die
+ * Startseite zu etwas, das auch ein Kind erkennt, ohne zu lesen.
  */
 
 :root {
@@ -31,45 +32,55 @@
    * gleich schwer. Die Sättigung bleibt außerhalb des Akzents niedrig -
    * Tiefe entsteht hier aus Abstufung, nicht aus Farbe.
    */
-  --ton-50: #fafbff;
-  --ton-100: #f3f5fe;
-  --ton-200: #e4e7f5;
-  --ton-300: #cfd3e5;
-  --ton-400: #b2b6ca;
-  --ton-500: #9397ab;
-  --ton-600: #75798c;
-  --ton-700: #595d6c;
-  --ton-800: #3f424d;
-  --ton-900: #292b31;
-  /* Der Grund des Dunkelmodus. Kein Schwarz: eine Spur Blau darin nimmt dem
-   * Bild die Härte, ohne dass es jemand als Farbe liest. */
-  --ton-950: #161826;
+  --ton-50: #fbfbfe;
+  --ton-100: #f4f5f8;
+  --ton-200: #e7e8ee;
+  --ton-300: #d1d3dc;
+  --ton-400: #aeb0bc;
+  --ton-500: #8e909c;
+  --ton-600: #6c6e79;
+  --ton-700: #4a4c55;
+  --ton-800: #35363d;
+  --ton-900: #1d1d22;
+  /* Der Grund des Dunkelmodus: fast Schwarz, mit einer Spur Blau, die ihm
+   * die Härte nimmt, ohne dass jemand sie als Farbe liest. */
+  --ton-950: #0b0c11;
 
-  /* Der eine Akzent. Es gibt keinen zweiten - zwei Akzente heißen in der
-   * Praxis, dass keiner mehr etwas bedeutet. */
-  --akzent-100: #f5f4ff;
-  --akzent-200: #e7e5fe;
-  --akzent-300: #d2cefd;
-  --akzent-400: #b5abfc;
-  --akzent-500: #968ae0;
-  --akzent-600: #796cbf;
-  --akzent-700: #5d5294;
-  --akzent-800: #423a6a;
-  --akzent-900: #2b2741;
+  /* Der eine Akzent, Indigo. Es gibt keinen zweiten - zwei Akzente heißen
+   * in der Praxis, dass keiner mehr etwas bedeutet. */
+  --akzent-100: #f1f1ff;
+  --akzent-200: #e2e1ff;
+  --akzent-300: #c8c7ff;
+  --akzent-400: #a9a8ff;
+  --akzent-500: #8280fa;
+  --akzent-600: #5e5ce6;
+  --akzent-700: #4846c6;
+  --akzent-800: #34338f;
+  --akzent-900: #1f1e57;
 
-  /* Dunkle Zwischenstufen für Flächen. Sie liegen zwischen --ton-950 und
-   * --ton-900 und sind der Grund, warum der Dunkelmodus Ebenen hat. */
-  --dunkel-flaeche: #1e2031;
-  --dunkel-flaeche-erhoben: #232532;
-  --dunkel-flaeche-gedaempft: #1b1d2c;
-  --dunkel-rand: #2d3042;
-  --dunkel-rand-stark: #3f424d;
+  /* Dunkle Ebenen über dem Grund. Jede Stufe eine Spur heller - so trennt
+   * die Fläche sich vom Grund, ohne dass es einen Rand braucht. */
+  --dunkel-flaeche: #15161d;
+  --dunkel-flaeche-erhoben: #1c1d25;
+  --dunkel-flaeche-gedaempft: #111218;
+  --dunkel-rand: #262832;
+  --dunkel-rand-stark: #363844;
 
   /* ------------------------------------------------------------- Flächen */
   --farbe-grund: light-dark(var(--ton-100), var(--ton-950));
   --farbe-flaeche: light-dark(var(--ton-50), var(--dunkel-flaeche));
   --farbe-flaeche-erhoben: light-dark(#ffffff, var(--dunkel-flaeche-erhoben));
   --farbe-flaeche-gedaempft: light-dark(var(--ton-200), var(--dunkel-flaeche-gedaempft));
+  /* Eingabefelder sind gefüllt statt umrandet: eine Mulde in der Fläche. */
+  --farbe-eingabe: light-dark(
+    color-mix(in srgb, var(--ton-900) 5%, transparent),
+    color-mix(in srgb, #ffffff 6%, transparent)
+  );
+  /* Glas für alles, was über dem Inhalt schwebt: Kopfleiste, Navigation.
+   * Der Inhalt scheint gedämpft hindurch - die Leiste liegt darüber, statt
+   * ihn abzuschneiden. */
+  --farbe-glas: color-mix(in srgb, var(--farbe-grund) 76%, transparent);
+  --glas-filter: saturate(180%) blur(20px);
 
   --farbe-rand: light-dark(var(--ton-300), var(--dunkel-rand));
   --farbe-rand-stark: light-dark(var(--ton-400), var(--dunkel-rand-stark));
@@ -83,37 +94,32 @@
   );
 
   /* --------------------------------------------------------------- Schrift */
-  --farbe-text: light-dark(var(--ton-900), #e9e9ed);
+  --farbe-text: light-dark(var(--ton-900), #f3f3f6);
   /* Beide auf WCAG AA (4,5:1) gegen jede Fläche und jede Grundfarbe -
-   * nachgerechnet in kontrast.test.ts. „Leise" trägt die kleinste Schrift
-   * und lag vorher knapp darunter (3,9:1). Hebt man nur sie an, rückt sie
-   * an „gedämpft" heran; deshalb geht „gedämpft" eine Stufe mit, damit die
-   * drei Stufen Text, gedämpft, leise unterscheidbar bleiben. */
-  --farbe-text-gedaempft: light-dark(#4a4e5c, #abafc0);
-  --farbe-text-leise: light-dark(#626676, #8d92a5);
+   * nachgerechnet in kontrast.test.ts. Drei Stufen, die sich deutlich
+   * unterscheiden: Text, gedämpft, leise. */
+  --farbe-text-gedaempft: light-dark(#4b4d57, #a6a8b3);
+  --farbe-text-leise: light-dark(#5f616c, #8b8d99);
 
   /* ---------------------------------------------------------------- Akzent
    * Er tritt als Linie, Punkt und Rand auf, nie als Fläche. Auf hellem
    * Grund muss er dafür zwei Stufen dunkler sein als auf dunklem - sonst
    * verschwindet er im Papier.
    */
-  --farbe-akzent: light-dark(var(--akzent-600), #9184d9);
+  --farbe-akzent: light-dark(var(--akzent-600), var(--akzent-500));
   --farbe-akzent-hell: light-dark(var(--akzent-500), var(--akzent-400));
-  /* Derselbe Akzent als FLIESSTEXT. Das Paar Akzent/Grund ist auf 3:1
-   * gestimmt - genug für Symbole, große Schrift und Bedienränder, nicht für
-   * einen Absatz. Dafür geht es eine tiefe Stufe weiter. */
-  --farbe-akzent-schrift: light-dark(var(--akzent-700), var(--akzent-300));
-  /* Die einzige Fläche, die der Akzent bekommt: ein Hauch, kein Feld. */
-  --farbe-akzent-fuellung: color-mix(in srgb, var(--farbe-akzent) 10%, transparent);
-  --farbe-akzent-spur: color-mix(in srgb, var(--farbe-akzent) 7%, transparent);
+  /* Derselbe Akzent als SCHRIFT: eine tiefere (hell) bzw. hellere (dunkel)
+   * Stufe, damit er in Lesegröße 4,5:1 schafft. */
+  --farbe-akzent-schrift: light-dark(var(--akzent-700), var(--akzent-400));
+  --farbe-akzent-fuellung: color-mix(in srgb, var(--farbe-akzent) 14%, transparent);
+  --farbe-akzent-spur: color-mix(in srgb, var(--farbe-akzent) 8%, transparent);
 
-  /* Die Primäraktion ist ein Akzentrand auf nichts, keine gefüllte Fläche -
-   * ein geschlossener Farbblock wäre in diesem Entwurf das erste, was laut
-   * wird. Die Aktions-Tokens bleiben trotzdem bestehen: Artefakte benutzen
-   * sie für Marken, Unterstreichungen und aktive Kanten. */
-  --farbe-aktion: var(--farbe-akzent);
-  --farbe-aktion-schrift: light-dark(var(--ton-50), var(--ton-950));
-  --farbe-aktion-hover: var(--farbe-akzent-hell);
+  /* Die Primäraktion ist eine gefüllte Fläche: Es gibt je Fläche genau
+   * eine, und sie soll man finden, ohne zu suchen. Weiß darauf hat in
+   * beiden Modi mehr als 4,5:1 (kontrast.test.ts). */
+  --farbe-aktion: light-dark(#5856d6, #5e5ce6);
+  --farbe-aktion-schrift: light-dark(#ffffff, #ffffff);
+  --farbe-aktion-hover: light-dark(#4846c6, #6d6bf0);
 
   /* Fokus ist der Akzent. Ein zweiter Blauton daneben wäre eine Farbe, die
    * nichts Eigenes zu sagen hat. */
@@ -164,20 +170,25 @@
    * optimiert rendert. Begründung: docs/08-design.md.
    */
   --schrift:
-    "Inter", ui-sans-serif, -apple-system, "Segoe UI Variable Text", "Segoe UI", Roboto,
-    "Helvetica Neue", Arial, sans-serif;
+    "Inter", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable Text",
+    "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  /* Für Titel die Display-Schnitte derselben Systemschriften: enger
+   * gezeichnet, gebaut für große Größen. */
+  --schrift-titel:
+    "Inter Display", "Inter", -apple-system, BlinkMacSystemFont, "SF Pro Display",
+    "Segoe UI Variable Display", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --schrift-mono:
     ui-monospace, "SF Mono", "Cascadia Mono", "Roboto Mono", Menlo, Consolas, monospace;
 
   --text-xs: 0.75rem;
   --text-sm: 0.8125rem;
-  --text-md: 0.875rem;
-  --text-lg: 1rem;
-  --text-xl: 1.1875rem;
-  --text-2xl: 1.5rem;
-  --text-3xl: 2rem;
+  --text-md: 0.9375rem;
+  --text-lg: 1.0625rem;
+  --text-xl: 1.25rem;
+  --text-2xl: 1.75rem;
+  --text-3xl: 2.25rem;
   /* Die Begrüßung auf der Startseite und sonst nichts. */
-  --text-4xl: 2.5rem;
+  --text-4xl: 3rem;
   /* Die große Stufe: Bestellungen, bedient am Tablet von einer unsicheren
    * Hand (kein Text unter --text-xl). Nur dort - der Rest der Oberfläche
    * bleibt dicht. */
@@ -196,18 +207,20 @@
 
   /* Negative Laufweite erst ab Überschriftengröße - im Fließtext macht sie
    * die Zeile schlechter lesbar, nicht besser. */
-  --laufweite-eng: -0.012em;
-  --laufweite-enger: -0.022em;
+  --laufweite-eng: -0.011em;
+  --laufweite-enger: -0.024em;
+  /* Für die ganz großen Titel: Display-Größen brauchen mehr Zug. */
+  --laufweite-titel: -0.032em;
   /* Positiv, für die gesperrten Kapitälchen über einem Abschnitt. */
   --laufweite-weit: 0.1em;
   --laufweite-marke: 0.14em;
 
   --gewicht-normal: 400;
-  /* Überschriften gehen NICHT darüber hinaus: die Hierarchie entsteht hier
-   * aus Größe und Abstand. */
   --gewicht-mittel: 500;
-  /* Bleibt für Etiketten, Tabellenköpfe und Zahlen, die hervorstehen. */
+  /* Titel, Etiketten, Tabellenköpfe und Zahlen, die hervorstehen. */
   --gewicht-halbfett: 600;
+  /* Nur die großen Titel: Begrüßung, Seitentitel. */
+  --gewicht-fett: 700;
 
   /* ------------------------------------------------------------------- Maß
    * Vierer-Raster. Jeder Abstand im Produkt ist ein Vielfaches davon.
@@ -224,20 +237,50 @@
   --raum-16: 4rem;
   --raum-20: 5rem;
 
-  --rundung-sm: 4px;
-  --rundung-md: 8px;
-  --rundung-lg: 14px;
+  /* Weich, aber nicht kindlich: kleine Teile eng, große Flächen weit
+   * gerundet - eine Karte mit 6 px wirkt wie ein Formular von 2005, ein
+   * Knopf mit 22 px wie ein Spielzeug. */
+  --rundung-sm: 6px;
+  --rundung-md: 10px;
+  --rundung-lg: 18px;
+  --rundung-xl: 26px;
   --rundung-voll: 999px;
 
-  /* Schatten sind hier fast unsichtbar. Sie trennen Ebenen, sie inszenieren
-   * nichts. Im Dunkeln trägt die Kante, nicht der Schatten. */
-  --schatten-sm: 0 0 0 1px light-dark(var(--ton-200), var(--dunkel-rand));
+  /* Hell trägt der Schatten die Ebene, dunkel die Kante: Ein Schatten auf
+   * fast Schwarz sieht niemand, eine Haarlinie auf Papierweiß wirkt wie
+   * ein Formular. */
+  --schatten-sm:
+    0 0 0 1px light-dark(rgb(29 29 34 / 5%), var(--dunkel-rand)),
+    0 1px 2px light-dark(rgb(29 29 34 / 5%), rgb(0 0 0 / 30%));
   --schatten-md:
-    0 0 0 1px light-dark(var(--ton-300), var(--dunkel-rand-stark)),
-    0 6px 18px light-dark(rgb(41 43 49 / 7%), rgb(0 0 0 / 55%));
+    0 0 0 1px light-dark(rgb(29 29 34 / 5%), var(--dunkel-rand-stark)),
+    0 4px 16px light-dark(rgb(29 29 34 / 7%), rgb(0 0 0 / 45%));
   --schatten-lg:
-    0 0 0 1px light-dark(var(--ton-300), var(--ton-700)),
-    0 16px 40px light-dark(rgb(41 43 49 / 10%), rgb(0 0 0 / 65%));
+    0 0 0 1px light-dark(rgb(29 29 34 / 6%), var(--dunkel-rand-stark)),
+    0 24px 60px light-dark(rgb(29 29 34 / 14%), rgb(0 0 0 / 65%));
+
+  /* -------------------------------------------------------- Kennfarben
+   * Die Farben der Artefakt-Zeichen, als Verlauf von hell nach tief. Nur
+   * dort - im Inhalt bleibt es beim einen Akzent. Weiß darauf ist Schmuck,
+   * nicht Text: Der Name steht immer daneben.
+   */
+  --kenn-blau: #3d9bff, #0a6cf0;
+  --kenn-indigo: #8584ff, #5452dc;
+  --kenn-violett: #c779f5, #9446c9;
+  --kenn-pink: #ff6f9c, #e23d72;
+  --kenn-rot: #ff6b61, #e0352b;
+  --kenn-orange: #ffae3d, #f57c00;
+  --kenn-amber: #ffd04d, #eba100;
+  --kenn-gruen: #4fdc74, #1fae4a;
+  --kenn-mint: #5ce0cc, #11ad97;
+  --kenn-cyan: #5ccfff, #0796d6;
+  --kenn-koralle: #ff9478, #ea5a3d;
+  --kenn-grau: #a5a7b2, #6d6f7a;
+  /* Glanz und Schatten eines Zeichens: oben ein heller Rand, unten ein
+   * dunkler - das macht aus einem farbigen Quadrat einen Gegenstand. */
+  --zeichen-relief:
+    inset 0 1px 0 rgb(255 255 255 / 28%), inset 0 -1px 0 rgb(0 0 0 / 12%),
+    0 1px 2px rgb(0 0 0 / 14%);
 
   /* ------------------------------------------------------------- Breiten
    * Eine Skala, keine einzelne Zahl. Vorher gab es nur --breite-inhalt, und
@@ -257,7 +300,7 @@
   /* Die Kopfleiste ist eine Zeile hoch und sonst nichts: 48 px, in denen
    * Marke, Weg und Konto Platz haben. Die frühere Dauerleiste am linken
    * Rand kostete 15 rem Breite auf jeder Seite, dauerhaft. */
-  --hoehe-kopf: 3rem;
+  --hoehe-kopf: 3.5rem;
 
   /* ------------------------------------------------------------- Ebenen
    * Eine Leiter statt geratener Zahlen. Wer irgendwo z-index: 9999 schreibt,
@@ -270,14 +313,18 @@
   --ebene-sprung: 60;
 
   /* --------------------------------------------------------------- Bewegung
-   * Kurz und ohne Nachschwingen. Über 250 ms wirkt träge, mit Überschwingen
-   * wirkt verspielt - beides untergräbt genau den Eindruck, um den es geht.
+   * Kurz. Über 250 ms wirkt eine Rückmeldung träge; länger dauert nur, was
+   * einen Ort wechselt (Navigation, Dialog).
    */
   --dauer-sofort: 80ms;
   --dauer-schnell: 140ms;
   --dauer-normal: 220ms;
+  --dauer-langsam: 420ms;
   --verlauf: cubic-bezier(0.2, 0, 0, 1);
   --verlauf-eintritt: cubic-bezier(0.16, 1, 0.3, 1);
+  /* Die Feder: ein kleines Nachschwingen. Nur für Dinge, die man anfasst -
+   * die Zeichen der Startseite, ein Schalter -, nie für Inhalt. */
+  --verlauf-feder: cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
 /* ───────────────────────────────────────────────────────────── Grundfarbe
@@ -313,58 +360,59 @@
 [data-grund] {
   --farbe-grund: light-dark(var(--ton-100), var(--ton-950));
   --farbe-flaeche-erhoben: light-dark(#ffffff, var(--dunkel-flaeche-erhoben));
+  --farbe-glas: color-mix(in srgb, var(--farbe-grund) 76%, transparent);
 }
 
 [data-grund="schiefer"] {
-  --ton-50: #fbfbfb;
-  --ton-100: #f4f4f5;
-  --ton-200: #e6e6e7;
-  --ton-300: #d2d2d4;
-  --ton-950: #18191b;
-  --dunkel-flaeche: #202124;
-  --dunkel-flaeche-erhoben: #25262a;
-  --dunkel-flaeche-gedaempft: #1d1e21;
-  --dunkel-rand: #2f3034;
-  --dunkel-rand-stark: #414348;
+  --ton-50: #fbfbfc;
+  --ton-100: #f4f4f6;
+  --ton-200: #e7e7ea;
+  --ton-300: #d2d2d6;
+  --ton-950: #0b0b0c;
+  --dunkel-flaeche: #161618;
+  --dunkel-flaeche-erhoben: #1d1d20;
+  --dunkel-flaeche-gedaempft: #111113;
+  --dunkel-rand: #28282c;
+  --dunkel-rand-stark: #38383d;
 }
 
 [data-grund="glut"] {
   --ton-50: #fffafa;
-  --ton-100: #fef3f3;
-  --ton-200: #f7e5e5;
-  --ton-300: #e8d0d0;
-  --ton-950: #241619;
-  --dunkel-flaeche: #2d1e21;
-  --dunkel-flaeche-erhoben: #322326;
-  --dunkel-flaeche-gedaempft: #291b1e;
-  --dunkel-rand: #3d2d30;
-  --dunkel-rand-stark: #4f3f42;
+  --ton-100: #fbf3f3;
+  --ton-200: #f2e5e5;
+  --ton-300: #e2d0d0;
+  --ton-950: #130b0c;
+  --dunkel-flaeche: #1e1415;
+  --dunkel-flaeche-erhoben: #261b1c;
+  --dunkel-flaeche-gedaempft: #181011;
+  --dunkel-rand: #33262a;
+  --dunkel-rand-stark: #45363a;
 }
 
 [data-grund="moos"] {
   --ton-50: #f9fdfa;
-  --ton-100: #f1f8f3;
-  --ton-200: #e2efe5;
-  --ton-300: #cedbd1;
-  --ton-950: #15211a;
-  --dunkel-flaeche: #1d2922;
-  --dunkel-flaeche-erhoben: #222e27;
-  --dunkel-flaeche-gedaempft: #1a261f;
-  --dunkel-rand: #2c3833;
-  --dunkel-rand-stark: #3e4a45;
+  --ton-100: #f1f7f3;
+  --ton-200: #e3eee6;
+  --ton-300: #cfdbd2;
+  --ton-950: #0a100c;
+  --dunkel-flaeche: #131b16;
+  --dunkel-flaeche-erhoben: #19231d;
+  --dunkel-flaeche-gedaempft: #0f1612;
+  --dunkel-rand: #23302a;
+  --dunkel-rand-stark: #33413a;
 }
 
 [data-grund="bernstein"] {
   --ton-50: #fffcf7;
-  --ton-100: #fdf6ec;
-  --ton-200: #f4ecdd;
-  --ton-300: #e3d9c6;
-  --ton-950: #221c14;
-  --dunkel-flaeche: #2a241c;
-  --dunkel-flaeche-erhoben: #2f2921;
-  --dunkel-flaeche-gedaempft: #272119;
-  --dunkel-rand: #3a342c;
-  --dunkel-rand-stark: #4c463e;
+  --ton-100: #fbf5eb;
+  --ton-200: #f2eadb;
+  --ton-300: #e1d7c4;
+  --ton-950: #110d08;
+  --dunkel-flaeche: #1c1710;
+  --dunkel-flaeche-erhoben: #231d15;
+  --dunkel-flaeche-gedaempft: #17130d;
+  --dunkel-rand: #30291f;
+  --dunkel-rand-stark: #433a2e;
 }
 
 /* Ausdrückliche Wahl des Benutzers. Weil sämtliche Werte über light-dark()

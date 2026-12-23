@@ -1,0 +1,7 @@
+/* Ein Zeichen wächst mit der Schrift, in der es steht: 1,25 em neben einem
+   Wort sieht in jeder Größe gleich gewichtet aus. */
+.zeichen {
+  flex: none;
+  width: 1.25em;
+  height: 1.25em;
+}

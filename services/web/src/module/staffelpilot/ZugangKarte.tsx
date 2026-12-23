@@ -76,7 +76,7 @@ export function ZugangKarte({
       {bestaetigung}
       <DfbnetZugang
         key={runde}
-        beschreibung="Damit meldet sich der Prüfdienst an, wenn du etwas anforderst oder zur Übertragung freigibst. Das Passwort wird verschlüsselt abgelegt und kommt nie wieder heraus — auch nicht in dieses Formular."
+        beschreibung="Für den Prüfdienst. Das Passwort liegt verschlüsselt auf dem Pi."
         vorFeldern={
           <>
             {stand !== null && !stand.schluessel_vorhanden && (

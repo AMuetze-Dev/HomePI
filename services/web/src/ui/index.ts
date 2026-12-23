@@ -27,4 +27,5 @@ export { Statuspunkt, type Ton } from "./Statuspunkt";
 export { Tabelle, Reihe, Zelle } from "./Tabelle";
 export { Tafel } from "./Tafel";
 export { Textfeld } from "./Textfeld";
+export { Zeichen, type ZeichenName } from "./Zeichen";
 export { useAufklappung } from "./useAufklappung";

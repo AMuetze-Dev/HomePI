@@ -16,8 +16,10 @@
 }
 
 .titel {
+  font-family: var(--schrift-titel);
   font-size: var(--text-2xl);
-  letter-spacing: var(--laufweite-enger);
+  font-weight: var(--gewicht-fett);
+  letter-spacing: var(--laufweite-titel);
 }
 
 .beschreibung {

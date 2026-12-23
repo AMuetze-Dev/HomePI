@@ -102,21 +102,23 @@ describe("Anmeldeformular", () => {
     expect(screen.getByLabelText("Benutzername")).not.toHaveAttribute("aria-invalid");
   });
 
-  it("sagt, was bei vergessenem Passwort zu tun ist", async () => {
-    // Im Rundgang am 03.12.2026 stand dazu nichts - und ein Knopf "Passwort
-    // vergessen" ohne E-Mail-Versand wäre ein Versprechen ohne Einlösung.
+  it("sagt in einem Satz, an wen man sich ohne Konto oder Passwort wendet", async () => {
+    // Einen Knopf „Passwort vergessen" ohne E-Mail-Versand gibt es bewusst
+    // nicht - und auch keine Selbstregistrierung. Ein Satz genügt dafür.
     zeige();
 
-    expect(await screen.findByText(/Passwort vergessen\?/)).toHaveTextContent(
-      /Wer dir das Konto gegeben hat, setzt es zurück/,
-    );
+    expect(
+      await screen.findByText(
+        "Kein Konto oder Passwort vergessen? Frag, wer dir das Konto gegeben hat.",
+      ),
+    ).toBeInTheDocument();
   });
 
-  it("sagt, dass es keine Selbstregistrierung gibt", async () => {
-    // Sonst sucht man den Knopf, den es absichtlich nicht gibt.
+  it("steht ohne Erklärsatz unter dem Titel", async () => {
     zeige();
 
-    expect(await screen.findByText(/keine Selbstregistrierung/)).toBeInTheDocument();
+    await screen.findByRole("heading", { level: 1 });
+    expect(screen.queryByText(/wofür du berechtigt bist/)).not.toBeInTheDocument();
   });
 
   it("nimmt einen eigenen Titel für den Fall 'Anmeldung nötig'", async () => {

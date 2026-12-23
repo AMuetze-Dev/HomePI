@@ -5,7 +5,8 @@ import type { ModulEintrag } from "../api/client";
 import { useAnmeldung } from "../anmeldung/kontext";
 import { sichtbareUnterseiten } from "../module/register";
 import { useModule } from "../module/useModule";
-import { Marke, Monogramm, Platzhalter, Regel } from "../ui";
+import { Marke, Platzhalter, Regel, Zeichen } from "../ui";
+import { ArtefaktZeichen } from "./ArtefaktZeichen";
 import { artefaktKuerzel } from "./kuerzel";
 import stil from "./Navigation.module.css";
 import { anfangDerBewegung, type Spurpunkt, zieltAuf } from "./zielen";
@@ -150,7 +151,7 @@ export function Navigation({ beiSchliessen }: Props) {
       >
         <div className={stil.kopf}>
           <Marke aktiv />
-          <span className={stil.wortmarke}>Navigation</span>
+          <span className={stil.wortmarke}>HomePI</span>
           {/* Der Name steht im aria-label und nicht im Text: Sichtbar steht
               hier auf einer Tastatur „Esc schließt" und auf einem Telefon
               „Schließen" - zwei Beschriftungen für eine Handlung, weil es
@@ -201,14 +202,12 @@ export function Navigation({ beiSchliessen }: Props) {
               }
             >
               <span className={stil.uebersichtzeichen} aria-hidden="true">
-                <Marke />
+                <Zeichen name="haus" />
               </span>
               Übersicht
             </NavLink>
 
             <Regel className={stil.regel} />
-
-            <p className={stil.gruppe}>Anwendungen</p>
 
             {zustand.phase === "laedt" && (
               <div className={stil.laden} aria-hidden="true">
@@ -225,9 +224,7 @@ export function Navigation({ beiSchliessen }: Props) {
             )}
 
             {zustand.phase === "fertig" && module.length === 0 && (
-              <p className={stil.leer}>
-                Hier steht nur, wofür du berechtigt bist — und das ist im Moment nichts.
-              </p>
+              <p className={stil.leer}>Noch keine Anwendung freigeschaltet.</p>
             )}
 
             {/* Die Liste bleibt bewusst OHNE aria-label: Die Startseite
@@ -294,6 +291,7 @@ export function Navigation({ beiSchliessen }: Props) {
                 to="/einstellungen"
                 className={({ isActive }) => (isActive ? stil.bereichHier : stil.bereich)}
               >
+                <Zeichen name="regler" />
                 Einstellungen
               </NavLink>
               {benutzer && (
@@ -304,6 +302,7 @@ export function Navigation({ beiSchliessen }: Props) {
                     void abmelden().then(() => navigate("/"));
                   }}
                 >
+                  <Zeichen name="abmelden" />
                   Abmelden
                 </button>
               )}
@@ -339,10 +338,10 @@ function Artefakt({
       onMouseEnter={beiZeigen}
       onFocus={beiFokus}
     >
-      {/* Das Monogramm im Akzent bleibt dem GEOEFFNETEN Artefakt. Wer nur
-          darauf zeigt, bekommt die volle Schriftfarbe - sonst sehen zwei
-          Zeilen gleich aus und keine sagt mehr, wo man wirklich ist. */}
-      <Monogramm name={modul.titel} kuerzel={kuerzel} form="feld" betont={offen} />
+      {/* Dasselbe Zeichen wie auf der Startseite: Man erkennt ein Artefakt
+          hier an derselben Farbe wieder. Wo man wirklich ist, sagt die
+          Markierung der Zeile (aria-current kommt von NavLink). */}
+      <ArtefaktZeichen id={modul.id} kuerzel={kuerzel} groesse="sm" />
       <span className={stil.titel}>{modul.titel}</span>
       {/* Der Punkt ist Dekoration, das Wort traegt die Bedeutung. Nur farbig
           markiert kaeme die Stoerung weder bei einem Screenreader noch bei

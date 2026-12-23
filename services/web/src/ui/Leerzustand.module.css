@@ -2,17 +2,18 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: var(--raum-3);
+  gap: var(--raum-2);
   padding: var(--raum-12) var(--raum-6);
   text-align: center;
-  border: 1px dashed var(--farbe-rand-stark);
   border-radius: var(--rundung-lg);
   background: var(--farbe-flaeche-gedaempft);
 }
 
 .titel {
+  font-family: var(--schrift-titel);
   font-size: var(--text-lg);
   font-weight: var(--gewicht-halbfett);
+  letter-spacing: var(--laufweite-eng);
   color: var(--farbe-text);
 }
 

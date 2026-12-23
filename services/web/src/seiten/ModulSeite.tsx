@@ -7,7 +7,6 @@ import { GenerischeAnsicht } from "../module/GenerischeAnsicht";
 import { breiteFuer, ersteUnterseite, oberflaecheFuer } from "../module/register";
 import { useModule } from "../module/useModule";
 import {
-  Etikett,
   Hinweis,
   Inhaltsbreite,
   KnopfWeg,
@@ -54,10 +53,7 @@ export function ModulSeite() {
     if (anmeldung === "abgemeldet") {
       return (
         <Inhaltsbreite breite="text">
-          <Anmeldeformular
-            titel="Anmeldung nötig"
-            beschreibung="Dieser Bereich ist nicht öffentlich. Melde dich an, um zu sehen, ob er für dich freigeschaltet ist."
-          />
+          <Anmeldeformular titel="Anmeldung nötig" beschreibung="Nicht öffentlich." />
         </Inhaltsbreite>
       );
     }
@@ -114,8 +110,8 @@ export function ModulSeite() {
   // Die Überschrift ist der BEREICH, nicht das Artefakt: Das Artefakt steht
   // schon in der Kopfleiste darüber („StaffelPilot / Spielprüfung"), und
   // zweimal dasselbe Wort untereinander sagt beim zweiten Mal nichts mehr.
-  // Dasselbe gilt für die Beschreibung des Artefakts - sie gehört an den
-  // Anfang, nicht über jeden seiner neun Bereiche.
+  // Beschreibung und Version stehen nirgends über dem Inhalt: Wer das
+  // Artefakt geöffnet hat, weiß, wofür es da ist.
   const offenerBereich = bereiche.find((b) => b.id === unterseite);
 
   return (
@@ -125,11 +121,7 @@ export function ModulSeite() {
           Fläche. Hier noch eine Überschrift daraufzusetzen hieße, dasselbe
           Wort zweimal untereinander zu schreiben. */}
       {!(offenerBereich?.eigenerTitel ?? eigene?.eigenerTitel) && (
-        <Seitenkopf
-          titel={offenerBereich?.wort ?? modul.titel}
-          beschreibung={offenerBereich ? undefined : modul.beschreibung || undefined}
-          neben={offenerBereich ? undefined : <Etikett mono>v{modul.version}</Etikett>}
-        />
+        <Seitenkopf titel={offenerBereich?.wort ?? modul.titel} />
       )}
 
       {/* Bewusst OHNE key auf den Bereich: Ein wechselnder key montierte die

@@ -4,11 +4,11 @@
   display: flex;
   flex-direction: column;
   gap: var(--raum-3);
-  margin-top: var(--raum-6);
-  padding: var(--raum-4) var(--raum-5);
-  border: 1px solid var(--farbe-rand);
-  border-radius: var(--rundung-md);
-  background: var(--farbe-flaeche);
+  margin-bottom: var(--raum-10);
+  padding: var(--raum-5) var(--raum-6);
+  border-radius: var(--rundung-lg);
+  background: var(--farbe-flaeche-erhoben);
+  box-shadow: var(--schatten-sm);
 }
 
 .kopf {

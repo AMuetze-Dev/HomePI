@@ -15,11 +15,11 @@ afterEach(() => {
 });
 
 describe("DFBnet-Zugang", () => {
-  it("sagt, dass das Passwort nie zurückkommt", async () => {
+  it("sagt, dass das Passwort verschlüsselt liegt", async () => {
     vi.spyOn(api, "ladeZugang").mockResolvedValue(stand());
     render(<ZugangKarte />);
 
-    expect(await screen.findByText(/kommt nie wieder heraus/)).toBeInTheDocument();
+    expect(await screen.findByText(/Passwort liegt verschlüsselt/)).toBeInTheDocument();
   });
 
   it("warnt vor dem Tippen, wenn kein Schlüssel da ist", async () => {

@@ -41,7 +41,7 @@ describe("App", () => {
     // "Uebersicht": Wer seinen eigenen Pi aufruft, braucht keine Ueberschrift,
     // die ihm sagt, dass er auf der Uebersicht ist.
     expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent(
-      /Gut(en|e) \w+, Prüfer\./,
+      /^Gut(en|e) \w+, Prüfer$/,
     );
   });
 

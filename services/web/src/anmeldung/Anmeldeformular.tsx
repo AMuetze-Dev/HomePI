@@ -22,10 +22,7 @@ interface Props {
  * offenes Anmeldeformular wäre auf einem selbst gehosteten Dienst die erste
  * Tür, die jemand eintritt.
  */
-export function Anmeldeformular({
-  titel = "Anmelden",
-  beschreibung = "Diese Installation zeigt nur, wofür du berechtigt bist.",
-}: Props) {
+export function Anmeldeformular({ titel = "Anmelden", beschreibung }: Props) {
   const { anmelden } = useAnmeldung();
   const [name, setName] = useState("");
   const [passwort, setPasswort] = useState("");
@@ -79,7 +76,7 @@ export function Anmeldeformular({
         </span>
 
         <h1 className={stil.titel}>{titel}</h1>
-        <p className={stil.beschreibung}>{beschreibung}</p>
+        {beschreibung && <p className={stil.beschreibung}>{beschreibung}</p>}
 
         <form className={stil.formular} onSubmit={absenden} noValidate>
           <Feld
@@ -130,12 +127,7 @@ export function Anmeldeformular({
         <Regel kurz className={stil.trenner} />
 
         <p className={stil.fuss}>
-          Kein Konto? Es gibt keine Selbstregistrierung. Konten legt der Betreiber dieser
-          Installation an.
-        </p>
-        <p className={stil.fuss}>
-          Passwort vergessen? Wer dir das Konto gegeben hat, setzt es zurück - du bekommst
-          dann ein neues Startpasswort.
+          Kein Konto oder Passwort vergessen? Frag, wer dir das Konto gegeben hat.
         </p>
       </div>
     </div>

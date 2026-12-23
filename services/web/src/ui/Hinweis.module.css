@@ -3,7 +3,7 @@
   align-items: flex-start;
   gap: var(--raum-3);
   padding: var(--raum-3) var(--raum-4);
-  border: 1px solid transparent;
+  border: 0;
   border-radius: var(--rundung-md);
   font-size: var(--text-sm);
   line-height: var(--zeile-normal);
@@ -28,31 +28,32 @@
   color: var(--farbe-text);
 }
 
-.punkt {
-  margin-top: 0.4375rem;
+.zeichen {
+  margin-top: 0.0625rem;
+  color: var(--ton-zeichen, currentColor);
 }
 
 .gut {
+  --ton-zeichen: var(--signal-gut);
   background: var(--signal-gut-flaeche);
-  border-color: color-mix(in srgb, var(--signal-gut) 24%, transparent);
-  color: color-mix(in srgb, var(--signal-gut) 82%, var(--farbe-text));
+  color: color-mix(in srgb, var(--signal-gut) 70%, var(--farbe-text));
 }
 
 .fehler {
+  --ton-zeichen: var(--signal-fehler);
   background: var(--signal-fehler-flaeche);
-  border-color: color-mix(in srgb, var(--signal-fehler) 24%, transparent);
-  color: color-mix(in srgb, var(--signal-fehler) 82%, var(--farbe-text));
+  color: color-mix(in srgb, var(--signal-fehler) 70%, var(--farbe-text));
 }
 
 .warnung {
+  --ton-zeichen: var(--signal-warnung);
   background: var(--signal-warnung-flaeche);
-  border-color: color-mix(in srgb, var(--signal-warnung) 24%, transparent);
-  color: color-mix(in srgb, var(--signal-warnung) 82%, var(--farbe-text));
+  color: color-mix(in srgb, var(--signal-warnung) 70%, var(--farbe-text));
 }
 
 .neutral {
+  --ton-zeichen: var(--farbe-akzent-schrift);
   background: var(--farbe-flaeche-gedaempft);
-  border-color: var(--farbe-rand);
   color: var(--farbe-text-gedaempft);
 }
 

@@ -14,15 +14,16 @@
 
 .eingabe {
   width: 100%;
-  height: 2.25rem;
-  padding-inline: var(--raum-3);
-  background: var(--farbe-flaeche);
-  border: 1px solid var(--farbe-rand-stark);
+  height: 2.625rem;
+  padding-inline: var(--raum-4);
+  background-color: var(--farbe-eingabe);
+  border: 1px solid transparent;
   border-radius: var(--rundung-md);
   color: var(--farbe-text);
   font-size: var(--text-eingabe);
   transition:
     border-color var(--dauer-schnell) var(--verlauf),
+    background var(--dauer-schnell) var(--verlauf),
     box-shadow var(--dauer-schnell) var(--verlauf);
 }
 
@@ -31,13 +32,14 @@
 }
 
 .eingabe:hover:not(:disabled) {
-  border-color: var(--farbe-text-leise);
+  border-color: var(--farbe-rand);
 }
 
 /* Der Fokusring liegt hier als Schatten an, nicht als outline: so folgt er
    exakt der Rundung des Feldes. */
 .eingabe:focus-visible {
   outline: none;
+  background-color: var(--farbe-flaeche-erhoben);
   border-color: var(--farbe-fokus);
   box-shadow: var(--fokus-schatten);
 }
@@ -47,7 +49,7 @@
    sieht es anders aus als eines, in das etwas gehoert - markieren und
    kopieren bleibt moeglich, denn genau dafuer steht es da. */
 .eingabe:read-only {
-  background: var(--farbe-flaeche-gedaempft);
+  background-color: transparent;
   border-color: var(--farbe-rand);
   color: var(--farbe-text-gedaempft);
   cursor: default;
@@ -58,7 +60,7 @@
 }
 
 .eingabe:disabled {
-  background: var(--farbe-flaeche-gedaempft);
+  background-color: var(--farbe-flaeche-gedaempft);
   color: var(--farbe-text-leise);
   cursor: not-allowed;
 }
@@ -98,9 +100,10 @@
   border: 0;
   border-radius: var(--rundung-sm);
   background: none;
-  color: var(--farbe-text-gedaempft);
+  color: var(--farbe-akzent-schrift);
   font: inherit;
   font-size: var(--text-sm);
+  font-weight: var(--gewicht-mittel);
   cursor: pointer;
 }
 
@@ -125,7 +128,19 @@
 
 /* Die Auswahl behält den Pfeil des Systems; Platz dafür rechts. */
 .auswahl {
-  padding-right: var(--raum-8);
+  /* Eigener Pfeil statt des Betriebssystems: Der native Pfeil sitzt auf
+     jedem System anders und bringt im Dunkeln eine eigene Hintergrundfarbe
+     mit. Zwei Verlaeufe zeichnen ein Winkelzeichen in Textfarbe. */
+  appearance: none;
+  padding-right: var(--raum-10);
+  background-image:
+    linear-gradient(45deg, transparent 50%, var(--farbe-text-leise) 50%),
+    linear-gradient(135deg, var(--farbe-text-leise) 50%, transparent 50%);
+  background-position:
+    calc(100% - 1.25rem) 55%,
+    calc(100% - 0.9375rem) 55%;
+  background-size: 0.3125rem 0.3125rem;
+  background-repeat: no-repeat;
   cursor: pointer;
 }
 
@@ -134,6 +149,6 @@
    Am Ende der Datei, damit es die Höhe oben überstimmt. */
 @media (pointer: coarse) {
   .eingabe:not(.mehrzeilig) {
-    height: 2.75rem;
+    height: 2.875rem;
   }
 }

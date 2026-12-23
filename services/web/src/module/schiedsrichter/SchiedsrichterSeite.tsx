@@ -230,7 +230,7 @@ function Zugang({
       beschreibung={
         aendern
           ? "Das gespeicherte Passwort wird nicht angezeigt. Trag das aktuelle ein - danach holt HomePI die Spiele neu und prüft damit gleich die Anmeldung. Die Liste bleibt erhalten."
-          : "Mit deiner Schiri-Kennung holt HomePI deine Ansetzungen aus „Eigene Daten“ - samt Gespann, Anschriften und Spielort. Es wird nur gelesen, nie etwas eingetragen. Das Passwort liegt verschlüsselt auf dem Pi."
+          : "Holt deine Ansetzungen aus „Eigene Daten“. Nur lesen - das Passwort liegt verschlüsselt auf dem Pi."
       }
       kennung={kennung}
       knopf={aendern ? "Speichern und Spiele holen" : "Verbinden und Spiele holen"}

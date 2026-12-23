@@ -1,7 +1,15 @@
 import type { ReactNode } from "react";
 
 import stil from "./Hinweis.module.css";
-import { Statuspunkt, type Ton } from "./Statuspunkt";
+import { type Ton } from "./Statuspunkt";
+import { Zeichen, type ZeichenName } from "./Zeichen";
+
+const ZEICHEN: Record<"gut" | "fehler" | "warnung" | "neutral", ZeichenName> = {
+  gut: "erfolg",
+  fehler: "fehler",
+  warnung: "warnung",
+  neutral: "info",
+};
 
 interface Props {
   children: ReactNode;
@@ -31,9 +39,7 @@ export function Hinweis({
       role={dringend ? "alert" : "status"}
       aria-label={beschriftung}
     >
-      <span className={stil.punkt}>
-        <Statuspunkt ton={ton} />
-      </span>
+      <Zeichen name={ZEICHEN[ton]} className={stil.zeichen} />
       <span className={stil.text}>{children}</span>
       {aktion && <span className={stil.aktion}>{aktion}</span>}
     </div>

@@ -1,24 +1,30 @@
 # 08 — Designsystem
 
-Ruhig, strukturiert, wertig. Das Ziel ist nicht, aufzufallen, sondern
-vertrauenswürdig zu wirken: eine Oberfläche, der man einen Blick lang ansieht,
-dass jemand über sie nachgedacht hat — und die einem danach nicht mehr im Weg
-steht.
+Entwurf **„Lumen"**: hochwertig wie ein Gerät aus einem guten Haus, und
+trotzdem etwas, das ein Kind anfasst. Helle, weich gerundete Flächen auf
+tiefem Grund; ein Akzent, der als Fläche auftritt, wo gehandelt wird; farbige
+Zeichen für jede Anwendung. Wörter nur, wo ein Wort fehlt.
 
 ## Fünf Regeln
 
-1. **Wertigkeit entsteht aus Abstufung, nicht aus Kontrast.** Die neutrale
-   Skala ist eng gestuft. Wo ein Sprung nötig wäre, fehlt meist Struktur.
-2. **Farbe trägt Bedeutung, nicht Dekoration.** Es gibt genau drei
-   Signalfarben, alle entsättigt, und **einen** Akzent. Der Akzent tritt als
-   Linie, Rand und Punkt auf, nie als gefüllte Fläche: Bei dieser Dichte ist
-   ein geschlossener Farbblock das Erste, was auf einer Seite laut wird.
-3. **Typografie macht die Hierarchie, nicht Linien und Kästen.** Größe, Gewicht
-   und Abstand reichen. Rahmen trennen Ebenen, sie betonen nichts.
-4. **Bewegung bestätigt, sie inszeniert nicht.** Nichts über 250 ms, nichts mit
-   Überschwingen.
-5. **Weniger Elemente, mehr Luft.** Jedes zusätzliche Element muss sich gegen
-   den Weißraum rechtfertigen, den es kostet.
+1. **Das Wichtigste, sonst nichts.** Kein Satz erklärt, was man ohnehin
+   sieht: keine Beschreibung unter dem Namen einer Anwendung, keine Version
+   über ihrem Inhalt, kein Satz zur Anzahl. Ein Erstzustand sagt in einer
+   Zeile, was zu tun ist - und bietet den Knopf dafür.
+2. **Ein Akzent, und er handelt.** Indigo, genau einer. Als gefüllte Fläche
+   trägt er die **eine** Primäraktion einer Fläche, sonst tritt er als
+   Schrift, Ring oder getönte Pille auf. Signalfarben bleiben Zuständen
+   vorbehalten.
+3. **Farbe gehört den Zeichen.** Jede Anwendung hat ein farbiges Zeichen
+   (`ArtefaktZeichen`), wie ein App-Symbol. Man erkennt sie daran, bevor man
+   liest - und wer noch nicht lesen kann, erkennt sie trotzdem. Im Inhalt
+   bleibt es beim einen Akzent.
+4. **Ebenen statt Linien.** Flächen heben sich durch Helligkeit und weiche
+   Schatten vom Grund ab, nicht durch Rahmen. Felder sind gefüllte Mulden,
+   Knöpfe Kapseln, Karten großzügig gerundet.
+5. **Bewegung, die man anfassen kann.** Rückmeldungen bleiben kurz (unter
+   250 ms). Nur was man berührt - ein Zeichen, ein Knopf - federt leicht
+   nach (`--verlauf-feder`). `prefers-reduced-motion` schaltet alles ab.
 
 ## Aufbau
 
@@ -51,15 +57,19 @@ Komponenten.
 | Token                                    | Verwendung                                              |
 | ---------------------------------------- | ------------------------------------------------------- |
 | `--farbe-grund`                          | Seitenhintergrund                                       |
-| `--farbe-flaeche`                        | Karten, Eingabefelder                                   |
+| `--farbe-flaeche`                        | Flächen                                                 |
+| `--farbe-flaeche-erhoben`                | Karten, Dialoge, das gewählte Segment                   |
+| `--farbe-eingabe`                        | die Mulde eines Eingabefeldes, der zweite Knopf         |
+| `--farbe-glas` + `--glas-filter`         | Kopfleiste und Navigation: der Inhalt scheint durch     |
 | `--farbe-flaeche-gedaempft`              | Zeilen beim Zeigen, Felder zum Nachsehen                |
 | `--farbe-rand` / `--farbe-rand-stark`    | Ränder von Kästen und Feldern                           |
 | `--farbe-linie`                          | die ausblendende Trennlinie (`<Regel>`)                 |
 | `--farbe-text` / `-gedaempft` / `-leise` | drei Stufen, mehr braucht es nicht                      |
 | `--farbe-akzent`                         | Linie, Rand, Punkt — der Akzent als **Kante**           |
 | `--farbe-akzent-schrift`                 | derselbe Akzent als **Schrift**, eine Stufe tiefer      |
-| `--farbe-akzent-fuellung` / `-spur`      | 10 % bzw. 7 % Akzent — die einzigen Akzentflächen       |
-| `--farbe-aktion`                         | Marken, aktive Kanten; zeigt auf den Akzent             |
+| `--farbe-akzent-fuellung` / `-spur`      | 14 % bzw. 8 % Akzent — getönte Pillen, Zeigen           |
+| `--farbe-aktion` / `-schrift` / `-hover` | die gefüllte Primäraktion, Weiß darauf ≥ 4,5:1          |
+| `--kenn-*`                               | Verläufe der Artefakt-Zeichen, nur dort                 |
 | `--farbe-fokus`                          | Fokusring — ebenfalls der Akzent, kein zweites Blau     |
 | `--signal-gut` / `-warnung` / `-fehler`  | Zustände, je mit `-flaeche`                             |
 
@@ -81,8 +91,8 @@ vergessen könnte mitzupflegen. Der Umschalter setzt nur `color-scheme`.
 
 ### Der Stich des Grundes ist wählbar
 
-„Nocturne" ist der Entwurf, wie er gezeichnet wurde: ein Blauviolett-Stich,
-der auf einem Monitor warm wirkt und auf einem anderen kalt. Wer ihn nicht
+„Nocturne" ist die Voreinstellung: ein fast schwarzer Grund mit einer Spur
+Blau, die ihm die Härte nimmt. Wer ihn nicht
 will, nimmt **Schiefer** (ohne Stich), **Glut**, **Moos** oder
 **Bernstein** — die Auswahl steht in den Einstellungen.
 
@@ -105,8 +115,8 @@ nichts mehr. Die Rollen, die ein Grund neu ergibt, werden deshalb am Wähler
 
 Der Dunkelmodus ist **kein invertierter Hellmodus**. Im Dunkeln braucht es
 weniger Kontrast, nicht denselben; Flächen werden angehoben statt Schatten
-verstärkt. Gezeichnet wurde der Entwurf für Dunkel; die hellen Werte sind in
-derselben Farbfamilie daraus abgeleitet. Wer die Palette ändert, ändert beide
+verstärkt. Hell ist Papierweiß auf einem Hauch Grau - dort trägt der weiche
+Schatten die Ebene, dunkel die Haarlinie. Wer die Palette ändert, ändert beide
 Seiten in einem Zug.
 
 ### Typografie
@@ -120,15 +130,20 @@ den Systemstapel, der auf jeder Plattform nativ optimiert rendert.
 | Token        | Größe | Verwendung                    |
 | ------------ | ----- | ----------------------------- |
 | `--text-xs`  | 12 px | Etiketten, Pfade, Versionen   |
-| `--text-sm`  | 13 px | Sekundärtext, Tabellen        |
-| `--text-md`  | 14 px | **Basisgröße der Oberfläche** |
-| `--text-lg`  | 16 px | Abschnittsüberschriften       |
-| `--text-xl`  | 19 px | „Übersicht" in der Navigation |
-| `--text-2xl` | 24 px | Seitentitel, Artefaktnamen    |
-| `--text-3xl` | 32 px | Artefakte auf der Startseite (zweispaltig ab 60 rem: `--text-2xl`) |
-| `--text-4xl` | 40 px | die Begrüßung, und sonst nichts |
-| `--text-eingabe` | 14 px, am Finger 16 px | Schrift in Eingabefeldern |
+| `--text-sm`  | 13 px | Sekundärtext, Tabellen, Namen im Raster |
+| `--text-md`  | 15 px | **Basisgröße der Oberfläche** |
+| `--text-lg`  | 17 px | Navigation, Abschnittsüberschriften |
+| `--text-xl`  | 20 px | Dialogtitel                   |
+| `--text-2xl` | 28 px | Seitentitel                   |
+| `--text-3xl` | 36 px | die Begrüßung am Telefon      |
+| `--text-4xl` | 48 px | die Begrüßung, und sonst nichts |
+| `--text-eingabe` | 15 px, am Finger 16 px | Schrift in Eingabefeldern |
 | `--text-gross-1` … `-4` | 28 / 36 / 40 / 44 px | **nur** Bestellungen (siehe unten) |
+
+Titel stehen in `--schrift-titel`, den Display-Schnitten derselben
+Systemschriften (SF Pro Display, Segoe UI Variable Display), halbfett bis
+fett und mit enger Laufweite (`--laufweite-titel`). Fließtext bleibt im
+Textschnitt.
 
 Bestellungen ist bewusst eine eigene, große Stufe: bedient am Tablet, von
 einer unsicheren Hand, kein Text unter `--text-xl`. Diese Größen stehen als
@@ -141,10 +156,9 @@ danach seitwärts zurück. Bei `pointer: coarse` steigt sie deshalb auf 16 px;
 `basis.css` setzt sie für jedes `input`, `select` und `textarea` in
 `:where()`, damit ein Baustein sie überstimmen kann (das Codefeld im Quiz).
 
-Überschriften tragen Gewicht **500**, nicht 600: Die Hierarchie entsteht hier
-aus Größe und Abstand. Eine fette Überschrift über dünnem Fließtext wirkt bei
-dieser Dichte gedrängt statt geordnet. 600 bleibt für Etiketten,
-Tabellenköpfe und Zahlen, die hervorstehen sollen.
+Überschriften tragen **600**, die großen Titel (Begrüßung, Seitentitel)
+**700** - zusammen mit der engen Laufweite ergibt das den ruhigen, festen
+Titel, den man von guten Geräten kennt.
 
 Negative Laufweite (`--laufweite-eng`, `--laufweite-enger`) erst ab
 Überschriftengröße — im Fließtext macht sie die Zeile schlechter lesbar, nicht
@@ -163,8 +177,10 @@ gerade deshalb im eigenen Netz läuft.
 Vierer-Raster: `--raum-1` (4 px) bis `--raum-20` (80 px). Jeder Abstand im
 Produkt ist ein Vielfaches davon.
 
-Rundungen: `--rundung-sm` 4 px (Etiketten, Tasten), `--rundung-md` 8 px
-(Knöpfe, Felder, Monogramme), `--rundung-lg` 14 px (Karten).
+Rundungen: `--rundung-sm` 6 px (Tasten), `--rundung-md` 10 px (Felder,
+Zeilen), `--rundung-lg` 18 px (Karten), `--rundung-xl` 26 px (Dialoge),
+`--rundung-voll` für Knöpfe, Etiketten und Bereichspillen. Ein
+Artefakt-Zeichen rundet mit 27 % seiner Kante, wie ein App-Symbol.
 
 | Dauer                    | Wofür                      |
 | ------------------------ | -------------------------- |
@@ -207,6 +223,8 @@ mit, wenn die Hülle mehr oder weniger Platz nimmt.
 | `Tabelle` + `Reihe` + `Zelle` | dichte Liste in Spalten, Reihen klappen auf       |
 | `Regel`         | die ausblendende Trennlinie; `kurz` für schmale Spalten          |
 | `Marke`         | vier Felder, eines im Akzent — Zeichen und Navigationsknopf      |
+| `Zeichen`       | der eine Satz Symbole: 24er-Raster, Strich 1,75, runde Enden; immer `aria-hidden` |
+| `ArtefaktZeichen` (`huelle/`) | das farbige App-Symbol eines Artefakts; ohne eigenes Symbol sein Kürzel |
 | `Monogramm`     | Kürzel für ein Konto (zwei Buchstaben) oder ein Artefakt (einer; zwei, wo Nachbarn gleich anfangen: Sc, Sp, St) |
 | `Segmentwahl`   | zwei bis vier Möglichkeiten, auf echten Optionsfeldern           |
 | `Farbwahl`      | dasselbe, aber man sieht die Farbe statt nur ihren Namen         |
@@ -232,8 +250,10 @@ mit, wenn die Hülle mehr oder weniger Platz nimmt.
 
 **Es gibt genau drei Knopf-Ausprägungen, und das ist Absicht.** Sobald eine
 vierte dazukommt, hat die Seite eine Hierarchie zu viel und keine ist mehr klar.
-Die Primäraktion ist dabei ein **Akzentrand auf fast nichts**, keine gefüllte
-Fläche: In einer Tabellenzeile mit drei Knöpfen stünden sonst drei Farbblöcke.
+Die Primäraktion ist eine **gefüllte Kapsel im Akzent** - es gibt je Fläche
+genau eine, und man soll sie finden, ohne zu suchen. Der zweite Knopf ist
+getönt statt umrandet, der leise ist Akzentschrift ohne Fläche. Ein Rand um
+jeden Knopf ist das, was eine Oberfläche nach Formular aussehen lässt.
 
 Deaktiviert heißt gedämpft, nicht durchscheinend: bloße Transparenz macht aus
 einem Primärknopf einen schweren grauen Block, der mehr Aufmerksamkeit zieht
@@ -397,8 +417,8 @@ folgt dem Zeiger (und dem Tastaturfokus), nicht nur dem geöffneten Artefakt.
 Vorher führte der Weg zu „Haushaltsbuch · Posten" über drei Schritte:
 Artefakt anklicken, warten, Fläche noch einmal aufziehen, Bereich anklicken —
 während die Liste der Bereiche die ganze Zeit zwei Zentimeter daneben stand.
-Das Monogramm im Akzent bleibt dabei dem **geöffneten** Artefakt: Sonst sähen
-zwei Zeilen gleich aus und keine sagte mehr, wo man wirklich ist.
+Jedes Artefakt steht dort mit demselben farbigen Zeichen wie auf der
+Startseite; das geöffnete trägt eine getönte Zeile.
 
 Ein Artefakt ohne Bereiche hat schlicht keine zweite Ebene. Kein leerer
 Platzhalter, keine Spalte, die aussieht, als fehle etwas — **derselbe Stil,
@@ -616,3 +636,22 @@ pandoc docs/08-design.md -o designsystem.html --standalone --toc
 Die Tokens selbst sind maschinenlesbar: `src/styles/tokens.css` ist eine
 gewöhnliche CSS-Datei und lässt sich für Figma oder ein anderes Werkzeug direkt
 auslesen.
+
+## Zeichen statt Wörter, wo das Zeichen eindeutig ist
+
+Zeichen kommen aus **einem** Satz (`ui/Zeichen.tsx`), alle auf demselben
+Raster gezeichnet. Gemischte Sätze - eines aus dieser Bibliothek, eines aus
+jener, ein Emoji dazwischen - sind das Erste, woran man eine billige
+Oberfläche erkennt. Ein neues Zeichen wird im selben Strich dazugezeichnet.
+
+Ein Zeichen ist immer Schmuck (`aria-hidden`). Steht es allein auf einem
+Knopf (der QR-Code auf der Startseite), trägt der Knopf `aria-label` und
+`title` mit dem Wort. Neben Text bekommt ein Zeichen nur, was man ohne
+Lesen wiedererkennen soll: Anwendungen, Zustände in Hinweisen, Konto-
+Handlungen. Bereiche und Tabellen bleiben Wörter.
+
+**Die Startseite ist ein Raster aus Zeichen**, wie der Startbildschirm eines
+Telefons: drei Spalten am Telefon, bis zu sechs am Monitor, Name unter dem
+Zeichen, sonst nichts. Ein neues Artefakt ohne eingetragenes Symbol erscheint
+mit seinem Kürzel auf einer Farbe, die aus seinem Namen folgt - weiterhin
+ohne Änderung am Frontend (`huelle/ArtefaktZeichen.tsx`).

@@ -317,7 +317,7 @@ function Zugang({
       )}
       <DfbnetZugang
         titel={erstesMal ? "DFBnet verbinden" : "DFBnet-Zugang ändern"}
-        beschreibung="Mit dieser Kennung liest HomePI die Aufstellung aus dem Spielbericht. Es wird nur gelesen, nie etwas eingetragen. Das Passwort liegt verschlüsselt auf dem Pi und wird nie wieder angezeigt."
+        beschreibung="Liest die Aufstellung aus dem Spielbericht. Nur lesen - das Passwort liegt verschlüsselt auf dem Pi."
         kennung={kennung}
         knopf="Zugang speichern"
         onSenden={async (benutzer, passwort) =>

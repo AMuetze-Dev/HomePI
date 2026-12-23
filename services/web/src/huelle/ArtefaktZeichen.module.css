@@ -1,0 +1,88 @@
+/* Ein App-Symbol: die Farbe als Verlauf von oben links nach unten rechts,
+   ein Glanz an der oberen Kante, das Symbol in Weiss. Die Groessen folgen
+   der Schrift (em), damit dasselbe Zeichen in der Navigation, auf der
+   Startseite und im Kopf richtig sitzt. */
+.zeichen {
+  --kenn: var(--kenn-grau);
+  --groesse: 2.75rem;
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: var(--groesse);
+  height: var(--groesse);
+  /* Die Rundung waechst mit: ein Viertel der Kante, wie bei einem App-Symbol. */
+  border-radius: calc(var(--groesse) * 0.27);
+  background: linear-gradient(150deg, var(--kenn));
+  color: var(--ton-50);
+  box-shadow: var(--zeichen-relief);
+}
+
+.zeichen[data-groesse="sm"] {
+  --groesse: 1.75rem;
+}
+
+.zeichen[data-groesse="lg"] {
+  --groesse: 4rem;
+}
+
+.symbol {
+  width: 56%;
+  height: 56%;
+}
+
+.kuerzel {
+  font-family: var(--schrift-titel);
+  font-size: calc(var(--groesse) * 0.42);
+  font-weight: var(--gewicht-halbfett);
+  letter-spacing: var(--laufweite-eng);
+  line-height: 1;
+}
+
+.zeichen[data-farbe="blau"] {
+  --kenn: var(--kenn-blau);
+}
+
+.zeichen[data-farbe="indigo"] {
+  --kenn: var(--kenn-indigo);
+}
+
+.zeichen[data-farbe="violett"] {
+  --kenn: var(--kenn-violett);
+}
+
+.zeichen[data-farbe="pink"] {
+  --kenn: var(--kenn-pink);
+}
+
+.zeichen[data-farbe="rot"] {
+  --kenn: var(--kenn-rot);
+}
+
+.zeichen[data-farbe="orange"] {
+  --kenn: var(--kenn-orange);
+}
+
+.zeichen[data-farbe="amber"] {
+  --kenn: var(--kenn-amber);
+}
+
+.zeichen[data-farbe="gruen"] {
+  --kenn: var(--kenn-gruen);
+}
+
+.zeichen[data-farbe="mint"] {
+  --kenn: var(--kenn-mint);
+}
+
+.zeichen[data-farbe="cyan"] {
+  --kenn: var(--kenn-cyan);
+}
+
+.zeichen[data-farbe="koralle"] {
+  --kenn: var(--kenn-koralle);
+}
+
+.zeichen[data-farbe="grau"] {
+  --kenn: var(--kenn-grau);
+}

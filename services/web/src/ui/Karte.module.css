@@ -1,6 +1,6 @@
 .karte {
-  background: var(--farbe-flaeche);
-  border: 1px solid var(--farbe-rand);
+  background: var(--farbe-flaeche-erhoben);
+  border: 0;
   border-radius: var(--rundung-lg);
   box-shadow: var(--schatten-sm);
 }

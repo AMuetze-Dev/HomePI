@@ -27,8 +27,7 @@ interface Props {
  * wo sie hingehören, nämlich in den Einstellungen und in der Navigation.
  *
  * Auf der Startseite sieht sie anders aus: Dort gibt es keinen Weg zu
- * zeigen, also steht statt der Brotkrume der Name der Installation und das
- * Datum. Das ist kein zweites Bauteil, sondern dieselbe Zeile mit einer
+ * zeigen, also steht statt der Brotkrume der Name der Installation. Das ist kein zweites Bauteil, sondern dieselbe Zeile mit einer
  * leeren Mitte - sonst wäre bei der nächsten Änderung eine der beiden
  * zurückgeblieben.
  */
@@ -88,7 +87,6 @@ export function Kopfleiste({ navigierbar, navOffen, beiNavigation }: Props) {
       <Bereichsleiste />
 
       <div className={stil.rechts}>
-        {weg.length === 0 && <span className={stil.datum}>{heute()}</span>}
         <Benutzerleiste />
       </div>
     </header>
@@ -122,14 +120,4 @@ function useWeg(): string[] {
   // Solange das Manifest unterwegs ist, steht die Kennung da und nicht ein
   // Platzhalter, der eine Zeile später durch etwas anderes ersetzt wird.
   return [modul?.titel ?? id];
-}
-
-/** „Dienstag, 12. November" - ohne Jahr, weil es niemanden interessiert,
- *  der gerade auf seinen eigenen Pi schaut. */
-function heute(): string {
-  return new Date().toLocaleDateString("de-DE", {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-  });
 }

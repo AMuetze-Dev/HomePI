@@ -7,8 +7,8 @@
   /* Der globale Reset nimmt dem <dialog> sein margin: auto - und damit die Mitte. */
   margin: auto;
   padding: 0;
-  border: 1px solid var(--farbe-rand);
-  border-radius: var(--rundung-lg);
+  border: 0;
+  border-radius: var(--rundung-xl);
   background: var(--farbe-flaeche-erhoben);
   color: var(--farbe-text);
   box-shadow: var(--schatten-lg);
@@ -20,15 +20,15 @@
 }
 
 .dialog::backdrop {
-  background: color-mix(in srgb, var(--ton-950) 55%, transparent);
-  backdrop-filter: blur(var(--raum-1));
+  background: color-mix(in srgb, var(--ton-950) 45%, transparent);
+  backdrop-filter: blur(var(--raum-2));
 }
 
 .inhalt {
   display: flex;
   flex-direction: column;
   gap: var(--raum-5);
-  padding: var(--raum-6);
+  padding: var(--raum-6) var(--raum-6) var(--raum-5);
 }
 
 .kopf {
@@ -40,9 +40,10 @@
 
 .titel {
   margin: 0;
-  font-size: var(--text-lg);
+  font-family: var(--schrift-titel);
+  font-size: var(--text-xl);
   font-weight: var(--gewicht-halbfett);
-  letter-spacing: var(--laufweite-eng);
+  letter-spacing: var(--laufweite-enger);
   overflow-wrap: anywhere;
 }
 
@@ -63,14 +64,13 @@
 
 /* Zwei Klassen, damit es die Primärausprägung sicher überstimmt. */
 .knoepfe .gefahr {
-  background: var(--signal-fehler-flaeche);
-  border-color: var(--signal-fehler);
-  color: var(--signal-fehler);
+  background: var(--signal-fehler);
+  /* Der Grund als Schrift: hell auf dem tiefen Rot, dunkel auf dem hellen. */
+  color: var(--farbe-grund);
 }
 
 .knoepfe .gefahr:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--signal-fehler) 18%, transparent);
-  border-color: var(--signal-fehler);
+  background: color-mix(in srgb, var(--signal-fehler) 88%, var(--farbe-text));
 }
 
 @media (width < 34rem) {
@@ -82,7 +82,7 @@
 @keyframes einblenden {
   from {
     opacity: 0;
-    transform: translateY(var(--raum-1));
+    transform: translateY(var(--raum-2)) scale(0.98);
   }
   to {
     opacity: 1;

@@ -55,7 +55,8 @@ h1,
 h2,
 h3,
 h4 {
-  font-weight: var(--gewicht-mittel);
+  font-family: var(--schrift-titel);
+  font-weight: var(--gewicht-halbfett);
   line-height: var(--zeile-eng);
   letter-spacing: var(--laufweite-eng);
   text-wrap: balance;

@@ -5,11 +5,9 @@
   position: fixed;
   inset: 0;
   z-index: var(--ebene-schleier);
-  /* Durchscheinend und unscharf: Die Seite darunter bleibt als Schemen
-     stehen. Sie ist die Antwort auf „wohin komme ich zurueck". */
-  background: color-mix(in srgb, var(--farbe-grund) 84%, transparent);
-  backdrop-filter: blur(10px);
-  animation: aufziehen var(--dauer-schnell) var(--verlauf);
+  background: color-mix(in srgb, var(--farbe-grund) 72%, transparent);
+  backdrop-filter: var(--glas-filter);
+  animation: aufziehen var(--dauer-normal) var(--verlauf-eintritt);
 }
 
 .hinterklick {
@@ -42,10 +40,10 @@
 }
 
 .wortmarke {
-  font-size: var(--text-xs);
-  letter-spacing: var(--laufweite-marke);
-  text-transform: uppercase;
-  color: var(--farbe-text-leise);
+  font-size: var(--text-md);
+  font-weight: var(--gewicht-halbfett);
+  letter-spacing: var(--laufweite-eng);
+  color: var(--farbe-text);
 }
 
 .schliessen {
@@ -82,7 +80,7 @@
 .taste {
   padding: 2px var(--raum-2);
   border-radius: var(--rundung-sm);
-  box-shadow: inset 0 0 0 1px var(--farbe-linie);
+  box-shadow: inset 0 0 0 1px var(--farbe-rand-stark);
   font-family: var(--schrift-mono);
   font-size: var(--text-xs);
 }
@@ -149,6 +147,7 @@
 .bereiche {
   display: flex;
   flex-direction: column;
+  gap: 2px;
   margin: 0;
   padding: 0;
 }
@@ -161,16 +160,21 @@
 .artefaktHier {
   display: flex;
   align-items: center;
-  gap: var(--raum-4);
+  gap: var(--raum-3);
   min-height: 2.75rem;
-  padding-block: var(--raum-2);
-  color: var(--farbe-text-leise);
-  transition: color var(--dauer-schnell) var(--verlauf);
+  margin-inline: calc(var(--raum-3) * -1);
+  padding: var(--raum-2) var(--raum-3);
+  border-radius: var(--rundung-md);
+  color: var(--farbe-text-gedaempft);
+  transition:
+    color var(--dauer-schnell) var(--verlauf),
+    background var(--dauer-schnell) var(--verlauf);
 }
 
 .uebersicht:hover,
 .artefakt:hover {
   color: var(--farbe-text);
+  background: var(--farbe-flaeche-gedaempft);
 }
 
 .uebersicht:focus-visible,
@@ -178,28 +182,30 @@
 .artefakt:focus-visible,
 .artefaktHier:focus-visible {
   outline: var(--fokus-ring);
-  outline-offset: 2px;
-  border-radius: var(--rundung-sm);
+  outline-offset: 0;
 }
 
 .uebersicht,
 .uebersichtHier {
-  font-size: var(--text-xl);
-  letter-spacing: var(--laufweite-eng);
+  font-size: var(--text-lg);
+  font-weight: var(--gewicht-mittel);
 }
 
 .uebersichtHier {
   color: var(--farbe-text);
+  background: var(--farbe-flaeche-gedaempft);
 }
 
 .uebersichtzeichen {
   display: grid;
   place-items: center;
   flex: 0 0 auto;
-  width: 1.625rem;
-  height: 1.625rem;
-  border-radius: var(--rundung-md);
-  box-shadow: inset 0 0 0 1px var(--farbe-linie);
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: calc(1.75rem * 0.27);
+  background: var(--farbe-flaeche-erhoben);
+  box-shadow: var(--schatten-sm);
+  font-size: var(--text-sm);
 }
 
 /* Die Artefaktnamen sind der groesste Text dieser Flaeche. Das ist der
@@ -207,12 +213,14 @@
    Zeile. */
 .artefakt,
 .artefaktHier {
-  font-size: var(--text-2xl);
-  letter-spacing: var(--laufweite-enger);
+  font-size: var(--text-lg);
+  font-weight: var(--gewicht-mittel);
+  letter-spacing: var(--laufweite-eng);
 }
 
 .artefaktHier {
   color: var(--farbe-text);
+  background: var(--farbe-flaeche-gedaempft);
 }
 
 .titel {
@@ -248,38 +256,46 @@
 .bereiche {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
-  gap: 0 var(--raum-8);
+  gap: 2px var(--raum-8);
 }
 
 .bereich,
 .bereichHier {
-  display: block;
+  display: flex;
+  align-items: center;
+  gap: var(--raum-3);
   width: 100%;
   min-height: 2.5rem;
-  padding: var(--raum-2) 0;
+  margin-inline: calc(var(--raum-3) * -1);
+  padding: var(--raum-2) var(--raum-3);
   border: 0;
+  border-radius: var(--rundung-md);
   background: none;
   font-size: var(--text-md);
   text-align: left;
   color: var(--farbe-text-gedaempft);
-  transition: color var(--dauer-schnell) var(--verlauf);
+  transition:
+    color var(--dauer-schnell) var(--verlauf),
+    background var(--dauer-schnell) var(--verlauf);
 }
 
 .bereich:hover {
   color: var(--farbe-text);
+  background: var(--farbe-flaeche-gedaempft);
 }
 
 /* Der aktive Bereich traegt den Akzent - die einzige farbige Stelle dieser
    Flaeche ausser dem Zeichen oben links. */
 .bereichHier {
   color: var(--farbe-akzent-schrift);
+  background: var(--farbe-akzent-fuellung);
+  font-weight: var(--gewicht-halbfett);
 }
 
 .bereich:focus-visible,
 .bereichHier:focus-visible {
   outline: var(--fokus-ring);
-  outline-offset: 2px;
-  border-radius: var(--rundung-sm);
+  outline-offset: 0;
 }
 
 /* Direkt unter den Bereichen und NICHT am Fuss der Spalte: Ohne geoeffnetes

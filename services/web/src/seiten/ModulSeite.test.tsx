@@ -68,6 +68,19 @@ describe("Modulseite", () => {
     expect(screen.getByText("/messwerte/")).toBeInTheDocument();
   });
 
+  it("nennt über dem Artefakt nur seinen Namen", async () => {
+    // Beschreibung und Versionsnummer standen hier über jeder Seite - für
+    // jemanden, der das Artefakt gerade geöffnet hat, sagen beide nichts.
+    vi.spyOn(client, "fetchModule").mockResolvedValue([ohneOberflaeche]);
+    vi.spyOn(client, "fetchEndpunkte").mockResolvedValue([]);
+
+    zeige("messwerte");
+
+    await screen.findByRole("heading", { level: 1, name: "Messwerte" });
+    expect(screen.queryByText("Zahlen aus dem Haus")).not.toBeInTheDocument();
+    expect(screen.queryByText("v1.0.0")).not.toBeInTheDocument();
+  });
+
   it("setzt keine Überschrift über ein Artefakt, das seine eigene trägt", async () => {
     /* Die Verwaltung baut ihren Kopf selbst - mit den Zahlen daneben, die
        nur sie kennt. Eine zweite Überschrift darüber waere dasselbe Wort
