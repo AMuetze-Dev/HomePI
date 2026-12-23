@@ -81,6 +81,13 @@ a.taste:focus-visible {
   animation: pochen 1.2s ease-in-out infinite alternate;
 }
 
+/* Der Fokus muss sich vom Hinweis abheben: sonst sieht die Taste mit und
+   ohne Tastaturfokus gleich aus (WCAG 2.4.7). */
+.taste[data-ziel]:focus-visible {
+  outline: var(--fokus-ring-gross);
+  outline-offset: 3px;
+}
+
 @keyframes pochen {
   to {
     outline-offset: 8px;

@@ -1,5 +1,13 @@
 SHELL   := /bin/bash
-ROOT    := $(shell pwd)
+# $(CURDIR) und nicht $(shell pwd): unter Git Bash liefert pwd "/d/...", und
+# diesen Pfad versteht docker.exe nicht, sobald die Umschreibung unten aus ist.
+ROOT    := $(CURDIR)
+
+# Git Bash unter Windows schreibt jedes Argument und jede Variable, die mit /
+# beginnt, in einen Windows-Pfad um: aus VITE_API_URL=/api wird
+# "C:/Program Files/Git/api" im Bundle, aus "docker exec -w /app" ein Pfad,
+# den der Container nicht kennt. Unter Linux bedeutet die Variable nichts.
+export MSYS_NO_PATHCONV := 1
 ENVFILE := $(ROOT)/.env
 DC       = docker compose --env-file $(ENVFILE)
 STACKS  := core dns data home apps
@@ -266,7 +274,7 @@ E2E := DEV_PROJEKT=homepi-e2e DEV_API_PORT=$(E2E_API_PORT) DEV_DB_PORT=$(E2E_DB_
 #: damit die CI sie auf getrennte Laeufe verteilen kann: ein roter Weg eines
 #: Artefakts soll dort als dieses Artefakt erscheinen und nicht als
 #: "Oberflaechentests kaputt" -- und er soll die anderen nicht mitnehmen.
-E2E_SPECS ?= weg einrichtung staffelpilot quiz quizabend
+E2E_SPECS ?= weg einrichtung staffelpilot quiz quizabend gestaltung
 
 # Jede Reise braucht eine **frische** Installation: die eine richtet die
 # Anlage ein, die zweite geht den Weg durch die Einrichtung des Artefakts,
