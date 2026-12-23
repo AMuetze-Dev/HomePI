@@ -11,6 +11,7 @@
  * Menschen. Ein Artefakt beschreibt nur noch seine Pfade und Typen.
  */
 import { ApiError } from "./client";
+import { fristFuer, mitFrist } from "./frist";
 
 const BASE_URL = import.meta.env.VITE_API_URL ?? "";
 
@@ -72,18 +73,23 @@ export function schnittstelle(basis: string): Schnittstelle {
     init: RequestInit = {},
     signal?: AbortSignal,
   ): Promise<T> {
-    const antwort = await fetch(`${BASE_URL}${basis}${pfad}`, {
-      ...init,
-      signal: signal ?? init.signal ?? null,
-      // Das Sitzungscookie ist httponly. Ohne diese Zeile antwortet das
-      // Gateway so, als wäre niemand angemeldet.
-      credentials: "include",
-      headers: { Accept: "application/json", ...init.headers },
-    });
+    // Die Frist läuft bis der Körper gelesen ist, nicht nur bis zum Kopf:
+    // Auch eine Antwort kann auf halbem Weg hängen bleiben.
+    const { ms, nachricht } = fristFuer(init.method);
+    return mitFrist(ms, nachricht, signal ?? init.signal, async (frist) => {
+      const antwort = await fetch(`${BASE_URL}${basis}${pfad}`, {
+        ...init,
+        signal: frist,
+        // Das Sitzungscookie ist httponly. Ohne diese Zeile antwortet das
+        // Gateway so, als wäre niemand angemeldet.
+        credentials: "include",
+        headers: { Accept: "application/json", ...init.headers },
+      });
 
-    if (!antwort.ok) throw new ApiError(await meldung(antwort), antwort.status);
-    if (antwort.status === 204) return undefined as T;
-    return (await antwort.json()) as T;
+      if (!antwort.ok) throw new ApiError(await meldung(antwort), antwort.status);
+      if (antwort.status === 204) return undefined as T;
+      return (await antwort.json()) as T;
+    });
   }
 
   function sende<T>(methode: Methode, pfad: string, daten?: unknown): Promise<T> {

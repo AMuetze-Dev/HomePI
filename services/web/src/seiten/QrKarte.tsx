@@ -1,7 +1,8 @@
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import { Platzhalter } from "../ui";
-import { qrMuster, qrPfad } from "./qrcode";
+
+type Werkzeug = typeof import("./qrcode");
 import stil from "./Start.module.css";
 
 /** Vier Felder Rand ringsum: So viel heller Abstand braucht eine Kamera. */
@@ -19,18 +20,39 @@ const RUHEZONE = 4;
  * für jedes Handy, dessen Kamera keine QR-Codes liest.
  */
 export function QrKarte({ url }: { url: string | null }) {
+  // Der Kodierer ist ein Drittel so gross wie die ganze Huelle, gebraucht
+  // wird er nur nach einem Tipp auf den QR-Knopf. Deshalb kommt er erst dann -
+  // und jeder, der die Seite im Mobilnetz oeffnet, laedt ihn nicht mit.
+  const [werkzeug, setWerkzeug] = useState<Werkzeug | null>(null);
+  useEffect(() => {
+    if (url === null || werkzeug !== null) return undefined;
+    let aktiv = true;
+    import("./qrcode").then(
+      (m) => {
+        if (aktiv) setWerkzeug(m);
+      },
+      () => {
+        // Ohne Netz bleibt der Platzhalter stehen; die Adresse steht
+        // darunter ohnehin als Text.
+      },
+    );
+    return () => {
+      aktiv = false;
+    };
+  }, [url, werkzeug]);
+
   const pfad = useMemo(() => {
-    if (url === null) return null;
-    const muster = qrMuster(url);
-    return { d: qrPfad(muster, RUHEZONE), seite: muster.length + 2 * RUHEZONE };
-  }, [url]);
+    if (url === null || werkzeug === null) return null;
+    const muster = werkzeug.qrMuster(url);
+    return { d: werkzeug.qrPfad(muster, RUHEZONE), seite: muster.length + 2 * RUHEZONE };
+  }, [url, werkzeug]);
 
   return (
     <figure className={stil.qr} id="qr-code">
       {url === null || pfad === null ? (
         // Gleich groß wie der Code: Er erscheint an derselben Stelle und
         // schiebt nichts weg.
-        <div className={stil.qrfeld} role="status" aria-label="Adresse wird geholt">
+        <div className={stil.qrfeld} role="status" aria-label="QR-Code wird erstellt">
           <Platzhalter breite="100%" hoehe="100%" />
         </div>
       ) : (

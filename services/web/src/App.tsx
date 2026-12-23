@@ -3,6 +3,8 @@ import { Route, Routes } from "react-router-dom";
 import { AnmeldungProvider } from "./anmeldung/AnmeldungProvider";
 import { Passwortwechseltor } from "./anmeldung/Passwortwechseltor";
 import { Einrichtungstor } from "./einrichtung/Einrichtungstor";
+import { useVorladenBeiAbsicht } from "./module/nachladbar";
+import { vorladen } from "./module/register";
 import { Huelle } from "./huelle/Huelle";
 import { Anmeldeseite } from "./seiten/Anmeldeseite";
 import { Einstellungen } from "./seiten/Einstellungen";
@@ -11,6 +13,8 @@ import { NichtGefunden } from "./seiten/NichtGefunden";
 import { Start } from "./seiten/Start";
 
 export function App() {
+  useVorladenBeiAbsicht(vorladen);
+
   return (
     <AnmeldungProvider>
       {/* Vor allem anderen: hat diese Installation überhaupt schon ein Konto?

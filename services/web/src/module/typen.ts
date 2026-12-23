@@ -117,7 +117,11 @@ export interface ModulOberflaeche {
   eigenerTitel?: boolean | undefined;
   /** Muss der Kennung aus dem Backend-Manifest entsprechen. */
   id: string;
-  Komponente: ComponentType<ModulProps>;
+  /**
+   * Die Oberfläche. `vorladen` holt sie, bevor sie gebraucht wird - siehe
+   * nachladbar.ts. Ohne die Angabe wird erst beim Zeigen geladen.
+   */
+  Komponente: ComponentType<ModulProps> & { vorladen?: () => Promise<void> };
   /** Voreinstellung: "normal". */
   breite?: Breite | undefined;
   /** Ohne Angabe hat das Modul keine zweite Navigationsebene. */

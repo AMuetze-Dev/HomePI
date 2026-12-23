@@ -1,5 +1,4 @@
-import { lazy } from "react";
-
+import { modulAusPfad, nachladbar } from "./nachladbar";
 import type { Breite, ModulOberflaeche, Unterseite } from "./typen";
 
 /*
@@ -10,53 +9,37 @@ import type { Breite, ModulOberflaeche, Unterseite } from "./typen";
  * einem Platzhalter ab (Suspense).
  */
 
-const StaffelpilotSeite = lazy(() =>
-  import("./staffelpilot/StaffelpilotSeite").then((m) => ({
-    default: m.StaffelpilotSeite,
-  })),
+const StaffelpilotSeite = nachladbar(() =>
+  import("./staffelpilot/StaffelpilotSeite").then((m) => m.StaffelpilotSeite),
 );
-const VerwaltungSeite = lazy(() =>
-  import("./verwaltung/VerwaltungSeite").then((m) => ({ default: m.VerwaltungSeite })),
+const VerwaltungSeite = nachladbar(() =>
+  import("./verwaltung/VerwaltungSeite").then((m) => m.VerwaltungSeite),
 );
-const HaushaltsbuchSeite = lazy(() =>
-  import("./haushaltsbuch/HaushaltsbuchSeite").then((m) => ({
-    default: m.HaushaltsbuchSeite,
-  })),
+const HaushaltsbuchSeite = nachladbar(() =>
+  import("./haushaltsbuch/HaushaltsbuchSeite").then((m) => m.HaushaltsbuchSeite),
 );
-const TischtennisSeite = lazy(() =>
-  import("./tischtennis/TischtennisSeite").then((m) => ({ default: m.TischtennisSeite })),
+const TischtennisSeite = nachladbar(() =>
+  import("./tischtennis/TischtennisSeite").then((m) => m.TischtennisSeite),
 );
-const KinderzimmerSeite = lazy(() =>
-  import("./kinderzimmer/KinderzimmerSeite").then((m) => ({
-    default: m.KinderzimmerSeite,
-  })),
+const KinderzimmerSeite = nachladbar(() =>
+  import("./kinderzimmer/KinderzimmerSeite").then((m) => m.KinderzimmerSeite),
 );
-const IhkSeite = lazy(() =>
-  import("./ihk/IhkSeite").then((m) => ({ default: m.IhkSeite })),
+const IhkSeite = nachladbar(() => import("./ihk/IhkSeite").then((m) => m.IhkSeite));
+const QuizSeite = nachladbar(() => import("./quiz/QuizSeite").then((m) => m.QuizSeite));
+const SchiedsrichterSeite = nachladbar(() =>
+  import("./schiedsrichter/SchiedsrichterSeite").then((m) => m.SchiedsrichterSeite),
 );
-const QuizSeite = lazy(() =>
-  import("./quiz/QuizSeite").then((m) => ({ default: m.QuizSeite })),
+const SpielrechtSeite = nachladbar(() =>
+  import("./spielrecht/SpielrechtSeite").then((m) => m.SpielrechtSeite),
 );
-const SchiedsrichterSeite = lazy(() =>
-  import("./schiedsrichter/SchiedsrichterSeite").then((m) => ({
-    default: m.SchiedsrichterSeite,
-  })),
+const BestellungenSeite = nachladbar(() =>
+  import("./bestellungen/BestellungenSeite").then((m) => m.BestellungenSeite),
 );
-const SpielrechtSeite = lazy(() =>
-  import("./spielrecht/SpielrechtSeite").then((m) => ({ default: m.SpielrechtSeite })),
+const EinkaufslisteSeite = nachladbar(() =>
+  import("./einkaufsliste/EinkaufslisteSeite").then((m) => m.EinkaufslisteSeite),
 );
-const BestellungenSeite = lazy(() =>
-  import("./bestellungen/BestellungenSeite").then((m) => ({
-    default: m.BestellungenSeite,
-  })),
-);
-const EinkaufslisteSeite = lazy(() =>
-  import("./einkaufsliste/EinkaufslisteSeite").then((m) => ({
-    default: m.EinkaufslisteSeite,
-  })),
-);
-const VorkochenSeite = lazy(() =>
-  import("./vorkochen/VorkochenSeite").then((m) => ({ default: m.VorkochenSeite })),
+const VorkochenSeite = nachladbar(() =>
+  import("./vorkochen/VorkochenSeite").then((m) => m.VorkochenSeite),
 );
 
 /**
@@ -335,6 +318,20 @@ export const OBERFLAECHEN: readonly ModulOberflaeche[] = [
     ],
   },
 ];
+
+/**
+ * Holt die Oberfläche eines Moduls, ohne sie zu zeigen. Unbekannte Kennungen
+ * und Module ohne eigene Oberfläche tun nichts.
+ */
+export function vorladen(id: string): void {
+  void oberflaecheFuer(id)?.Komponente.vorladen?.();
+}
+
+/** Dasselbe für eine Adresse - beim Start für die aufgerufene Seite. */
+export function vorladenFuerPfad(pfad: string): void {
+  const id = modulAusPfad(pfad);
+  if (id) vorladen(id);
+}
 
 export function oberflaecheFuer(id: string): ModulOberflaeche | undefined {
   return OBERFLAECHEN.find((o) => o.id === id);
