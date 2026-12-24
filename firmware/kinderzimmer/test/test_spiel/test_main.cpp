@@ -376,6 +376,23 @@ void test_nach_dem_start_darf_abgeglichen_werden() {
     TEST_ASSERT_TRUE(g.darf_abgleichen(10));
 }
 
+// Vor dem Start gibt niemand den Probeklang aus, also meldet auch niemand
+// sein Ende. Zaehlte er als laufend, kaeme nach dem Einschalten kein
+// Abgleich, bis jemand einen Knopf drueckt.
+void test_gespeicherte_lautstaerke_haelt_den_abgleich_nicht_auf() {
+    Stand s = stand();
+    Datei d;
+    d.id = s.knopf(1)->klang;
+    s.dateien.push_back(d);
+    Spielgeraet g(s);
+    Pultvorgaben v;
+    v.lautstaerke = 70;
+    g.pult(v, 0);
+    g.start(100);
+    TEST_ASSERT_FALSE(g.spielt());
+    TEST_ASSERT_TRUE(g.darf_abgleichen(200));
+}
+
 void test_waehrend_ein_klang_laeuft_kein_abgleich() {
     Spielgeraet g(stand());
     g.start(0);
@@ -1080,6 +1097,7 @@ int main(int, char**) {
     RUN_TEST(test_ohne_handlung_keine_ruhe_meldung);
     RUN_TEST(test_ein_knopf_weckt_aus_der_ruhe);
     RUN_TEST(test_nach_dem_start_darf_abgeglichen_werden);
+    RUN_TEST(test_gespeicherte_lautstaerke_haelt_den_abgleich_nicht_auf);
     RUN_TEST(test_waehrend_ein_klang_laeuft_kein_abgleich);
     RUN_TEST(test_kurz_nach_einer_handlung_kein_abgleich);
     RUN_TEST(test_solange_eine_figur_liegt_kein_abgleich);

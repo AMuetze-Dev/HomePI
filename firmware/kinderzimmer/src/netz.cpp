@@ -82,6 +82,7 @@ void pi_erreicht(bool ok) {
 }
 
 volatile bool darf_ = true;
+volatile bool klingt_ = false;
 volatile bool abgleich_noetig_ = true;  // der Start gleicht immer ab
 uint32_t abgleich_ab_ = 0;
 uint32_t letzte_nachfrage_ = 0;
@@ -171,6 +172,12 @@ bool laden(const kz::Datei& d) {
     uint32_t zuletzt = millis();
     bool ok = true;
     while (laenge < 0 || gesamt < static_cast<uint32_t>(laenge)) {
+        // Drueckt jemand waehrend des Ladens, hat der Klang Vorrang.
+        if (klingt_) {
+            delay(20);
+            zuletzt = millis();
+            continue;
+        }
         size_t da = strom->available();
         if (da == 0) {
             if (!http.connected() || millis() - zuletzt > 10000) break;
@@ -331,7 +338,7 @@ void senden() {
     } else {
         logbuch::schreibe("[netz] Ereignisse: HTTP %d, %u im Flash\n", code,
                       static_cast<unsigned>(puffer.anzahl() + stapel.aus_ram));
-        versand->fehlschlag(stapel);
+        versand->fehlschlag(stapel, klingt_);
         naechster_versand_ = millis() + versand->wartezeit_ms();
     }
 }
@@ -343,6 +350,18 @@ bool uhr_gestellt() {
 }
 
 void aufgabe(void*) {
+    // Warum das WLAN fehlt, soll im Log stehen, nicht nur, dass es fehlt.
+    WiFi.onEvent(
+        [](WiFiEvent_t, WiFiEventInfo_t info) {
+            uint8_t grund = info.wifi_sta_disconnected.reason;
+            logbuch::schreibe("[netz] WLAN getrennt: %s (%u)\n",
+                              WiFi.disconnectReasonName(static_cast<wifi_err_reason_t>(grund)), grund);
+        },
+        ARDUINO_EVENT_WIFI_STA_DISCONNECTED);
+    // Angemeldet heisst: Das Passwort stimmt. Kommt danach keine Adresse,
+    // liegt es an der Adressvergabe (DHCP) im Router.
+    WiFi.onEvent([](WiFiEvent_t, WiFiEventInfo_t) { logbuch::schreibe("[netz] WLAN angemeldet, warte auf Adresse\n"); },
+                 ARDUINO_EVENT_WIFI_STA_CONNECTED);
     WiFi.mode(WIFI_STA);
     // Kein staendiges Wiederverbinden: Jeder Versuch sucht alle Kanaele ab,
     // und solange er sucht, verliert das Elternpult (ESP-NOW) den Faden.
@@ -377,7 +396,7 @@ void aufgabe(void*) {
         if (WiFi.status() != WL_CONNECTED) {
             verbunden_seit = 0;
             // Ohne Verbindung sofort in den Flash: Ausschalten kostet dann nichts.
-            if (jemals_verbunden || millis() > ERSTER_VERSUCH_OFFLINE_MS) versand->offline();
+            if (jemals_verbunden || millis() > ERSTER_VERSUCH_OFFLINE_MS) versand->offline(klingt_);
             wartend_ = versand->wartend();
             pi_ok_ = false;
             if (millis() - letzter_versuch >= WLAN_VERSUCH_MS) {
@@ -409,6 +428,8 @@ void aufgabe(void*) {
             abgleichen();
 
         aufnehmen();
+        // Nach einem Fehlschlag: was wegen eines Klangs liegen blieb, nachholen.
+        if (versand->wartezeit_ms() > 0) versand->offline(klingt_);
         wartend_ = versand->wartend();
         if (versand->offen() && static_cast<int32_t>(millis() - naechster_versand_) >= 0) {
             senden();
@@ -457,6 +478,10 @@ void melde(const kz::Ereignis& e) {
 
 void darf_abgleichen(bool ja) {
     darf_ = ja;
+}
+
+void klingt(bool ja) {
+    klingt_ = ja;
 }
 
 bool neuer_stand(kz::Stand& aus) {

@@ -50,8 +50,8 @@ void Versand::erfolg(const Stapel& s) {
     wartezeit_ms_ = 0;
 }
 
-void Versand::fehlschlag(const Stapel& s) {
-    in_den_puffer(s.aus_ram);
+void Versand::fehlschlag(const Stapel& s, bool klingt) {
+    if (!klingt || ram_.size() >= RAM_MAX) in_den_puffer(s.aus_ram);
     if (wartezeit_ms_ == 0)
         wartezeit_ms_ = ERSTE_WARTEZEIT_MS;
     else
@@ -59,8 +59,8 @@ void Versand::fehlschlag(const Stapel& s) {
                                                                     : wartezeit_ms_ * 2;
 }
 
-void Versand::offline() {
-    in_den_puffer(ram_.size());
+void Versand::offline(bool klingt) {
+    if (!klingt || ram_.size() >= RAM_MAX) in_den_puffer(ram_.size());
 }
 
 void Versand::in_den_puffer(size_t n) {

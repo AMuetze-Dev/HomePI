@@ -20,6 +20,9 @@ Spielgeraet::Spielgeraet(Stand stand) : stand_(std::move(stand)) {}
 Ausgabe Spielgeraet::start(uint32_t jetzt) {
     Ausgabe a;
     letzter_takt_ = jetzt;
+    // Die gespeicherten Vorgaben vom Pult kommen vor dem Start, ihre Ausgabe
+    // spielt niemand: Beim Einschalten laeuft kein Klang.
+    spielt_ = false;
     a.meldungen.push_back({Art::start, 0, "", "", ""});
     // Eine Spielwahl vom Pult schlaegt das Startspiel vom Pi.
     bool gewaehlt = !pult_.spiel.empty() && stand_.spiel_aktiv(pult_.spiel);

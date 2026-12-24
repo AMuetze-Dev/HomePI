@@ -287,6 +287,29 @@ void test_offline_wandert_alles_sofort_in_den_flash() {
     TEST_ASSERT_EQUAL(2, v.stapel().ereignisse.size());
 }
 
+// Ein Schreibvorgang im Flash dauert bis 315 ms, der Tonpuffer reicht 93 ms:
+// Geschrieben wird erst, wenn der Klang aus ist.
+void test_waehrend_ein_klang_laeuft_bleibt_alles_im_arbeitsspeicher() {
+    SpeicherPuffer puffer;
+    Versand v(puffer, 10);
+    v.neu(ereignis(1, 1));
+    v.offline(true);
+    v.fehlschlag(v.stapel(), true);
+    TEST_ASSERT_EQUAL(0, puffer.anzahl());
+    TEST_ASSERT_EQUAL(1, v.wartend());
+    TEST_ASSERT_GREATER_THAN_UINT32(0, v.wartezeit_ms());
+    v.offline(false);
+    TEST_ASSERT_EQUAL(1, puffer.anzahl());
+}
+
+void test_ein_langer_klang_fuellt_den_arbeitsspeicher_nicht_endlos() {
+    SpeicherPuffer puffer;
+    Versand v(puffer, 10);
+    for (uint32_t i = 1; i <= Versand::RAM_MAX; ++i) v.neu(ereignis(1, i));
+    v.offline(true);
+    TEST_ASSERT_EQUAL(Versand::RAM_MAX, puffer.anzahl());
+}
+
 void test_gepuffertes_aus_frueherem_start_behaelt_seinen_start() {
     SpeicherPuffer puffer;
     {
@@ -371,6 +394,8 @@ int main(int, char**) {
     RUN_TEST(test_gepuffertes_geht_vor_neuem_und_der_stapel_ist_begrenzt);
     RUN_TEST(test_waehrend_des_sendens_neues_geht_nicht_verloren);
     RUN_TEST(test_offline_wandert_alles_sofort_in_den_flash);
+    RUN_TEST(test_waehrend_ein_klang_laeuft_bleibt_alles_im_arbeitsspeicher);
+    RUN_TEST(test_ein_langer_klang_fuellt_den_arbeitsspeicher_nicht_endlos);
     RUN_TEST(test_gepuffertes_aus_frueherem_start_behaelt_seinen_start);
     RUN_TEST(test_kaputte_zeilen_im_puffer_werden_uebergangen);
     RUN_TEST(test_puffer_hat_eine_obergrenze_und_wirft_das_aelteste_weg);
