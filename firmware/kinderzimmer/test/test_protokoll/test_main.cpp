@@ -4,6 +4,7 @@
 #include <ArduinoJson.h>
 #include <string>
 
+#include "paket.h"
 #include "protokoll.h"
 #include "versand.h"
 
@@ -372,6 +373,32 @@ void test_wartend_zaehlt_arbeitsspeicher_und_flash() {
     TEST_ASSERT_EQUAL(0, v.wartend());
 }
 
+// Von der Hauptschleife zum Netz darf kein Feld verloren gehen.
+void test_paket_behaelt_jedes_feld() {
+    Ereignis e;
+    e.start = 387;
+    e.nr = 15;
+    e.ms = 496000;
+    e.zeit = "2026-12-24T13:15:33+00:00";
+    e.art = Art::belegung;
+    e.knopf = 2;
+    e.uid = "04A1B2C3D4E5F6";
+    e.spiel = "licht-und-klang";
+    e.aufnahme = "064e09cc-8951-4946-bd76-b535ec470287";
+    e.symbol = "7b2b563b-2602-4b4e-95b8-9cf58edb5ce1";
+    Ereignis z = auspacken(packen(e));
+    TEST_ASSERT_EQUAL_UINT32(e.start, z.start);
+    TEST_ASSERT_EQUAL_UINT32(e.nr, z.nr);
+    TEST_ASSERT_EQUAL_UINT32(e.ms, z.ms);
+    TEST_ASSERT_TRUE(e.art == z.art);
+    TEST_ASSERT_EQUAL_UINT8(e.knopf, z.knopf);
+    TEST_ASSERT_EQUAL_STRING(e.zeit.c_str(), z.zeit.c_str());
+    TEST_ASSERT_EQUAL_STRING(e.uid.c_str(), z.uid.c_str());
+    TEST_ASSERT_EQUAL_STRING(e.spiel.c_str(), z.spiel.c_str());
+    TEST_ASSERT_EQUAL_STRING(e.aufnahme.c_str(), z.aufnahme.c_str());
+    TEST_ASSERT_EQUAL_STRING(e.symbol.c_str(), z.symbol.c_str());
+}
+
 int main(int, char**) {
     UNITY_BEGIN();
     RUN_TEST(test_nummern_laufen_ab_eins);
@@ -403,5 +430,6 @@ int main(int, char**) {
     RUN_TEST(test_wartend_zaehlt_arbeitsspeicher_und_flash);
     RUN_TEST(test_belegung_traegt_knopf_spiel_und_aufnahme);
     RUN_TEST(test_plaettchen_und_frage_tragen_ihr_symbol);
+    RUN_TEST(test_paket_behaelt_jedes_feld);
     return UNITY_END();
 }

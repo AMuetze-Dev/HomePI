@@ -284,6 +284,7 @@ lib/logik/       Entscheidungen. Kein Arduino, auf dem PC getestet.
   stand          Manifest lesen, Grenzen, Vorgaben ohne Pi
   abgleich       welche Dateien fehlen, welche dürfen weg
   protokoll      Ereignisse und Sendungen im Vertragsformat
+  paket          Ereignis als festes Paket für die Warteschlange zum Netz
   versand        live senden, puffern, nachreichen, Wartezeiten
   blende, farbe  Überblenden, Helligkeitsgrenze
   pegel, wav     Lautstärkegrenze, WAV-Kopf (Format 1)

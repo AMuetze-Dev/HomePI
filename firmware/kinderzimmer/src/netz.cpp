@@ -13,6 +13,7 @@
 
 #include "abgleich.h"
 #include "ablage.h"
+#include "paket.h"
 #include "versand.h"
 #include "zertifikate.h"
 
@@ -42,16 +43,6 @@ constexpr uint32_t WLAN_VERSUCH_MS = 30000;              // ohne WLAN: so oft ne
 // antwortet der Pi 304 ohne Inhalt. Ohne das kaeme eine abends ausgesuchte
 // Geschichte erst nach dem naechsten Knopfdruck auf die Box.
 constexpr uint32_t NACHFRAGE_MS = 60000;
-
-// Ereignis als festes Paket fuer die Warteschlange (keine std::string darin).
-struct Paket {
-    uint32_t start, nr, ms;
-    kz::Art art;
-    uint8_t knopf;
-    char zeit[32];
-    char uid[24];
-    char spiel[44];
-};
 
 QueueHandle_t eingang = nullptr;
 TaskHandle_t aufgabe_ = nullptr;
@@ -120,19 +111,8 @@ bool bekannt(const std::string& stand) {
 
 // Warteschlange -> Versand. Nur diese Aufgabe fasst `versand` an.
 void aufnehmen() {
-    Paket p;
-    while (xQueueReceive(eingang, &p, 0) == pdTRUE) {
-        kz::Ereignis e;
-        e.start = p.start;
-        e.nr = p.nr;
-        e.ms = p.ms;
-        e.art = p.art;
-        e.knopf = p.knopf;
-        e.zeit = p.zeit;
-        e.uid = p.uid;
-        e.spiel = p.spiel;
-        versand->neu(e);
-    }
+    kz::Paket p;
+    while (xQueueReceive(eingang, &p, 0) == pdTRUE) versand->neu(kz::auspacken(p));
 }
 
 std::string hex(const uint8_t* b, size_t n) {
@@ -445,7 +425,7 @@ void beginnen(uint32_t start, const kz::Stand& stand) {
     start_ = start;
     stand_aktuell_ = stand.stand;
     sperre = xSemaphoreCreateMutex();
-    eingang = xQueueCreate(128, sizeof(Paket));
+    eingang = xQueueCreate(128, sizeof(kz::Paket));
     versand = new kz::Versand(puffer);
     if (ist_https()) {
 #ifdef PI_CA_ZERTIFIKAT
@@ -462,16 +442,7 @@ void beginnen(uint32_t start, const kz::Stand& stand) {
 }
 
 void melde(const kz::Ereignis& e) {
-    Paket p;
-    std::memset(&p, 0, sizeof(p));
-    p.start = e.start;
-    p.nr = e.nr;
-    p.ms = e.ms;
-    p.art = e.art;
-    p.knopf = e.knopf;
-    std::strncpy(p.zeit, e.zeit.c_str(), sizeof(p.zeit) - 1);
-    std::strncpy(p.uid, e.uid.c_str(), sizeof(p.uid) - 1);
-    std::strncpy(p.spiel, e.spiel.c_str(), sizeof(p.spiel) - 1);
+    kz::Paket p = kz::packen(e);
     if (xQueueSend(eingang, &p, 0) != pdTRUE) logbuch::schreibe("[netz] Warteschlange voll, Ereignis fehlt\n");
     if (aufgabe_ != nullptr) xTaskNotifyGive(aufgabe_);
 }
