@@ -47,6 +47,9 @@ class Versand {
     static constexpr uint32_t ERSTE_WARTEZEIT_MS = 2000;
     static constexpr uint32_t LAENGSTE_WARTEZEIT_MS = 300000;
 
+    // So viele Ereignisse warten hoechstens auf das Ende eines Klangs.
+    static constexpr size_t RAM_MAX = 200;
+
     // `stapel`: hoechstens so viele Ereignisse je Sendung (der Pi nimmt 500).
     // `puffer_max`: so viele Zeilen hoechstens im Flash; darueber faellt das
     // Aelteste weg. Ein Tagebuch mit Luecke ist besser als ein voller Flash.
@@ -57,10 +60,13 @@ class Versand {
 
     Stapel stapel();
     void erfolg(const Stapel& s);
-    void fehlschlag(const Stapel& s);
+    // `klingt`: Gerade laeuft ein Klang. Dann bleibt alles im Arbeitsspeicher:
+    // Schreiben im Flash dauert laenger, als der Tonpuffer reicht, der Klang
+    // stockte. offline() holt es nach, sobald es still ist.
+    void fehlschlag(const Stapel& s, bool klingt = false);
     // Keine Verbindung: alles aus dem Arbeitsspeicher sofort in den Flash,
     // damit ein Ausschalten nichts kostet.
-    void offline();
+    void offline(bool klingt = false);
 
     // Ereignisse, die noch nicht beim Pi sind (Arbeitsspeicher und Flash).
     size_t wartend() { return ram_.size() + puffer_.anzahl(); }

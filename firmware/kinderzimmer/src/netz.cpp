@@ -13,6 +13,7 @@
 
 #include "abgleich.h"
 #include "ablage.h"
+#include "paket.h"
 #include "versand.h"
 #include "zertifikate.h"
 
@@ -43,16 +44,6 @@ constexpr uint32_t WLAN_VERSUCH_MS = 30000;              // ohne WLAN: so oft ne
 // Geschichte erst nach dem naechsten Knopfdruck auf die Box.
 constexpr uint32_t NACHFRAGE_MS = 60000;
 
-// Ereignis als festes Paket fuer die Warteschlange (keine std::string darin).
-struct Paket {
-    uint32_t start, nr, ms;
-    kz::Art art;
-    uint8_t knopf;
-    char zeit[32];
-    char uid[24];
-    char spiel[44];
-};
-
 QueueHandle_t eingang = nullptr;
 TaskHandle_t aufgabe_ = nullptr;
 SemaphoreHandle_t sperre = nullptr;
@@ -82,6 +73,7 @@ void pi_erreicht(bool ok) {
 }
 
 volatile bool darf_ = true;
+volatile bool klingt_ = false;
 volatile bool abgleich_noetig_ = true;  // der Start gleicht immer ab
 uint32_t abgleich_ab_ = 0;
 uint32_t letzte_nachfrage_ = 0;
@@ -119,19 +111,8 @@ bool bekannt(const std::string& stand) {
 
 // Warteschlange -> Versand. Nur diese Aufgabe fasst `versand` an.
 void aufnehmen() {
-    Paket p;
-    while (xQueueReceive(eingang, &p, 0) == pdTRUE) {
-        kz::Ereignis e;
-        e.start = p.start;
-        e.nr = p.nr;
-        e.ms = p.ms;
-        e.art = p.art;
-        e.knopf = p.knopf;
-        e.zeit = p.zeit;
-        e.uid = p.uid;
-        e.spiel = p.spiel;
-        versand->neu(e);
-    }
+    kz::Paket p;
+    while (xQueueReceive(eingang, &p, 0) == pdTRUE) versand->neu(kz::auspacken(p));
 }
 
 std::string hex(const uint8_t* b, size_t n) {
@@ -171,6 +152,12 @@ bool laden(const kz::Datei& d) {
     uint32_t zuletzt = millis();
     bool ok = true;
     while (laenge < 0 || gesamt < static_cast<uint32_t>(laenge)) {
+        // Drueckt jemand waehrend des Ladens, hat der Klang Vorrang.
+        if (klingt_) {
+            delay(20);
+            zuletzt = millis();
+            continue;
+        }
         size_t da = strom->available();
         if (da == 0) {
             if (!http.connected() || millis() - zuletzt > 10000) break;
@@ -331,7 +318,7 @@ void senden() {
     } else {
         logbuch::schreibe("[netz] Ereignisse: HTTP %d, %u im Flash\n", code,
                       static_cast<unsigned>(puffer.anzahl() + stapel.aus_ram));
-        versand->fehlschlag(stapel);
+        versand->fehlschlag(stapel, klingt_);
         naechster_versand_ = millis() + versand->wartezeit_ms();
     }
 }
@@ -343,6 +330,18 @@ bool uhr_gestellt() {
 }
 
 void aufgabe(void*) {
+    // Warum das WLAN fehlt, soll im Log stehen, nicht nur, dass es fehlt.
+    WiFi.onEvent(
+        [](WiFiEvent_t, WiFiEventInfo_t info) {
+            uint8_t grund = info.wifi_sta_disconnected.reason;
+            logbuch::schreibe("[netz] WLAN getrennt: %s (%u)\n",
+                              WiFi.disconnectReasonName(static_cast<wifi_err_reason_t>(grund)), grund);
+        },
+        ARDUINO_EVENT_WIFI_STA_DISCONNECTED);
+    // Angemeldet heisst: Das Passwort stimmt. Kommt danach keine Adresse,
+    // liegt es an der Adressvergabe (DHCP) im Router.
+    WiFi.onEvent([](WiFiEvent_t, WiFiEventInfo_t) { logbuch::schreibe("[netz] WLAN angemeldet, warte auf Adresse\n"); },
+                 ARDUINO_EVENT_WIFI_STA_CONNECTED);
     WiFi.mode(WIFI_STA);
     // Kein staendiges Wiederverbinden: Jeder Versuch sucht alle Kanaele ab,
     // und solange er sucht, verliert das Elternpult (ESP-NOW) den Faden.
@@ -377,7 +376,7 @@ void aufgabe(void*) {
         if (WiFi.status() != WL_CONNECTED) {
             verbunden_seit = 0;
             // Ohne Verbindung sofort in den Flash: Ausschalten kostet dann nichts.
-            if (jemals_verbunden || millis() > ERSTER_VERSUCH_OFFLINE_MS) versand->offline();
+            if (jemals_verbunden || millis() > ERSTER_VERSUCH_OFFLINE_MS) versand->offline(klingt_);
             wartend_ = versand->wartend();
             pi_ok_ = false;
             if (millis() - letzter_versuch >= WLAN_VERSUCH_MS) {
@@ -409,6 +408,8 @@ void aufgabe(void*) {
             abgleichen();
 
         aufnehmen();
+        // Nach einem Fehlschlag: was wegen eines Klangs liegen blieb, nachholen.
+        if (versand->wartezeit_ms() > 0) versand->offline(klingt_);
         wartend_ = versand->wartend();
         if (versand->offen() && static_cast<int32_t>(millis() - naechster_versand_) >= 0) {
             senden();
@@ -424,7 +425,7 @@ void beginnen(uint32_t start, const kz::Stand& stand) {
     start_ = start;
     stand_aktuell_ = stand.stand;
     sperre = xSemaphoreCreateMutex();
-    eingang = xQueueCreate(128, sizeof(Paket));
+    eingang = xQueueCreate(128, sizeof(kz::Paket));
     versand = new kz::Versand(puffer);
     if (ist_https()) {
 #ifdef PI_CA_ZERTIFIKAT
@@ -441,22 +442,17 @@ void beginnen(uint32_t start, const kz::Stand& stand) {
 }
 
 void melde(const kz::Ereignis& e) {
-    Paket p;
-    std::memset(&p, 0, sizeof(p));
-    p.start = e.start;
-    p.nr = e.nr;
-    p.ms = e.ms;
-    p.art = e.art;
-    p.knopf = e.knopf;
-    std::strncpy(p.zeit, e.zeit.c_str(), sizeof(p.zeit) - 1);
-    std::strncpy(p.uid, e.uid.c_str(), sizeof(p.uid) - 1);
-    std::strncpy(p.spiel, e.spiel.c_str(), sizeof(p.spiel) - 1);
+    kz::Paket p = kz::packen(e);
     if (xQueueSend(eingang, &p, 0) != pdTRUE) logbuch::schreibe("[netz] Warteschlange voll, Ereignis fehlt\n");
     if (aufgabe_ != nullptr) xTaskNotifyGive(aufgabe_);
 }
 
 void darf_abgleichen(bool ja) {
     darf_ = ja;
+}
+
+void klingt(bool ja) {
+    klingt_ = ja;
 }
 
 bool neuer_stand(kz::Stand& aus) {

@@ -334,6 +334,7 @@ void verarbeite(const kz::Ausgabe& a) {
     if (a.ton_stoppen) ton::stoppen();
     if (a.probeton) ton::probeton(geraet->lautstaerke());
     if (a.ton_starten) {
+        netz::klingt(true);  // vor melde(): sonst schreibt das Netz schon
         std::vector<std::string> pfade;
         for (const auto& id : a.ton) {
             const kz::Datei* d = geraet->stand().datei(id);
@@ -435,6 +436,7 @@ void loop() {
     // Neuer Stand nur in einer Spielpause, nie mitten im Spiel.
     bool pause = geraet->darf_abgleichen(jetzt);
     netz::darf_abgleichen(pause);
+    netz::klingt(geraet->spielt());
     kz::Stand neu;
     if (pause && netz::neuer_stand(neu)) {
         logbuch::schreibe("[kinderzimmer] Spiele ab jetzt mit Stand %s\n", neu.stand.c_str());

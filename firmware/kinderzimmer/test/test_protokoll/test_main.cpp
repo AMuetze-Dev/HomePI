@@ -4,6 +4,7 @@
 #include <ArduinoJson.h>
 #include <string>
 
+#include "paket.h"
 #include "protokoll.h"
 #include "versand.h"
 
@@ -287,6 +288,29 @@ void test_offline_wandert_alles_sofort_in_den_flash() {
     TEST_ASSERT_EQUAL(2, v.stapel().ereignisse.size());
 }
 
+// Ein Schreibvorgang im Flash dauert bis 315 ms, der Tonpuffer reicht 93 ms:
+// Geschrieben wird erst, wenn der Klang aus ist.
+void test_waehrend_ein_klang_laeuft_bleibt_alles_im_arbeitsspeicher() {
+    SpeicherPuffer puffer;
+    Versand v(puffer, 10);
+    v.neu(ereignis(1, 1));
+    v.offline(true);
+    v.fehlschlag(v.stapel(), true);
+    TEST_ASSERT_EQUAL(0, puffer.anzahl());
+    TEST_ASSERT_EQUAL(1, v.wartend());
+    TEST_ASSERT_GREATER_THAN_UINT32(0, v.wartezeit_ms());
+    v.offline(false);
+    TEST_ASSERT_EQUAL(1, puffer.anzahl());
+}
+
+void test_ein_langer_klang_fuellt_den_arbeitsspeicher_nicht_endlos() {
+    SpeicherPuffer puffer;
+    Versand v(puffer, 10);
+    for (uint32_t i = 1; i <= Versand::RAM_MAX; ++i) v.neu(ereignis(1, i));
+    v.offline(true);
+    TEST_ASSERT_EQUAL(Versand::RAM_MAX, puffer.anzahl());
+}
+
 void test_gepuffertes_aus_frueherem_start_behaelt_seinen_start() {
     SpeicherPuffer puffer;
     {
@@ -349,6 +373,32 @@ void test_wartend_zaehlt_arbeitsspeicher_und_flash() {
     TEST_ASSERT_EQUAL(0, v.wartend());
 }
 
+// Von der Hauptschleife zum Netz darf kein Feld verloren gehen.
+void test_paket_behaelt_jedes_feld() {
+    Ereignis e;
+    e.start = 387;
+    e.nr = 15;
+    e.ms = 496000;
+    e.zeit = "2026-12-24T13:15:33+00:00";
+    e.art = Art::belegung;
+    e.knopf = 2;
+    e.uid = "04A1B2C3D4E5F6";
+    e.spiel = "licht-und-klang";
+    e.aufnahme = "064e09cc-8951-4946-bd76-b535ec470287";
+    e.symbol = "7b2b563b-2602-4b4e-95b8-9cf58edb5ce1";
+    Ereignis z = auspacken(packen(e));
+    TEST_ASSERT_EQUAL_UINT32(e.start, z.start);
+    TEST_ASSERT_EQUAL_UINT32(e.nr, z.nr);
+    TEST_ASSERT_EQUAL_UINT32(e.ms, z.ms);
+    TEST_ASSERT_TRUE(e.art == z.art);
+    TEST_ASSERT_EQUAL_UINT8(e.knopf, z.knopf);
+    TEST_ASSERT_EQUAL_STRING(e.zeit.c_str(), z.zeit.c_str());
+    TEST_ASSERT_EQUAL_STRING(e.uid.c_str(), z.uid.c_str());
+    TEST_ASSERT_EQUAL_STRING(e.spiel.c_str(), z.spiel.c_str());
+    TEST_ASSERT_EQUAL_STRING(e.aufnahme.c_str(), z.aufnahme.c_str());
+    TEST_ASSERT_EQUAL_STRING(e.symbol.c_str(), z.symbol.c_str());
+}
+
 int main(int, char**) {
     UNITY_BEGIN();
     RUN_TEST(test_nummern_laufen_ab_eins);
@@ -371,6 +421,8 @@ int main(int, char**) {
     RUN_TEST(test_gepuffertes_geht_vor_neuem_und_der_stapel_ist_begrenzt);
     RUN_TEST(test_waehrend_des_sendens_neues_geht_nicht_verloren);
     RUN_TEST(test_offline_wandert_alles_sofort_in_den_flash);
+    RUN_TEST(test_waehrend_ein_klang_laeuft_bleibt_alles_im_arbeitsspeicher);
+    RUN_TEST(test_ein_langer_klang_fuellt_den_arbeitsspeicher_nicht_endlos);
     RUN_TEST(test_gepuffertes_aus_frueherem_start_behaelt_seinen_start);
     RUN_TEST(test_kaputte_zeilen_im_puffer_werden_uebergangen);
     RUN_TEST(test_puffer_hat_eine_obergrenze_und_wirft_das_aelteste_weg);
@@ -378,5 +430,6 @@ int main(int, char**) {
     RUN_TEST(test_wartend_zaehlt_arbeitsspeicher_und_flash);
     RUN_TEST(test_belegung_traegt_knopf_spiel_und_aufnahme);
     RUN_TEST(test_plaettchen_und_frage_tragen_ihr_symbol);
+    RUN_TEST(test_paket_behaelt_jedes_feld);
     return UNITY_END();
 }

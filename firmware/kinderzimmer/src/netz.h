@@ -14,7 +14,7 @@
 
 namespace netz {
 
-constexpr const char* FIRMWARE = "0.6.0";
+constexpr const char* FIRMWARE = "0.6.2";
 
 // `stand`: der Stand, mit dem das Geraet gerade spielt. Dateien, die er nicht
 // braucht, raeumt der Start auf.
@@ -26,6 +26,9 @@ void melde(const kz::Ereignis& e);
 // Die Hauptschleife sagt, ob gerade kein Spiel laeuft. Nur dann beginnt ein
 // Abgleich mit dem Laden.
 void darf_abgleichen(bool ja);
+
+// Laeuft gerade ein Klang? Solange schreibt das Netz nichts in den Flash.
+void klingt(bool ja);
 
 // Ein vollstaendig geladener Stand, einmal. Die Dateien liegen dann schon im
 // Flash; die alten auch noch, bis stand_uebernommen() kommt.
