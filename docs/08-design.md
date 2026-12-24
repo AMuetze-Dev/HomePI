@@ -2,8 +2,9 @@
 
 Entwurf **„Lumen"**: hochwertig wie ein Gerät aus einem guten Haus, und
 trotzdem etwas, das ein Kind anfasst. Helle, weich gerundete Flächen auf
-tiefem Grund; ein Akzent, der als Fläche auftritt, wo gehandelt wird; farbige
-Zeichen für jede Anwendung. Wörter nur, wo ein Wort fehlt.
+tiefem Grund; ein Akzent, der als Fläche auftritt, wo gehandelt wird;
+App-Zeichen in einem Stil, getönt in der gewählten Grundfarbe. Wörter nur, wo
+ein Wort fehlt.
 
 ## Fünf Regeln
 
@@ -11,14 +12,16 @@ Zeichen für jede Anwendung. Wörter nur, wo ein Wort fehlt.
    sieht: keine Beschreibung unter dem Namen einer Anwendung, keine Version
    über ihrem Inhalt, kein Satz zur Anzahl. Ein Erstzustand sagt in einer
    Zeile, was zu tun ist - und bietet den Knopf dafür.
-2. **Ein Akzent, und er handelt.** Indigo, genau einer. Als gefüllte Fläche
+2. **Ein Akzent, und er handelt.** Genau einer - welcher, bestimmt die
+   Grundfarbe (Nocturne: Indigo). Als gefüllte Fläche
    trägt er die **eine** Primäraktion einer Fläche, sonst tritt er als
    Schrift, Ring oder getönte Pille auf. Signalfarben bleiben Zuständen
    vorbehalten.
-3. **Farbe gehört den Zeichen.** Jede Anwendung hat ein farbiges Zeichen
-   (`ArtefaktZeichen`), wie ein App-Symbol. Man erkennt sie daran, bevor man
-   liest - und wer noch nicht lesen kann, erkennt sie trotzdem. Im Inhalt
-   bleibt es beim einen Akzent.
+3. **Zeichen in einem Stil.** Jede Anwendung hat ein Zeichen
+   (`ArtefaktZeichen`), wie ein App-Symbol - alle getönt im Akzent, keine
+   Einzelfarben. Man erkennt eine Anwendung an ihrem Symbol, bevor man liest,
+   und wer noch nicht lesen kann, erkennt sie trotzdem. Bunte Zeichen je
+   Anwendung waren der Stil von gestern.
 4. **Ebenen statt Linien.** Flächen heben sich durch Helligkeit und weiche
    Schatten vom Grund ab, nicht durch Rahmen. Felder sind gefüllte Mulden,
    Knöpfe Kapseln, Karten großzügig gerundet.
@@ -74,7 +77,7 @@ Komponenten.
 | `--farbe-akzent-schrift`                 | derselbe Akzent als **Schrift**, eine Stufe tiefer      |
 | `--farbe-akzent-fuellung` / `-spur`      | 14 % bzw. 8 % Akzent — getönte Pillen, Zeigen           |
 | `--farbe-aktion` / `-schrift` / `-hover` | die gefüllte Primäraktion, Weiß darauf ≥ 4,5:1          |
-| `--kenn-*`                               | Verläufe der Artefakt-Zeichen, nur dort                 |
+| `--zeichen-*`                            | Fläche und Symbol der App-Zeichen, aus dem Akzent       |
 | `--farbe-fokus`                          | Fokusring — ebenfalls der Akzent, kein zweites Blau     |
 | `--signal-gut` / `-warnung` / `-fehler`  | Zustände, je mit `-flaeche`                             |
 
@@ -94,15 +97,20 @@ Das ist kein Schönheitsgewinn, sondern der Grund, warum die beiden Schemata
 nicht auseinanderlaufen können: es gibt keinen zweiten Satz Farben, den man
 vergessen könnte mitzupflegen. Der Umschalter setzt nur `color-scheme`.
 
-### Der Stich des Grundes ist wählbar
+### Die Grundfarbe ist wählbar
 
 „Nocturne" ist die Voreinstellung: ein fast schwarzer Grund mit einer Spur
 Blau, die ihm die Härte nimmt. Wer ihn nicht
 will, nimmt **Schiefer** (ohne Stich), **Glut**, **Moos** oder
 **Bernstein** — die Auswahl steht in den Einstellungen.
 
-Geändert wird dabei nur der Grund samt seiner Flächen und Ränder, **nicht der
-Akzent**: Der trägt Bedeutung und soll nicht mit dem Geschmack wandern.
+Geändert werden der **Akzent** - Primäraktion, Auswahl, Fokus, App-Zeichen -
+und der Stich von Grund, Flächen und Rändern, wie die Akzentfarbe bei macOS.
+Die Signalfarben (gut, Warnung, Fehler) tragen Bedeutung und bleiben; jeder
+Akzent liegt mindestens 25° Farbton neben der Signalfarbe, der er ähnelt.
+Die Akzentstufen sind aus dem Helligkeitsverlauf von Nocturne gerechnet
+(OKLCH) - deshalb gelten dieselben Kontraste, nachgerechnet in
+`kontrast.test.ts`.
 
 Die Werte stehen in `tokens.css` unter `[data-grund="…"]`, und zwar
 ausdrücklich **nicht** an `:root` festgenagelt. Dadurch kann ein einzelnes

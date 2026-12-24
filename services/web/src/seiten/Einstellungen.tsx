@@ -95,7 +95,7 @@ export function Einstellungen() {
 
         <Zeile
           wort="Grundfarbe"
-          erklaerung="Der Stich des Hintergrunds. Der Akzent bleibt, wie er ist."
+          erklaerung="Färbt Knöpfe, Auswahl, App-Zeichen und Hintergrund."
         >
           <Farbwahl
             beschriftung="Grundfarbe"

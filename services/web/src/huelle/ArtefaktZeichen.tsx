@@ -11,18 +11,18 @@ interface Props {
 }
 
 /**
- * Das Zeichen eines Artefakts: ein weißes Symbol auf seiner Farbe, in der
- * Form eines App-Symbols. Man erkennt ein Artefakt daran, bevor man den
- * Namen gelesen hat - und wer noch nicht lesen kann, erkennt es trotzdem.
+ * Das Zeichen eines Artefakts: sein Symbol in der Form eines App-Symbols,
+ * getönt in der Grundfarbe aus den Einstellungen - alle in derselben.
+ * Man erkennt ein Artefakt am Symbol, bevor man den Namen gelesen hat, und
+ * wer noch nicht lesen kann, erkennt es trotzdem.
  *
  * Immer Schmuck: Der Name steht daneben.
  */
 export function ArtefaktZeichen({ id, kuerzel, groesse = "md", className }: Props) {
-  const { farbe, zeichen } = kennzeichenFuer(id);
+  const { zeichen } = kennzeichenFuer(id);
   return (
     <span
       className={[stil.zeichen, className].filter(Boolean).join(" ")}
-      data-farbe={farbe}
       data-groesse={groesse}
       data-testid="artefaktzeichen"
       aria-hidden="true"

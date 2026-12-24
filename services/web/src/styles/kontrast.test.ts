@@ -56,7 +56,8 @@ function kontrast(a: string, b: string): number {
   return ((hell ?? 0) + 0.05) / ((dunkel ?? 0) + 0.05);
 }
 
-const GRUNDLAGE = block(":root");
+// Was eine Grundfarbe ändert, steht für Nocturne in einem eigenen Block.
+const GRUNDLAGE = { ...block(":root"), ...block('[data-grund="nocturne"]') };
 const GRUENDE = ["nocturne", "schiefer", "glut", "moos", "bernstein"];
 
 function werteFuer(grund: string): Record<string, string> {
@@ -174,4 +175,54 @@ describe.each(GRUENDE)("Bedienelemente auf dem Grund „%s“", (grund) => {
       }
     },
   );
+});
+
+describe("Die Grundfarbe ist ein Farbschema", () => {
+  // Nach dem Umbau änderte die Wahl nur noch einen kaum sichtbaren Stich
+  // des Hintergrunds; Akzent und Primäraktion blieben immer Indigo. Wer in
+  // den Einstellungen „Moos" wählt, soll aber Moos sehen.
+  const akzente = GRUENDE.map((grund) => werteFuer(grund)["akzent-600"]);
+
+  it("gibt jeder Grundfarbe einen eigenen Akzent", () => {
+    expect(new Set(akzente).size).toBe(GRUENDE.length);
+  });
+
+  it("färbt die Primäraktion mit dem Akzent", () => {
+    const aktionen = GRUENDE.map((grund) =>
+      rolle("farbe-aktion", werteFuer(grund)).join(),
+    );
+    expect(new Set(aktionen).size).toBe(GRUENDE.length);
+  });
+
+  it.each(["glut", "moos", "bernstein"])(
+    "tönt die dunklen Flächen von „%s“ erkennbar",
+    (grund) => {
+      const werte = werteFuer(grund);
+      for (const name of ["ton-950", "dunkel-flaeche", "dunkel-flaeche-erhoben"]) {
+        const hex = werte[name] ?? "#000000";
+        const kanaele = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+        expect(Math.max(...kanaele) - Math.min(...kanaele), name).toBeGreaterThanOrEqual(
+          12,
+        );
+      }
+    },
+  );
+});
+
+describe("Der Farbtupfen für Nocturne", () => {
+  // Jeder Tupfen trägt `data-grund` selbst und rechnet mit dessen Werten.
+  // Nocturne stand nur an `:root` - sein Tupfen erbte deshalb die Farben
+  // der gerade gewählten Grundfarbe und sah aus wie sie.
+  it("trägt Grund und Akzent von Nocturne am eigenen Attribut", () => {
+    const eigen = block('[data-grund="nocturne"]');
+    for (const name of [
+      "ton-100",
+      "ton-950",
+      "dunkel-flaeche",
+      "akzent-600",
+      "akzent-500",
+    ]) {
+      expect(eigen[name], name).toBeDefined();
+    }
+  });
 });

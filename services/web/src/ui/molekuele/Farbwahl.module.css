@@ -45,15 +45,14 @@
   width: 2.75rem;
   height: 2.75rem;
   border-radius: var(--rundung-voll);
-  /* Zwei Werte statt einem: Grund und erhobene Flaeche. Ein einzelner
-     dunkler Kreis auf dunklem Grund zeigt den Stich nicht - zwei Stufen
-     nebeneinander schon, und sie sind genau das, was man spaeter sieht. */
+  /* Zwei Haelften: der Grund und der Akzent dieser Grundfarbe - genau die
+     beiden, die man danach ueberall sieht. */
   background: linear-gradient(
     140deg,
     var(--farbe-grund) 0%,
     var(--farbe-grund) 48%,
-    var(--farbe-flaeche-erhoben) 52%,
-    var(--farbe-flaeche-erhoben) 100%
+    var(--farbe-akzent) 52%,
+    var(--farbe-akzent) 100%
   );
   box-shadow: inset 0 0 0 1px var(--farbe-rand-stark);
   transition: box-shadow var(--dauer-schnell) var(--verlauf);

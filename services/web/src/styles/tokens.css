@@ -32,39 +32,12 @@
    * gleich schwer. Die Sättigung bleibt außerhalb des Akzents niedrig -
    * Tiefe entsteht hier aus Abstufung, nicht aus Farbe.
    */
-  --ton-50: #fbfbfe;
-  --ton-100: #f4f5f8;
-  --ton-200: #e7e8ee;
-  --ton-300: #d1d3dc;
   --ton-400: #aeb0bc;
   --ton-500: #8e909c;
   --ton-600: #6c6e79;
   --ton-700: #4a4c55;
   --ton-800: #35363d;
   --ton-900: #1d1d22;
-  /* Der Grund des Dunkelmodus: fast Schwarz, mit einer Spur Blau, die ihm
-   * die Härte nimmt, ohne dass jemand sie als Farbe liest. */
-  --ton-950: #0b0c11;
-
-  /* Der eine Akzent, Indigo. Es gibt keinen zweiten - zwei Akzente heißen
-   * in der Praxis, dass keiner mehr etwas bedeutet. */
-  --akzent-100: #f1f1ff;
-  --akzent-200: #e2e1ff;
-  --akzent-300: #c8c7ff;
-  --akzent-400: #a9a8ff;
-  --akzent-500: #8280fa;
-  --akzent-600: #5e5ce6;
-  --akzent-700: #4846c6;
-  --akzent-800: #34338f;
-  --akzent-900: #1f1e57;
-
-  /* Dunkle Ebenen über dem Grund. Jede Stufe eine Spur heller - so trennt
-   * die Fläche sich vom Grund, ohne dass es einen Rand braucht. */
-  --dunkel-flaeche: #15161d;
-  --dunkel-flaeche-erhoben: #1c1d25;
-  --dunkel-flaeche-gedaempft: #111218;
-  --dunkel-rand: #262832;
-  --dunkel-rand-stark: #363844;
 
   /* ------------------------------------------------------------- Flächen */
   --farbe-grund: light-dark(var(--ton-100), var(--ton-950));
@@ -102,7 +75,7 @@
    * nachgerechnet in kontrast.test.ts. Drei Stufen, die sich deutlich
    * unterscheiden: Text, gedämpft, leise. */
   --farbe-text-gedaempft: light-dark(#4b4d57, #a6a8b3);
-  --farbe-text-leise: light-dark(#5f616c, #8b8d99);
+  --farbe-text-leise: light-dark(#5f616c, #9395a1);
 
   /* ---------------------------------------------------------------- Akzent
    * Er tritt als Linie, Punkt und Rand auf, nie als Fläche. Auf hellem
@@ -120,9 +93,9 @@
   /* Die Primäraktion ist eine gefüllte Fläche: Es gibt je Fläche genau
    * eine, und sie soll man finden, ohne zu suchen. Weiß darauf hat in
    * beiden Modi mehr als 4,5:1 (kontrast.test.ts). */
-  --farbe-aktion: light-dark(#5856d6, #5e5ce6);
+  --farbe-aktion: light-dark(var(--akzent-600), var(--akzent-600));
   --farbe-aktion-schrift: light-dark(#ffffff, #ffffff);
-  --farbe-aktion-hover: light-dark(#4846c6, #6d6bf0);
+  --farbe-aktion-hover: light-dark(var(--akzent-700), var(--akzent-700));
 
   /* Fokus ist der Akzent. Ein zweiter Blauton daneben wäre eine Farbe, die
    * nichts Eigenes zu sagen hat. */
@@ -262,28 +235,16 @@
     0 0 0 1px light-dark(rgb(29 29 34 / 6%), var(--dunkel-rand-stark)),
     0 24px 60px light-dark(rgb(29 29 34 / 14%), rgb(0 0 0 / 65%));
 
-  /* -------------------------------------------------------- Kennfarben
-   * Die Farben der Artefakt-Zeichen, als Verlauf von hell nach tief. Nur
-   * dort - im Inhalt bleibt es beim einen Akzent. Weiß darauf ist Schmuck,
-   * nicht Text: Der Name steht immer daneben.
-   */
-  --kenn-blau: #3d9bff, #0a6cf0;
-  --kenn-indigo: #8584ff, #5452dc;
-  --kenn-violett: #c779f5, #9446c9;
-  --kenn-pink: #ff6f9c, #e23d72;
-  --kenn-rot: #ff6b61, #e0352b;
-  --kenn-orange: #ffae3d, #f57c00;
-  --kenn-amber: #ffd04d, #eba100;
-  --kenn-gruen: #4fdc74, #1fae4a;
-  --kenn-mint: #5ce0cc, #11ad97;
-  --kenn-cyan: #5ccfff, #0796d6;
-  --kenn-koralle: #ff9478, #ea5a3d;
-  --kenn-grau: #a5a7b2, #6d6f7a;
-  /* Glanz und Schatten eines Zeichens: oben ein heller Rand, unten ein
-   * dunkler - das macht aus einem farbigen Quadrat einen Gegenstand. */
+  /* Die App-Zeichen: alle in einem Stil, getönt in der Grundfarbe. Eine
+   * Fläche aus dem blassen Ende des Akzents, das Symbol aus dem tiefen -
+   * im Dunkeln umgekehrt. Bunte Einzelfarben je Artefakt sind der Stil von
+   * gestern; unterscheiden tut die Zeichen ihr Symbol. */
+  --zeichen-flaeche-oben: light-dark(var(--akzent-100), var(--akzent-800));
+  --zeichen-flaeche-unten: light-dark(var(--akzent-200), var(--akzent-900));
+  --zeichen-symbol: light-dark(var(--akzent-700), var(--akzent-200));
   --zeichen-relief:
-    inset 0 1px 0 rgb(255 255 255 / 28%), inset 0 -1px 0 rgb(0 0 0 / 12%),
-    0 1px 2px rgb(0 0 0 / 14%);
+    inset 0 0 0 1px color-mix(in srgb, var(--zeichen-symbol) 14%, transparent),
+    inset 0 1px 0 rgb(255 255 255 / 18%), 0 1px 2px rgb(0 0 0 / 8%);
 
   /* ------------------------------------------------------------- Breiten
    * Eine Skala, keine einzelne Zahl. Vorher gab es nur --breite-inhalt, und
@@ -337,8 +298,11 @@
  * und auf einem anderen kalt. Wer ihn nicht will, nimmt Schiefer - oder
  * einen anderen.
  *
- * Geändert wird dabei NUR der Grund samt seiner Flächen und Ränder, nicht
- * der Akzent: Der trägt Bedeutung und soll nicht mit dem Geschmack wandern.
+ * Geändert werden der Akzent und der Stich von Grund, Flächen und Rändern -
+ * wie die Akzentfarbe bei macOS. Die Signalfarben (gut, Warnung, Fehler)
+ * tragen Bedeutung und bleiben; die Akzente liegen deshalb mindestens 25°
+ * Farbton neben ihnen (Moos neben gut, Glut neben Fehler, Bernstein neben
+ * Warnung).
  *
  * Die Wähler sind absichtlich nicht auf `:root` festgenagelt. Dadurch kann
  * ein einzelnes Element dasselbe Attribut tragen und zeigt dann diese Farbe
@@ -360,8 +324,44 @@
  * Hier stehen sie an einem Wähler, der sowohl auf `:root` passt als auch
  * auf den Tupfen: Beide rechnen damit mit ihren eigenen Stufen.
  */
+/*
+ * Die Werte, die eine Grundfarbe ändert, für Nocturne. An `:root` sind sie
+ * die Voreinstellung; am Attribut gelten sie für den Farbtupfen „Nocturne"
+ * in den Einstellungen - sonst erbte er die Farben der gewählten Grundfarbe.
+ */
+:root,
+[data-grund="nocturne"] {
+  --ton-50: #fbfbfe;
+  --ton-100: #f4f5f8;
+  --ton-200: #e7e8ee;
+  --ton-300: #d1d3dc;
+  /* Der Grund des Dunkelmodus: fast Schwarz, mit einer Spur Blau, die ihm
+   * die Härte nimmt, ohne dass jemand sie als Farbe liest. */
+  --ton-950: #0b0c11;
+  /* Dunkle Ebenen über dem Grund. Jede Stufe eine Spur heller - so trennt
+   * die Fläche sich vom Grund, ohne dass es einen Rand braucht. */
+  --dunkel-flaeche: #15161d;
+  --dunkel-flaeche-erhoben: #1c1d25;
+  --dunkel-flaeche-gedaempft: #111218;
+  --dunkel-rand: #262832;
+  --dunkel-rand-stark: #363844;
+  /* Der eine Akzent. Es gibt keinen zweiten - zwei Akzente heißen in der
+   * Praxis, dass keiner mehr etwas bedeutet. Welcher es ist, bestimmt die
+   * Grundfarbe aus den Einstellungen; hier steht der von Nocturne, Indigo. */
+  --akzent-100: #f1f1ff;
+  --akzent-200: #e2e1ff;
+  --akzent-300: #c8c7ff;
+  --akzent-400: #a9a8ff;
+  --akzent-500: #8280fa;
+  --akzent-600: #5e5ce6;
+  --akzent-700: #4846c6;
+  --akzent-800: #34338f;
+  --akzent-900: #1f1e57;
+}
+
 [data-grund] {
   --farbe-grund: light-dark(var(--ton-100), var(--ton-950));
+  --farbe-akzent: light-dark(var(--akzent-600), var(--akzent-500));
   --farbe-flaeche-erhoben: light-dark(#ffffff, var(--dunkel-flaeche-erhoben));
   --farbe-glas: color-mix(in srgb, var(--farbe-grund) 76%, transparent);
 }
@@ -371,12 +371,23 @@
   --ton-100: #f4f4f6;
   --ton-200: #e7e7ea;
   --ton-300: #d2d2d6;
-  --ton-950: #0b0b0c;
-  --dunkel-flaeche: #161618;
-  --dunkel-flaeche-erhoben: #1d1d20;
-  --dunkel-flaeche-gedaempft: #111113;
-  --dunkel-rand: #28282c;
-  --dunkel-rand-stark: #38383d;
+  --ton-950: #18191b;
+  --dunkel-flaeche: #202124;
+  --dunkel-flaeche-erhoben: #25262a;
+  --dunkel-flaeche-gedaempft: #1d1e21;
+  --dunkel-rand: #2f3034;
+  --dunkel-rand-stark: #414348;
+  /* Der Akzent dieser Grundfarbe - aus dem Helligkeitsverlauf von Nocturne
+   * gerechnet (OKLCH), damit jede Stufe denselben Kontrast hat. */
+  --akzent-100: #eef3f9;
+  --akzent-200: #dae6f3;
+  --akzent-300: #bad0e9;
+  --akzent-400: #94b6de;
+  --akzent-500: #6596cc;
+  --akzent-600: #3e76b3;
+  --akzent-700: #2a5f97;
+  --akzent-800: #1f456d;
+  --akzent-900: #122942;
 }
 
 [data-grund="glut"] {
@@ -384,12 +395,23 @@
   --ton-100: #fbf3f3;
   --ton-200: #f2e5e5;
   --ton-300: #e2d0d0;
-  --ton-950: #130b0c;
-  --dunkel-flaeche: #1e1415;
-  --dunkel-flaeche-erhoben: #261b1c;
-  --dunkel-flaeche-gedaempft: #181011;
-  --dunkel-rand: #33262a;
-  --dunkel-rand-stark: #45363a;
+  --ton-950: #241619;
+  --dunkel-flaeche: #2d1e21;
+  --dunkel-flaeche-erhoben: #322326;
+  --dunkel-flaeche-gedaempft: #291b1e;
+  --dunkel-rand: #3d2d30;
+  --dunkel-rand-stark: #4f3f42;
+  /* Der Akzent dieser Grundfarbe - aus dem Helligkeitsverlauf von Nocturne
+   * gerechnet (OKLCH), damit jede Stufe denselben Kontrast hat. */
+  --akzent-100: #fceef2;
+  --akzent-200: #f9dbe4;
+  --akzent-300: #f3bccd;
+  --akzent-400: #ea97b3;
+  --akzent-500: #d86692;
+  --akzent-600: #bd3b73;
+  --akzent-700: #9f255d;
+  --akzent-800: #731c43;
+  --akzent-900: #461027;
 }
 
 [data-grund="moos"] {
@@ -397,12 +419,23 @@
   --ton-100: #f1f7f3;
   --ton-200: #e3eee6;
   --ton-300: #cfdbd2;
-  --ton-950: #0a100c;
-  --dunkel-flaeche: #131b16;
-  --dunkel-flaeche-erhoben: #19231d;
-  --dunkel-flaeche-gedaempft: #0f1612;
-  --dunkel-rand: #23302a;
-  --dunkel-rand-stark: #33413a;
+  --ton-950: #15211a;
+  --dunkel-flaeche: #1d2922;
+  --dunkel-flaeche-erhoben: #222e27;
+  --dunkel-flaeche-gedaempft: #1a261f;
+  --dunkel-rand: #2c3833;
+  --dunkel-rand-stark: #3e4a45;
+  /* Der Akzent dieser Grundfarbe - aus dem Helligkeitsverlauf von Nocturne
+   * gerechnet (OKLCH), damit jede Stufe denselben Kontrast hat. */
+  --akzent-100: #e7ede4;
+  --akzent-200: #d6e1ce;
+  --akzent-300: #bacfaa;
+  --akzent-400: #99b980;
+  --akzent-500: #709d49;
+  --akzent-600: #4f7f13;
+  --akzent-700: #3d6800;
+  --akzent-800: #2b4b00;
+  --akzent-900: #182d03;
 }
 
 [data-grund="bernstein"] {
@@ -410,12 +443,23 @@
   --ton-100: #fbf5eb;
   --ton-200: #f2eadb;
   --ton-300: #e1d7c4;
-  --ton-950: #110d08;
-  --dunkel-flaeche: #1c1710;
-  --dunkel-flaeche-erhoben: #231d15;
-  --dunkel-flaeche-gedaempft: #17130d;
-  --dunkel-rand: #30291f;
-  --dunkel-rand-stark: #433a2e;
+  --ton-950: #221c14;
+  --dunkel-flaeche: #2a241c;
+  --dunkel-flaeche-erhoben: #2f2921;
+  --dunkel-flaeche-gedaempft: #272119;
+  --dunkel-rand: #3a342c;
+  --dunkel-rand-stark: #4c463e;
+  /* Der Akzent dieser Grundfarbe - aus dem Helligkeitsverlauf von Nocturne
+   * gerechnet (OKLCH), damit jede Stufe denselben Kontrast hat. */
+  --akzent-100: #fcf0e9;
+  --akzent-200: #f8dfd0;
+  --akzent-300: #f1c2a6;
+  --akzent-400: #e8a073;
+  --akzent-500: #d8732a;
+  --akzent-600: #b25601;
+  --akzent-700: #914502;
+  --akzent-800: #6a3101;
+  --akzent-900: #421b00;
 }
 
 /* Ausdrückliche Wahl des Benutzers. Weil sämtliche Werte über light-dark()

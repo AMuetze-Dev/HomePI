@@ -18,13 +18,14 @@ function gespeichert(): Grund {
 }
 
 /**
- * Den Stich des Grundes wählen.
+ * Die Grundfarbe wählen - das Farbschema der Oberfläche.
  *
  * Heisst als Hook englisch „use", weil die Hook-Regeln von React einen Hook
  * am Präfix erkennen. Ohne das meldet der Linter jeden Aufruf.
  *
- * Geändert wird dabei nur der Grund samt seiner Flächen und Ränder, nicht
- * der Akzent: Der trägt Bedeutung und soll nicht mit dem Geschmack wandern.
+ * Geändert werden der Akzent (Knöpfe, Auswahl, Fokus, App-Zeichen) und der
+ * Stich von Grund, Flächen und Rändern. Was Bedeutung trägt - gut, Warnung,
+ * Fehler -, bleibt bei jeder Grundfarbe gleich.
  * „nocturne" setzt kein Attribut — es ist der Entwurf, wie er gezeichnet
  * wurde, und steht so in `tokens.css`.
  */

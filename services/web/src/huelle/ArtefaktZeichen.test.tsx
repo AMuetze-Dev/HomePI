@@ -20,8 +20,8 @@ describe("Das Zeichen eines Artefakts", () => {
     expect(screen.getByText("M")).toBeInTheDocument();
   });
 
-  it("gibt jedem unbekannten Artefakt dauerhaft dieselbe Farbe", () => {
-    expect(kennzeichenFuer("messwerte").farbe).toBe(kennzeichenFuer("messwerte").farbe);
-    expect(kennzeichenFuer("quiz").farbe).toBe("violett");
+  it("unterscheidet Artefakte am Symbol, nicht an einer eigenen Farbe", () => {
+    expect(kennzeichenFuer("quiz")).toEqual({ zeichen: "gluehbirne" });
+    expect(kennzeichenFuer("messwerte")).toEqual({});
   });
 });
