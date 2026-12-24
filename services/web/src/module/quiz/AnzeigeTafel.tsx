@@ -301,7 +301,7 @@ function Fragefeld({ stand, versatz }: { stand: Rundenstand; versatz: number }) 
       )}
 
       {stand.bild_sichtbar && frage.hat_bild && (
-        <div className={stil.hotspot}>
+        <div className={stil.tafelbildrahmen}>
           <img
             src={rundenbildAdresse(stand.code, frage.nummer)}
             alt="Bild zur Frage"
@@ -311,6 +311,7 @@ function Fragefeld({ stand, versatz }: { stand: Rundenstand; versatz: number }) 
             <span
               key={index}
               className={stil.zielkreis}
+              data-testid="zielkreis"
               style={{
                 left: `${ziel.x}%`,
                 top: `${ziel.y}%`,

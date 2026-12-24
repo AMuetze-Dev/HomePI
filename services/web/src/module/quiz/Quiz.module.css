@@ -1705,6 +1705,16 @@
   animation: einblenden var(--dauer-normal) var(--verlauf-eintritt);
 }
 
+/* So groß wie das Bild, nicht wie die Bühne: Als dehnbare Spalte zog der
+   Rahmen das Bild auf volle Breite, und die Lösungskreise (in Prozent des
+   Rahmens) saßen daneben. */
+.tafelbildrahmen {
+  position: relative;
+  align-self: flex-start;
+  width: fit-content;
+  max-width: 100%;
+}
+
 .tafelbild {
   display: block;
   max-width: 100%;
