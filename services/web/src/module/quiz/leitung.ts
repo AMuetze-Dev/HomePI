@@ -28,17 +28,22 @@ export function zeitFuer(frage: Frage, rundenzeit: number | null): number {
 
 /**
  * Die eine Handlung, die jetzt dran ist - groß auf der Bühne und auf der
- * Leertaste. Haben alle geantwortet, gibt es nichts mehr zu sperren.
+ * Leertaste. Haben alle geantwortet oder ist die Zeit um, gibt es nichts
+ * mehr zu sperren. Ist am Buzzer jemand dran, gibt es keine: Erst das Urteil
+ * vergibt die Punkte - ein „Auflösen“ daneben nähme sie dem, der recht hat.
  */
 export function naechsteHandlung(
   s: Steuerung,
   naechste: Frage | undefined,
   zeit: Zeitwahl,
+  zeitUm = false,
 ): Handlung | null {
   const frage = s.frage;
   if (s.runde.status === "beendet" || !frage) return null;
   const buzzer = frage.daten.typ === "buzzer";
-  const alleDa = s.spieler.length > 0 && s.antworten.length >= s.spieler.length;
+  const abgegeben = s.antworten.filter((a) => a.eingeloggt).length;
+  const alleDa = s.spieler.length > 0 && abgegeben >= s.spieler.length;
+  if (buzzer && buzzerWartet(s)) return null;
 
   switch (s.phase) {
     case "bereit":
@@ -51,7 +56,7 @@ export function naechsteHandlung(
           : { art: "zeigen", timer: false },
       };
     case "offen":
-      if (!buzzer && !alleDa)
+      if (!buzzer && !alleDa && !zeitUm)
         return { wort: "Eingabe sperren", symbol: "pause", aktion: { art: "sperren" } };
       return { wort: "Auflösen", symbol: "auge", aktion: { art: "aufloesen" } };
     case "gesperrt":
@@ -67,6 +72,14 @@ export function naechsteHandlung(
     default:
       return null;
   }
+}
+
+/** Ob am Buzzer jemand auf das Urteil der Leitung wartet. */
+export function buzzerWartet(s: Steuerung): boolean {
+  return (
+    (s.phase === "offen" || s.phase === "gesperrt") &&
+    s.buzzer.some((b) => b.urteil === "wartet")
+  );
 }
 
 /**

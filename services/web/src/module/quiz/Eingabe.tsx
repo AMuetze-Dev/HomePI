@@ -2,7 +2,7 @@ import { useState, type MouseEvent } from "react";
 
 import { Feld, Knopf } from "../../ui";
 import type { Element, OeffentlicheFrage } from "./api";
-import type { Entwurf } from "./entwurf";
+import { leseZahl, type Entwurf } from "./entwurf";
 import stil from "./Quiz.module.css";
 
 interface Props {
@@ -49,6 +49,12 @@ export function Eingabe({
           inputMode="decimal"
           value={entwurf.zahl}
           disabled={gesperrt}
+          autoComplete="off"
+          hinweis={
+            entwurf.zahl.trim() !== "" && leseZahl(entwurf.zahl) === null
+              ? "Schreib die Zahl in Ziffern, zum Beispiel 12."
+              : undefined
+          }
           onChange={(e) => aendern({ ...entwurf, zahl: e.target.value })}
         />
       );
@@ -148,7 +154,7 @@ function Schaetzung({ frage, entwurf, aendern, gesperrt }: TeilProps) {
   return (
     <div className={stil.schaetzung}>
       <label className={stil.regler}>
-        <span>
+        <span className={stil.schaetzwert}>
           Deine Schätzung: <strong>{entwurf.zahl.replace(".", ",") + einheit}</strong>
         </span>
         <input
@@ -199,7 +205,9 @@ function Auswahl({
   return (
     <fieldset className={mitBild ? stil.bildoptionen : stil.optionen} disabled={gesperrt}>
       <legend className={stil.nebensache}>
-        {frage.mehrfach ? "Mehrere Antworten sind richtig" : "Eine Antwort ist richtig"}
+        {frage.mehrfach
+          ? "Wähle alle richtigen Antworten - es sind mehrere."
+          : "Wähle eine Antwort."}
       </legend>
       {optionen.map((option, index) => {
         if (ausgeblendet.includes(index)) return null;
@@ -256,6 +264,11 @@ function Hotspot({ bildAdresse, entwurf, aendern, gesperrt }: Omit<Props, "frage
   }
   return (
     <div className={stil.hotspot}>
+      <p className={stil.nebensache} role="status">
+        {entwurf.x === null
+          ? "Tippe auf die Stelle im Bild."
+          : "Gesetzt - tippe erneut zum Ändern."}
+      </p>
       <button
         type="button"
         className={stil.hotspotFlaeche}
@@ -272,11 +285,6 @@ function Hotspot({ bildAdresse, entwurf, aendern, gesperrt }: Omit<Props, "frage
           />
         )}
       </button>
-      <p className={stil.nebensache} role="status">
-        {entwurf.x === null
-          ? "Tippe auf die Stelle im Bild."
-          : "Gesetzt - tippe erneut zum Ändern."}
-      </p>
     </div>
   );
 }
@@ -295,33 +303,43 @@ function Sortieren({ frage, entwurf, aendern, gesperrt }: TeilProps) {
   }
 
   return (
-    <ol className={stil.sortierliste}>
-      {entwurf.reihenfolge.map((kennung, index) => (
-        <li key={kennung} className={stil.sortierzeile} data-bewegt={bewegt === kennung}>
-          <span className={stil.sortiernummer}>{index + 1}</span>
-          <span className={stil.sortiertext}>{texte.get(kennung)?.text ?? "?"}</span>
-          <span className={stil.sortierknoepfe}>
-            <Knopf
-              auspraegung="leise"
-              groesse="sm"
-              disabled={gesperrt || index === 0}
-              onClick={() => schiebe(index, -1)}
-              aria-label={`${texte.get(kennung)?.text ?? ""} nach oben`}
-            >
-              ↑
-            </Knopf>
-            <Knopf
-              auspraegung="leise"
-              groesse="sm"
-              disabled={gesperrt || index === entwurf.reihenfolge.length - 1}
-              onClick={() => schiebe(index, 1)}
-              aria-label={`${texte.get(kennung)?.text ?? ""} nach unten`}
-            >
-              ↓
-            </Knopf>
-          </span>
-        </li>
-      ))}
-    </ol>
+    <>
+      <p className={stil.nebensache}>
+        Schieb die Zeilen mit den Pfeilen, bis die Reihenfolge stimmt. Das Erste steht
+        oben.
+      </p>
+      <ol className={stil.sortierliste}>
+        {entwurf.reihenfolge.map((kennung, index) => (
+          <li
+            key={kennung}
+            className={stil.sortierzeile}
+            data-bewegt={bewegt === kennung}
+          >
+            <span className={stil.sortiernummer}>{index + 1}</span>
+            <span className={stil.sortiertext}>{texte.get(kennung)?.text ?? "?"}</span>
+            <span className={stil.sortierknoepfe}>
+              <Knopf
+                auspraegung="leise"
+                groesse="sm"
+                disabled={gesperrt || index === 0}
+                onClick={() => schiebe(index, -1)}
+                aria-label={`${texte.get(kennung)?.text ?? ""} nach oben`}
+              >
+                ↑
+              </Knopf>
+              <Knopf
+                auspraegung="leise"
+                groesse="sm"
+                disabled={gesperrt || index === entwurf.reihenfolge.length - 1}
+                onClick={() => schiebe(index, 1)}
+                aria-label={`${texte.get(kennung)?.text ?? ""} nach unten`}
+              >
+                ↓
+              </Knopf>
+            </span>
+          </li>
+        ))}
+      </ol>
+    </>
   );
 }

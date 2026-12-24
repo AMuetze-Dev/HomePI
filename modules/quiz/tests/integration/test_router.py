@@ -394,6 +394,9 @@ async def test_freitext_runde_von_anfang_bis_ende(
             )
         ).status_code == 200
         await ben.put(f"/quiz/runden/{code}/antwort", json={"text": "Bonn"})
+        nur_getippt = (await anna.get(f"/quiz/runden/{code}")).json()
+        assert nur_getippt["anzahl_antworten"] == 1, "Getippt ist noch nicht geantwortet"
+        assert nur_getippt["ich"]["antwort"]["anzeige"] == "berlin"
         await ben.put(f"/quiz/runden/{code}/antwort", json={"text": "Hamburg"})
         leer = await ben.put(f"/quiz/runden/{code}/antwort", json={"text": "  "})
         assert leer.status_code == 422

@@ -66,6 +66,38 @@ describe("die nächste Handlung", () => {
     expect(naechsteHandlung(alleDa, undefined, zeit)?.wort).toBe("Auflösen");
   });
 
+  it("zählt einen Entwurf nicht als Antwort", () => {
+    const s = steuerung({ phase: "offen" });
+    const tippt = {
+      ...s,
+      spieler: s.spieler.slice(0, 1),
+      antworten: [antwort({ eingeloggt: false })],
+    };
+    expect(naechsteHandlung(tippt, undefined, zeit)?.wort).toBe("Eingabe sperren");
+  });
+
+  it("löst auf, wenn die Zeit um ist - da ist nichts mehr zu sperren", () => {
+    const offen = steuerung({ phase: "offen" });
+    expect(naechsteHandlung(offen, undefined, zeit, true)?.wort).toBe("Auflösen");
+  });
+
+  it("wartet beim Buzzer auf das Urteil, solange jemand dran ist", () => {
+    const s = steuerung({ phase: "offen" });
+    const dran = {
+      ...s,
+      frage: s.fragen[1]!,
+      buzzer: [
+        { spieler_id: "s", spieler: "Oma", position: 1, urteil: "wartet" as const },
+      ],
+    };
+    expect(naechsteHandlung(dran, undefined, zeit)).toBeNull();
+    const falsch = {
+      ...dran,
+      buzzer: [{ ...dran.buzzer[0]!, urteil: "falsch" as const }],
+    };
+    expect(naechsteHandlung(falsch, undefined, zeit)?.wort).toBe("Auflösen");
+  });
+
   it("löst beim Buzzer gleich auf", () => {
     const s = steuerung({ phase: "offen" });
     expect(naechsteHandlung({ ...s, frage: s.fragen[1]! }, undefined, zeit)?.wort).toBe(

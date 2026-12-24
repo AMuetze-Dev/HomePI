@@ -250,6 +250,32 @@ test.describe("Ein Abend mit allem", () => {
     expect(breite[0]).toBeLessThanOrEqual(breite[1]!);
   });
 
+  test("wer tippt und nicht abschickt, bekommt seine Punkte trotzdem", async () => {
+    const antwort = await leitung.request.post(`${BASIS_URL}/api/quiz/starten/eigenes`, {
+      data: Buffer.from(JSON.stringify({ ...QUIZ, titel: "Vergesslich" })),
+      headers: { "Content-Type": "application/zip" },
+    });
+    expect(antwort.status()).toBe(201);
+    const { runde } = (await antwort.json()) as { runde: { id: string; code: string } };
+    await leitung.goto(`/modul/quiz/leiten?runde=${runde.id}`);
+    await ben.goto(`/modul/quiz/spielen?code=${runde.code}`);
+    await ben.getByLabel("Dein Name").fill("Oma");
+    await ben.getByRole("button", { name: "Mitspielen" }).click();
+    await expect(ben.getByText("Gleich geht es los")).toBeVisible();
+
+    // In der Kopfleiste verirrt: Der Weg zurück braucht keinen Code.
+    await ben.getByRole("link", { name: "Mitspielen" }).first().click();
+    await ben.getByRole("button", { name: "Zurück ins Spiel" }).click();
+
+    await leitung.getByRole("button", { name: /^Frage 1 wählen/ }).click();
+    await leitung.getByRole("button", { name: "Frage zeigen" }).click();
+    await ben.getByLabel("Deine Antwort").fill("paris.");
+    await expect(ben.getByText(/zählt auch so/)).toBeVisible();
+    await expect(leitung.getByText("0 / 1 Antworten")).toBeVisible();
+    await leitung.getByRole("button", { name: "Sofort auflösen" }).click();
+    await expect(ben.getByText("Richtig! +2")).toBeVisible();
+  });
+
   test("die Tafel zeigt ein quadratisches Bild unverzerrt, der Lösungskreis sitzt", async () => {
     // Ein Bild ohne das Seitenverhältnis der Bühne: Früher zog die Tafel es auf
     // volle Breite, und der Kreis verdeckte ein Vielfaches seines Ziels.

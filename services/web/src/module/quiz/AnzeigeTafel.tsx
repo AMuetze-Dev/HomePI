@@ -20,6 +20,7 @@ import { tonMoeglich, useTafelKlang, useTonSchalter } from "./klang";
 import { Symbol, SymbolKnopf } from "./Symbol";
 import { BlockEnde, Bloeckeansicht, Statistikansicht, TafelReiter } from "./TafelTeile";
 import { Verbindung } from "./Verbindung";
+import { useWachhalten } from "./wachhalten";
 import stil from "./Quiz.module.css";
 
 const BUCHSTABEN = "ABCDEFGH";
@@ -36,6 +37,8 @@ export function AnzeigeTafel() {
   const [suche, setSuche] = useSearchParams();
   const code = suche.get("code") ? codeAusEingabe(suche.get("code") ?? "") : null;
   const [eingabe, setEingabe] = useState("");
+  // Der Laptop am Beamer schläft sonst zwischen zwei Fragen ein.
+  useWachhalten(code !== null);
 
   if (code === null) {
     const absenden = (ereignis: FormEvent) => {

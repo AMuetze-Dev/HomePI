@@ -54,6 +54,7 @@ import {
   zeitFuer,
   type Handlung,
 } from "./leitung";
+import { useAbgelaufen } from "./abruf";
 import { JokerEinsaetze, JokerSchenken, JokerWahl } from "./JokerTeile";
 import { useLive } from "./live";
 import { BlockEndeLeitung, TafelWahl } from "./TafelTeile";
@@ -201,6 +202,13 @@ export function Dashboard({ id, zurueck }: { id: string; zurueck: () => void }) 
 
   const tu = (aktion: Aktion) => void handeln(() => steuere(id, aktion));
 
+  const zeitUm = useAbgelaufen(
+    stand.phase === "fertig" && stand.steuerung.phase === "offen"
+      ? stand.steuerung.frist
+      : null,
+    stand.phase === "fertig" ? stand.versatz : 0,
+  );
+
   if (stand.phase === "laedt") {
     return (
       <div className={stil.dashboard} role="status" aria-label="Runde wird geladen">
@@ -242,7 +250,7 @@ export function Dashboard({ id, zurueck }: { id: string; zurueck: () => void }) 
   const getippt = Number(eingabe);
   const sekunden =
     eingabe !== undefined && getippt >= 5 && getippt <= 600 ? getippt : vorschlag;
-  const haupt = naechsteHandlung(s, naechste, { timer, sekunden });
+  const haupt = naechsteHandlung(s, naechste, { timer, sekunden }, zeitUm);
 
   function zeitAendern(wert: string) {
     if (!frage) return;
@@ -263,6 +271,11 @@ export function Dashboard({ id, zurueck }: { id: string; zurueck: () => void }) 
 
   tasten.current = (e: KeyboardEvent) => {
     if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
+    // Eine gehaltene Taste liefe sonst durch zeigen, sperren und auflösen.
+    if (e.repeat) {
+      if (e.key === " " && !tipptGerade(e.target)) e.preventDefault();
+      return;
+    }
     if (tipptGerade(e.target) || document.querySelector("dialog[open]")) return;
     const taste = e.key.length === 1 ? e.key.toLowerCase() : e.key;
     if (taste === " ") {
@@ -291,7 +304,7 @@ export function Dashboard({ id, zurueck }: { id: string; zurueck: () => void }) 
             <Symbol name="spieler" /> {s.spieler.length}
           </span>
           <span className={stil.phasePunkt} data-phase={s.phase}>
-            {beendet ? "Beendet" : PHASEWORT[s.phase]}
+            {beendet ? "Beendet" : zeitUm ? "Zeit um" : PHASEWORT[s.phase]}
           </span>
         </div>
         <nav className={stil.leisteKnoepfe} aria-label="Werkzeuge der Leitung">
@@ -466,6 +479,14 @@ export function Dashboard({ id, zurueck }: { id: string; zurueck: () => void }) 
               index={index}
               versatz={stand.versatz}
               haupt={haupt}
+              siegerehrung={
+                s.phase === "aufgeloest" && !naechste && !beendet
+                  ? () => {
+                      setLoeschenFragen(false);
+                      setFenster("ende");
+                    }
+                  : null
+              }
               timer={timer}
               setTimer={setTimer}
               zeit={eingabe ?? String(vorschlag)}
@@ -711,7 +732,7 @@ export function Dashboard({ id, zurueck }: { id: string; zurueck: () => void }) 
                 tu({ art: "beenden" });
               }}
             >
-              Runde beenden - danach tritt niemand mehr bei
+              Runde beenden und Sieger zeigen
             </Knopf>
           )}
           {loeschenFragen ? (
@@ -810,6 +831,7 @@ function Buehne({
   index,
   versatz,
   haupt,
+  siegerehrung,
   timer,
   setTimer,
   zeit,
@@ -824,6 +846,8 @@ function Buehne({
   index: number;
   versatz: number;
   haupt: Handlung | null;
+  /** Nach der letzten Frage: der Weg zum Beenden. */
+  siegerehrung: (() => void) | null;
   timer: boolean;
   setTimer: (an: boolean) => void;
   zeit: string;
@@ -866,11 +890,20 @@ function Buehne({
           <button
             type="button"
             className={stil.hauptknopf}
-            onClick={() => tu(haupt.aktion)}
+            // Der zweite Klick eines Doppelklicks gälte schon der nächsten
+            // Handlung: Frage gezeigt und sofort wieder gesperrt.
+            onClick={(e) => {
+              if (e.detail < 2) tu(haupt.aktion);
+            }}
             title={`${haupt.wort} (Leertaste)`}
           >
             <Symbol name={haupt.symbol} gefuellt={haupt.symbol === "start"} />
             {haupt.wort}
+          </button>
+        )}
+        {siegerehrung && (
+          <button type="button" className={stil.hauptknopf} onClick={siegerehrung}>
+            <Symbol name="weiter" /> Zur Siegerehrung
           </button>
         )}
         {!beendet && s.phase === "bereit" && !problem && (
@@ -967,9 +1000,11 @@ function BuzzerReihe({
   return (
     <div className={stil.buzzerpult}>
       <p className={stil.buzzerDran} role="status">
-        {dran ? (
+        {s.phase === "aufgeloest" ? (
+          "Aufgelöst."
+        ) : dran ? (
           <>
-            <strong>{dran.spieler}</strong> ist dran
+            <strong>{dran.spieler}</strong> ist dran - war die Antwort richtig?
           </>
         ) : s.phase === "offen" ? (
           "Warte auf den ersten Druck …"
@@ -1032,16 +1067,20 @@ function Antworten({
   aufgeloest: boolean;
   bewerten: (antwort: AntwortSicht, punkte: number) => void;
 }) {
-  const anteil = anzahlSpieler ? antworten.length / anzahlSpieler : 0;
+  // Was noch getippt wird, steht mit „tippt“ in der Liste, zählt aber nicht.
+  const abgegeben = aufgeloest
+    ? antworten.length
+    : antworten.filter((a) => a.eingeloggt).length;
+  const anteil = anzahlSpieler ? abgegeben / anzahlSpieler : 0;
   const verteilung = verteilungAus(frage, antworten);
   return (
     <div className={stil.antwortbereich}>
       <div
         className={stil.fortschritt}
-        aria-label={`${antworten.length} von ${anzahlSpieler} haben geantwortet`}
+        aria-label={`${abgegeben} von ${anzahlSpieler} haben geantwortet`}
       >
         <span>
-          {antworten.length} / {anzahlSpieler} Antworten
+          {abgegeben} / {anzahlSpieler} Antworten
         </span>
         <span className={stil.fortschrittsbalken}>
           <span style={{ width: `${Math.round(anteil * 100)}%` }} />
@@ -1120,7 +1159,9 @@ function AntwortKarte({
     >
       <span className={stil.antwortname}>
         {antwort.spieler}
-        {!antwort.eingeloggt && <span className={stil.nebensache}> · tippt</span>}
+        {!antwort.eingeloggt && !aufgeloest && (
+          <span className={stil.nebensache}> · tippt</span>
+        )}
       </span>
       <span className={stil.antworttext}>{antwort.anzeige}</span>
       {aufgeloest &&

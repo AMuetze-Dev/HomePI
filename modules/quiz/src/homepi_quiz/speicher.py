@@ -468,7 +468,12 @@ async def anzahl_antworten(sitzung: AsyncSession, runde_id: uuid.UUID, frage_id:
         await sitzung.scalar(
             select(func.count())
             .select_from(Antwort)
-            .where(Antwort.runde_id == runde_id, Antwort.frage_id == frage_id)
+            .where(
+                Antwort.runde_id == runde_id,
+                Antwort.frage_id == frage_id,
+                # Ein Entwurf zaehlt beim Aufloesen, aber noch nicht als Antwort.
+                Antwort.eingeloggt,
+            )
         )
         or 0
     )

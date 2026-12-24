@@ -277,6 +277,8 @@ export interface Platz {
 
 export interface EigeneAntwort {
   wert: Record<string, unknown>;
+  /** Die eigene Antwort als Text - fehlt bei einem älteren Gateway. */
+  anzeige?: string;
   eingeloggt: boolean;
   punkte: number | null;
   richtig: boolean | null;

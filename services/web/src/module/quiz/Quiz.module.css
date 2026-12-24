@@ -1705,6 +1705,10 @@
   animation: einblenden var(--dauer-normal) var(--verlauf-eintritt);
 }
 
+.mittig {
+  align-self: center;
+}
+
 /* So groß wie das Bild, nicht wie die Bühne: Als dehnbare Spalte zog der
    Rahmen das Bild auf volle Breite, und die Lösungskreise (in Prozent des
    Rahmens) saßen daneben. */
@@ -3364,19 +3368,17 @@ li[data-richtig="true"] .stimmenBalken > span {
 
 /* ================================================================ Handy, ergänzt */
 
-/* Abgeben unten mittig, dort wo der Daumen ist - und es bleibt dort,
-   auch wenn die Antworten länger sind als der Bildschirm. */
+/* Abgeben unten mittig, dort wo der Daumen ist - aber nicht festgeklebt: Auf
+   kleinen Handys lag der Knopf sonst auf dem Regler oder auf der vierten von
+   sechs Möglichkeiten, und niemand sah, dass dort noch eine ist. Wer den
+   Knopf nicht findet, verliert nichts: Der Entwurf zählt auch so. */
 .abgabeleiste {
-  position: sticky;
-  bottom: var(--raum-4);
-  z-index: var(--ebene-klebend);
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: center;
   gap: var(--raum-2) var(--raum-3);
   padding: var(--raum-2) 0;
-  background: linear-gradient(to top, var(--farbe-grund) 70%, transparent);
 }
 
 .abgabeknopf {
@@ -3503,4 +3505,111 @@ li[data-richtig="true"] .stimmenBalken > span {
   overflow: hidden;
   clip-path: inset(50%);
   box-shadow: none;
+}
+
+/* ================================================================ Lesbar für alle
+
+   Die Anwendung ist dicht gesetzt - für den Schreibtisch. Am Handy spielt
+   auch mit, wer eine Lesebrille braucht. Die Stufen kommen aus tokens.css;
+   hier rücken sie für die Spielerseite nach oben, und alles darin zieht
+   mit. Ab 16 px zoomt außerdem kein iPhone mehr in ein Eingabefeld. */
+
+.leserlich {
+  --text-xs: var(--lese-xs);
+  --text-sm: var(--lese-sm);
+  --text-md: var(--lese-md);
+  --text-lg: var(--lese-lg);
+  --text-xl: var(--lese-xl);
+  --farbe-text-leise: var(--farbe-text-gedaempft);
+
+  font-size: var(--text-md);
+}
+
+/* Bild und Antwortfeld sollen zusammen auf einen Handyschirm passen - sonst
+   liegt der Regler unter dem Knopf, und niemand sieht, dass es ihn gibt. */
+.bildUeberFeld {
+  max-height: 28vh;
+}
+
+.spielflaeche {
+  display: flex;
+  flex-direction: column;
+  gap: var(--raum-3);
+}
+
+.spielflaeche > p {
+  margin: 0;
+}
+
+.kategorie {
+  display: inline-flex;
+}
+
+/* Die Kategorie steht schon vor der Frage da und groß auf der Tafel - hier
+   schöbe sie Punkte und Uhr in eine eigene Zeile. */
+@media (max-width: 30rem) {
+  .leserlich .kategorie {
+    display: none;
+  }
+}
+
+.leserlich .sortierknoepfe {
+  flex-wrap: nowrap;
+  gap: var(--raum-2);
+}
+
+.leserlich .sortierknoepfe button {
+  min-width: 3rem;
+  min-height: 3rem;
+  font-size: var(--text-xl);
+  border-color: var(--farbe-rand-stark);
+}
+
+.leserlich .sortierzeile {
+  padding-block: var(--raum-1);
+}
+
+.leserlich .zuordnung {
+  grid-template-columns: 1fr;
+  gap: var(--raum-1);
+}
+
+.leserlich .zuordnung select {
+  min-height: 3rem;
+}
+
+.schaetzwert strong {
+  display: block;
+  font-size: var(--text-2xl);
+}
+
+.gesperrt {
+  color: var(--signal-warnung);
+  text-align: center;
+}
+
+.laufend {
+  display: flex;
+  flex-direction: column;
+  gap: var(--raum-3);
+  padding-bottom: var(--raum-5);
+  margin-bottom: var(--raum-5);
+  border-bottom: 1px solid var(--farbe-linie);
+}
+
+.loesungsliste {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--raum-2);
+  font-size: var(--text-lg);
+}
+
+.loesungsliste li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--raum-3);
 }

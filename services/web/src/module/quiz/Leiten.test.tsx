@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, useLocation } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -375,6 +375,40 @@ describe("Dashboard", () => {
     await userEvent.click(await screen.findByRole("button", { name: "Eingabe sperren" }));
     await userEvent.click(await screen.findByRole("button", { name: "Auflösen" }));
     expect(steuern).toHaveBeenCalledWith("r1", { art: "aufloesen" });
+  });
+
+  it("eine gehaltene Leertaste löst nur einmal aus", async () => {
+    vi.spyOn(api, "ladeSteuerung").mockResolvedValue(steuerung({ phase: "bereit" }));
+    const steuern = vi.spyOn(api, "steuere").mockResolvedValue(steuerung());
+    dashboard();
+    await screen.findByRole("button", { name: "Frage zeigen" });
+    fireEvent.keyDown(document.body, { key: " " });
+    fireEvent.keyDown(document.body, { key: " ", repeat: true });
+    fireEvent.keyDown(document.body, { key: " ", repeat: true });
+    expect(steuern).toHaveBeenCalledTimes(1);
+  });
+
+  it("ein Doppelklick zeigt die Frage und sperrt sie nicht gleich wieder", async () => {
+    vi.spyOn(api, "ladeSteuerung").mockResolvedValue(steuerung({ phase: "bereit" }));
+    const steuern = vi.spyOn(api, "steuere").mockResolvedValue(steuerung());
+    dashboard();
+    await userEvent.dblClick(await screen.findByRole("button", { name: "Frage zeigen" }));
+    expect(steuern).toHaveBeenCalledTimes(1);
+  });
+
+  it("führt nach der letzten Frage zur Siegerehrung", async () => {
+    const s = steuerung({ phase: "aufgeloest" });
+    vi.spyOn(api, "ladeSteuerung").mockResolvedValue({ ...s, fragen: [s.frage!] });
+    const steuern = vi.spyOn(api, "steuere").mockResolvedValue(steuerung());
+    dashboard();
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Zur Siegerehrung" }),
+    );
+    expect(steuern).not.toHaveBeenCalled();
+    await userEvent.click(
+      screen.getByRole("button", { name: /^Runde beenden und Sieger/ }),
+    );
+    expect(steuern).toHaveBeenCalledWith("r1", { art: "beenden" });
   });
 
   it("löst sofort auf - als Hauptaktion, sobald alle geantwortet haben", async () => {

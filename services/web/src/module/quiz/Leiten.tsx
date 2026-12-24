@@ -234,6 +234,8 @@ function Start({
         disabled={sendet}
         onChange={(e) => {
           const datei = e.target.files?.[0];
+          // Sonst löst dieselbe Datei nach einem Fehler kein Ereignis mehr aus.
+          e.target.value = "";
           if (datei) void los(() => starteEigenes(datei));
         }}
       />
