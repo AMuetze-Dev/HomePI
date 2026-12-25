@@ -42,6 +42,10 @@ const VorkochenSeite = nachladbar(() =>
   import("./vorkochen/VorkochenSeite").then((m) => m.VorkochenSeite),
 );
 
+const SpieleSeite = nachladbar(() =>
+  import("./spiele/SpieleSeite").then((m) => m.SpieleSeite),
+);
+
 /**
  * Eigene Oberflächen der Artefakte.
  *
@@ -60,6 +64,26 @@ const VorkochenSeite = nachladbar(() =>
  * Artefakte zueinander verhalten, statt verteilt auf drei Dateien.
  */
 export const OBERFLAECHEN: readonly ModulOberflaeche[] = [
+  {
+    id: "spiele",
+    Komponente: SpieleSeite,
+    breite: "normal",
+    unterseiten: [
+      // Offen wie das Quiz: Wer die Kachel ohne Konto antippt, landet hier -
+      // mit dem Handy, also schmal.
+      { id: "start", wort: "Spiele", breite: "text", eigenerTitel: true },
+      // Das Handy am Tisch: erreicht man über Code oder QR, kein Menüpunkt.
+      {
+        id: "tisch",
+        wort: "Am Tisch",
+        breite: "normal",
+        eigenerTitel: true,
+        versteckt: true,
+      },
+      // Für den Fernseher: beide Felder nebeneinander, so breit es geht.
+      { id: "tafel", wort: "Tafel", breite: "voll", eigenerTitel: true },
+    ],
+  },
   {
     id: "vorkochen",
     Komponente: VorkochenSeite,

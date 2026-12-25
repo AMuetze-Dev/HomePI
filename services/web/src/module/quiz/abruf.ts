@@ -2,9 +2,9 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { meldung } from "../../api/client";
 import { ladeRundenstand, rundenEreignisAdresse, type Rundenstand } from "./api";
-import { useLive } from "./live";
+import { useLive } from "../gemeinsam/live";
 
-export { TAKT } from "./live";
+export { TAKT } from "../gemeinsam/live";
 
 export type Abruf =
   | { phase: "laedt" }

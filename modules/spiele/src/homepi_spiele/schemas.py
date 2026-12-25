@@ -1,0 +1,77 @@
+"""Der Vertrag nach aussen.
+
+Die Sicht einer Partie kommt aus ``regeln/`` - je Spiel ein Modell, unter-
+schieden am Feld ``spiel``. Ein Zug geht als freies JSON hinein und wird vom
+jeweiligen Spiel gegen sein eigenes Modell geprueft (``regeln.lies_zug``).
+"""
+
+from __future__ import annotations
+
+from typing import Annotated
+
+from pydantic import BaseModel, Field
+
+from .regeln.schach import SchachSicht
+from .regeln.schiffe import SchiffeSicht
+from .regeln.viergewinnt import VierSicht
+
+PartieSicht = Annotated[SchiffeSicht | VierSicht | SchachSicht, Field(discriminator="spiel")]
+
+
+class SpielInfo(BaseModel):
+    kennung: str
+    titel: str
+    beschreibung: str
+
+
+class Uebersicht(BaseModel):
+    spiele: list[SpielInfo]
+
+
+class TischAnlegen(BaseModel):
+    """Mit Namen setzt sich, wer anlegt, gleich auf Platz 1. Ohne Namen ist
+    es der Fernseher: Er legt an und zeigt den Code."""
+
+    name: str | None = Field(default=None, max_length=100)
+
+
+class Beitreten(BaseModel):
+    name: str = Field(max_length=100)
+    #: Einen verwaisten Platz uebernehmen (das Handy ist leer) - 1 oder 2.
+    uebernehmen: int | None = Field(default=None, ge=1, le=2)
+
+
+class SpielWaehlen(BaseModel):
+    spiel: str = Field(max_length=20)
+
+
+class SitzAusgabe(BaseModel):
+    nummer: int
+    name: str | None
+    verbunden: bool
+
+
+class ErgebnisAusgabe(BaseModel):
+    gewinner: int | None
+    grund: str
+
+
+class BilanzAusgabe(BaseModel):
+    """Zwischen den beiden, die gerade sitzen - ueber alle Abende."""
+
+    siege: list[int]
+    remis: int
+    partien: int
+
+
+class Tischstand(BaseModel):
+    code: str
+    sitze: list[SitzAusgabe]
+    #: Der Platz dieses Geraets; ``None`` ist die Tafel oder ein Zuschauer.
+    mein_sitz: int | None
+    spiel: str | None
+    partie_nummer: int
+    partie: PartieSicht | None
+    am_zug: list[int]
+    ergebnis: ErgebnisAusgabe | None
+    bilanz: BilanzAusgabe

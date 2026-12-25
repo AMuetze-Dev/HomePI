@@ -70,7 +70,7 @@ import {
 } from "./leitung";
 import { useAbgelaufen } from "./abruf";
 import { JokerEinsaetze, JokerSchenken, JokerWahl } from "./JokerTeile";
-import { useLive } from "./live";
+import { useLive } from "../gemeinsam/live";
 import { BlockEndeLeitung, TafelWahl } from "./TafelTeile";
 import { Symbol, SymbolKnopf } from "./Symbol";
 import { Verbindung } from "./Verbindung";

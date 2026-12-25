@@ -1,0 +1,256 @@
+"""Die Entscheidungen rund um den Tisch.
+
+REIN: keine Datenbank, kein await. Die Spielregeln selbst stehen je Spiel
+in ``regeln/`` - hier steht, was fuer alle gilt: wer sich wohin setzt, wann
+eine Partie beginnt, wer anfaengt, was Aufgeben heisst und wie die Bilanz
+zwischen zwei Namen aussieht.
+
+Ein **Tisch** ist der Abend: ein Code, zwei Plaetze, eine Tafel. Auf ihm
+laeuft hoechstens eine **Partie**, danach die naechste - gleiches Spiel oder
+ein anderes. Die Plaetze bleiben dabei besetzt.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+import random
+import re
+import secrets
+from collections.abc import Iterable, Mapping, Sequence
+from dataclasses import dataclass
+from typing import Any
+
+from homepi_core import ServiceError
+from pydantic import BaseModel
+
+from .regeln import Ergebnis, Regelverstoss, Spiel, gegner
+from .regeln.schach import SCHACH
+from .regeln.schiffe import SCHIFFE
+from .regeln.viergewinnt import VIER
+
+#: Alle Spiele, in der Reihenfolge der Auswahl.
+SPIELE: dict[str, Spiel[Any]] = {s.kennung: s for s in (SCHIFFE, VIER, SCHACH)}
+
+CODEALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
+CODELAENGE = 5
+_CODEMUSTER = re.compile(rf"^[{CODEALPHABET}]{{{CODELAENGE}}}$")
+
+NAME_MAX = 30
+#: So lange gilt ein Geraet als da, ohne sich gemeldet zu haben. Die Seite
+#: fragt im Ruhetakt alle zwanzig Sekunden nach.
+VERBUNDEN = dt.timedelta(seconds=50)
+#: Erst nach so langer Stille darf ein anderes Geraet den Platz uebernehmen
+#: - fuer den Fall, dass ein Handy leer ist. Kuerzer hiesse: Wer den Code
+#: kennt, schaut dem anderen in die Karten.
+UEBERNAHME_NACH = dt.timedelta(minutes=2)
+
+
+class TischUnbekannt(ServiceError):
+    status = 404
+    title = "Tisch unbekannt"
+
+
+class TischVoll(ServiceError):
+    status = 409
+    title = "Tisch voll"
+
+
+class PlatzBesetzt(ServiceError):
+    status = 409
+    title = "Platz besetzt"
+
+
+class NameUngueltig(ServiceError):
+    status = 422
+    title = "Name ungültig"
+
+
+class SpielUnbekannt(ServiceError):
+    status = 404
+    title = "Spiel unbekannt"
+
+
+class NichtAmTisch(ServiceError):
+    status = 403
+    title = "Nicht am Tisch"
+
+
+# ------------------------------------------------------------------- Code
+
+
+def neuer_code() -> str:
+    return "".join(secrets.choice(CODEALPHABET) for _ in range(CODELAENGE))
+
+
+def normalisiere_code(code: str) -> str:
+    """So, wie der Code eingetippt wird: klein, mit Leerzeichen, mit Strich."""
+    roh = re.sub(r"[\s-]", "", code).upper()
+    if not _CODEMUSTER.match(roh):
+        raise TischUnbekannt("Zu diesem Code gibt es keinen Tisch.")
+    return roh
+
+
+# ---------------------------------------------------------------- Plaetze
+
+
+def pruefe_name(name: str) -> str:
+    sauber = " ".join(name.split())
+    if not sauber:
+        raise NameUngueltig("Wie heißt du?")
+    if len(sauber) > NAME_MAX:
+        raise NameUngueltig(f"Höchstens {NAME_MAX} Zeichen.")
+    return sauber
+
+
+def pruefe_neuer_name(name: str, sitze: Sequence[str | None]) -> str:
+    sauber = pruefe_name(name)
+    if any(s is not None and s.casefold() == sauber.casefold() for s in sitze):
+        raise NameUngueltig(f"„{sauber}“ sitzt schon am Tisch - nimm einen anderen Namen.")
+    return sauber
+
+
+def freier_sitz(sitze: Sequence[str | None]) -> int:
+    for nummer, name in enumerate(sitze, start=1):
+        if name is None:
+            return nummer
+    raise TischVoll("An diesem Tisch sitzen schon zwei.")
+
+
+def verbunden(zuletzt: dt.datetime | None, jetzt: dt.datetime) -> bool:
+    return zuletzt is not None and jetzt - zuletzt <= VERBUNDEN
+
+
+def pruefe_uebernahme(zuletzt: dt.datetime | None, jetzt: dt.datetime) -> None:
+    if zuletzt is not None and jetzt - zuletzt < UEBERNAHME_NACH:
+        raise PlatzBesetzt(
+            "Dieser Platz ist noch in Gebrauch. Übernehmen geht erst, "
+            "wenn das andere Gerät zwei Minuten weg war."
+        )
+
+
+# ---------------------------------------------------------------- Partien
+
+
+class Partie(BaseModel):
+    """Was in der Datenbank beim Tisch steht. Der Zustand ist der des
+    Spiels, als JSON - er verlaesst den Server nie, nur seine Sicht."""
+
+    spiel: str
+    zustand: dict[str, Any]
+    beginner: int
+    nummer: int = 1
+    aufgegeben: int | None = None
+    #: Das Ergebnis ist in der Bilanz - nicht noch einmal ablegen.
+    abgerechnet: bool = False
+
+
+def _spiel(kennung: str) -> Spiel[Any]:
+    spiel = SPIELE.get(kennung)
+    if spiel is None:
+        raise SpielUnbekannt(f"Das Spiel „{kennung}“ gibt es hier nicht.")
+    return spiel
+
+
+def ergebnis(partie: Partie) -> Ergebnis | None:
+    if partie.aufgegeben is not None:
+        return Ergebnis(gewinner=gegner(partie.aufgegeben), grund="Der andere hat aufgegeben")
+    spiel = _spiel(partie.spiel)
+    return spiel.ergebnis(spiel.laden(partie.zustand))
+
+
+def am_zug(partie: Partie) -> frozenset[int]:
+    if ergebnis(partie) is not None:
+        return frozenset()
+    spiel = _spiel(partie.spiel)
+    return spiel.am_zug(spiel.laden(partie.zustand))
+
+
+def neue_partie(
+    kennung: str, vorige: Partie | None, *, beide_da: bool, zufall: random.Random
+) -> Partie:
+    spiel = _spiel(kennung)
+    if not beide_da:
+        raise Regelverstoss("Gespielt wird zu zweit - es fehlt noch jemand am Tisch.")
+    if vorige is not None and ergebnis(vorige) is None:
+        raise Regelverstoss("Es läuft noch eine Partie. Erst zu Ende spielen oder aufgeben.")
+    # Wer zuletzt angefangen hat, faengt diesmal nicht an. Die erste Partie
+    # des Abends entscheidet das Los.
+    beginner = gegner(vorige.beginner) if vorige is not None else zufall.choice((1, 2))
+    zustand = spiel.neu(beginner, zufall)
+    return Partie(
+        spiel=kennung,
+        zustand=zustand.model_dump(mode="json"),
+        beginner=beginner,
+        nummer=vorige.nummer + 1 if vorige is not None else 1,
+    )
+
+
+def ziehen(partie: Partie, sitz: int, zug: Mapping[str, Any], zufall: random.Random) -> Partie:
+    if ergebnis(partie) is not None:
+        raise Regelverstoss("Die Partie ist vorbei.")
+    spiel = _spiel(partie.spiel)
+    neu = spiel.ziehen(spiel.laden(partie.zustand), sitz, zug, zufall)
+    return partie.model_copy(update={"zustand": neu.model_dump(mode="json")})
+
+
+def aufgeben(partie: Partie, sitz: int) -> Partie:
+    if ergebnis(partie) is not None:
+        raise Regelverstoss("Die Partie ist schon vorbei.")
+    return partie.model_copy(update={"aufgegeben": sitz})
+
+
+def abzurechnen(partie: Partie) -> bool:
+    return not partie.abgerechnet and ergebnis(partie) is not None
+
+
+def abgerechnet(partie: Partie) -> Partie:
+    return partie.model_copy(update={"abgerechnet": True})
+
+
+def sicht(partie: Partie, sitz: int | None) -> BaseModel:
+    spiel = _spiel(partie.spiel)
+    return spiel.sicht(spiel.laden(partie.zustand), sitz)
+
+
+# ----------------------------------------------------------------- Bilanz
+
+
+@dataclass(frozen=True, slots=True)
+class Abgelegt:
+    """Eine beendete Partie, so wie sie in der Bilanz zaehlt."""
+
+    spiel: str
+    namen: tuple[str, str]
+    #: Platz 1 oder 2 in ``namen``; ``None`` heisst unentschieden.
+    gewinner: int | None
+
+
+@dataclass(frozen=True, slots=True)
+class Bilanz:
+    #: Siege je Platz am aktuellen Tisch.
+    siege: list[int]
+    remis: int
+    partien: int
+
+
+def bilanz(partien: Iterable[Abgelegt], namen: tuple[str | None, str | None]) -> Bilanz:
+    """Wie es zwischen diesen beiden steht - ueber alle Abende, egal wer auf
+    welchem Platz sass."""
+    a, b = namen
+    if a is None or b is None:
+        return Bilanz(siege=[0, 0], remis=0, partien=0)
+    paar = (a.casefold(), b.casefold())
+    siege = [0, 0]
+    remis = 0
+    anzahl = 0
+    for p in partien:
+        gespielt = (p.namen[0].casefold(), p.namen[1].casefold())
+        if set(gespielt) != set(paar) or paar[0] == paar[1]:
+            continue
+        anzahl += 1
+        if p.gewinner is None:
+            remis += 1
+            continue
+        sieger = gespielt[p.gewinner - 1]
+        siege[0 if sieger == paar[0] else 1] += 1
+    return Bilanz(siege=siege, remis=remis, partien=anzahl)

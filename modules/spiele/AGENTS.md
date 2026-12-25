@@ -1,0 +1,80 @@
+# Artefakt „spiele" — Orientierung für Agenten
+
+Brettspiele zu zweit für einen Abend: jeder spielt am eigenen Handy, der
+Fernseher zeigt als **Tafel** das ganze Feld. Ohne Konto - wer den Code des
+Tisches kennt, setzt sich dazu.
+
+Die Grundlagen jedes Artefakts (Anmeldung im Gateway, Fehlerformat,
+DB-Sitzung, Tests in fünf Ebenen) stehen in
+[`../../docs/09-artefakt-bauen.md`](../../docs/09-artefakt-bauen.md) und
+[`../../docs/12-testen.md`](../../docs/12-testen.md). Hier steht nur, was
+dieses Artefakt eigen macht.
+
+---
+
+## Begriffe
+
+| | |
+|---|---|
+| **Tisch** | zwei Plätze, ein Code aus fünf Zeichen (`spiele_tische`). Lebt drei Tage nach dem letzten Zug |
+| **Platz** | 1 oder 2. Das Gerät beweist ihn mit einem Cookie `homepi_spiele_<CODE>`; in der Datenbank steht nur dessen Hash |
+| **Tafel** | jedes Gerät ohne Platz - oder eines mit `?tafel=true`. Sieht nur, was beide sehen dürfen |
+| **Partie** | ein Spiel an einem Tisch, als JSON in `spiele_tische.partie`. Beendete Partien landen in `spiele_partien` für die Bilanz |
+| **Weckkanal** | SSE `GET /tische/{code}/ereignisse` sagt nur „es gibt Neues"; jedes Gerät holt dann **seine** Sicht (aus `homepi_core.kanal`) |
+
+## Wo was liegt
+
+```
+src/homepi_spiele/
+  regeln/__init__.py   Spiel[Z]: neu, ziehen, am_zug, ergebnis, sicht
+  regeln/schiffe.py    Schiffe versenken
+  regeln/viergewinnt.py
+  regeln/schach.py     vollständige Regeln, Perft-geprüft
+  dienst.py            Tisch, Plätze, Partie, Bilanz - rein
+  speicher.py          I/O, entscheidet nichts
+  router.py            HTTP, Cookie, Weckkanal
+
+services/web/src/module/spiele/
+  Start / TischSeite / TafelSeite   der Rahmen, für alle Spiele gleich
+  katalog.tsx                       je Spiel: Spieler- und Tafelansicht
+  schiffe/ vier/ schach/            die Ansichten der Spiele
+```
+
+## Die eine Regel: der Server ist die einzige Wahrheit
+
+Verdecktes bleibt auf dem Server. `sicht(zustand, sitz)` entscheidet, was ein
+Platz sieht - die Schiffe des Gegners, die möglichen Züge, alles. Was das
+Handy nicht sehen darf, steht nicht in seiner Antwort; ein Blick in die
+Entwicklerwerkzeuge verrät nichts. Ein Test dafür gehört zu jedem Spiel mit
+verdeckter Information (`test_die_tafel_vom_eigenen_handy_zeigt_keine_eigenen_schiffe`).
+
+## Ein neues Spiel
+
+1. `tests/unit/test_<spiel>.py` schreiben und scheitern sehen.
+2. `regeln/<spiel>.py`: Zustand als Pydantic-Modell, `Spiel[Zustand]`
+   ableiten, Sicht-Modell mit `spiel: Literal["<kennung>"]`.
+3. In `dienst.SPIELE` und in `schemas.PartieSicht` eintragen.
+4. Ein Integrationstest in `tests/integration/test_router.py`.
+5. Oberfläche: Typ in `api.ts`, `<spiel>/` mit Spieler- und Tafelansicht,
+   Eintrag in `katalog.tsx`. Bedienbare Felder sagen, was sie sind
+   („e2: weißer Bauer", „C4: Treffer").
+
+Der Rahmen (Tisch, Platz, Spielwahl, Ergebnis, Revanche, Aufgeben, Bilanz)
+kommt dann von selbst.
+
+## Prüfen
+
+```bash
+make test-modul N=spiele
+make e2e E2E_SPECS=spieleabend     # zwei Handys und die Tafel
+```
+
+## Ausrollen
+
+Zwei neue Tabellen: `spiele_tische`, `spiele_partien`. Sie müssen **vor** dem
+Ausrollen angelegt sein (`homepi schema anlegen`), sonst fehlt die API ein bis
+zwei Minuten.
+
+Zugang ist `OEFFENTLICH`: die Kachel sieht jeder, ein Recht braucht es nicht.
+Damit fremde Geräte die Datenbank nicht füllen, gibt es höchstens 50 offene
+Tische.

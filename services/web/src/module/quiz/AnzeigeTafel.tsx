@@ -21,7 +21,7 @@ import { Symbol, SymbolKnopf } from "./Symbol";
 import { BlockEnde, Bloeckeansicht, Statistikansicht, TafelReiter } from "./TafelTeile";
 import { Stufenbild } from "./Stufenbild";
 import { Verbindung } from "./Verbindung";
-import { useWachhalten } from "./wachhalten";
+import { useWachhalten } from "../gemeinsam/wachhalten";
 import { useEntsperrt, useVorrat, useVorratKontext, VorratKontext } from "./vorrat";
 import stil from "./Quiz.module.css";
 

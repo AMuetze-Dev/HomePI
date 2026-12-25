@@ -1,0 +1,186 @@
+.spiel {
+  display: grid;
+  gap: var(--raum-3);
+  max-inline-size: 30rem;
+}
+
+.kopf {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--raum-3);
+}
+
+.schach {
+  margin: 0;
+  font-weight: 700;
+  color: var(--signal-fehler);
+}
+
+.farbe,
+.leise {
+  margin: 0;
+  color: var(--farbe-text-leise);
+}
+
+/* Das Brett: Holztöne aus der Palette, unabhängig vom Farbschema - ein
+   Schachbrett bleibt hell und dunkel, auch nachts. */
+.brett {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: var(--rundung-md);
+  box-shadow: 0 0 0 2px var(--ton-700);
+}
+
+.feld {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  min-inline-size: 0;
+  background: color-mix(in srgb, var(--reihe-1) 40%, var(--ton-500));
+  color: inherit;
+}
+
+.feld[data-hell] {
+  background: color-mix(in srgb, var(--reihe-1) 10%, var(--ton-100));
+}
+
+.feld[data-neu] {
+  background: color-mix(in srgb, var(--reihe-4) 45%, var(--ton-100));
+}
+
+.feld[data-gewaehlt] {
+  box-shadow: inset 0 0 0 100vmax color-mix(in srgb, var(--reihe-3) 55%, transparent);
+}
+
+.feld[data-schach] {
+  box-shadow: inset 0 0 0 100vmax
+    color-mix(in srgb, var(--signal-fehler) 55%, transparent);
+}
+
+.feld[data-ziel]::after {
+  content: "";
+  position: absolute;
+  inline-size: 30%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--ton-900) 35%, transparent);
+  pointer-events: none;
+}
+
+.feld:disabled {
+  cursor: default;
+}
+
+.figur {
+  font-size: min(10.5vw, 3rem);
+  line-height: 1;
+}
+
+.tafel .brett .figur {
+  font-size: min(7vh, 4.5rem);
+}
+
+.tafel .geschlagen .figur {
+  font-size: var(--text-2xl);
+}
+
+.figur[data-farbe="w"] {
+  color: var(--ton-50);
+  text-shadow:
+    0 0 1px var(--ton-950),
+    0 0 1px var(--ton-950),
+    0 1px 2px var(--ton-950);
+}
+
+.figur[data-farbe="b"] {
+  color: var(--ton-950);
+  text-shadow: 0 0 1px var(--ton-50);
+}
+
+.zahl,
+.buchstabe {
+  position: absolute;
+  font-size: var(--text-xs);
+  line-height: 1;
+  color: var(--ton-900);
+  opacity: 0.6;
+}
+
+.zahl {
+  inset-block-start: 2px;
+  inset-inline-start: 3px;
+}
+
+.buchstabe {
+  inset-block-end: 2px;
+  inset-inline-end: 3px;
+}
+
+.geschlagen {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  margin: 0;
+  min-block-size: 1.5rem;
+}
+
+.geschlagen .figur {
+  font-size: var(--text-xl);
+}
+
+.umwandlung {
+  display: grid;
+  gap: var(--raum-2);
+}
+
+.umwandlung p {
+  margin: 0;
+}
+
+.zuege {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-variant-numeric: tabular-nums;
+  color: var(--farbe-text-leise);
+}
+
+.zuege li {
+  display: grid;
+  grid-template-columns: 2.5em repeat(2, minmax(0, 7em));
+}
+
+.fehler {
+  margin: 0;
+  color: var(--signal-fehler);
+}
+
+.fehler:empty {
+  display: none;
+}
+
+/* Tafel: Brett so groß, wie der Fernseher hoch ist, die Seite daneben. */
+.tafel {
+  display: grid;
+  grid-template-columns: minmax(0, min(100dvh - 16rem, 48rem)) minmax(12rem, 20rem);
+  justify-content: center;
+  align-items: start;
+  gap: var(--raum-5);
+}
+
+.seite {
+  display: grid;
+  gap: var(--raum-3);
+}
+
+@media (width < 48rem) {
+  .tafel {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

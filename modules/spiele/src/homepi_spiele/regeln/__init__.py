@@ -1,0 +1,85 @@
+"""Die Spielregeln - rein, ohne Datenbank, ohne Netz.
+
+Jedes Spiel ist eine Unterklasse von ``Spiel``: Es legt einen Zustand an,
+wendet Zuege darauf an, sagt, wer dran ist und wer gewonnen hat, und baut
+fuer jeden Platz eine **Sicht**. Die Sicht ist das Einzige, was je ein
+Browser bekommt; der Zustand bleibt auf dem Server. Was ein Spieler nicht
+wissen darf (die gegnerischen Schiffe), steht deshalb gar nicht erst in
+seiner Antwort - es gibt nichts, was man im Browser aufdecken koennte.
+
+Plaetze heissen 1 und 2. ``None`` ist die Tafel: der Fernseher, den beide
+sehen. Sie bekommt nur, was beide Spieler wissen duerfen.
+"""
+
+from __future__ import annotations
+
+import random
+from abc import ABC, abstractmethod
+from collections.abc import Mapping
+from dataclasses import dataclass
+from typing import Any, ClassVar
+
+from homepi_core import ServiceError
+from pydantic import BaseModel, TypeAdapter, ValidationError
+
+
+class Regelverstoss(ServiceError):
+    status = 409
+    title = "Zug nicht erlaubt"
+
+
+@dataclass(frozen=True, slots=True)
+class Ergebnis:
+    #: 1 oder 2; ``None`` heisst unentschieden.
+    gewinner: int | None
+    #: In einem Satz, so wie er auf der Tafel steht: "Schachmatt".
+    grund: str
+
+
+def gegner(sitz: int) -> int:
+    return 3 - sitz
+
+
+class Spiel[Z: BaseModel](ABC):
+    kennung: ClassVar[str]
+    titel: ClassVar[str]
+    beschreibung: ClassVar[str]
+    #: Fuer den Zustand in der Datenbank (JSONB).
+    zustand_typ: ClassVar[type[BaseModel]]
+
+    @abstractmethod
+    def neu(self, beginner: int, zufall: random.Random) -> Z: ...
+
+    @abstractmethod
+    def ziehen(self, zustand: Z, sitz: int, zug: Mapping[str, Any], zufall: random.Random) -> Z:
+        """Wendet einen Zug an und gibt den neuen Zustand zurueck. Der alte
+        bleibt unberuehrt - ein abgelehnter Zug hinterlaesst nichts."""
+
+    @abstractmethod
+    def am_zug(self, zustand: Z) -> frozenset[int]:
+        """Wer gerade etwas tun darf. Leer, wenn das Spiel vorbei ist."""
+
+    @abstractmethod
+    def ergebnis(self, zustand: Z) -> Ergebnis | None: ...
+
+    @abstractmethod
+    def sicht(self, zustand: Z, sitz: int | None) -> BaseModel: ...
+
+    def laden(self, daten: Mapping[str, Any]) -> Z:
+        return self.zustand_typ.model_validate(daten)  # type: ignore[return-value]
+
+
+def lies_zug[Zug](adapter: TypeAdapter[Zug], zug: Mapping[str, Any]) -> Zug:
+    """Ein Zug aus dem Netz, gegen sein Modell geprueft. Was nicht passt, ist
+    kein Absturz, sondern ein abgelehnter Zug mit Grund."""
+    try:
+        return adapter.validate_python(zug)
+    except ValidationError as fehler:
+        raise Regelverstoss("Diesen Zug gibt es in diesem Spiel nicht.") from fehler
+
+
+def pruefe_dran(spiel: Spiel[Any], zustand: Any, sitz: int) -> None:
+    if spiel.ergebnis(zustand) is not None:
+        raise Regelverstoss("Die Partie ist vorbei.")
+    if sitz not in spiel.am_zug(zustand):
+        raise Regelverstoss("Du bist nicht dran.")

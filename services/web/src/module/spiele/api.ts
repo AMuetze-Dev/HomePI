@@ -1,0 +1,176 @@
+import { schnittstelle } from "../../api/schnittstelle";
+
+/**
+ * Zugriff auf das eigene Backend.
+ *
+ * Der Platz am Tisch ist ein httponly-Cookie, das der Browser selbst
+ * mitschickt - diese Datei sieht es nie. Was verdeckt ist (die eigenen
+ * Schiffe), schickt der Server nur dem Gerät mit dem passenden Cookie; die
+ * Oberfläche hat nichts, was sie verstecken müsste.
+ */
+const { anfrage, sende, adresse } = schnittstelle("/spiele");
+
+export interface SpielInfo {
+  kennung: string;
+  titel: string;
+  beschreibung: string;
+}
+
+export interface Sitz {
+  nummer: number;
+  name: string | null;
+  verbunden: boolean;
+}
+
+export interface Ergebnis {
+  /** 1 oder 2; `null` ist unentschieden. */
+  gewinner: number | null;
+  grund: string;
+}
+
+export interface Bilanz {
+  siege: number[];
+  remis: number;
+  partien: number;
+}
+
+// ------------------------------------------------------ Schiffe versenken
+
+export type Schussergebnis = "wasser" | "treffer" | "versenkt";
+
+export interface SchiffSicht {
+  name: string;
+  laenge: number;
+  x: number;
+  y: number;
+  waagrecht: boolean;
+}
+
+export interface SchussSicht {
+  x: number;
+  y: number;
+  ergebnis: Schussergebnis;
+}
+
+export interface FeldSicht {
+  schiffe: SchiffSicht[];
+  schuesse: SchussSicht[];
+}
+
+export interface FlottenEintrag {
+  name: string;
+  laenge: number;
+  versenkt: boolean;
+  /** Nur für die eigene Flotte beim Aufstellen. */
+  gesetzt: boolean | null;
+}
+
+export interface SchiffeSicht {
+  spiel: "schiffe";
+  phase: "aufstellen" | "gefecht" | "ende";
+  groesse: number;
+  /** `felder[0]` gehört Spieler 1, `felder[1]` Spieler 2. */
+  felder: FeldSicht[];
+  flotten: FlottenEintrag[][];
+  bereit: boolean[];
+  dran: number | null;
+  letzter_schuss: { sitz: number; x: number; y: number; ergebnis: Schussergebnis } | null;
+}
+
+// ------------------------------------------------------------ Vier gewinnt
+
+export interface VierSicht {
+  spiel: "vier";
+  breite: number;
+  hoehe: number;
+  /** Zeile 0 ist oben; 0 = leer, sonst der Platz. */
+  brett: number[][];
+  dran: number | null;
+  letzter: number[] | null;
+  /** Die Siegerreihe als [x, y]. */
+  gewinnreihe: number[][];
+}
+
+// ------------------------------------------------------------------ Schach
+
+export interface SchachSicht {
+  spiel: "schach";
+  /** 64 Felder, a1 zuerst: "wK", "bP" oder leer. */
+  felder: string[];
+  /** Der Platz, der Weiß spielt. */
+  weiss: number;
+  dran: number | null;
+  schach: boolean;
+  /** Der letzte Zug als zwei Feldnamen, etwa ["e2", "e4"]. */
+  letzter: string[] | null;
+  /** Nur für den, der dran ist: von welchem Feld wohin es geht. */
+  zuege: Record<string, string[]>;
+  geschlagen: string[];
+  notation: string[];
+  remis_angeboten: number | null;
+}
+
+export type PartieSicht = SchiffeSicht | VierSicht | SchachSicht;
+
+export interface Tischstand {
+  code: string;
+  sitze: Sitz[];
+  /** Der Platz dieses Geräts; `null` ist die Tafel. */
+  mein_sitz: number | null;
+  spiel: string | null;
+  partie_nummer: number;
+  partie: PartieSicht | null;
+  am_zug: number[];
+  ergebnis: Ergebnis | null;
+  bilanz: Bilanz;
+}
+
+/** Ein Zug, so wie das Spiel ihn versteht - geprüft wird er im Backend. */
+export type Zug = { art: string } & Record<string, unknown>;
+
+const tisch = (code: string) => `/tische/${encodeURIComponent(code)}`;
+
+export function ladeSpiele(signal?: AbortSignal): Promise<{ spiele: SpielInfo[] }> {
+  return anfrage("/", {}, signal);
+}
+
+export function legeTischAn(name: string | null): Promise<Tischstand> {
+  return sende("POST", "/tische", name === null ? {} : { name });
+}
+
+/** Mit `tafel` die Sicht des Fernsehers - auch vom Gerät eines Spielers. */
+export function ladeTisch(code: string, { tafel = false } = {}): Promise<Tischstand> {
+  return anfrage(tafel ? `${tisch(code)}?tafel=true` : tisch(code));
+}
+
+export function setzeDich(
+  code: string,
+  name: string,
+  uebernehmen: number | null = null,
+): Promise<Tischstand> {
+  return sende(
+    "POST",
+    `${tisch(code)}/beitreten`,
+    uebernehmen ? { name, uebernehmen } : { name },
+  );
+}
+
+export function verlasseTisch(code: string): Promise<Tischstand> {
+  return sende("POST", `${tisch(code)}/verlassen`);
+}
+
+export function waehleSpiel(code: string, spiel: string): Promise<Tischstand> {
+  return sende("POST", `${tisch(code)}/spiel`, { spiel });
+}
+
+export function ziehe(code: string, zug: Zug): Promise<Tischstand> {
+  return sende("POST", `${tisch(code)}/zug`, zug);
+}
+
+export function gibAuf(code: string): Promise<Tischstand> {
+  return sende("POST", `${tisch(code)}/aufgeben`);
+}
+
+export function tischEreignisAdresse(code: string): string {
+  return adresse(`${tisch(code)}/ereignisse`);
+}

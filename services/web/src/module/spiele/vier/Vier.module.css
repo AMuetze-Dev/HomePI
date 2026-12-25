@@ -1,0 +1,80 @@
+.spiel {
+  display: grid;
+  gap: var(--raum-3);
+  max-inline-size: 30rem;
+}
+
+.spiel[data-tafel] {
+  max-inline-size: min(48rem, 70vh * 7 / 6);
+  margin-inline: auto;
+}
+
+.brett {
+  padding: var(--raum-2);
+  border-radius: var(--rundung-lg);
+  background: color-mix(in srgb, var(--reihe-1) 22%, var(--farbe-flaeche-erhoben));
+}
+
+.loch {
+  border-radius: 50%;
+  background: var(--farbe-grund);
+  box-shadow: inset 0 2px 3px color-mix(in srgb, var(--ton-900) 25%, transparent);
+}
+
+.loch[data-art="1"] {
+  background: var(--reihe-1);
+}
+
+.loch[data-art="2"] {
+  background: var(--reihe-2);
+}
+
+.loch[data-neu] {
+  outline-offset: 2px;
+  border-radius: 50%;
+}
+
+.sieg {
+  inline-size: 40%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--farbe-flaeche-erhoben);
+}
+
+.einwurf {
+  display: grid;
+  /* Vorgabe; die Breite des Bretts setzt die Komponente inline. */
+  --spalten: 7;
+  grid-template-columns: repeat(var(--spalten), minmax(0, 1fr));
+  gap: 2px;
+  padding-inline: var(--raum-2);
+}
+
+.pfeil {
+  display: grid;
+  place-items: center;
+  min-block-size: 2.75rem;
+  border-radius: var(--rundung-md);
+  color: var(--farbe-text-leise);
+}
+
+.pfeil:not(:disabled)[data-sitz="1"] {
+  color: var(--reihe-1);
+}
+
+.pfeil:not(:disabled)[data-sitz="2"] {
+  color: var(--reihe-2);
+}
+
+.pfeil:not(:disabled):hover {
+  background: var(--farbe-akzent-spur);
+}
+
+.pfeil:disabled {
+  opacity: 0.35;
+}
+
+.fehler {
+  margin: 0;
+  color: var(--signal-fehler);
+}
