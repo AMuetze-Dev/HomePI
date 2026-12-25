@@ -47,7 +47,7 @@ export const SCHRITTE = [
   },
   {
     titel: "Nachschlagen",
-    text: "Unter „Statistik“ steht, was in der Saison zusammengekommen ist: die Karten je Mannschaft bis zum einzelnen Spieler, mit einem Hinweis bei der vierten Gelben, und die Befunde nach Regel, Mannschaft und Monat.",
+    text: "Unter „Statistik“ steht, was in der Saison zusammengekommen ist: die Karten bis zum einzelnen Spieler und wer bei der nächsten Gelben gesperrt ist, dazu Tore und Spielausgänge und die Befunde nach Regel, Mannschaft und Monat.",
     ziel: "statistik",
     wort: "Zur Statistik",
   },

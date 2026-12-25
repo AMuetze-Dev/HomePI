@@ -7,77 +7,6 @@
   gap: var(--raum-4);
 }
 
-/* ── Kennzahlen ──────────────────────────────────────────────────────── */
-
-.kennzahlen {
-  display: grid;
-  /* Zwei oder vier -- nie drei.
-     Vorher stand hier auto-fit mit minmax(7rem, 1fr), und das ist bei genau
-     vier Kacheln die eine Stelle, an der auto-fit schadet: zwischen etwa 420
-     und 650 px passen drei nebeneinander, und die vierte steht allein in der
-     zweiten Reihe. Das ist das Erste, was man morgens sieht, und es sieht
-     nach einem Fehler aus.
-     Eine gerade Zahl geht immer auf. Der Umbruch liegt dort, wo die Huelle
-     ohnehin auf Seitennavigation umstellt. */
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--raum-6) var(--raum-8);
-  /* Keinen eigenen Abstand nach unten: Den verteilt die Tafel. Beides
-     zusammen waren 5 rem zwischen den Zahlen und dem, was darunter steht. */
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-@media (width >= 60rem) {
-  .kennzahlen {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-}
-
-/* Ohne Kasten. Vier Zahlen in vier Rahmen sind vier Kanten, die man
-   mitliest; die Zahl traegt sich selbst, wenn sie gross genug ist. Was die
-   Kacheln vorher leisteten - "hier endet die eine, da beginnt die naechste" -
-   macht jetzt der Abstand. */
-.kennzahl {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-
-.zahl,
-.zahlWarnend,
-.zahlLeer {
-  font-size: var(--text-3xl);
-  font-weight: var(--gewicht-mittel);
-  letter-spacing: var(--laufweite-enger);
-  font-variant-numeric: tabular-nums;
-  line-height: var(--zeile-eng);
-  transition: color var(--dauer-schnell) var(--verlauf);
-}
-
-.zahl {
-  color: var(--farbe-text);
-}
-
-/* Nur wenn wirklich etwas offen ist - eine Null in Rot ist eine Warnung
-   ohne Anlass. */
-.zahlWarnend {
-  color: var(--signal-fehler);
-}
-
-/* Und eine Null tritt zurueck. Sie ist eine gute Nachricht und braucht keine
-   Aufmerksamkeit -- stand aber genauso laut da wie die Zahl daneben, die
-   Arbeit bedeutet. Was nichts zu tun gibt, soll leise sein. */
-.zahlLeer {
-  color: var(--farbe-text-leise);
-  font-weight: var(--gewicht-normal);
-}
-
-.zahlName {
-  font-size: var(--text-xs);
-  color: var(--farbe-text-leise);
-}
-
 /* ── Auswahl ─────────────────────────────────────────────────────────── */
 
 /* Steht in der Titelzeile neben den uebrigen Filtern und nicht mehr als
@@ -454,98 +383,6 @@
   gap: var(--raum-2);
 }
 
-/* ── Übersicht ───────────────────────────────────────────────────────── */
-
-/* Die Kennzahl ist ein Weg dorthin, wo man mit ihr etwas tut. Ein Knopf,
-   der wie Text aussieht - das Ziel ist die Zahl, nicht der Rahmen. */
-.kennzahlKnopf {
-  display: flex;
-  flex-direction: column;
-  gap: var(--raum-1);
-  width: 100%;
-  padding: 0;
-  border: none;
-  background: none;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-
-.kennzahlKnopf:hover .zahlName {
-  color: var(--farbe-text);
-}
-
-/* Beim Zeigen nimmt die Zahl den Akzent an - das ist die Rueckmeldung, die
-   vorher der Rahmen gab. Die leere Null bleibt still: Sie fuehrt zwar auch
-   irgendwohin, aber dort gibt es nichts zu tun. */
-.kennzahlKnopf:hover .zahl,
-.kennzahlKnopf:hover .zahlWarnend {
-  color: var(--farbe-akzent-schrift);
-}
-
-.kennzahlKnopf:focus-visible {
-  outline: var(--fokus-ring);
-  outline-offset: 4px;
-  border-radius: var(--rundung-sm);
-}
-
-/* ── Auswertung ──────────────────────────────────────────────────────── */
-
-.auswertung {
-  display: flex;
-  flex-direction: column;
-  gap: var(--raum-1);
-  margin: var(--raum-3) 0 0;
-  padding: 0;
-  list-style: none;
-}
-
-/* Der Balken liegt hinter der Zeile, nicht daneben: so bleibt für Name und
-   Zahl die volle Breite, auch auf einem Telefon. */
-.auswertungZeile {
-  position: relative;
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--raum-3);
-  padding: var(--raum-2) var(--raum-3);
-  overflow: hidden;
-  border-radius: var(--rundung-sm);
-  background: var(--farbe-flaeche-gedaempft);
-}
-
-.auswertungBalken {
-  position: absolute;
-  inset: 0 auto 0 0;
-  z-index: 0;
-  background: var(--signal-warnung-flaeche);
-}
-
-.auswertungName,
-.auswertungZahl {
-  position: relative;
-  z-index: 1;
-  font-size: var(--text-sm);
-  color: var(--farbe-text);
-}
-
-.auswertungName {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.auswertungZahl {
-  flex: 0 0 auto;
-  font-variant-numeric: tabular-nums;
-  font-weight: var(--gewicht-halbfett);
-}
-
-.auswertungOffen {
-  font-weight: var(--gewicht-normal);
-  color: var(--farbe-text-gedaempft);
-}
-
 /* Ein Schalter mit Beschriftung und Erklaerung darunter. Das Kaestchen steht
    oben, damit es bei zwei Zeilen Erklaerung nicht in der Mitte schwebt. */
 .schalter {
@@ -720,24 +557,6 @@
 .balkenNeutral {
   background: var(--farbe-text-leise);
   opacity: 0.18;
-}
-
-/* Der Anteilsstreifen ueber der Liste. Er beantwortet "wie verteilt sich das"
-   in einem Blick -- aus nebeneinanderliegenden Laengen geht das erst durch
-   Rechnen hervor. */
-.anteil {
-  display: flex;
-  height: 0.5rem;
-  margin: var(--raum-3) 0 var(--raum-1);
-  overflow: hidden;
-  border-radius: var(--rundung-voll);
-  background: var(--farbe-flaeche-gedaempft);
-}
-
-/* Im Streifen voll deckend: dort stehen die Stuecke nebeneinander und nicht
-   hinter Text. */
-.anteil > span {
-  opacity: 1;
 }
 
 /* ── Editor fuer Regeldateien ────────────────────────────────────────── */

@@ -68,7 +68,7 @@ describe("Die Befundliste unter der Auswertung", () => {
     await aufklappen();
     await waitFor(() => expect(laden).toHaveBeenCalled());
 
-    await userEvent.click(screen.getByRole("button", { name: "Nur offene" }));
+    await userEvent.click(screen.getByRole("radio", { name: "Nur offene" }));
 
     await waitFor(() =>
       expect(laden).toHaveBeenLastCalledWith(
@@ -119,7 +119,7 @@ describe("Die Befundliste unter der Auswertung", () => {
 
     expect(await screen.findByText("Keine Befunde.")).toBeInTheDocument();
 
-    await userEvent.click(screen.getByRole("button", { name: "Nur offene" }));
+    await userEvent.click(screen.getByRole("radio", { name: "Nur offene" }));
 
     expect(
       await screen.findByText("Zu jedem Befund liegt eine Entscheidung vor."),

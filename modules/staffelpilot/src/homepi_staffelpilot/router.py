@@ -19,7 +19,7 @@ from homepi_core.auth import speicher as auth_speicher
 from homepi_core.auth.dienst import darf
 from homepi_core.deps import DbSitzung
 
-from . import dienst, mahnung, speicher, sportrichtermail, texte
+from . import dienst, mahnung, speicher, sportrichtermail, statistik, texte
 from .dienst import (
     BefundSicht,
     Blick,
@@ -92,6 +92,7 @@ from .schemas import (
     RegeldateiSetzen,
     RegelkatalogSetzen,
     RegelsatzAusgabe,
+    SaisonAusgabe,
     Seite,
     SpielAusgabe,
     SpielZeile,
@@ -287,24 +288,60 @@ async def spielkennungen(staffel_id: uuid.UUID, sitzung: DbSitzung, blick: HierB
     return await speicher.spielkennungen(sitzung, blick.konto, staffel_id)
 
 
+async def _statistik_eingang(
+    sitzung: DbSitzung, konto: speicher.Konto, staffel_id: uuid.UUID | None
+) -> tuple[list[statistik.SpielSicht], list[statistik.KarteSicht]]:
+    namen = {s.id: s.name for s in await speicher.staffeln(sitzung, konto)}
+    spiele = [
+        statistik.SpielSicht(
+            kennung=str(b.id),
+            staffel=namen[b.staffel_id],
+            datum=b.datum,
+            heim=b.heim,
+            gast=b.gast,
+            ergebnis=b.ergebnis,
+            befunde=len(b.befunde),
+        )
+        for b in await speicher.spiele(sitzung, konto, staffel_id)
+    ]
+    karten = [
+        statistik.KarteSicht(
+            art=k.art,
+            mannschaft=k.mannschaft,
+            person=k.person,
+            pass_nr=k.pass_nr,
+            spiel=str(k.spielbericht_id),
+            datum=k.datum,
+            wettbewerb=k.wettbewerb,
+            minute=k.minute,
+        )
+        for k in await speicher.alle_karten(sitzung, konto, staffel_id)
+    ]
+    return spiele, karten
+
+
 @router.get("/statistik/karten", summary="Erfasste Karten je Mannschaft und Spieler")
 async def kartenstatistik(
     sitzung: DbSitzung,
     blick: HierBlick,
     staffel_id: Annotated[uuid.UUID | None, Query(description="Nur diese Staffel")] = None,
 ) -> list[MannschaftKartenAusgabe]:
-    """Gezaehlt in `dienst.kartenstatistik`, aus dem, was die Prueflaeufe
+    """Gezaehlt in `statistik.kartenstatistik`, aus dem, was die Prueflaeufe
     eingespielt haben."""
-    karten = await speicher.alle_karten(sitzung, blick.konto, staffel_id)
+    spiele, karten = await _statistik_eingang(sitzung, blick.konto, staffel_id)
     return [
-        MannschaftKartenAusgabe.model_validate(z)
-        for z in dienst.kartenstatistik(
-            dienst.KarteSicht(
-                art=k.art, mannschaft=k.mannschaft, person=k.person, pass_nr=k.pass_nr
-            )
-            for k in karten
-        )
+        MannschaftKartenAusgabe.model_validate(z) for z in statistik.kartenstatistik(karten, spiele)
     ]
+
+
+@router.get("/statistik/saison", summary="Ergebnisse, Verlauf und Vergleich der Staffeln")
+async def saisonstatistik(
+    sitzung: DbSitzung,
+    blick: HierBlick,
+    staffel_id: Annotated[uuid.UUID | None, Query(description="Nur diese Staffel")] = None,
+) -> SaisonAusgabe:
+    spiele, karten = await _statistik_eingang(sitzung, blick.konto, staffel_id)
+    return SaisonAusgabe.model_validate(statistik.saisonstatistik(spiele, karten))
 
 
 @router.get("/ergebnisse", summary="Auswertung der Saison")
@@ -337,6 +374,7 @@ async def ergebnisse(
         offen=werte.offen,
         spiele=len(berichte),
         abgehakt=sum(1 for b in berichte if b.abgehakt),
+        ohne_befund=sum(1 for b in berichte if not b.befunde),
         vorgaenge=len(await speicher.vorgaenge(sitzung, blick.konto)),
         # asdict und nicht vars: `Posten` hat slots und damit kein __dict__.
         nach_schwere=[Posten(**asdict(p)) for p in werte.nach_schwere],

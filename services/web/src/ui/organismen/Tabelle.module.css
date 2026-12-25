@@ -20,7 +20,8 @@
 
 /* Nur wo die letzte Spalte wirklich rechts steht - sonst haengt der Name
    ueber der falschen Kante und die Zeile sieht verrutscht aus. */
-.kopfzeileRechts > span:last-child {
+.kopfzeileRechts > span:last-child,
+.kopfRechts {
   text-align: right;
 }
 
@@ -103,6 +104,7 @@ button.betont:hover {
 /* ── Zellen ─────────────────────────────────────────────────────────── */
 
 .zelle {
+  position: relative;
   display: flex;
   align-items: center;
   gap: var(--raum-2);
@@ -125,6 +127,18 @@ button.betont:hover {
 .rechts {
   justify-content: flex-end;
   text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Neben dem Spaltenkopf waere das Wort doppelt - vorgelesen wird es trotzdem,
+   weil der Kopf fuer Screenreader nicht da ist. */
+.einheit {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 .leise .zelle,
@@ -162,13 +176,12 @@ button.betont:hover {
     letter-spacing: var(--laufweite-eng);
   }
 
-  /* Ab der dritten Zelle ein Mittelpunkt davor: Die zweite braucht keinen,
-     sie ist die erste der Zeile. */
-  .reihe > .zelle:nth-child(n + 3)::before,
-  .betont > .zelle:nth-child(n + 3)::before,
-  .leise > .zelle:nth-child(n + 3)::before {
+  /* Zwischen zwei Angaben ein Mittelpunkt. Er haengt an der vorderen: Bricht
+     die Zeile um, endet sie mit ihm, statt dass die naechste damit beginnt. */
+  .reihe > .zelle:not(:first-child, :last-child)::after,
+  .betont > .zelle:not(:first-child, :last-child)::after,
+  .leise > .zelle:not(:first-child, :last-child)::after {
     content: "·";
-    margin-right: var(--raum-2);
     color: var(--farbe-text-leise);
   }
 
@@ -181,5 +194,16 @@ button.betont:hover {
   .rechts {
     justify-content: flex-start;
     text-align: left;
+  }
+
+  .einheit {
+    position: static;
+    width: auto;
+    height: auto;
+    clip-path: none;
+  }
+
+  .zelle:has(> .einheit) {
+    gap: var(--raum-1);
   }
 }
