@@ -415,6 +415,19 @@ class Tatort(Spiel[TatortZustand]):
     kennung: ClassVar[str] = "tatort"
     titel: ClassVar[str] = "Tatort"
     beschreibung: ClassVar[str] = "Gemeinsam: Grundriss, Hinweise, sechs Personen. Wer war es?"
+    ziel: ClassVar[str] = "Gemeinsam herausfinden, wer es war - mit höchstens drei Anklagen."
+    ablauf: ClassVar[tuple[str, ...]] = (
+        (
+            "Sechs Personen stehen im Haus, in jeder Zeile und jeder Spalte genau eine. "
+            "Auf Tisch, Pflanze und Regal kann niemand stehen."
+        ),
+        (
+            "Die Hinweise sagen, wo jemand steht oder nicht. Stellt die Personen auf, bis"
+            " alles passt - Kreuze helfen beim Ausschließen."
+        ),
+        "Täter ist, wer als Einziger mit Viktor im selben Raum steht.",
+        "Klagt an, wenn ihr sicher seid. Drei Fehlgriffe, und der Fall ist verloren.",
+    )
     zustand_typ: ClassVar[type[BaseModel]] = TatortZustand
     gemeinsam: ClassVar[bool] = True
 

@@ -80,6 +80,15 @@ class Reversi(Spiel[ReversiZustand]):
     kennung: ClassVar[str] = "reversi"
     titel: ClassVar[str] = "Reversi"
     beschreibung: ClassVar[str] = "Einschließen und umdrehen. Am Ende zählt die Farbe."
+    ziel: ClassVar[str] = "Am Ende mehr Steine in der eigenen Farbe auf dem Brett haben."
+    ablauf: ClassVar[tuple[str, ...]] = (
+        (
+            "Gesetzt wird nur dort, wo man gegnerische Steine zwischen dem neuen und "
+            "einem eigenen einschließt - in jeder Richtung, auch schräg."
+        ),
+        "Alle eingeschlossenen Steine wechseln die Farbe.",
+        "Wer nicht setzen kann, setzt aus. Kann keiner mehr, wird gezählt.",
+    )
     zustand_typ: ClassVar[type[BaseModel]] = ReversiZustand
 
     def neu(self, beginner: int, zufall: random.Random) -> ReversiZustand:

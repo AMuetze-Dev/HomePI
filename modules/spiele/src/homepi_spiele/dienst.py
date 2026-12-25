@@ -27,19 +27,29 @@ from .regeln import Ergebnis, Regelverstoss, Spiel, gegner
 from .regeln.backgammon import BACKGAMMON
 from .regeln.codeknacker import CODE
 from .regeln.dame import DAME
+from .regeln.entschaerfen import ENTSCHAERFEN
 from .regeln.fuenf import FUENF
+from .regeln.go import GO
 from .regeln.halma import HALMA
+from .regeln.hex import HEX
 from .regeln.kaesekaestchen import KAESE
 from .regeln.kalaha import KALAHA
+from .regeln.kennen import KENNEN
 from .regeln.kreuzwort import KREUZWORT
+from .regeln.maumau import MAUMAU
 from .regeln.muehle import MUEHLE
 from .regeln.nebel import NEBEL
 from .regeln.reversi import REVERSI
+from .regeln.romme import ROMME
 from .regeln.schach import SCHACH
 from .regeln.schiffe import SCHIFFE
+from .regeln.schwimmen import SCHWIMMEN
+from .regeln.sechsundsechzig import SECHSUNDSECHZIG
 from .regeln.sudoku import SUDOKU
 from .regeln.tatort import TATORT
 from .regeln.viergewinnt import VIER
+from .regeln.wortduell import WORTDUELL
+from .regeln.wuerfelpoker import WUERFELPOKER
 
 #: Alle Spiele, in der Reihenfolge der Auswahl.
 SPIELE: dict[str, Spiel[Any]] = {
@@ -61,6 +71,16 @@ SPIELE: dict[str, Spiel[Any]] = {
         TATORT,
         SUDOKU,
         KREUZWORT,
+        WUERFELPOKER,
+        HEX,
+        GO,
+        MAUMAU,
+        SCHWIMMEN,
+        SECHSUNDSECHZIG,
+        ROMME,
+        WORTDUELL,
+        KENNEN,
+        ENTSCHAERFEN,
     )
 }
 
@@ -222,10 +242,19 @@ def neue_partie(
     )
 
 
-def ziehen(partie: Partie, sitz: int, zug: Mapping[str, Any], zufall: random.Random) -> Partie:
+def ziehen(
+    partie: Partie,
+    sitz: int,
+    zug: Mapping[str, Any],
+    zufall: random.Random,
+    jetzt: dt.datetime | None = None,
+) -> Partie:
     if ergebnis(partie) is not None:
         raise Regelverstoss("Die Partie ist vorbei.")
     spiel = _spiel(partie.spiel)
+    if spiel.zeitgebunden:
+        # Die Zeit kommt vom Server, nie aus dem Browser.
+        zug = {**zug, "jetzt": jetzt.isoformat() if jetzt else None}
     neu = spiel.ziehen(spiel.laden(partie.zustand), sitz, zug, zufall)
     return partie.model_copy(update={"zustand": neu.model_dump(mode="json")})
 

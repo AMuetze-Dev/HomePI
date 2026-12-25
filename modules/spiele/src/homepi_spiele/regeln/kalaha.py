@@ -67,6 +67,17 @@ class Kalaha(Spiel[KalahaZustand]):
     kennung: ClassVar[str] = "kalaha"
     titel: ClassVar[str] = "Kalaha"
     beschreibung: ClassVar[str] = "Steine reihum in Mulden säen. Wer mehr im Speicher hat, gewinnt."
+    ziel: ClassVar[str] = "Am Ende mehr Steine im eigenen Speicher haben."
+    ablauf: ClassVar[tuple[str, ...]] = (
+        (
+            "Tipp eine eigene Mulde an: Ihre Steine werden einzeln gegen den "
+            "Uhrzeigersinn in die folgenden Mulden gelegt - in den eigenen Speicher auch,"
+            " in den des anderen nicht."
+        ),
+        "Landet der letzte Stein im eigenen Speicher, bist du noch einmal dran.",
+        "Landet er in einer leeren eigenen Mulde, gehören dir dieser Stein und alle gegenüber.",
+        "Ist eine Seite leer, nimmt jeder, was noch auf seiner Seite liegt.",
+    )
     zustand_typ: ClassVar[type[BaseModel]] = KalahaZustand
 
     def neu(self, beginner: int, zufall: random.Random) -> KalahaZustand:

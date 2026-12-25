@@ -152,6 +152,19 @@ class Nebelschlacht(Spiel[NebelZustand]):
     beschreibung: ClassVar[str] = (
         "Verdeckte Figuren, nur die Stärke entscheidet. Erbeute die Krone."
     )
+    ziel: ClassVar[str] = "Die Krone des anderen erobern."
+    ablauf: ClassVar[tuple[str, ...]] = (
+        (
+            "Jeder hat acht verdeckte Figuren: eine Krone und Kämpfer der Stärken 1 bis "
+            "5. Vor dem Start darfst du sie umstellen."
+        ),
+        "Abwechselnd zieht man eine Figur ein Feld waagrecht oder senkrecht.",
+        (
+            "Wer auf eine gegnerische Figur zieht, greift an: Die stärkere bleibt, bei "
+            "Gleichstand fallen beide. Wer gekämpft hat, ist enttarnt."
+        ),
+        "Die Krone kämpft nicht. Wer nicht mehr ziehen kann, verliert.",
+    )
     zustand_typ: ClassVar[type[BaseModel]] = NebelZustand
 
     def neu(self, beginner: int, zufall: random.Random) -> NebelZustand:

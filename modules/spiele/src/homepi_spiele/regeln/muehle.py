@@ -182,6 +182,20 @@ class Muehle(Spiel[MuehleZustand]):
     kennung: ClassVar[str] = "muehle"
     titel: ClassVar[str] = "Mühle"
     beschreibung: ClassVar[str] = "Neun Steine setzen, ziehen, Mühlen schließen."
+    ziel: ClassVar[str] = (
+        "Dem anderen so viele Steine nehmen, dass er nur noch zwei hat oder nicht mehr ziehen kann."
+    )
+    ablauf: ClassVar[tuple[str, ...]] = (
+        "Erst setzt jeder abwechselnd seine neun Steine auf freie Punkte.",
+        (
+            "Danach zieht man einen Stein auf einen freien Nachbarpunkt. Wer nur noch "
+            "drei hat, darf springen - auf jeden freien Punkt."
+        ),
+        (
+            "Drei eigene Steine auf einer Linie sind eine Mühle. Wer eine schließt, nimmt"
+            " dem anderen einen Stein weg - möglichst keinen aus einer Mühle."
+        ),
+    )
     zustand_typ: ClassVar[type[BaseModel]] = MuehleZustand
 
     def neu(self, beginner: int, zufall: random.Random) -> MuehleZustand:

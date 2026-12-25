@@ -243,6 +243,19 @@ class Schiffe(Spiel[SchiffeZustand]):
     beschreibung: ClassVar[str] = (
         "Flotte verdeckt aufstellen, abwechselnd schießen. Wer trifft, schießt nochmal."
     )
+    ziel: ClassVar[str] = "Die ganze Flotte des anderen versenken, bevor er deine erwischt."
+    ablauf: ClassVar[tuple[str, ...]] = (
+        (
+            "Beide stellen gleichzeitig fünf Schiffe auf ein Feld von 10 mal 10 - "
+            "waagrecht oder senkrecht, ohne dass sie sich berühren, auch nicht über Eck."
+        ),
+        (
+            "Wer fertig ist, tippt auf Bereit. Dann wird abwechselnd auf ein Feld des "
+            "anderen geschossen."
+        ),
+        "Treffer: Du darfst gleich noch einmal. Wasser: Der andere ist dran.",
+        "Ist jedes Feld eines Schiffs getroffen, ist es versenkt - dann sehen es beide.",
+    )
     zustand_typ: ClassVar[type[BaseModel]] = SchiffeZustand
 
     def neu(self, beginner: int, zufall: random.Random) -> SchiffeZustand:

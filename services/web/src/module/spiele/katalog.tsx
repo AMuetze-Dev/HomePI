@@ -17,16 +17,36 @@ import { KreuzSpieler } from "./kreuz/KreuzSpieler";
 import { KreuzTafel } from "./kreuz/KreuzTafel";
 import { KalahaSpieler } from "./kalaha/KalahaSpieler";
 import { KalahaTafel } from "./kalaha/KalahaTafel";
+import { MauSpieler } from "./maumau/MauSpieler";
+import { MauTafel } from "./maumau/MauTafel";
 import { MuehleSpieler } from "./muehle/MuehleSpieler";
 import { MuehleTafel } from "./muehle/MuehleTafel";
+import { GoSpieler } from "./go/GoSpieler";
+import { GoTafel } from "./go/GoTafel";
+import { HexSpieler } from "./hex/HexSpieler";
+import { HexTafel } from "./hex/HexTafel";
 import { NebelSpieler } from "./nebel/NebelSpieler";
 import { NebelTafel } from "./nebel/NebelTafel";
+import { PokerSpieler } from "./poker/PokerSpieler";
+import { PokerTafel } from "./poker/PokerTafel";
 import { ReversiSpieler } from "./reversi/ReversiSpieler";
 import { ReversiTafel } from "./reversi/ReversiTafel";
 import { SchachSpieler } from "./schach/SchachSpieler";
 import { SchachTafel } from "./schach/SchachTafel";
+import { RommeSpieler } from "./romme/RommeSpieler";
+import { RommeTafel } from "./romme/RommeTafel";
+import { BombeSpieler } from "./bombe/BombeSpieler";
+import { BombeTafel } from "./bombe/BombeTafel";
+import { KennenSpieler } from "./kennen/KennenSpieler";
+import { KennenTafel } from "./kennen/KennenTafel";
+import { WortSpieler } from "./wort/WortSpieler";
+import { WortTafel } from "./wort/WortTafel";
 import { SchiffeSpieler } from "./schiffe/SchiffeSpieler";
 import { SchiffeTafel } from "./schiffe/SchiffeTafel";
+import { SchwimmSpieler } from "./schwimmen/SchwimmSpieler";
+import { SchwimmTafel } from "./schwimmen/SchwimmTafel";
+import { SechsSpieler } from "./sechs/SechsSpieler";
+import { SechsTafel } from "./sechs/SechsTafel";
 import { SudokuSpieler } from "./sudoku/SudokuSpieler";
 import { SudokuTafel } from "./sudoku/SudokuTafel";
 import { TatortSpieler } from "./tatort/TatortSpieler";
@@ -73,6 +93,16 @@ const ANSICHTEN: Record<PartieSicht["spiel"], Ansichten> = {
   sudoku: { Spieler: SudokuSpieler, Tafel: SudokuTafel },
   tatort: { Spieler: TatortSpieler, Tafel: TatortTafel },
   kreuzwort: { Spieler: KreuzSpieler, Tafel: KreuzTafel },
+  wuerfelpoker: { Spieler: PokerSpieler, Tafel: PokerTafel },
+  hex: { Spieler: HexSpieler, Tafel: HexTafel },
+  go: { Spieler: GoSpieler, Tafel: GoTafel },
+  maumau: { Spieler: MauSpieler, Tafel: MauTafel },
+  schwimmen: { Spieler: SchwimmSpieler, Tafel: SchwimmTafel },
+  sechsundsechzig: { Spieler: SechsSpieler, Tafel: SechsTafel },
+  romme: { Spieler: RommeSpieler, Tafel: RommeTafel },
+  wortduell: { Spieler: WortSpieler, Tafel: WortTafel },
+  kennen: { Spieler: KennenSpieler, Tafel: KennenTafel },
+  entschaerfen: { Spieler: BombeSpieler, Tafel: BombeTafel },
 };
 
 export function SpielerAnsicht(props: SpielerProps<PartieSicht>) {

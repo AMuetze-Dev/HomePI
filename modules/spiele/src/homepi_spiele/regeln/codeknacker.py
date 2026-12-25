@@ -104,6 +104,22 @@ class Codeknacker(Spiel[CodeZustand]):
     kennung: ClassVar[str] = "code"
     titel: ClassVar[str] = "Codeknacker"
     beschreibung: ClassVar[str] = "Vier Farben verstecken, den Code des anderen schneller knacken."
+    ziel: ClassVar[str] = "Den Code des anderen mit weniger Versuchen knacken."
+    ablauf: ClassVar[tuple[str, ...]] = (
+        (
+            "Jeder versteckt vier Farben in fester Reihenfolge - sechs stehen zur Wahl, "
+            "doppelt ist erlaubt."
+        ),
+        (
+            "Dann rät jeder in seinem Tempo. Schwarz heißt: richtige Farbe am richtigen "
+            "Platz. Weiß: Die Farbe kommt vor, steht aber woanders."
+        ),
+        (
+            "Wer zuerst knackt, setzt die Grenze - der andere hat noch so viele Versuche,"
+            " wie er gebraucht hat."
+        ),
+        "Nach zehn Versuchen ist Schluss.",
+    )
     zustand_typ: ClassVar[type[BaseModel]] = CodeZustand
 
     def neu(self, beginner: int, zufall: random.Random) -> CodeZustand:

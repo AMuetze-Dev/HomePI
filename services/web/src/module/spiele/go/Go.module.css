@@ -1,0 +1,104 @@
+.brett {
+  padding: var(--raum-1);
+  border-radius: var(--rundung-md);
+  background: color-mix(in srgb, var(--reihe-4) 45%, var(--farbe-flaeche-erhoben));
+}
+
+/* Zwei Linien durch die Mitte; am Rand nur die halbe, damit das Gitter
+   dort endet. */
+.feld {
+  background:
+    linear-gradient(var(--ton-900), var(--ton-900)) var(--waag-x, 0) center /
+      var(--waag-b, 100%) 1px no-repeat,
+    linear-gradient(var(--ton-900), var(--ton-900)) center var(--senk-y, 0) / 1px
+      var(--senk-b, 100%) no-repeat;
+}
+
+.feld[data-links] {
+  --waag-x: 100%;
+  --waag-b: 50%;
+}
+
+.feld[data-rechts] {
+  --waag-x: 0;
+  --waag-b: 50%;
+}
+
+.feld[data-oben] {
+  --senk-y: 100%;
+  --senk-b: 50%;
+}
+
+.feld[data-unten] {
+  --senk-y: 0;
+  --senk-b: 50%;
+}
+
+.stein {
+  inline-size: 88%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+}
+
+.stein[data-farbe="schwarz"] {
+  background: radial-gradient(circle at 35% 30%, var(--ton-600), var(--ton-950) 70%);
+  box-shadow: 0 1px 3px color-mix(in srgb, var(--ton-950) 55%, transparent);
+}
+
+.stein[data-farbe="weiß"] {
+  background: radial-gradient(circle at 35% 30%, var(--ton-50), var(--ton-300) 85%);
+  box-shadow: 0 1px 3px color-mix(in srgb, var(--ton-950) 45%, transparent);
+}
+
+.feld[data-neu] > .stein {
+  outline: 2px solid var(--reihe-2);
+  outline-offset: 1px;
+}
+
+.feld[data-gewaehlt]::after {
+  content: "";
+  position: absolute;
+  inline-size: 70%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 2px dashed var(--ton-950);
+  pointer-events: none;
+}
+
+/* Am Ende: wem ein leerer Punkt gehört, ein kleines Quadrat in seiner Farbe. */
+.feld[data-gebiet]::after {
+  content: "";
+  position: absolute;
+  inline-size: 30%;
+  aspect-ratio: 1;
+  pointer-events: none;
+}
+
+.feld[data-gebiet="schwarz"]::after {
+  background: var(--ton-950);
+}
+
+.feld[data-gebiet="weiß"]::after {
+  background: var(--ton-50);
+  outline: 1px solid var(--ton-700);
+}
+
+.stand {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--raum-1) var(--raum-5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--farbe-text-gedaempft);
+}
+
+.stand li {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--raum-2);
+}
+
+.stand .stein {
+  inline-size: 0.9rem;
+}

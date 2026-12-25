@@ -184,7 +184,12 @@ async def uebersicht() -> Uebersicht:
     return Uebersicht(
         spiele=[
             SpielInfo(
-                kennung=s.kennung, titel=s.titel, beschreibung=s.beschreibung, gemeinsam=s.gemeinsam
+                kennung=s.kennung,
+                titel=s.titel,
+                beschreibung=s.beschreibung,
+                ziel=s.ziel,
+                ablauf=list(s.ablauf),
+                gemeinsam=s.gemeinsam,
             )
             for s in dienst.SPIELE.values()
         ]
@@ -340,7 +345,9 @@ async def zug(
     partie = _partie(tisch)
     if partie is None:
         raise Regelverstoss("Es läuft keine Partie - erst ein Spiel wählen.")
-    partie = await _abrechnen(sitzung, tisch, dienst.ziehen(partie, sitz, daten, _zufall()))
+    partie = await _abrechnen(
+        sitzung, tisch, dienst.ziehen(partie, sitz, daten, _zufall(), _jetzt())
+    )
     tisch.partie = partie.model_dump(mode="json")
     _melden(hintergrund, tisch)
     return await _stand(sitzung, tisch, sitz)

@@ -231,6 +231,22 @@ class Backgammon(Spiel[BackgammonZustand]):
     kennung: ClassVar[str] = "backgammon"
     titel: ClassVar[str] = "Backgammon"
     beschreibung: ClassVar[str] = "Würfeln, ziehen, schlagen. Wer zuerst alle abträgt, gewinnt."
+    ziel: ClassVar[str] = "Als Erster alle 15 Steine ins eigene Haus bringen und abtragen."
+    ablauf: ClassVar[tuple[str, ...]] = (
+        (
+            "Gewürfelt wird von selbst. Je Würfel zieht ein Stein um dessen Augen; ein "
+            "Pasch zählt viermal."
+        ),
+        (
+            "Wo zwei gegnerische Steine stehen, ist gesperrt. Ein einzelner wird "
+            "geschlagen und muss auf die Bar."
+        ),
+        "Wer auf der Bar steht, muss zuerst wieder hinein.",
+        (
+            "Abtragen darf, wer alle Steine im Haus hat. Wer gewinnt, während der andere "
+            "noch keinen abgetragen hat, holt ein Gammon."
+        ),
+    )
     zustand_typ: ClassVar[type[BaseModel]] = BackgammonZustand
 
     def neu(self, beginner: int, zufall: random.Random) -> BackgammonZustand:

@@ -14,6 +14,10 @@ export interface SpielInfo {
   kennung: string;
   titel: string;
   beschreibung: string;
+  /** Die Spielanleitung hinter dem i: worum es geht ... */
+  ziel: string;
+  /** ... und wie gespielt wird. */
+  ablauf: string[];
   /** Zusammen gegen das Rätsel statt gegeneinander. */
   gemeinsam: boolean;
 }
@@ -365,6 +369,208 @@ export interface KreuzSicht {
   loesung: (string | null)[] | null;
 }
 
+export type PokerFeld =
+  | "einer"
+  | "zweier"
+  | "dreier"
+  | "vierer"
+  | "fuenfer"
+  | "sechser"
+  | "dreierpasch"
+  | "viererpasch"
+  | "fullhouse"
+  | "kleine"
+  | "grosse"
+  | "poker"
+  | "chance";
+
+export interface PokerSicht {
+  spiel: "wuerfelpoker";
+  wuerfel: number[];
+  gehalten: boolean[];
+  /** Wie oft der, der dran ist, schon gewürfelt hat. */
+  wurf: number;
+  wuerfe: number;
+  dran: number | null;
+  bloecke: Record<PokerFeld, number | null>[];
+  /** Was der aktuelle Wurf in jedem freien Feld brächte. */
+  moeglich: Partial<Record<PokerFeld, number>>;
+  oben: number[];
+  bonus: number[];
+  summen: number[];
+  letzter: [number, PokerFeld, number] | null;
+}
+
+export interface HexSicht {
+  spiel: "hex";
+  groesse: number;
+  brett: number[];
+  dran: number | null;
+  letzter: number | null;
+  darf_tauschen: boolean;
+  getauscht: boolean;
+  /** Die siegreiche Kette. */
+  weg: number[];
+}
+
+export interface GoSicht {
+  spiel: "go";
+  groesse: number;
+  komi: number;
+  brett: number[];
+  /** Welcher Platz Schwarz spielt. */
+  schwarz: number;
+  dran: number | null;
+  letzter: number | null;
+  gepasst: number;
+  gefangen: number[];
+  gebiet: number[] | null;
+  punkte: number[] | null;
+}
+
+export interface MauSicht {
+  spiel: "maumau";
+  /** Die eigene Hand; die Tafel bekommt keine. */
+  hand: string[] | null;
+  spielbar: string[];
+  karten: number[];
+  oben: string;
+  wunsch: string | null;
+  strafe: number;
+  stapel: number;
+  dran: number | null;
+  gezogen: boolean;
+  letztes: [number, string] | null;
+}
+
+export interface SchwimmSicht {
+  spiel: "schwimmen";
+  /** Je Platz die Hand - die eigene immer, beide erst bei der Auswertung. */
+  haende: (string[] | null)[];
+  werte: (number | null)[];
+  mitte: string[];
+  stapel: number;
+  dran: number | null;
+  phase: "runde" | "auswertung";
+  runde: number;
+  leben: number[];
+  geklopft: number | null;
+  geschoben: number;
+  verlierer: number | null;
+  grund: string | null;
+  letztes: [number, string] | null;
+}
+
+export interface SechsSicht {
+  spiel: "sechsundsechzig";
+  hand: string[] | null;
+  spielbar: string[];
+  darf_tauschen: boolean;
+  karten: number[];
+  talon: number;
+  trumpfkarte: string | null;
+  trumpf: string;
+  stich: [number, string][];
+  letzter_stich: [number, string][] | null;
+  stichsieger: number | null;
+  punkte: number[];
+  stiche: number[];
+  meldungen: [number, string, number][];
+  spielpunkte: number[];
+  dran: number | null;
+  phase: "spiel" | "auswertung";
+  runde: number;
+  rundensieger: number | null;
+  gewinn: number;
+  grund: string | null;
+}
+
+export interface Meldung {
+  art: "satz" | "folge";
+  karten: string[];
+  start: number;
+}
+
+export interface RommeSicht {
+  spiel: "romme";
+  hand: string[] | null;
+  karten: number[];
+  tisch: Meldung[];
+  ablage: string | null;
+  stapel: number;
+  draussen: boolean[];
+  dran: number | null;
+  schritt: "ziehen" | "handeln";
+  erstauslage: number;
+  letztes: [number, string] | null;
+  /** Am Ende: die Hand des Verlierers. */
+  rest: string[] | null;
+}
+
+export type Wertung = "richtig" | "anderswo" | "nicht";
+
+export interface WortVersuch {
+  wort: string;
+  wertung: Wertung[];
+}
+
+export interface WortSicht {
+  spiel: "wortduell";
+  laenge: number;
+  phase: "verstecken" | "raten" | "ende";
+  /** Nur das eigene Wort - am Ende beide. */
+  woerter: (string | null)[];
+  versteckt: boolean[];
+  versuche: WortVersuch[][];
+  grenze: number;
+  am_zug: number[];
+}
+
+export interface KennenSicht {
+  spiel: "kennen";
+  runde: number;
+  runden: number;
+  frage: string;
+  optionen: string[];
+  phase: "fragen" | "aufgedeckt";
+  beantwortet: boolean[];
+  /** Je Platz [eigene Antwort, Tipp] - die eigene sofort, beide nach dem Aufdecken. */
+  antworten: ([number, number] | null)[];
+  punkte: number[];
+}
+
+export interface BombenModul {
+  art: "draehte" | "wort" | "schalter";
+  geloest: boolean;
+  draehte: string[] | null;
+  geschnitten: number[] | null;
+  wort: string | null;
+  lampe: string | null;
+  stellung: boolean[] | null;
+}
+
+export interface Handbuch {
+  draehte: [number, string[]][];
+  woerter: [string, number][];
+  schalter: { lampe: string; gerade: boolean[]; ungerade: boolean[] }[];
+}
+
+export interface BombenSicht {
+  spiel: "entschaerfen";
+  rolle: "geraet" | "handbuch" | null;
+  geraet: number;
+  seriennummer: string | null;
+  module: BombenModul[];
+  handbuch: Handbuch | null;
+  fehler: number;
+  fehler_max: number;
+  /** ISO-Zeitpunkt, an dem die Uhr abläuft - null vor dem Start. */
+  frist: string | null;
+  sekunden: number;
+  ende: "entschaerft" | "explodiert" | "aufgeloest" | null;
+  loesung: string[] | null;
+}
+
 export type PartieSicht =
   | SchiffeSicht
   | VierSicht
@@ -381,7 +587,17 @@ export type PartieSicht =
   | BackgammonSicht
   | SudokuSicht
   | TatortSicht
-  | KreuzSicht;
+  | KreuzSicht
+  | PokerSicht
+  | HexSicht
+  | GoSicht
+  | MauSicht
+  | SchwimmSicht
+  | SechsSicht
+  | RommeSicht
+  | WortSicht
+  | KennenSicht
+  | BombenSicht;
 
 export interface Tischstand {
   code: string;

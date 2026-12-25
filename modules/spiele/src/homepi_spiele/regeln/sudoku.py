@@ -163,6 +163,18 @@ class Sudoku(Spiel[SudokuZustand]):
     kennung: ClassVar[str] = "sudoku"
     titel: ClassVar[str] = "Sudoku zu zweit"
     beschreibung: ClassVar[str] = "Gemeinsam: ein Rätsel, zwei Handys, jeder trägt ein."
+    ziel: ClassVar[str] = "Gemeinsam das Rätsel lösen."
+    ablauf: ClassVar[tuple[str, ...]] = (
+        (
+            "In jede Zeile, jede Spalte und jedes der neun Kästchen gehören die Zahlen 1 "
+            "bis 9 - jede genau einmal."
+        ),
+        "Beide tragen gleichzeitig ein. Mit Notiz merkst du dir kleine Kandidaten.",
+        (
+            "Doppelte Zahlen werden sofort markiert. Fehler zeigen deckt auf, was nicht "
+            "zur Lösung passt."
+        ),
+    )
     zustand_typ: ClassVar[type[BaseModel]] = SudokuZustand
     gemeinsam: ClassVar[bool] = True
 

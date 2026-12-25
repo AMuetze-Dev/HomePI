@@ -1,0 +1,113 @@
+/* Ein Feld ist zwei halbe Spalten breit (w) und 1,155 w hoch; die Zeilen
+   liegen 0,866 w auseinander. Jedes Feld ragt daher ein Sechstel über seine
+   Zeile hinaus - oben und unten fängt das der Innenabstand auf. */
+.brett {
+  --spalten: 26;
+  --zeilen: 9;
+  display: grid;
+  grid-template-columns: repeat(var(--spalten), minmax(0, 1fr));
+  grid-template-rows: repeat(var(--zeilen), minmax(0, 1fr));
+  aspect-ratio: calc(var(--spalten) / 2) / calc(var(--zeilen) * 0.866 + 0.289);
+  inline-size: 100%;
+  padding-block: calc(100% / var(--spalten) * 0.289);
+  box-sizing: content-box;
+}
+
+.zelle {
+  position: relative;
+  align-self: center;
+  block-size: 133.4%;
+  min-inline-size: 0;
+  padding: 0;
+  clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
+  background: color-mix(in srgb, var(--farbe-text) 10%, var(--farbe-flaeche-erhoben));
+}
+
+/* Die Fuge zwischen den Feldern: ein etwas kleineres Sechseck darin. */
+.zelle::before {
+  content: "";
+  position: absolute;
+  inset: 6%;
+  clip-path: inherit;
+  background: var(--farbe-flaeche-erhoben);
+}
+
+.zelle[data-rand="1"]::before {
+  background: color-mix(in srgb, var(--reihe-1) 22%, var(--farbe-flaeche-erhoben));
+}
+
+.zelle[data-rand="2"]::before {
+  background: color-mix(in srgb, var(--reihe-2) 22%, var(--farbe-flaeche-erhoben));
+}
+
+.zelle[data-rand="beide"]::before {
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--reihe-1) 22%, var(--farbe-flaeche-erhoben)) 50%,
+    color-mix(in srgb, var(--reihe-2) 22%, var(--farbe-flaeche-erhoben)) 50%
+  );
+}
+
+.zelle[data-stein="1"]::before {
+  background: var(--reihe-1);
+}
+
+.zelle[data-stein="2"]::before {
+  background: var(--reihe-2);
+}
+
+.zelle[data-neu]::after,
+.zelle[data-gewaehlt]::after {
+  content: "";
+  position: absolute;
+  inset: 36% 30%;
+  border-radius: 50%;
+  background: var(--ton-50);
+}
+
+.zelle[data-gewaehlt]::after {
+  background: transparent;
+  border: 2px dashed var(--farbe-text);
+}
+
+.zelle[data-weg]::before {
+  box-shadow: inset 0 0 0 999px color-mix(in srgb, var(--reihe-4) 35%, transparent);
+}
+
+.zelle:is(button):not(:disabled):hover::before {
+  background: color-mix(in srgb, var(--reihe-3) 30%, var(--farbe-flaeche-erhoben));
+}
+
+.zelle:disabled {
+  cursor: default;
+}
+
+.legende {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--raum-1) var(--raum-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--farbe-text-gedaempft);
+}
+
+.legende li {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--raum-2);
+}
+
+.farbe {
+  inline-size: 0.75rem;
+  aspect-ratio: 1;
+  border-radius: 50%;
+}
+
+.farbe[data-sitz="1"] {
+  background: var(--reihe-1);
+}
+
+.farbe[data-sitz="2"] {
+  background: var(--reihe-2);
+}

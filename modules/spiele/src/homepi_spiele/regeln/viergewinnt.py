@@ -73,6 +73,15 @@ class VierGewinnt(Spiel[VierZustand]):
     kennung: ClassVar[str] = "vier"
     titel: ClassVar[str] = "Vier gewinnt"
     beschreibung: ClassVar[str] = "Steine einwerfen, vier in einer Reihe gewinnen."
+    ziel: ClassVar[str] = "Als Erster vier eigene Steine in eine Reihe bringen."
+    ablauf: ClassVar[tuple[str, ...]] = (
+        (
+            "Abwechselnd wirft jeder einen Stein in eine der sieben Spalten. Er fällt bis"
+            " ganz nach unten."
+        ),
+        "Die Reihe zählt waagrecht, senkrecht und schräg.",
+        "Ist das Brett voll und keiner hat vier, ist es unentschieden.",
+    )
     zustand_typ: ClassVar[type[BaseModel]] = VierZustand
 
     def neu(self, beginner: int, zufall: random.Random) -> VierZustand:

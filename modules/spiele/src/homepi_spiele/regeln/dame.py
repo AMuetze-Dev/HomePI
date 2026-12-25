@@ -174,6 +174,21 @@ class Dame(Spiel[DameZustand]):
     kennung: ClassVar[str] = "dame"
     titel: ClassVar[str] = "Dame"
     beschreibung: ClassVar[str] = "Schräg ziehen, überspringen, Schlagzwang. Hinten wird man Dame."
+    ziel: ClassVar[str] = (
+        "Alle Steine des anderen schlagen oder ihn so einsperren, dass er nicht mehr ziehen kann."
+    )
+    ablauf: ClassVar[tuple[str, ...]] = (
+        "Gezogen wird schräg ein Feld nach vorn, nur auf den dunklen Feldern.",
+        (
+            "Geschlagen wird, indem man über einen gegnerischen Stein springt - auch nach"
+            " hinten. Wer schlagen kann, muss."
+        ),
+        "Eine Sprungkette wird zu Ende gesprungen.",
+        (
+            "Wer die letzte Reihe erreicht, wird Dame: Sie zieht beliebig weit schräg und"
+            " schlägt auch auf Abstand."
+        ),
+    )
     zustand_typ: ClassVar[type[BaseModel]] = DameZustand
 
     def neu(self, beginner: int, zufall: random.Random) -> DameZustand:

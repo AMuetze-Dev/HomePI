@@ -68,6 +68,12 @@ class Kaesekaestchen(Spiel[KaeseZustand]):
     kennung: ClassVar[str] = "kaese"
     titel: ClassVar[str] = "Käsekästchen"
     beschreibung: ClassVar[str] = "Striche ziehen. Wer ein Kästchen schließt, bekommt es."
+    ziel: ClassVar[str] = "Mehr Kästchen schließen als der andere."
+    ablauf: ClassVar[tuple[str, ...]] = (
+        "Abwechselnd zieht jeder einen Strich zwischen zwei benachbarten Punkten.",
+        "Wer mit seinem Strich ein Kästchen schließt, bekommt es und ist gleich noch einmal dran.",
+        "Vorsicht mit dem dritten Strich an einem Kästchen - den vierten zieht dann der andere.",
+    )
     zustand_typ: ClassVar[type[BaseModel]] = KaeseZustand
 
     def neu(self, beginner: int, zufall: random.Random) -> KaeseZustand:

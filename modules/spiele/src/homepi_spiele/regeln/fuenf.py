@@ -68,6 +68,12 @@ class Fuenf(Spiel[FuenfZustand]):
     kennung: ClassVar[str] = "fuenf"
     titel: ClassVar[str] = "Fünf in einer Reihe"
     beschreibung: ClassVar[str] = "Großes Brett, abwechselnd setzen. Fünf am Stück gewinnen."
+    ziel: ClassVar[str] = "Als Erster fünf eigene Steine ohne Lücke in eine Reihe bringen."
+    ablauf: ClassVar[tuple[str, ...]] = (
+        "Abwechselnd setzt jeder einen Stein auf einen freien Punkt des großen Bretts.",
+        "Die Reihe zählt waagrecht, senkrecht und schräg.",
+        "Tipp: Drei offene in einer Reihe sind gefährlich - der andere sollte sie früh zumachen.",
+    )
     zustand_typ: ClassVar[type[BaseModel]] = FuenfZustand
 
     def neu(self, beginner: int, zufall: random.Random) -> FuenfZustand:

@@ -402,6 +402,18 @@ class Kreuzwort(Spiel[KreuzZustand]):
     kennung: ClassVar[str] = "kreuzwort"
     titel: ClassVar[str] = "Kreuzwort zu zweit"
     beschreibung: ClassVar[str] = "Gemeinsam: Jeder sieht nur die Hälfte der Hinweise."
+    ziel: ClassVar[str] = "Gemeinsam alle Wörter finden."
+    ablauf: ClassVar[tuple[str, ...]] = (
+        "Jeder sieht nur die Hälfte der Hinweise - die andere hat der Mitspieler.",
+        (
+            "Tipp ein Wort an, gib die Lösung ein und trag sie ein. Umlaute dürfen als ä "
+            "oder ae kommen."
+        ),
+        (
+            "Mit ? lässt du einen Buchstaben offen. Sprecht euch ab: Gemeinsame "
+            "Buchstaben helfen beiden."
+        ),
+    )
     zustand_typ: ClassVar[type[BaseModel]] = KreuzZustand
     gemeinsam: ClassVar[bool] = True
 

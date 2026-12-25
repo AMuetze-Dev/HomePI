@@ -1,0 +1,23 @@
+.leben {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--raum-1) var(--raum-5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.herzen {
+  color: var(--spielkarte-rot);
+  letter-spacing: var(--laufweite-weit);
+}
+
+.auswertung {
+  display: grid;
+  gap: var(--raum-3);
+}
+
+.offen {
+  display: grid;
+  gap: var(--raum-1);
+}

@@ -51,10 +51,17 @@ class Spiel[Z: BaseModel](ABC):
     kennung: ClassVar[str]
     titel: ClassVar[str]
     beschreibung: ClassVar[str]
+    #: Hinter dem i: worum es geht, in einem Satz ...
+    ziel: ClassVar[str]
+    #: ... und wie gespielt wird, in wenigen Schritten.
+    ablauf: ClassVar[tuple[str, ...]]
     #: Fuer den Zustand in der Datenbank (JSONB).
     zustand_typ: ClassVar[type[BaseModel]]
     #: Beide zusammen gegen das Raetsel, statt gegeneinander.
     gemeinsam: ClassVar[bool] = False
+    #: Das Spiel braucht die Uhr: Der Dienst gibt jedem Zug ``jetzt`` mit
+    #: (ISO-Zeitpunkt, vom Server - was der Browser schickt, wird ersetzt).
+    zeitgebunden: ClassVar[bool] = False
 
     @abstractmethod
     def neu(self, beginner: int, zufall: random.Random) -> Z: ...

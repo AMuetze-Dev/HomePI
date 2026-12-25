@@ -84,6 +84,16 @@ def test_katalog_kennt_die_spiele() -> None:
     assert all(s.titel and s.beschreibung for s in dienst.SPIELE.values())
 
 
+@pytest.mark.parametrize("kennung", list(dienst.SPIELE))
+def test_jedes_spiel_hat_eine_anleitung(kennung: str) -> None:
+    """Hinter dem i steht, worum es geht und wie ein Zug aussieht - nicht
+    jeder kennt jedes Spiel."""
+    spiel = dienst.SPIELE[kennung]
+    assert spiel.ziel.endswith(".")
+    assert len(spiel.ablauf) >= 2
+    assert all(schritt.endswith((".", "!", "?")) for schritt in spiel.ablauf)
+
+
 def test_eine_partie_beginnt_erst_wenn_beide_da_sind() -> None:
     with pytest.raises(Regelverstoss, match="zwei"):
         dienst.neue_partie("schiffe", None, beide_da=False, zufall=zufall())

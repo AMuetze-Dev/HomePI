@@ -5,6 +5,8 @@ export const SPIELE: SpielInfo[] = [
     kennung: "schiffe",
     titel: "Schiffe versenken",
     beschreibung: "Flotte verdeckt aufstellen, abwechselnd schießen.",
+    ziel: "Die ganze Flotte des anderen versenken.",
+    ablauf: ["Beide stellen gleichzeitig auf.", "Wer trifft, darf noch einmal."],
     gemeinsam: false,
   },
 ];

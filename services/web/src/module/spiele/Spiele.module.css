@@ -205,3 +205,36 @@
   align-items: center;
   gap: var(--raum-2);
 }
+
+/* Das i in der Ecke einer Spielkarte - daneben, nicht darin: ein Knopf in
+   einem Knopf ginge nicht. */
+.spieleintrag {
+  position: relative;
+}
+
+.spieleintrag > .spielkarte {
+  padding-inline-end: var(--raum-12);
+}
+
+.info {
+  position: absolute;
+  inset-block-start: var(--raum-2);
+  inset-inline-end: var(--raum-2);
+}
+
+.anleitung {
+  display: grid;
+  gap: var(--raum-3);
+}
+
+.ziel {
+  margin: 0;
+  font-weight: var(--gewicht-halbfett);
+}
+
+.ablauf {
+  display: grid;
+  gap: var(--raum-2);
+  margin: 0;
+  padding-inline-start: var(--raum-5);
+}

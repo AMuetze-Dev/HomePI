@@ -1,4 +1,5 @@
 import { Druckflaeche, Statuspunkt } from "../../ui";
+import { Anleitung } from "./Anleitung";
 import type { SpielInfo, Tischstand } from "./api";
 import { ergebnisSatz } from "./spielinfo";
 import stil from "./Spiele.module.css";
@@ -53,7 +54,7 @@ export function Spielwahl({
   return (
     <ul className={stil.spielliste} aria-label="Spiele">
       {(spiele ?? []).map((s) => (
-        <li key={s.kennung}>
+        <li key={s.kennung} className={stil.spieleintrag}>
           <Druckflaeche
             className={stil.spielkarte}
             disabled={gesperrt}
@@ -65,6 +66,9 @@ export function Spielwahl({
             </span>
             <span className={stil.leise}>{s.beschreibung}</span>
           </Druckflaeche>
+          <span className={stil.info}>
+            <Anleitung spiel={s} />
+          </span>
         </li>
       ))}
     </ul>

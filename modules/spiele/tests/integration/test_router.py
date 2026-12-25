@@ -287,6 +287,8 @@ ERSTE_ZUEGE: dict[str, Callable[[dict[str, Any]], dict[str, Any]]] = {
     "fuenf": lambda s: {"art": "setzen", "feld": 112},
     "kaese": lambda s: {"art": "strich", "richtung": "h", "x": 0, "y": 0},
     "kalaha": lambda s: {"art": "mulde", "mulde": 0},
+    "hex": lambda s: {"art": "setzen", "feld": 40},
+    "go": lambda s: {"art": "setzen", "feld": 40},
 }
 
 
@@ -378,3 +380,66 @@ async def test_sudoku_gemeinsam_und_aufgeloest_ohne_bilanz(geraet: Geraete) -> N
         }
         assert aufgeloest["partie"]["loesung"] is not None
         assert aufgeloest["bilanz"]["partien"] == 0
+
+
+async def tisch_mit(a: AsyncClient, b: AsyncClient, spiel: str) -> tuple[str, dict[str, Any]]:
+    code = (await a.post("/spiele/tische", json={"name": "Aaron"})).json()["code"]
+    await b.post(f"/spiele/tische/{code}/beitreten", json={"name": "Lisa"})
+    partie = (await a.post(f"/spiele/tische/{code}/spiel", json={"spiel": spiel})).json()
+    return code, partie
+
+
+async def test_jedes_spiel_bringt_seine_anleitung_mit(geraet: Geraete) -> None:
+    async with geraet() as c:
+        spiele = (await c.get("/spiele/")).json()["spiele"]
+    assert len(spiele) >= 26
+    assert all(s["ziel"] and len(s["ablauf"]) >= 2 for s in spiele)
+
+
+async def test_mau_mau_die_hand_sieht_nur_ihr_besitzer(geraet: Geraete) -> None:
+    async with geraet() as a, geraet() as b:
+        code, partie = await tisch_mit(a, b, "maumau")
+        assert len(partie["partie"]["hand"]) == 5
+        tafel = (await a.get(f"/spiele/tische/{code}", params={"tafel": True})).json()
+        assert tafel["partie"]["hand"] is None
+        assert tafel["partie"]["karten"] == [5, 5]
+
+
+async def test_wortduell_das_wort_bleibt_versteckt(geraet: Geraete) -> None:
+    async with geraet() as a, geraet() as b:
+        code, _ = await tisch_mit(a, b, "wortduell")
+        await zug(a, code, art="verstecken", wort="tisch")
+        nach = await zug(b, code, art="verstecken", wort="Stuhl")
+        assert nach["partie"]["woerter"] == [None, "STUHL"] or nach["partie"]["woerter"] == [
+            "STUHL",
+            None,
+        ]
+        tafel = (await a.get(f"/spiele/tische/{code}", params={"tafel": True})).json()
+        assert tafel["partie"]["woerter"] == [None, None]
+        geraten = await zug(a, code, art="raten", wort="stuhl")
+        assert (
+            geraten["partie"]["versuche"][geraten["mein_sitz"] - 1][0]["wertung"] == ["richtig"] * 5
+        )
+
+
+async def test_entschaerfen_die_uhr_geht_nach_dem_server(geraet: Geraete) -> None:
+    async with geraet() as a, geraet() as b:
+        code, partie = await tisch_mit(a, b, "entschaerfen")
+        assert partie["gemeinsam"] is True
+        mein = partie["partie"]
+        am_geraet, am_buch = (a, b) if mein["rolle"] == "geraet" else (b, a)
+        buch = (await stand(am_buch, code))["partie"]
+        assert buch["seriennummer"] is None and buch["handbuch"] is not None
+        tafel = (await a.get(f"/spiele/tische/{code}", params={"tafel": True})).json()
+        assert tafel["partie"]["seriennummer"] is None and tafel["partie"]["handbuch"] is None
+        gestartet = await zug(am_buch, code, art="start", jetzt="2000-01-01T00:00:00Z")
+        assert gestartet["partie"]["frist"] > "2026"
+        sicht = (await stand(am_geraet, code))["partie"]
+        wort = next(i for i, m in enumerate(sicht["module"]) if m["art"] == "wort")
+        # Was der Browser als Zeit mitschickt, zählt nicht: kein Knall nach "2099".
+        nach = await zug(
+            am_geraet, code, art="einstellen", modul=wort, zahl=0, jetzt="2099-01-01T00:00:00Z"
+        )
+        assert nach["partie"]["ende"] is None
+        zu_frueh = await am_buch.post(f"/spiele/tische/{code}/zug", json={"art": "zeit"})
+        assert zu_frueh.status_code == 409

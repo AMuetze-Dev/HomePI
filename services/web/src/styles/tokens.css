@@ -130,6 +130,16 @@
    * Farbsehschwaeche nicht zu trennen. So geprueft: Abstand >= 10,4. */
   --karte-gelb: light-dark(#eda100, #c98500);
   --karte-platzverweis: light-dark(#b5302a, #d43d51);
+  /* Herz und Karo auf einer Spielkarte. Die Karte bleibt auch im Dunkeln
+   * hell wie Papier - deshalb in beiden Themen derselbe kraeftige Ton. */
+  --spielkarte-rot: #c0262d;
+  /* Entschärfen: Drähte und Lampen heißen nach ihrer Farbe - die muss stimmen. */
+  --draht-rot: #d0312d;
+  --draht-blau: #2763c9;
+  --draht-gelb: #f2c230;
+  --draht-weiss: #f4f4f6;
+  --draht-schwarz: #1d1d22;
+  --draht-gruen: #2f9e55;
 
   /* -------------------------------------------------------------- Signale
    * Entsättigt: sie sollen etwas mitteilen, nicht um Aufmerksamkeit kämpfen.
