@@ -12,8 +12,9 @@ from typing import Annotated
 from pydantic import BaseModel, Field
 
 from .regeln.schiffe import SchiffeSicht
+from .regeln.viergewinnt import VierSicht
 
-PartieSicht = Annotated[SchiffeSicht, Field(discriminator="spiel")]
+PartieSicht = Annotated[SchiffeSicht | VierSicht, Field(discriminator="spiel")]
 
 
 class SpielInfo(BaseModel):

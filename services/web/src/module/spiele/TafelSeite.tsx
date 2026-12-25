@@ -96,7 +96,7 @@ function TafelStart({ zeige }: { zeige: (code: string) => void }) {
 export function TafelSeite() {
   const [suche, setSuche] = useSearchParams();
   const code = suche.get("code");
-  const { abruf, neuLaden, getrennt } = useTisch(code);
+  const { abruf, neuLaden, getrennt } = useTisch(code, { tafel: true });
   const spiele = useSpiele();
   const basis = useBasisAdresse();
   useWachhalten(Boolean(code));

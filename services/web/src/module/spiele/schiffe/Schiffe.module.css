@@ -1,3 +1,8 @@
+/* Wasser: ein Hauch Blau, damit das Brett auch im Dunkeln als Brett lesbar ist. */
+.feld {
+  background: color-mix(in srgb, var(--reihe-1) 18%, var(--farbe-flaeche-gedaempft));
+}
+
 .feld[data-art="schiff"] {
   background: var(--farbe-rand-stark);
 }
@@ -79,10 +84,12 @@
 .flotte {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--raum-2);
-  margin: 0;
+  gap: var(--raum-1) var(--raum-3);
+  margin: var(--raum-2) 0 0;
   padding: 0;
   list-style: none;
+  font-size: var(--text-sm);
+  color: var(--farbe-text-gedaempft);
 }
 
 .schiffwahl {
@@ -119,8 +126,9 @@
   color: var(--farbe-text-leise);
 }
 
+/* Das eigene Feld im Gefecht: zum Nachsehen, nicht zum Tippen - kleiner. */
 .klein {
-  max-inline-size: 22rem;
+  max-inline-size: min(22rem, 70%);
 }
 
 .fehler {
@@ -131,4 +139,16 @@
 .leise {
   margin: 0;
   color: var(--farbe-text-gedaempft);
+}
+
+/* Auf dem Fernseher muss ein Feld samt Kopf in die Höhe passen. */
+.tafelfeld {
+  inline-size: 100%;
+  max-inline-size: min(100%, calc(100dvh - 18rem));
+  justify-self: center;
+}
+
+.tafel {
+  display: grid;
+  gap: var(--raum-3);
 }

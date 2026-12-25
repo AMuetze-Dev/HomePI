@@ -30,6 +30,10 @@
   font-weight: var(--gewicht-halbfett);
 }
 
+.status[data-dran] {
+  color: var(--farbe-akzent-schrift);
+}
+
 .code {
   font-family: var(--schrift-mono);
   letter-spacing: var(--laufweite-weit);

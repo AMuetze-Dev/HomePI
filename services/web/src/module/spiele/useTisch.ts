@@ -14,7 +14,7 @@ export type Abruf =
  * Stream, das Gerät holt dann seinen Stand - mit seinem Cookie, also mit
  * seiner Sicht. Die Tafel holt dieselbe Adresse ohne Platz.
  */
-export function useTisch(code: string | null) {
+export function useTisch(code: string | null, { tafel = false } = {}) {
   const [abruf, setAbruf] = useState<Abruf>({ phase: "laedt" });
   const aktuell = useRef(code);
   aktuell.current = code;
@@ -27,7 +27,9 @@ export function useTisch(code: string | null) {
     const gefragt = aktuell.current;
     if (!gefragt) return true;
     try {
-      const stand = await ladeTisch(gefragt);
+      const stand = tafel
+        ? await ladeTisch(gefragt, { tafel })
+        : await ladeTisch(gefragt);
       if (aktuell.current === gefragt) setAbruf({ phase: "fertig", stand });
       return true;
     } catch (fehler) {
@@ -42,7 +44,7 @@ export function useTisch(code: string | null) {
       );
       return unbekannt;
     }
-  }, []);
+  }, [tafel]);
 
   useEffect(() => {
     if (code) setAbruf({ phase: "laedt" });

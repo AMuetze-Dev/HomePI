@@ -226,8 +226,15 @@ async def tisch_ereignisse(code: str, request: Request, sitzung: DbSitzung) -> S
 
 
 @router.get("/tische/{code}", summary="Stand am Tisch - für den eigenen Platz oder die Tafel")
-async def tischstand(code: str, request: Request, sitzung: DbSitzung) -> Tischstand:
+async def tischstand(
+    code: str, request: Request, sitzung: DbSitzung, tafel: bool = False
+) -> Tischstand:
+    """Mit ``tafel`` die Sicht des Fernsehers - auch von einem Geraet, das am
+    Tisch sitzt. Wer die Tafel vom eigenen Handy auf den Fernseher wirft,
+    zeigt sonst seine Schiffe."""
     tisch = await speicher.tisch_mit_code(sitzung, dienst.normalisiere_code(code))
+    if tafel:
+        return await _stand(sitzung, tisch, None)
     sitz = _mein_sitz(tisch, request)
     jetzt = _jetzt()
     if sitz == 1 and (tisch.gesehen1 is None or jetzt - tisch.gesehen1 > GESEHEN_TAKT):

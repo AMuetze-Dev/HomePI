@@ -181,3 +181,29 @@ async def test_ein_zug_weckt_die_tafel(geraet: Geraete) -> None:
         await a.post(f"/spiele/tische/{code}/spiel", json={"spiel": "schiffe"})
         await asyncio.wait_for(kanal.naechste(tisch_id, vorher, warte=1), 2)
         assert kanal.version(tisch_id) > vorher
+
+
+async def test_vier_gewinnt_bis_zum_sieg(geraet: Geraete) -> None:
+    async with geraet() as a, geraet() as b:
+        code = (await a.post("/spiele/tische", json={"name": "Aaron"})).json()["code"]
+        await b.post(f"/spiele/tische/{code}/beitreten", json={"name": "Lisa"})
+        partie = (await a.post(f"/spiele/tische/{code}/spiel", json={"spiel": "vier"})).json()
+        assert partie["partie"]["spiel"] == "vier"
+        erster, zweiter = (a, b) if partie["am_zug"] == [1] else (b, a)
+        for spalte in (0, 1, 0, 1, 0, 1):
+            await zug(erster if spalte == 0 else zweiter, code, art="einwurf", spalte=spalte)
+        ende = await zug(erster, code, art="einwurf", spalte=0)
+        assert ende["ergebnis"]["grund"] == "Vier in einer Reihe"
+        assert len(ende["partie"]["gewinnreihe"]) == 4
+
+
+async def test_die_tafel_vom_eigenen_handy_zeigt_keine_eigenen_schiffe(geraet: Geraete) -> None:
+    async with geraet() as a, geraet() as b:
+        code = (await a.post("/spiele/tische", json={"name": "Aaron"})).json()["code"]
+        await b.post(f"/spiele/tische/{code}/beitreten", json={"name": "Lisa"})
+        await a.post(f"/spiele/tische/{code}/spiel", json={"spiel": "schiffe"})
+        await zug(a, code, art="zufall")
+        assert len((await stand(a, code))["partie"]["felder"][0]["schiffe"]) == len(FLOTTE)
+        tafel = (await a.get(f"/spiele/tische/{code}", params={"tafel": True})).json()
+        assert tafel["mein_sitz"] is None
+        assert tafel["partie"]["felder"][0]["schiffe"] == []

@@ -3,6 +3,8 @@ import type { ComponentType } from "react";
 import type { PartieSicht, Zug } from "./api";
 import { SchiffeSpieler } from "./schiffe/SchiffeSpieler";
 import { SchiffeTafel } from "./schiffe/SchiffeTafel";
+import { VierSpieler } from "./vier/VierSpieler";
+import { VierTafel } from "./vier/VierTafel";
 
 export interface SpielerProps<S> {
   sicht: S;
@@ -28,6 +30,7 @@ interface Ansichten {
  */
 const ANSICHTEN: Record<PartieSicht["spiel"], Ansichten> = {
   schiffe: { Spieler: SchiffeSpieler, Tafel: SchiffeTafel },
+  vier: { Spieler: VierSpieler, Tafel: VierTafel },
 };
 
 export function SpielerAnsicht(props: SpielerProps<PartieSicht>) {

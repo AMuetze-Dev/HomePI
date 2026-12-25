@@ -77,7 +77,21 @@ export interface SchiffeSicht {
   letzter_schuss: { sitz: number; x: number; y: number; ergebnis: Schussergebnis } | null;
 }
 
-export type PartieSicht = SchiffeSicht;
+// ------------------------------------------------------------ Vier gewinnt
+
+export interface VierSicht {
+  spiel: "vier";
+  breite: number;
+  hoehe: number;
+  /** Zeile 0 ist oben; 0 = leer, sonst der Platz. */
+  brett: number[][];
+  dran: number | null;
+  letzter: number[] | null;
+  /** Die Siegerreihe als [x, y]. */
+  gewinnreihe: number[][];
+}
+
+export type PartieSicht = SchiffeSicht | VierSicht;
 
 export interface Tischstand {
   code: string;
@@ -105,8 +119,9 @@ export function legeTischAn(name: string | null): Promise<Tischstand> {
   return sende("POST", "/tische", name === null ? {} : { name });
 }
 
-export function ladeTisch(code: string): Promise<Tischstand> {
-  return anfrage(tisch(code));
+/** Mit `tafel` die Sicht des Fernsehers - auch vom Gerät eines Spielers. */
+export function ladeTisch(code: string, { tafel = false } = {}): Promise<Tischstand> {
+  return anfrage(tafel ? `${tisch(code)}?tafel=true` : tisch(code));
 }
 
 export function setzeDich(

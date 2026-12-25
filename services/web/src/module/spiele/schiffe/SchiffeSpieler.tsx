@@ -153,7 +153,10 @@ export function SchiffeSpieler({ sicht, sitz, namen, ziehe }: Props) {
             <>
               <p className={stil.leise}>
                 Schiff wählen, dann auf dein Feld tippen. Schiffe dürfen sich nicht
-                berühren.
+                berühren.{" "}
+                {sicht.bereit[du]
+                  ? `${gegner} ist schon bereit.`
+                  : `${gegner} stellt noch auf.`}
               </p>
               <ul className={stil.flotte} aria-label="Deine Flotte">
                 {flotte.map((s, i) => (

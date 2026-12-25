@@ -213,5 +213,7 @@ describe("Tafel", () => {
 
     expect(await screen.findByText("Aaron 2 : 1 Lisa")).toBeInTheDocument();
     expect(screen.getByText("Lisa ist dran")).toBeInTheDocument();
+    // Auch vom Handy eines Spielers aus: die Tafel fragt nach der Tafelsicht.
+    expect(api.ladeTisch).toHaveBeenCalledWith("ABC23", { tafel: true });
   });
 });
