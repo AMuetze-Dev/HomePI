@@ -304,7 +304,11 @@ test.describe("Ein Staffelleiter richtet ein und prüft", () => {
     await bereich(page, "Statistik").click();
 
     // Drei Ansichten; die Karten stehen vorn.
-    await page.getByRole("radio", { name: "Befunde" }).check();
+    // Aufs Wort, wie ein Mensch: Das Feld dahinter ist unsichtbar.
+    await page
+      .getByRole("radiogroup", { name: "Was gezählt wird" })
+      .getByText("Befunde")
+      .click();
     await expect(page.getByRole("list", { name: "Befunde im Überblick" })).toBeVisible();
     await expect(page.getByRole("list", { name: "Nach Schwere" })).toBeVisible();
   });
