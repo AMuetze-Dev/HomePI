@@ -13,6 +13,8 @@ import { HalmaSpieler } from "./halma/HalmaSpieler";
 import { HalmaTafel } from "./halma/HalmaTafel";
 import { KaeseSpieler } from "./kaese/KaeseSpieler";
 import { KaeseTafel } from "./kaese/KaeseTafel";
+import { KreuzSpieler } from "./kreuz/KreuzSpieler";
+import { KreuzTafel } from "./kreuz/KreuzTafel";
 import { KalahaSpieler } from "./kalaha/KalahaSpieler";
 import { KalahaTafel } from "./kalaha/KalahaTafel";
 import { MuehleSpieler } from "./muehle/MuehleSpieler";
@@ -25,6 +27,10 @@ import { SchachSpieler } from "./schach/SchachSpieler";
 import { SchachTafel } from "./schach/SchachTafel";
 import { SchiffeSpieler } from "./schiffe/SchiffeSpieler";
 import { SchiffeTafel } from "./schiffe/SchiffeTafel";
+import { SudokuSpieler } from "./sudoku/SudokuSpieler";
+import { SudokuTafel } from "./sudoku/SudokuTafel";
+import { TatortSpieler } from "./tatort/TatortSpieler";
+import { TatortTafel } from "./tatort/TatortTafel";
 import { VierSpieler } from "./vier/VierSpieler";
 import { VierTafel } from "./vier/VierTafel";
 
@@ -64,6 +70,9 @@ const ANSICHTEN: Record<PartieSicht["spiel"], Ansichten> = {
   code: { Spieler: CodeSpieler, Tafel: CodeTafel },
   nebel: { Spieler: NebelSpieler, Tafel: NebelTafel },
   backgammon: { Spieler: BackgammonSpieler, Tafel: BackgammonTafel },
+  sudoku: { Spieler: SudokuSpieler, Tafel: SudokuTafel },
+  tatort: { Spieler: TatortSpieler, Tafel: TatortTafel },
+  kreuzwort: { Spieler: KreuzSpieler, Tafel: KreuzTafel },
 };
 
 export function SpielerAnsicht(props: SpielerProps<PartieSicht>) {

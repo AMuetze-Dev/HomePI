@@ -31,11 +31,14 @@ from .regeln.fuenf import FUENF
 from .regeln.halma import HALMA
 from .regeln.kaesekaestchen import KAESE
 from .regeln.kalaha import KALAHA
+from .regeln.kreuzwort import KREUZWORT
 from .regeln.muehle import MUEHLE
 from .regeln.nebel import NEBEL
 from .regeln.reversi import REVERSI
 from .regeln.schach import SCHACH
 from .regeln.schiffe import SCHIFFE
+from .regeln.sudoku import SUDOKU
+from .regeln.tatort import TATORT
 from .regeln.viergewinnt import VIER
 
 #: Alle Spiele, in der Reihenfolge der Auswahl.
@@ -55,6 +58,9 @@ SPIELE: dict[str, Spiel[Any]] = {
         CODE,
         NEBEL,
         BACKGAMMON,
+        TATORT,
+        SUDOKU,
+        KREUZWORT,
     )
 }
 
@@ -179,9 +185,13 @@ def _spiel(kennung: str) -> Spiel[Any]:
 
 
 def ergebnis(partie: Partie) -> Ergebnis | None:
-    if partie.aufgegeben is not None:
-        return Ergebnis(gewinner=gegner(partie.aufgegeben), grund="Der andere hat aufgegeben")
     spiel = _spiel(partie.spiel)
+    if partie.aufgegeben is not None:
+        if spiel.gemeinsam:
+            # Das Spiel weiss am besten, was zum Aufloesen zu sagen ist.
+            eigenes = spiel.ergebnis(spiel.laden(partie.zustand))
+            return eigenes or Ergebnis(gewinner=None, grund="Aufgelöst", gemeinsam=True)
+        return Ergebnis(gewinner=gegner(partie.aufgegeben), grund="Der andere hat aufgegeben")
     return spiel.ergebnis(spiel.laden(partie.zustand))
 
 
@@ -221,13 +231,24 @@ def ziehen(partie: Partie, sitz: int, zug: Mapping[str, Any], zufall: random.Ran
 
 
 def aufgeben(partie: Partie, sitz: int) -> Partie:
+    """Gegeneinander gewinnt damit der andere. Gemeinsam heisst es: Wir
+    loesen auf - das Spiel deckt seine Loesung auf."""
     if ergebnis(partie) is not None:
         raise Regelverstoss("Die Partie ist schon vorbei.")
-    return partie.model_copy(update={"aufgegeben": sitz})
+    spiel = _spiel(partie.spiel)
+    zustand = partie.zustand
+    if spiel.gemeinsam:
+        zustand = spiel.aufloesen(spiel.laden(zustand)).model_dump(mode="json")
+    return partie.model_copy(update={"aufgegeben": sitz, "zustand": zustand})
+
+
+def gemeinsam(kennung: str) -> bool:
+    return _spiel(kennung).gemeinsam
 
 
 def abzurechnen(partie: Partie) -> bool:
-    return not partie.abgerechnet and ergebnis(partie) is not None
+    """Gemeinsame Partien zaehlen nicht in der Bilanz - es gibt keinen Sieger."""
+    return not partie.abgerechnet and not gemeinsam(partie.spiel) and ergebnis(partie) is not None
 
 
 def abgerechnet(partie: Partie) -> Partie:

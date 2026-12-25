@@ -175,13 +175,22 @@ export function TischSeite() {
   }
 
   async function aufgeben() {
-    const ja = await bestaetige({
-      titel: "Partie aufgeben?",
-      text: "Der andere gewinnt diese Partie.",
-      ja: "Aufgeben",
-      nein: "Weiterspielen",
-      gefaehrlich: true,
-    });
+    const ja = await bestaetige(
+      stand.gemeinsam
+        ? {
+            titel: "Lösung aufdecken?",
+            text: "Die Runde endet, und ihr seht beide die Lösung.",
+            ja: "Aufdecken",
+            nein: "Weiterknobeln",
+          }
+        : {
+            titel: "Partie aufgeben?",
+            text: "Der andere gewinnt diese Partie.",
+            ja: "Aufgeben",
+            nein: "Weiterspielen",
+            gefaehrlich: true,
+          },
+    );
     if (ja) await los(() => gibAuf(stand.code));
   }
 
@@ -243,7 +252,7 @@ export function TischSeite() {
       {laeuft && (
         <Knopfzeile>
           <Knopf auspraegung="leise" groesse="sm" onClick={() => void aufgeben()}>
-            Aufgeben
+            {stand.gemeinsam ? "Lösung aufdecken" : "Aufgeben"}
           </Knopf>
         </Knopfzeile>
       )}

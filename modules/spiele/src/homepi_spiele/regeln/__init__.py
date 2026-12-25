@@ -9,6 +9,10 @@ seiner Antwort - es gibt nichts, was man im Browser aufdecken koennte.
 
 Plaetze heissen 1 und 2. ``None`` ist die Tafel: der Fernseher, den beide
 sehen. Sie bekommt nur, was beide Spieler wissen duerfen.
+
+Ein **gemeinsames** Spiel (``gemeinsam = True``) spielen beide zusammen gegen
+das Raetsel: Beide duerfen jederzeit, es gibt keinen Sieger, und Aufgeben
+heisst Aufloesen - das Spiel deckt dann seine Loesung auf.
 """
 
 from __future__ import annotations
@@ -34,6 +38,9 @@ class Ergebnis:
     gewinner: int | None
     #: In einem Satz, so wie er auf der Tafel steht: "Schachmatt".
     grund: str
+    #: Zusammen gegen das Raetsel - dann zaehlt nur, ob es geschafft ist.
+    gemeinsam: bool = False
+    geschafft: bool = False
 
 
 def gegner(sitz: int) -> int:
@@ -46,6 +53,8 @@ class Spiel[Z: BaseModel](ABC):
     beschreibung: ClassVar[str]
     #: Fuer den Zustand in der Datenbank (JSONB).
     zustand_typ: ClassVar[type[BaseModel]]
+    #: Beide zusammen gegen das Raetsel, statt gegeneinander.
+    gemeinsam: ClassVar[bool] = False
 
     @abstractmethod
     def neu(self, beginner: int, zufall: random.Random) -> Z: ...
@@ -64,6 +73,11 @@ class Spiel[Z: BaseModel](ABC):
 
     @abstractmethod
     def sicht(self, zustand: Z, sitz: int | None) -> BaseModel: ...
+
+    def aufloesen(self, zustand: Z) -> Z:
+        """Ein gemeinsames Spiel wird aufgegeben: Danach zeigt die Sicht die
+        Loesung. Gegeneinander gibt es nichts aufzuloesen."""
+        return zustand
 
     def laden(self, daten: Mapping[str, Any]) -> Z:
         return self.zustand_typ.model_validate(daten)  # type: ignore[return-value]

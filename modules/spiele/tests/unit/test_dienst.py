@@ -166,3 +166,14 @@ def test_bilanz_zaehlt_unabhaengig_von_platz_und_schreibweise() -> None:
 
 def test_bilanz_ohne_zwei_namen_ist_leer() -> None:
     assert dienst.bilanz([], ("Aaron", None)).partien == 0
+
+
+def test_gemeinsam_aufgeben_deckt_auf_und_zaehlt_nicht_in_der_bilanz() -> None:
+    partie = dienst.neue_partie("sudoku", None, beide_da=True, zufall=random.Random(1))
+    vorbei = dienst.aufgeben(partie, 1)
+    ergebnis = dienst.ergebnis(vorbei)
+    assert ergebnis is not None
+    assert ergebnis.gemeinsam and not ergebnis.geschafft
+    assert ergebnis.gewinner is None
+    assert not dienst.abzurechnen(vorbei)
+    assert dienst.sicht(vorbei, 1).loesung is not None  # type: ignore[attr-defined]

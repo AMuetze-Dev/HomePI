@@ -59,7 +59,10 @@ export function Spielwahl({
             disabled={gesperrt}
             onClick={() => onWahl(s.kennung)}
           >
-            <span className={stil.spieltitel}>{s.titel}</span>
+            <span className={stil.spieltitel}>
+              {s.titel}
+              {s.gemeinsam && <span className={stil.zusammen}>zusammen</span>}
+            </span>
             <span className={stil.leise}>{s.beschreibung}</span>
           </Druckflaeche>
         </li>

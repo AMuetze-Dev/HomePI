@@ -353,3 +353,28 @@ async def test_backgammon_der_server_wuerfelt(geraet: Geraete) -> None:
         schritt = sicht["zuege"][0]
         nach = await zug(erster, code, art="zug", von=schritt["von"], nach=schritt["nach"][0])
         assert nach["partie"]["letzte"] == [[schritt["von"], schritt["nach"][0]]]
+
+
+async def test_sudoku_gemeinsam_und_aufgeloest_ohne_bilanz(geraet: Geraete) -> None:
+    async with geraet() as a, geraet() as b:
+        code = (await a.post("/spiele/tische", json={"name": "Aaron"})).json()["code"]
+        await b.post(f"/spiele/tische/{code}/beitreten", json={"name": "Lisa"})
+        katalog = (await a.get("/spiele/")).json()["spiele"]
+        assert next(s for s in katalog if s["kennung"] == "sudoku")["gemeinsam"] is True
+        partie = (await a.post(f"/spiele/tische/{code}/spiel", json={"spiel": "sudoku"})).json()
+        assert partie["gemeinsam"] is True
+        assert partie["am_zug"] == [1, 2]
+        feld = partie["partie"]["vorgabe"].index(0)
+        await zug(b, code, art="eintragen", feld=feld, zahl=4)
+        sicht = (await stand(a, code))["partie"]
+        assert sicht["eintraege"][feld] == 4
+        assert sicht["loesung"] is None
+        aufgeloest = (await a.post(f"/spiele/tische/{code}/aufgeben")).json()
+        assert aufgeloest["ergebnis"] == {
+            "gewinner": None,
+            "grund": "Aufgelöst",
+            "gemeinsam": True,
+            "geschafft": False,
+        }
+        assert aufgeloest["partie"]["loesung"] is not None
+        assert aufgeloest["bilanz"]["partien"] == 0

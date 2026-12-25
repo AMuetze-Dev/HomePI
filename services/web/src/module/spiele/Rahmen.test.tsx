@@ -146,7 +146,12 @@ describe("Am Tisch", () => {
         spiel: "schiffe",
         partie_nummer: 1,
         partie: schiffe({ phase: "ende", bereit: [true, true] }),
-        ergebnis: { gewinner: 2, grund: "Ganze Flotte versenkt" },
+        ergebnis: {
+          gewinner: 2,
+          grund: "Ganze Flotte versenkt",
+          gemeinsam: false,
+          geschafft: false,
+        },
         bilanz: { siege: [0, 1], remis: 0, partien: 1 },
       }),
     );

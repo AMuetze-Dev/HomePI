@@ -34,6 +34,12 @@ src/homepi_spiele/
   regeln/muehle.py     setzen, ziehen, springen, schlagen
   regeln/dame.py       deutsche Regeln: Schlagzwang, fliegende Dame
   regeln/reversi.py    / fuenf.py / kaesekaestchen.py / kalaha.py
+  regeln/codeknacker.py beide raten gleichzeitig den Code des anderen
+  regeln/nebel.py      verdeckte Figuren, Kampf deckt auf
+  regeln/backgammon.py der Server würfelt; Höchstwurf-Regel
+  regeln/sudoku.py     gemeinsam - Erzeuger mit eindeutiger Lösung
+  regeln/tatort.py     gemeinsam - Detektivrätsel, Fall samt Hinweisen erzeugt
+  regeln/kreuzwort.py  gemeinsam - Gitter aus fester Wortliste, Hinweise geteilt
   dienst.py            Tisch, Plätze, Partie, Bilanz - rein
   speicher.py          I/O, entscheidet nichts
   router.py            HTTP, Cookie, Weckkanal
@@ -43,6 +49,7 @@ services/web/src/module/spiele/
   katalog.tsx                       je Spiel: Spieler- und Tafelansicht
   schiffe/ vier/ schach/           die Ansichten der Spiele
   halma/ muehle/ dame/ reversi/ fuenf/ kaese/ kalaha/
+  code/ nebel/ backgammon/ sudoku/ tatort/ kreuz/
   Feldbrett.tsx                     Brett aus gleichen Feldern, für Dame & Co.
 ```
 
@@ -67,6 +74,11 @@ verdeckter Information (`test_die_tafel_vom_eigenen_handy_zeigt_keine_eigenen_sc
 
 Der Rahmen (Tisch, Platz, Spielwahl, Ergebnis, Revanche, Aufgeben, Bilanz)
 kommt dann von selbst.
+
+**Gemeinsam statt gegeneinander:** `gemeinsam = True` setzen, `am_zug` gibt
+beide Plätze zurück, `ergebnis` meldet `gemeinsam=True` und `geschafft`.
+Aufgeben heißt dann Auflösen: der Dienst ruft `aufloesen(zustand)`, danach
+zeigt die Sicht die Lösung. Gemeinsame Partien zählen nicht in der Bilanz.
 
 ## Prüfen
 

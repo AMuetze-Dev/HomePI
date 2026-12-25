@@ -18,11 +18,14 @@ from .regeln.fuenf import FuenfSicht
 from .regeln.halma import HalmaSicht
 from .regeln.kaesekaestchen import KaeseSicht
 from .regeln.kalaha import KalahaSicht
+from .regeln.kreuzwort import KreuzSicht
 from .regeln.muehle import MuehleSicht
 from .regeln.nebel import NebelSicht
 from .regeln.reversi import ReversiSicht
 from .regeln.schach import SchachSicht
 from .regeln.schiffe import SchiffeSicht
+from .regeln.sudoku import SudokuSicht
+from .regeln.tatort import TatortSicht
 from .regeln.viergewinnt import VierSicht
 
 PartieSicht = Annotated[
@@ -38,7 +41,10 @@ PartieSicht = Annotated[
     | KalahaSicht
     | CodeSicht
     | NebelSicht
-    | BackgammonSicht,
+    | BackgammonSicht
+    | SudokuSicht
+    | TatortSicht
+    | KreuzSicht,
     Field(discriminator="spiel"),
 ]
 
@@ -47,6 +53,8 @@ class SpielInfo(BaseModel):
     kennung: str
     titel: str
     beschreibung: str
+    #: Zusammen gegen das Raetsel statt gegeneinander.
+    gemeinsam: bool
 
 
 class Uebersicht(BaseModel):
@@ -79,6 +87,8 @@ class SitzAusgabe(BaseModel):
 class ErgebnisAusgabe(BaseModel):
     gewinner: int | None
     grund: str
+    gemeinsam: bool
+    geschafft: bool
 
 
 class BilanzAusgabe(BaseModel):
@@ -95,6 +105,8 @@ class Tischstand(BaseModel):
     #: Der Platz dieses Geraets; ``None`` ist die Tafel oder ein Zuschauer.
     mein_sitz: int | None
     spiel: str | None
+    #: Spielen die beiden gerade zusammen?
+    gemeinsam: bool
     partie_nummer: int
     partie: PartieSicht | None
     am_zug: list[int]

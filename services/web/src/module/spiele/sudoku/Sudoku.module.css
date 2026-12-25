@@ -1,0 +1,93 @@
+/* Sudoku: dünne Linien zwischen den Feldern, dicke zwischen den Blöcken. */
+
+.brett {
+  gap: 1px;
+  padding: 2px;
+  border-radius: var(--rundung-md);
+  background: var(--farbe-rand-stark);
+}
+
+.feld {
+  background: var(--farbe-flaeche-erhoben);
+  color: var(--farbe-text);
+  font-size: var(--text-lg);
+  line-height: 1;
+}
+
+.feld[data-rechts] {
+  border-inline-end: 2px solid var(--farbe-rand-stark);
+}
+
+.feld[data-unten] {
+  border-block-end: 2px solid var(--farbe-rand-stark);
+}
+
+.feld[data-art="vorgabe"] {
+  font-weight: var(--gewicht-fett);
+}
+
+.feld[data-von="1"] {
+  color: var(--reihe-1);
+}
+
+.feld[data-von="2"] {
+  color: var(--reihe-2);
+}
+
+.feld[data-art="loesung"] {
+  color: var(--farbe-text-leise);
+}
+
+.feld[data-gleich] {
+  background: color-mix(in srgb, var(--farbe-akzent) 18%, var(--farbe-flaeche-erhoben));
+}
+
+.feld[data-doppelt],
+.feld[data-falsch] {
+  background: var(--signal-fehler-flaeche);
+  color: var(--signal-fehler);
+}
+
+.feld[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--farbe-akzent) 40%, var(--farbe-flaeche-erhoben));
+  outline: 2px solid var(--farbe-akzent);
+  outline-offset: -2px;
+}
+
+.notizen {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  inline-size: 100%;
+  block-size: 100%;
+  color: var(--farbe-text-gedaempft);
+  font-size: var(--text-xs);
+  line-height: 1;
+  place-items: center;
+}
+
+.zahlen {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: var(--raum-2);
+}
+
+.zahl {
+  display: grid;
+  place-items: center;
+  block-size: 3rem;
+  border: 1px solid var(--farbe-rand);
+  border-radius: var(--rundung-md);
+  background: var(--farbe-flaeche-erhoben);
+  font-size: var(--text-xl);
+  font-weight: var(--gewicht-halbfett);
+}
+
+.zahl:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.leise {
+  color: var(--farbe-text-gedaempft);
+  font-size: var(--text-sm);
+}

@@ -14,6 +14,8 @@ export interface SpielInfo {
   kennung: string;
   titel: string;
   beschreibung: string;
+  /** Zusammen gegen das Rätsel statt gegeneinander. */
+  gemeinsam: boolean;
 }
 
 export interface Sitz {
@@ -26,6 +28,9 @@ export interface Ergebnis {
   /** 1 oder 2; `null` ist unentschieden. */
   gewinner: number | null;
   grund: string;
+  /** Zusammen gespielt - dann zählt nur, ob es geschafft ist. */
+  gemeinsam: boolean;
+  geschafft: boolean;
 }
 
 export interface Bilanz {
@@ -297,6 +302,69 @@ export interface BackgammonSicht {
   verfallen: number[];
 }
 
+// ------------------------------------------------------ Gemeinsame Rätsel
+
+export interface SudokuSicht {
+  spiel: "sudoku";
+  vorgabe: number[];
+  eintraege: number[];
+  /** Wer zuletzt in das Feld geschrieben hat: 1, 2 oder 0. */
+  von: number[];
+  notizen: number[][];
+  /** Felder, deren Zahl in Zeile, Spalte oder Block doppelt vorkommt. */
+  konflikte: number[];
+  /** Was beim Prüfen falsch war. */
+  markiert: number[];
+  pruefungen: number;
+  offen: number;
+  loesung: number[] | null;
+}
+
+export type TatortDing = "stuhl" | "bett" | "teppich" | "tisch" | "pflanze" | "regal";
+
+export interface TatortSicht {
+  spiel: "tatort";
+  groesse: number;
+  personen: string[];
+  opfer: number;
+  /** Je Feld die Nummer seines Raums. */
+  raeume: number[];
+  raumnamen: string[];
+  dinge: (TatortDing | null)[];
+  hinweise: string[];
+  abgehakt: number[];
+  /** Je Person das Feld, auf das ihr sie gestellt habt. */
+  platz: (number | null)[];
+  kreuze: number[];
+  angeklagt: number[];
+  versuche: number;
+  loesung: number[] | null;
+  taeter: number | null;
+}
+
+export interface KreuzWort {
+  nummer: number;
+  x: number;
+  y: number;
+  richtung: "waagrecht" | "senkrecht";
+  laenge: number;
+  /** Wer den Hinweis hat. */
+  sitz: number;
+  hinweis: string | null;
+  richtig: boolean;
+}
+
+export interface KreuzSicht {
+  spiel: "kreuzwort";
+  breite: number;
+  hoehe: number;
+  /** `null` ist ein schwarzes Feld, `""` ein leeres. */
+  felder: (string | null)[];
+  von: number[];
+  woerter: KreuzWort[];
+  loesung: (string | null)[] | null;
+}
+
 export type PartieSicht =
   | SchiffeSicht
   | VierSicht
@@ -310,7 +378,10 @@ export type PartieSicht =
   | KalahaSicht
   | CodeSicht
   | NebelSicht
-  | BackgammonSicht;
+  | BackgammonSicht
+  | SudokuSicht
+  | TatortSicht
+  | KreuzSicht;
 
 export interface Tischstand {
   code: string;
@@ -318,6 +389,8 @@ export interface Tischstand {
   /** Der Platz dieses Geräts; `null` ist die Tafel. */
   mein_sitz: number | null;
   spiel: string | null;
+  /** Spielen die beiden gerade zusammen? */
+  gemeinsam: boolean;
   partie_nummer: number;
   partie: PartieSicht | null;
   am_zug: number[];

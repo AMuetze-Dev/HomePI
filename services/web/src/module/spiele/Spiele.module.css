@@ -160,7 +160,21 @@
 }
 
 .spieltitel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--raum-2);
   font-weight: var(--gewicht-halbfett);
+}
+
+/* Gemeinsame Rätsel: kein Gegner, kein Sieger. */
+.zusammen {
+  padding: 0 var(--raum-2);
+  border-radius: var(--rundung-voll);
+  background: var(--farbe-akzent-fuellung);
+  color: var(--farbe-akzent-schrift);
+  font-size: var(--text-xs);
+  font-weight: var(--gewicht-mittel);
 }
 
 .schrank {
