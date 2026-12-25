@@ -71,6 +71,28 @@ def kleinbild(inhalt: bytes) -> tuple[bytes, str] | None:
     return klein, "image/webp"
 
 
+#: EXIF-Ausrichtungen, bei denen Breite und Hoehe vertauscht gezeigt werden.
+_GEKIPPT = frozenset({5, 6, 7, 8})
+
+
+def bildmass(inhalt: bytes) -> tuple[int, int] | None:
+    """Breite und Hoehe, wie der Browser das Bild zeigt. ``None``: kein Bild.
+
+    Liest nur den Kopf der Datei - entpackt wird nichts.
+    """
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", Image.DecompressionBombWarning)
+            with Image.open(io.BytesIO(inhalt)) as bild:
+                breite, hoehe = bild.size
+                gekippt = bild.getexif().get(0x0112) in _GEKIPPT
+    except (OSError, ValueError, SyntaxError, Image.DecompressionBombError):
+        return None
+    if not breite or not hoehe:
+        return None
+    return (hoehe, breite) if gekippt else (breite, hoehe)
+
+
 def _hat_transparenz(bild: Image.Image) -> bool:
     return bild.mode in ("RGBA", "LA", "PA") or "transparency" in bild.info
 

@@ -287,6 +287,87 @@
   pointer-events: none;
 }
 
+/* Die Klicks aller auf einem Bild - nur bei der Leitung. Neben dem Bild
+   die Liste, solange Platz ist; am Handy darunter. */
+.antwortteile {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--raum-4);
+}
+
+.antwortteile > .antwortgitter {
+  flex: 1 1 12rem;
+}
+
+.klickbild {
+  flex: 1 1 18rem;
+  min-width: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--raum-2);
+}
+
+/* Nur der Ring: Die Klicks im Ziel sollen darunter sichtbar bleiben. */
+.klickbild .zielkreis {
+  background: none;
+  opacity: 1;
+}
+
+.klickpunkt {
+  position: absolute;
+  width: 0.625rem;
+  height: 0.625rem;
+  transform: translate(-50%, -50%);
+  border-radius: var(--rundung-voll);
+  background: var(--farbe-aktion);
+  box-shadow: 0 0 0 2px var(--farbe-flaeche);
+}
+
+.klicknummer {
+  display: inline-grid;
+  place-items: center;
+  width: 1.25rem;
+  height: 1.25rem;
+  border-radius: var(--rundung-voll);
+  background: var(--farbe-aktion);
+  color: var(--farbe-aktion-schrift);
+  font-family: var(--schrift-mono);
+  font-size: var(--text-xs);
+  font-weight: var(--gewicht-mittel);
+  letter-spacing: 0;
+}
+
+.antwortname > .klicknummer {
+  margin-right: var(--raum-2);
+}
+
+.klickpunkt > .klicknummer {
+  position: absolute;
+  box-shadow: 0 0 0 1px var(--farbe-flaeche);
+}
+
+.klickpunkt[data-ecke="0"] > .klicknummer {
+  left: 100%;
+  bottom: 100%;
+}
+
+.klickpunkt[data-ecke="1"] > .klicknummer {
+  left: 100%;
+  top: 100%;
+}
+
+.klickpunkt[data-ecke="2"] > .klicknummer {
+  right: 100%;
+  top: 100%;
+}
+
+.klickpunkt[data-ecke="3"] > .klicknummer {
+  right: 100%;
+  bottom: 100%;
+}
+
 .sortierliste {
   list-style: none;
   margin: 0;

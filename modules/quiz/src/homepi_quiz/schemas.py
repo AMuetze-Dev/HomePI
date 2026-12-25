@@ -434,6 +434,8 @@ class AntwortSicht(BaseModel):
     richtig: bool | None
     #: Rohwert fuer die Darstellung, etwa der Klickpunkt beim Hotspot.
     wert: dict[str, object]
+    #: Bild antippen: Pixel bis zur Mitte des naechsten Ziels.
+    abweichung: int | None = None
 
 
 class BuzzerSicht(BaseModel):
@@ -575,6 +577,8 @@ class Steuerung(BaseModel):
     spieler: list[SpielerSicht]
     antworten: list[AntwortSicht]
     buzzer: list[BuzzerSicht]
+    #: Seit wann der Buzzer frei ist. None: Die Leitung hat ihn noch zu.
+    buzzer_frei_seit: dt.datetime | None = None
     #: Ein spaeterer Druck koennte den Ersten noch ueberholen - noch kein Urteil.
     buzzer_wertet: bool = False
     teams: list[TeamPlatz] = Field(default_factory=list)
@@ -798,6 +802,9 @@ class Rundenstand(BaseModel):
     anzahl_antworten: int
     #: Wer gerade dran ist, ein Name.
     buzzer: str | None
+    #: Seit wann der Buzzer frei ist - zugleich die Kennung dieser Freigabe,
+    #: an der das Handy merkt, dass es neu messen muss. None: noch zu.
+    buzzer_frei_seit: dt.datetime | None = None
     #: Gedrueckt ist, aber wer dran ist, steht noch nicht fest.
     buzzer_wertet: bool = False
     ich: Ich | None

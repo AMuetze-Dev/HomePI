@@ -308,9 +308,45 @@ class TestAnzeige:
         assert dienst.anzeige(ZahlDaten(loesung=1, einheit="m"), {"zahl": 2.5}, FRAGE_ID) == "2,5 m"
         assert dienst.anzeige(auswahl, {"auswahl": [0, 1]}, FRAGE_ID) == "Rot, Blau"
         assert dienst.anzeige(sortier, {"reihenfolge": reihen}, FRAGE_ID) == "zwei → eins"
-        assert dienst.anzeige(
-            HotspotDaten(ziele=[Ziel(x=1, y=1)]), {"x": 10, "y": 20}, FRAGE_ID
-        ) == ("Klick bei 10 % / 20 %")
+
+    def test_klick_als_abweichung_von_der_loesung(self) -> None:
+        daten = HotspotDaten(ziele=[Ziel(x=50, y=50)])
+        wert = {"x": 80, "y": 90}
+        assert dienst.anzeige(daten, wert, FRAGE_ID, (1000, 1000)) == "Abweichung 500 px"
+
+    def test_ohne_bildmass_verraet_der_klick_nichts(self) -> None:
+        # So sieht der Spieler seine eigene Antwort, waehrend die Frage noch
+        # offen ist - mit Abweichung koennte er sich herantasten.
+        daten = HotspotDaten(ziele=[Ziel(x=50, y=50)])
+        assert dienst.anzeige(daten, {"x": 80, "y": 90}, FRAGE_ID) == "Auf das Bild getippt"
+
+
+class TestAbweichung:
+    """Wie weit ein Klick von der Loesung weg war, in Pixeln des Originals."""
+
+    ZIEL = HotspotDaten(ziele=[Ziel(x=50, y=50, radius=10)])
+
+    def test_mitten_im_ziel(self) -> None:
+        assert dienst.abweichung(self.ZIEL, {"x": 50, "y": 50}, (1600, 900)) == 0
+
+    def test_beide_richtungen_zaehlen_gleich_viele_pixel(self) -> None:
+        # Im Querformat sind 10 % der Hoehe weniger Pixel als 10 % der Breite.
+        assert dienst.abweichung(self.ZIEL, {"x": 60, "y": 50}, (1600, 900)) == 160
+        assert dienst.abweichung(self.ZIEL, {"x": 50, "y": 60}, (1600, 900)) == 90
+
+    def test_das_naechste_ziel_zaehlt(self) -> None:
+        daten = HotspotDaten(ziele=[Ziel(x=10, y=10), Ziel(x=90, y=90)])
+        assert dienst.abweichung(daten, {"x": 80, "y": 90}, (100, 100)) == 10
+
+    @pytest.mark.parametrize("wert", [{}, {"x": 5}, {"x": "a", "y": 1}, {"freilos": True}])
+    def test_ohne_klick_keine_abweichung(self, wert: dict[str, object]) -> None:
+        assert dienst.abweichung(self.ZIEL, wert, (100, 100)) is None
+
+    def test_andere_fragen_haben_keine(self) -> None:
+        assert dienst.abweichung(FreitextDaten(), {"text": "x"}, (100, 100)) is None
+
+    def test_ohne_bildmass_keine(self) -> None:
+        assert dienst.abweichung(self.ZIEL, {"x": 5, "y": 5}, None) is None
 
 
 # ------------------------------------------------------------- Bewertung
@@ -433,6 +469,22 @@ class TestBewertung:
         )
         assert ergebnis["a"].richtig and not ergebnis["b"].richtig
 
+    def test_der_treffer_gilt_im_gezeichneten_kreis(self) -> None:
+        # Der Radius ist in Prozent der Bildbreite, und so ist der Kreis auch
+        # gezeichnet. Im Querformat reicht er deshalb hoeher als 10 % der Hoehe.
+        daten = HotspotDaten(ziele=[Ziel(x=50, y=50, radius=10)])
+        antworten = {
+            "oben_drin": {"x": 50, "y": 65},
+            "oben_raus": {"x": 50, "y": 71},
+            "rechts_raus": {"x": 61, "y": 50},
+        }
+        ergebnis = dienst.bewerte(daten, 1, antworten, FRAGE_ID, (2000, 1000))
+        assert {k: b.richtig for k, b in ergebnis.items()} == {
+            "oben_drin": True,
+            "oben_raus": False,
+            "rechts_raus": False,
+        }
+
     def test_sortieren_anteilig(self) -> None:
         daten = SortierDaten(elemente=["a", "b", "c", "d"])
         k = [dienst.elementkennung(FRAGE_ID, i) for i in range(4)]
@@ -458,16 +510,38 @@ class TestBuzzer:
         assert dienst.buzzer_dran([("a", "falsch")]) is None
         assert dienst.buzzer_dran([]) is None
 
+    def test_vor_der_freigabe_zaehlt_kein_druck(self) -> None:
+        with pytest.raises(dienst.AntwortNichtMoeglich, match="noch nicht freigegeben"):
+            dienst.pruefe_buzzer_erlaubt(
+                "laeuft", "offen", "buzzer", frei=False, schon_gedrueckt=False
+            )
+
+    def test_freigeben_nur_bei_gezeigter_buzzerfrage(self) -> None:
+        dienst.pruefe_buzzer_freigabe("buzzer", "offen", frei=False)
+        with pytest.raises(dienst.AktionNichtMoeglich, match="keine Buzzerfrage"):
+            dienst.pruefe_buzzer_freigabe("zahl", "offen", frei=False)
+        for phase in ("bereit", "gesperrt", "aufgeloest"):
+            with pytest.raises(dienst.AktionNichtMoeglich, match="nicht offen"):
+                dienst.pruefe_buzzer_freigabe("buzzer", phase, frei=False)
+        with pytest.raises(dienst.AktionNichtMoeglich, match="schon frei"):
+            dienst.pruefe_buzzer_freigabe("buzzer", "offen", frei=True)
+
     def test_buzzern_nur_bei_offener_buzzerfrage(self) -> None:
-        dienst.pruefe_buzzer_erlaubt("laeuft", "offen", "buzzer", schon_gedrueckt=False)
+        dienst.pruefe_buzzer_erlaubt("laeuft", "offen", "buzzer", frei=True, schon_gedrueckt=False)
         with pytest.raises(dienst.AntwortNichtMoeglich):
-            dienst.pruefe_buzzer_erlaubt("laeuft", "offen", "zahl", schon_gedrueckt=False)
+            dienst.pruefe_buzzer_erlaubt(
+                "laeuft", "offen", "zahl", frei=True, schon_gedrueckt=False
+            )
         with pytest.raises(dienst.AntwortNichtMoeglich):
-            dienst.pruefe_buzzer_erlaubt("laeuft", "gesperrt", "buzzer", schon_gedrueckt=False)
+            dienst.pruefe_buzzer_erlaubt(
+                "laeuft", "gesperrt", "buzzer", frei=True, schon_gedrueckt=False
+            )
 
     def test_jeder_nur_einmal(self) -> None:
         with pytest.raises(dienst.AntwortNichtMoeglich, match="schon"):
-            dienst.pruefe_buzzer_erlaubt("laeuft", "offen", "buzzer", schon_gedrueckt=True)
+            dienst.pruefe_buzzer_erlaubt(
+                "laeuft", "offen", "buzzer", frei=True, schon_gedrueckt=True
+            )
 
     def test_urteil_braucht_jemanden_der_dran_ist(self) -> None:
         with pytest.raises(dienst.AktionNichtMoeglich):
@@ -767,7 +841,12 @@ class TestTeams:
     def test_ein_buzzer_je_team(self) -> None:
         with pytest.raises(dienst.AntwortNichtMoeglich, match="Team"):
             dienst.pruefe_buzzer_erlaubt(
-                "laeuft", "offen", "buzzer", schon_gedrueckt=False, team_schon_gedrueckt=True
+                "laeuft",
+                "offen",
+                "buzzer",
+                frei=True,
+                schon_gedrueckt=False,
+                team_schon_gedrueckt=True,
             )
 
 

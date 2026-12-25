@@ -730,18 +730,21 @@ function Buzzer({
   const ich = stand.ich;
   const position = ich?.buzzer_position ?? null;
   const nummer = stand.frage?.nummer ?? null;
-  const kann = stand.phase === "offen" && position === null;
+  const freigabe = stand.buzzer_frei_seit;
+  const kann = stand.phase === "offen" && freigabe !== null && position === null;
 
-  // Ab wann dieses Handy die Frage zeigte - mit Bild erst, wenn es da ist.
+  // Ab wann dieses Handy den freien Buzzer zeigte - mit Bild erst, wenn es da
+  // ist. An der Zeit der Freigabe hängt es, damit eine neue auch dann neu
+  // misst, wenn das Sperren dazwischen auf dem Weg verloren ging.
   // Gemessen wird hier, ohne Netz: Wer schlechten Empfang hat, verliert
   // nicht, weil sein Druck länger unterwegs ist.
   const seit = useRef<number | null>(null);
   useEffect(() => {
     seit.current = null;
-  }, [nummer]);
+  }, [nummer, freigabe]);
   useEffect(() => {
     if (kann && bildDa) seit.current ??= performance.now();
-  }, [kann, bildDa, nummer]);
+  }, [kann, bildDa, nummer, freigabe]);
 
   function drueckenGemessen() {
     const start = seit.current;
@@ -761,6 +764,8 @@ function Buzzer({
         : stand.buzzer === ich?.name
           ? "Du bist dran - antworte laut!"
           : `Du bist auf Platz ${position} in der Reihe.`;
+  } else if (freigabe === null) {
+    status = "Noch zu - gleich gibt die Leitung ihn frei.";
   } else if (stand.buzzer) {
     status = `${stand.buzzer} ist dran. Stell dich an, falls die Antwort falsch ist.`;
   }

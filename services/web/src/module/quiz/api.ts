@@ -148,6 +148,8 @@ export interface AntwortSicht {
   punkte: number | null;
   richtig: boolean | null;
   wert: Record<string, unknown>;
+  /** Bild antippen: Pixel bis zur Mitte des nächsten Ziels. */
+  abweichung?: number | null;
 }
 
 export interface SpielerSicht {
@@ -183,6 +185,8 @@ export interface Steuerung {
   spieler: SpielerSicht[];
   antworten: AntwortSicht[];
   buzzer: BuzzerSicht[];
+  /** Seit wann der Buzzer frei ist. `null`: Die Leitung hat ihn noch zu. */
+  buzzer_frei_seit: string | null;
   /** Gedrückt, aber ein späterer Druck könnte noch vorbeiziehen. */
   buzzer_wertet?: boolean;
   teams: TeamPlatz[];
@@ -409,6 +413,8 @@ export interface Rundenstand {
   rangliste: Platz[];
   anzahl_antworten: number;
   buzzer: string | null;
+  /** Seit wann der Buzzer frei ist - jede Freigabe hat ihre eigene Zeit. */
+  buzzer_frei_seit: string | null;
   /** Gedrückt ist, aber wer dran ist, steht noch nicht fest. */
   buzzer_wertet?: boolean;
   /** Schlüssel zum Vorrat, je Teil der gezeigten Frage - nur, was offen ist. */
@@ -682,6 +688,7 @@ export type Aktion =
   | { art: "aufloesen" }
   | { art: "bild"; sichtbar: boolean }
   | { art: "buzzer"; richtig: boolean }
+  | { art: "buzzer/freigeben"; timer: boolean; sekunden?: number }
   | { art: "buzzer/zuruecksetzen" }
   | { art: "beenden" }
   | { art: "beitritt"; offen: boolean };

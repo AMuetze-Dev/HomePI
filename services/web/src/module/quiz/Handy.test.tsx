@@ -156,6 +156,40 @@ describe("Buzzer bei schlechtem Netz", () => {
     expect(buzzere).toHaveBeenCalledWith("ABC234", 420);
   });
 
+  it("ist zu, bis die Leitung freigibt - die Frage steht schon da", async () => {
+    vi.spyOn(api, "ladeRundenstand").mockResolvedValue(
+      rundenstand({ frage: buzzerfrage, buzzer_frei_seit: null }),
+    );
+    handy();
+    expect(await screen.findByText(buzzerfrage.text!)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Buzzer" })).toBeDisabled();
+    expect(screen.getByText(/gleich gibt die Leitung ihn frei/)).toBeInTheDocument();
+  });
+
+  it("misst jede Freigabe von neuem - auch wenn das Sperren dazwischen verloren ging", async () => {
+    const laden = vi
+      .spyOn(api, "ladeRundenstand")
+      .mockResolvedValue(rundenstand({ frage: buzzerfrage }));
+    const buzzere = vi
+      .spyOn(api, "buzzere")
+      .mockResolvedValue(rundenstand({ frage: buzzerfrage }));
+    handy();
+    await screen.findByRole("button", { name: "Buzzer" });
+    await act(() => Promise.resolve());
+    uhr = 50_000;
+    laden.mockResolvedValue(
+      rundenstand({ frage: buzzerfrage, buzzer_frei_seit: "2026-11-28T20:00:49Z" }),
+    );
+    const vorher = laden.mock.calls.length;
+    fireEvent(window, new Event("online"));
+    fireEvent(document, new Event("visibilitychange"));
+    await vi.waitFor(() => expect(laden.mock.calls.length).toBeGreaterThan(vorher));
+    await act(() => Promise.resolve());
+    uhr = 50_350;
+    fireEvent.click(screen.getByRole("button", { name: "Buzzer" }));
+    expect(buzzere).toHaveBeenCalledWith("ABC234", 350);
+  });
+
   it("mit Bild zählt erst, wenn das Bild zu sehen ist", async () => {
     vi.spyOn(api, "ladeRundenstand").mockResolvedValue(
       rundenstand({ frage: { ...buzzerfrage, hat_bild: true }, bild_sichtbar: true }),

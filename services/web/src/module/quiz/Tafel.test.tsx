@@ -125,6 +125,21 @@ describe("Anzeigetafel - schlechtes Netz", () => {
     expect(bild.getAttribute("src")).toContain("groesse=klein");
   });
 
+  it("sagt, wann der Buzzer frei ist - und vorher, dass er es noch nicht ist", async () => {
+    const buzzerfrage = oeffentlicheFrage({ typ: "buzzer", optionen: [] });
+    const laden = vi
+      .spyOn(api, "ladeRundenstand")
+      .mockResolvedValue(rundenstand({ frage: buzzerfrage, buzzer_frei_seit: null }));
+    const { unmount } = tafel();
+    expect(
+      await screen.findByText("Gleich geht’s los - der Buzzer ist noch zu."),
+    ).toBeInTheDocument();
+    unmount();
+    laden.mockResolvedValue(rundenstand({ frage: buzzerfrage }));
+    tafel();
+    expect(await screen.findByText("Buzzer frei - wer weiß es?")).toBeInTheDocument();
+  });
+
   it("sagt, dass gedrückt wurde, solange ausgewertet wird", async () => {
     vi.spyOn(api, "ladeRundenstand").mockResolvedValue(
       rundenstand({

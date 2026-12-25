@@ -245,6 +245,7 @@ async def test_zweite_chance_und_gluecksrad(client: AsyncClient, spieler: Spiele
     async with _abend(client, spieler, "Anna", "Ben", fragen=(BUZZER, AUSWAHL)) as abend:
         await abend.joker_waehlen("zweite_chance", "gluecksrad", "doppelt")
         await abend.frage(0)
+        await client.post(f"/quiz/leitung/{abend.rid}/buzzer/freigeben", json={"timer": False})
         await abend.spieler["Ben"].post(f"/quiz/runden/{abend.code}/buzzer")
         assert (await abend.joker("Ben", "zweite_chance")).status_code == 409
         await client.post(f"/quiz/leitung/{abend.rid}/buzzer", json={"richtig": False})

@@ -562,6 +562,16 @@ async def buzzerstart_setzen(
     )
 
 
+async def buzzerstart_loeschen(
+    sitzung: AsyncSession, runde_id: uuid.UUID, frage_id: uuid.UUID
+) -> None:
+    await sitzung.execute(
+        delete(Buzzerstart).where(
+            Buzzerstart.runde_id == runde_id, Buzzerstart.frage_id == frage_id
+        )
+    )
+
+
 async def buzzer_loeschen(sitzung: AsyncSession, runde_id: uuid.UUID, frage_id: uuid.UUID) -> None:
     await sitzung.execute(
         delete(Buzzer).where(Buzzer.runde_id == runde_id, Buzzer.frage_id == frage_id)

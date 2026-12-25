@@ -81,6 +81,7 @@ async def test_leitung_erfaehrt_sofort_vom_buzzer(
         await anna.post(f"/quiz/runden/{code}/beitreten", json={"name": "Anna"})
         await client.post(f"/quiz/leitung/{rid}/frage", json={"frage_id": frage})
         await client.post(f"/quiz/leitung/{rid}/zeigen", json={"timer": False})
+        await client.post(f"/quiz/leitung/{rid}/buzzer/freigeben", json={"timer": False})
 
         async def buzzern() -> None:
             await asyncio.sleep(0.15)

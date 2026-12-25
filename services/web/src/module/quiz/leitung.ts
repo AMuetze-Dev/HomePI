@@ -56,6 +56,14 @@ export function naechsteHandlung(
           : { art: "zeigen", timer: false },
       };
     case "offen":
+      if (buzzerZu(s))
+        return {
+          wort: "Buzzer freigeben",
+          symbol: "start",
+          aktion: zeit.timer
+            ? { art: "buzzer/freigeben", timer: true, sekunden: zeit.sekunden }
+            : { art: "buzzer/freigeben", timer: false },
+        };
       if (!buzzer && !alleDa && !zeitUm)
         return { wort: "Eingabe sperren", symbol: "pause", aktion: { art: "sperren" } };
       return { wort: "Auflösen", symbol: "auge", aktion: { art: "aufloesen" } };
@@ -74,6 +82,16 @@ export function naechsteHandlung(
   }
 }
 
+/**
+ * Die Buzzerfrage steht, aber gedrückt werden darf noch nicht: Die Leitung
+ * wartet, bis auch das langsamste Handy die Frage zeigt, und gibt dann frei.
+ */
+export function buzzerZu(s: Steuerung): boolean {
+  return (
+    s.phase === "offen" && s.frage?.daten.typ === "buzzer" && s.buzzer_frei_seit === null
+  );
+}
+
 /** Ob am Buzzer jemand auf das Urteil der Leitung wartet. */
 export function buzzerWartet(s: Steuerung): boolean {
   return (
@@ -85,7 +103,8 @@ export function buzzerWartet(s: Steuerung): boolean {
 /**
  * Nach dem Auflösen: richtige zuerst, dann die, über die die Leitung noch
  * entscheidet, dann die falschen. Sonst rutscht ausgerechnet das, worauf es
- * ankommt, unter die Falte. Vorher bleibt die Reihenfolge des Eingangs.
+ * ankommt, unter die Falte. Bei Klicks ins Bild steht dabei der nächste an
+ * der Lösung vorn. Vorher bleibt die Reihenfolge des Eingangs.
  */
 export function sortierteAntworten(
   antworten: AntwortSicht[],
@@ -94,7 +113,9 @@ export function sortierteAntworten(
   if (!aufgeloest) return antworten;
   const gewicht = (a: AntwortSicht) =>
     a.richtig === true ? 0 : a.richtig === null ? 1 : 2;
-  return [...antworten].sort((a, b) => gewicht(a) - gewicht(b));
+  return [...antworten].sort(
+    (a, b) => gewicht(a) - gewicht(b) || (a.abweichung ?? 0) - (b.abweichung ?? 0),
+  );
 }
 
 /** Wie viele je Option angekreuzt haben - nur bei Auswahl und Bildauswahl. */

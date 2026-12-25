@@ -457,7 +457,9 @@ function Fragefeld({ stand, versatz }: { stand: Rundenstand; versatz: number }) 
               ? `${stand.buzzer} ist dran!`
               : stand.buzzer_wertet
                 ? "Gedrückt! Wer war zuerst …"
-                : "Wer weiß es? Buzzer drücken!"}
+                : stand.buzzer_frei_seit
+                  ? "Buzzer frei - wer weiß es?"
+                  : "Gleich geht’s los - der Buzzer ist noch zu."}
           </p>
         ) : (
           <Fortschritt

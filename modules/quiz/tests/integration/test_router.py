@@ -552,6 +552,7 @@ async def test_buzzer_reihenfolge_und_urteil(client: AsyncClient, spieler: Spiel
         assert (
             await anna.put(f"/quiz/runden/{code}/antwort", json={"text": "x"})
         ).status_code == 409
+        await _steuern(client, runde["id"], "buzzer/freigeben", timer=False)
         await ben.post(f"/quiz/runden/{code}/buzzer")
         await anna.post(f"/quiz/runden/{code}/buzzer")
         doppelt = await ben.post(f"/quiz/runden/{code}/buzzer")
@@ -585,9 +586,11 @@ async def test_buzzer_zuruecksetzen(client: AsyncClient, spieler: Spielerfabrik)
     async with spieler() as anna:
         await _beitreten(anna, runde["code"], "Anna")
         await _frage_oeffnen(client, runde["id"])
+        await _steuern(client, runde["id"], "buzzer/freigeben", timer=False)
         await anna.post(f"/quiz/runden/{runde['code']}/buzzer")
         stand = await _steuern(client, runde["id"], "buzzer/zuruecksetzen")
         assert stand["buzzer"] == []
+        await _steuern(client, runde["id"], "buzzer/freigeben", timer=False)
         assert (await anna.post(f"/quiz/runden/{runde['code']}/buzzer")).status_code == 200
 
 

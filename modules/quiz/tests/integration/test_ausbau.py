@@ -12,6 +12,7 @@ from typing import Any
 
 import pytest
 from httpx import AsyncClient
+from PIL import Image
 
 pytestmark = pytest.mark.integration
 
@@ -285,6 +286,7 @@ async def test_ein_buzzer_je_team(client: AsyncClient, spieler: Spielerfabrik) -
         await _beitreten(anna, runde["code"], "Anna", team_id=team_id)
         await _beitreten(ben, runde["code"], "Ben", team_id=team_id)
         await _oeffnen(client, runde["id"], ids[0])
+        await _steuern(client, runde["id"], "buzzer/freigeben", timer=False)
         assert (await anna.post(f"/quiz/runden/{runde['code']}/buzzer")).status_code == 200
         zweiter = await ben.post(f"/quiz/runden/{runde['code']}/buzzer")
         assert zweiter.status_code == 409
@@ -331,6 +333,7 @@ async def test_auswertung_und_csv(client: AsyncClient, spieler: Spielerfabrik) -
         await boese.put(f"/quiz/runden/{runde['code']}/antwort", json={"text": "Bonn"})
         await _steuern(client, runde["id"], "aufloesen")
         await _oeffnen(client, runde["id"], ids[1])
+        await _steuern(client, runde["id"], "buzzer/freigeben", timer=False)
         await anna.post(f"/quiz/runden/{runde['code']}/buzzer")
         await _steuern(client, runde["id"], "buzzer", richtig=True)
 
@@ -433,3 +436,44 @@ async def test_csv_vorlage_und_import_mit_dateinamen(
         assert gestartet.status_code == 201, gestartet.text
         assert gestartet.json()["runde"]["katalog_titel"] == "Gastquiz"
         assert (await gast.get("/quiz/kataloge/vorlage.csv")).status_code == 401
+
+
+# ------------------------------------------------------------- Bild antippen
+
+
+async def test_nur_die_leitung_sieht_die_abweichung(
+    client: AsyncClient, spieler: Spielerfabrik
+) -> None:
+    ziel = {"typ": "hotspot", "ziele": [{"x": 50, "y": 50, "radius": 10}]}
+    katalog_id, ids = await _katalog(client, _frage(ziel))
+    puffer = io.BytesIO()
+    Image.new("RGB", (400, 200), (20, 90, 160)).save(puffer, "PNG")
+    await client.put(
+        f"/quiz/fragen/{ids[0]}/bild",
+        content=puffer.getvalue(),
+        headers={"content-type": "image/png"},
+    )
+    runde = await _runde(client, katalog_id)
+    async with spieler() as anna, spieler() as ben:
+        await _beitreten(anna, runde["code"], "Anna")
+        await _beitreten(ben, runde["code"], "Ben")
+        await _oeffnen(client, runde["id"], ids[0])
+        adresse = f"/quiz/runden/{runde['code']}/antwort"
+        # Anna: 30 Pixel ueber der Mitte, im gezeichneten Kreis (40 Pixel).
+        eigen = await anna.put(adresse, json={"x": 50, "y": 65, "eingeloggt": True})
+        await ben.put(adresse, json={"x": 80, "y": 90, "eingeloggt": True})
+
+        # Solange die Frage offen ist, darf sich niemand herantasten koennen.
+        assert eigen.json()["ich"]["antwort"]["anzeige"] == "Auf das Bild getippt"
+        assert "abweichung" not in eigen.text.casefold()
+
+        stand = (await client.get(f"/quiz/leitung/{runde['id']}")).json()
+        assert [(a["spieler"], a["abweichung"], a["anzeige"]) for a in stand["antworten"]] == [
+            ("Anna", 30, "Abweichung 30 px"),
+            ("Ben", 144, "Abweichung 144 px"),
+        ]
+        stand = await _steuern(client, runde["id"], "aufloesen")
+        assert [a["richtig"] for a in stand["antworten"]] == [True, False]
+
+    [frage] = (await client.get(f"/quiz/leitung/{runde['id']}/auswertung")).json()
+    assert [a["anzeige"] for a in frage["antworten"]] == ["Abweichung 30 px", "Abweichung 144 px"]

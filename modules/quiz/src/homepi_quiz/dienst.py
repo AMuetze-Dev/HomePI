@@ -54,6 +54,7 @@ from .schemas import (
     SchaetzDaten,
     SortierDaten,
     ZahlDaten,
+    Ziel,
     ZuordnenDaten,
 )
 
@@ -563,8 +564,51 @@ def _optionstext(daten: AuswahlDaten | BildauswahlDaten, index: int) -> str:
     return text or f"Bild {index + 1}"
 
 
-def anzeige(daten: FrageDaten, wert: Mapping[str, object], frage_id: uuid.UUID) -> str:
-    """Eine Antwort als Text - fuer die Liste der Leitung."""
+#: Breite und Hoehe des Bildes in Pixeln.
+Bildmass = tuple[int, int]
+
+
+def _klick(wert: Mapping[str, object]) -> tuple[float, float] | None:
+    x, y = wert.get("x"), wert.get("y")
+    if isinstance(x, int | float) and isinstance(y, int | float):
+        return float(x), float(y)
+    return None
+
+
+def _abstand(klick: tuple[float, float], ziel: Ziel, bildmass: Bildmass) -> float:
+    """Vom Klick zur Mitte des Ziels, in Prozent der Bild**breite**.
+
+    Klick und Ziel stehen in Prozent von Breite und Hoehe. Ohne das
+    Seitenverhaeltnis waeren zehn Prozent nach oben so weit wie zehn Prozent
+    zur Seite - und ein Klick im gezeichneten Kreis gaelte als daneben.
+    """
+    breite, hoehe = bildmass
+    return math.hypot(klick[0] - ziel.x, (klick[1] - ziel.y) * hoehe / breite)
+
+
+def abweichung(
+    daten: FrageDaten, wert: Mapping[str, object], bildmass: Bildmass | None
+) -> int | None:
+    """Pixel im Originalbild vom Klick bis zur Mitte des naechsten Ziels.
+
+    Nur fuer die Leitung: Ein Spieler koennte sich damit an die Loesung
+    herantasten, solange die Frage offen ist.
+    """
+    klick = _klick(wert)
+    if not isinstance(daten, HotspotDaten) or bildmass is None or klick is None:
+        return None
+    naechstes = min(_abstand(klick, ziel, bildmass) for ziel in daten.ziele)
+    return _runde_auf(naechstes * bildmass[0] / 100)
+
+
+def anzeige(
+    daten: FrageDaten,
+    wert: Mapping[str, object],
+    frage_id: uuid.UUID,
+    bildmass: Bildmass | None = None,
+) -> str:
+    """Eine Antwort als Text. ``bildmass`` nur fuer die Leitung angeben - damit
+    steht bei einem Klick die Abweichung von der Loesung."""
     if isinstance(daten, ZahlDaten | SchaetzDaten):
         zahl = wert.get("zahl")
         return _mit_einheit(float(zahl), daten.einheit) if isinstance(zahl, int | float) else ""
@@ -582,10 +626,10 @@ def anzeige(daten: FrageDaten, wert: Mapping[str, object], frage_id: uuid.UUID) 
             if str(links).isdigit() and int(links) < len(daten.paare)
         )
     if isinstance(daten, HotspotDaten):
-        x, y = wert.get("x"), wert.get("y")
-        if isinstance(x, int | float) and isinstance(y, int | float):
-            return f"Klick bei {_zahl(round(x))} % / {_zahl(round(y))} %"
-        return ""
+        if _klick(wert) is None:
+            return ""
+        daneben = abweichung(daten, wert, bildmass)
+        return "Auf das Bild getippt" if daneben is None else f"Abweichung {daneben} px"
     if isinstance(daten, SortierDaten):
         texte = {elementkennung(frage_id, i): t for i, t in enumerate(daten.elemente)}
         return " → ".join(texte.get(str(k), "?") for k in _liste(wert.get("reihenfolge")))
@@ -639,8 +683,11 @@ def bewerte[K: Hashable](
     punkte: int,
     antworten: Mapping[K, Mapping[str, object]],
     frage_id: uuid.UUID,
+    bildmass: Bildmass | None = None,
 ) -> dict[K, Bewertung]:
     """Punkte je Spieler fuer eine aufgeloeste Frage.
+
+    ``bildmass`` braucht nur "Bild antippen"; ohne gilt das Bild als quadratisch.
 
     Buzzerfragen fehlen hier mit Absicht: dort urteilt die Leitung, wer dran
     war, und nicht der Vergleich zweier Zeichenketten.
@@ -650,12 +697,17 @@ def bewerte[K: Hashable](
     if isinstance(daten, SchaetzDaten):
         return _bewerte_schaetzung(daten, punkte, antworten)
     return {
-        spieler: _bewerte_eine(daten, punkte, wert, frage_id) for spieler, wert in antworten.items()
+        spieler: _bewerte_eine(daten, punkte, wert, frage_id, bildmass or (100, 100))
+        for spieler, wert in antworten.items()
     }
 
 
 def _bewerte_eine(
-    daten: FrageDaten, punkte: int, wert: Mapping[str, object], frage_id: uuid.UUID
+    daten: FrageDaten,
+    punkte: int,
+    wert: Mapping[str, object],
+    frage_id: uuid.UUID,
+    bildmass: Bildmass,
 ) -> Bewertung:
     if isinstance(daten, FreitextDaten | BildDaten):
         if not daten.loesungen:
@@ -683,11 +735,9 @@ def _bewerte_eine(
         )
         return _anteil(punkte, stimmt / len(daten.paare), stimmt == len(daten.paare))
     if isinstance(daten, HotspotDaten):
-        x, y = wert.get("x"), wert.get("y")
-        treffer = (
-            isinstance(x, int | float)
-            and isinstance(y, int | float)
-            and any(math.hypot(x - z.x, y - z.y) <= z.radius for z in daten.ziele)
+        klick = _klick(wert)
+        treffer = klick is not None and any(
+            _abstand(klick, ziel, bildmass) <= ziel.radius for ziel in daten.ziele
         )
         return Bewertung(punkte if treffer else 0, treffer)
     if isinstance(daten, SortierDaten):
@@ -799,6 +849,7 @@ def pruefe_buzzer_erlaubt(
     phase: Phase,
     typ: str,
     *,
+    frei: bool,
     schon_gedrueckt: bool,
     team_schon_gedrueckt: bool = False,
 ) -> None:
@@ -806,12 +857,25 @@ def pruefe_buzzer_erlaubt(
         raise AntwortNichtMoeglich("Bei dieser Frage gibt es keinen Buzzer.")
     if phase != "offen":
         raise AntwortNichtMoeglich("Der Buzzer ist gerade gesperrt.")
+    if not frei:
+        raise AntwortNichtMoeglich("Der Buzzer ist noch nicht freigegeben.")
     if schon_gedrueckt:
         raise AntwortNichtMoeglich("Du hast schon gebuzzert.")
     # Mit Teams drueckt jedes Team einmal - wie am Buzzerpult in der Show.
     # Sonst haette das groesste Team die meisten Finger am Knopf.
     if team_schon_gedrueckt:
         raise AntwortNichtMoeglich("Dein Team hat schon gebuzzert.")
+
+
+def pruefe_buzzer_freigabe(typ: str, phase: Phase, *, frei: bool) -> None:
+    """Die Leitung gibt den Buzzer von Hand frei, getrennt vom Zeigen: Erst
+    haben alle die Frage auf dem Handy, dann darf gedrueckt werden."""
+    if typ != "buzzer":
+        raise AktionNichtMoeglich("Das ist keine Buzzerfrage.")
+    if phase != "offen":
+        raise AktionNichtMoeglich("Die Frage ist nicht offen.")
+    if frei:
+        raise AktionNichtMoeglich("Der Buzzer ist schon frei.")
 
 
 def pruefe_buzzer_urteil(

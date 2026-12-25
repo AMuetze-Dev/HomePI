@@ -61,6 +61,7 @@ import { CodeTeilen } from "./CodeTeilen";
 import { Countdown } from "./Countdown";
 import {
   bildProblem,
+  buzzerZu,
   naechsteHandlung,
   offlineSeit,
   sortierteAntworten,
@@ -875,6 +876,9 @@ function Buehne({
   bewerten: (antwort: AntwortSicht, punkte: number) => void;
 }) {
   const buzzer = frage.daten.typ === "buzzer";
+  const zu = buzzerZu(s);
+  // Die Uhr stellt man dort, wo sie losläuft: beim Buzzer mit der Freigabe.
+  const zeitwahl = buzzer ? zu : s.phase === "bereit";
   const offenOderZu = s.phase === "offen" || s.phase === "gesperrt";
   const problem = bildProblem(frage);
 
@@ -921,7 +925,7 @@ function Buehne({
             <Symbol name="weiter" /> Zur Siegerehrung
           </Spielknopf>
         )}
-        {!beendet && s.phase === "bereit" && !problem && (
+        {!beendet && zeitwahl && !problem && (
           <div className={stil.zeitwahl}>
             <Kaestchen
               className={stil.zeitschalter}
@@ -948,7 +952,7 @@ function Buehne({
             </span>
           </div>
         )}
-        {haupt?.aktion.art === "sperren" && (
+        {(haupt?.aktion.art === "sperren" || (haupt && zu)) && (
           <SymbolKnopf
             symbol="auge"
             name="Sofort auflösen"
@@ -991,6 +995,7 @@ function Buehne({
           <BuzzerReihe s={s} darf={!beendet && offenOderZu} tu={tu} />
         ) : (
           <Antworten
+            rundeId={rundeId}
             frage={frage}
             antworten={s.antworten}
             anzahlSpieler={s.spieler.length}
@@ -1014,6 +1019,7 @@ function BuzzerReihe({
 }) {
   // Solange ein späterer Druck noch vorbeiziehen kann, ist niemand dran.
   const wertet = s.buzzer_wertet ?? false;
+  const zu = buzzerZu(s);
   const dran = wertet ? undefined : s.buzzer.find((b) => b.urteil === "wartet");
   return (
     <div className={stil.buzzerpult}>
@@ -1026,13 +1032,15 @@ function BuzzerReihe({
           <>
             <strong>{dran.spieler}</strong> ist dran - war die Antwort richtig?
           </>
+        ) : zu ? (
+          "Der Buzzer ist noch zu. Gib ihn frei, wenn alle die Frage sehen."
         ) : s.phase === "offen" ? (
           "Warte auf den ersten Druck …"
         ) : (
-          "Zeig die Frage, dann gilt der Buzzer."
+          "Zeig erst die Frage. Den Buzzer gibst du danach frei."
         )}
       </p>
-      {darf && (
+      {darf && !zu && (
         <div className={stil.steuerzeile}>
           <Spielknopf
             ton="gut"
@@ -1050,7 +1058,7 @@ function BuzzerReihe({
           </Spielknopf>
           <SymbolKnopf
             symbol="zurueck"
-            name="Buzzer freigeben"
+            name="Buzzer sperren und neu ansetzen"
             onClick={() => tu({ art: "buzzer/zuruecksetzen" })}
           />
         </div>
@@ -1088,12 +1096,14 @@ function sekunden(ms: number): string {
 }
 
 function Antworten({
+  rundeId,
   frage,
   antworten,
   anzahlSpieler,
   aufgeloest,
   bewerten,
 }: {
+  rundeId: string;
   frage: Frage;
   antworten: AntwortSicht[];
   anzahlSpieler: number;
@@ -1106,6 +1116,8 @@ function Antworten({
     : antworten.filter((a) => a.eingeloggt).length;
   const anteil = anzahlSpieler ? abgegeben / anzahlSpieler : 0;
   const verteilung = verteilungAus(frage, antworten);
+  const sortiert = sortierteAntworten(antworten, aufgeloest);
+  const klickbild = frage.daten.typ === "hotspot" && frage.hat_bild;
   return (
     <div className={stil.antwortbereich}>
       <div
@@ -1122,21 +1134,94 @@ function Antworten({
       {verteilung && antworten.length > 0 && (
         <Verteilung frage={frage} zaehler={verteilung} gesamt={antworten.length} />
       )}
-      {antworten.length === 0 ? (
-        <p className={stil.nebensache}>Noch keine Antwort.</p>
-      ) : (
-        <ul className={stil.antwortgitter}>
-          {sortierteAntworten(antworten, aufgeloest).map((antwort) => (
-            <AntwortKarte
-              key={antwort.id}
-              antwort={antwort}
-              aufgeloest={aufgeloest}
-              bewerten={bewerten}
-            />
-          ))}
-        </ul>
-      )}
+      <div className={stil.antwortteile}>
+        {klickbild && <Klickbild rundeId={rundeId} frage={frage} antworten={sortiert} />}
+        {antworten.length === 0 ? (
+          <p className={stil.nebensache}>Noch keine Antwort.</p>
+        ) : (
+          <ul className={stil.antwortgitter}>
+            {sortiert.map((antwort, i) => (
+              <AntwortKarte
+                key={antwort.id}
+                nummer={klickbild && klickpunkt(antwort) ? i + 1 : undefined}
+                antwort={antwort}
+                aufgeloest={aufgeloest}
+                bewerten={bewerten}
+              />
+            ))}
+          </ul>
+        )}
+      </div>
     </div>
+  );
+}
+
+/** Wohin jemand ins Bild getippt hat - `null` etwa bei einem Freilos. */
+function klickpunkt(antwort: AntwortSicht): { x: number; y: number } | null {
+  const { x, y } = antwort.wert;
+  return typeof x === "number" && typeof y === "number" ? { x, y } : null;
+}
+
+/**
+ * Das Bild mit der Lösung und allen Klicks. Die Punkte tragen Nummern statt
+ * Namen: Liegen vier dicht beieinander, bleibt das lesbar - der Name steht
+ * mit derselben Nummer in der Liste. Die Nummer sitzt neben dem Punkt, reihum
+ * in einer anderen Ecke, und der Lösungskreis liegt obenauf.
+ */
+function Klickbild({
+  rundeId,
+  frage,
+  antworten,
+}: {
+  rundeId: string;
+  frage: Frage;
+  antworten: AntwortSicht[];
+}) {
+  const ziele = frage.daten.typ === "hotspot" ? frage.daten.ziele : [];
+  return (
+    <figure className={stil.klickbild} aria-label="Klicks im Bild">
+      <div className={stil.tafelbildrahmen}>
+        <img
+          src={leitungsmediumAdresse(rundeId, "bild", frage.id)}
+          alt="Bild zur Frage"
+          className={stil.bild}
+        />
+        {antworten.map((antwort, i) => {
+          const punkt = klickpunkt(antwort);
+          return (
+            punkt && (
+              <span
+                key={antwort.id}
+                role="img"
+                aria-label={`Klick von ${antwort.spieler}`}
+                title={antwort.spieler}
+                className={stil.klickpunkt}
+                style={{ left: `${punkt.x}%`, top: `${punkt.y}%` }}
+                data-ecke={i % 4}
+              >
+                <span className={stil.klicknummer}>{i + 1}</span>
+              </span>
+            )
+          );
+        })}
+        {ziele.map((ziel, i) => (
+          <span
+            key={i}
+            className={stil.zielkreis}
+            data-testid="zielkreis"
+            style={{
+              left: `${ziel.x}%`,
+              top: `${ziel.y}%`,
+              width: `${ziel.radius * 2}%`,
+            }}
+            aria-hidden="true"
+          />
+        ))}
+      </div>
+      <figcaption className={stil.nebensache}>
+        Grüner Kreis: die Lösung. Abweichung: Pixel im Originalbild bis zur Kreismitte.
+      </figcaption>
+    </figure>
   );
 }
 
@@ -1172,10 +1257,13 @@ function Verteilung({
 }
 
 function AntwortKarte({
+  nummer,
   antwort,
   aufgeloest,
   bewerten,
 }: {
+  /** Die Nummer des Klicks im Bild darüber. */
+  nummer: number | undefined;
   antwort: AntwortSicht;
   aufgeloest: boolean;
   bewerten: (antwort: AntwortSicht, punkte: number) => void;
@@ -1191,6 +1279,7 @@ function AntwortKarte({
       data-richtig={antwort.richtig === null ? undefined : antwort.richtig}
     >
       <span className={stil.antwortname}>
+        {nummer !== undefined && <span className={stil.klicknummer}>{nummer}</span>}
         {antwort.spieler}
         {!antwort.eingeloggt && !aufgeloest && (
           <span className={stil.nebensache}> · tippt</span>

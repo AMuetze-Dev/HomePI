@@ -149,6 +149,21 @@ class TestVerschluesseln:
             AESGCM(b"x" * 16).decrypt(geheim[:12], geheim[12:], None)
 
 
+class TestBildmass:
+    def test_breite_und_hoehe(self) -> None:
+        assert vorrat.bildmass(_bild(1600, 900)) == (1600, 900)
+
+    def test_gedrehtes_handyfoto_zaehlt_wie_gezeigt(self) -> None:
+        # Der Browser dreht nach EXIF; die Klicks gehoeren zum gedrehten Bild.
+        exif = Image.Exif()
+        exif[0x0112] = 6
+        assert vorrat.bildmass(_bild(1600, 900, "JPEG", exif=exif)) == (900, 1600)
+
+    @pytest.mark.parametrize("kaputt", [b"", b"kein bild", b"\x89PNG\r\n\x1a\n" + b"\0" * 64])
+    def test_kaputtes_hat_keines(self, kaputt: bytes) -> None:
+        assert vorrat.bildmass(kaputt) is None
+
+
 class TestZwischenspeicher:
     def test_merkt_sich_was_es_gerechnet_hat(self) -> None:
         speicher = vorrat.Zwischenspeicher(grenze=1000)

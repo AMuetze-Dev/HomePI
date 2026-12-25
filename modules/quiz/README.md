@@ -131,12 +131,20 @@ Spezifikation und die zwei, die der Battle.Net-Editor zusätzlich kannte:
 | Zahl          | Zahlfeld                      | innerhalb der Toleranz                           |
 | Schätzfrage   | Schieberegler                 | wer am nächsten liegt (bei Gleichstand alle)     |
 | Auswahl       | eine oder mehrere Optionen    | +1 je richtige, −1 je falsche, nie unter 0       |
-| Buzzer        | großer Knopf                  | Leitung: richtig, oder falsch und der Nächste    |
+| Buzzer        | großer Knopf, sobald frei     | Leitung: richtig, oder falsch und der Nächste    |
 | Bildfrage     | Bild + Textfeld               | wie Freitext, ohne Lösung von Hand               |
 | Bild antippen | Tipp ins Bild                 | innerhalb eines Zielkreises                      |
 | Sortieren     | Liste mit ↑/↓                 | anteilig nach richtigen Plätzen                  |
 | Zuordnen      | je Zeile eine Auswahl         | anteilig nach richtigen Paaren                   |
 | Bildauswahl   | Bilder als Antworten          | wie Auswahl                                      |
+
+Bei "Bild antippen" sieht die Leitung das Bild mit dem Lösungskreis und allen
+Klicks, nummeriert wie die Liste daneben, und je Antwort die **Abweichung**:
+Pixel im Originalbild vom Klick bis zur Mitte des nächsten Ziels. Der Radius
+eines Ziels ist in Prozent der Bild**breite**, und so wird auch gewertet: Was im
+gezeichneten Kreis liegt, ist richtig, im Quer- wie im Hochformat. Spieler
+erfahren die Abweichung nicht - solange die Frage offen ist, könnten sie sich
+damit herantasten.
 
 Jede Frage kann zusätzlich ein Bild und einen **Ton** tragen. Den Ton spielt
 die Leitung oder die Anzeigetafel ab, nicht das Handy.
@@ -240,9 +248,15 @@ bisher hinten lag:
   hält sie im Speicher. Ohne WebCrypto (eine Seite ohne https) gibt es keinen
   Vorrat; dann kommt das Bild wenigstens klein (`?groesse=klein`). Die Tafel
   zeigt erst klein und tauscht gegen die scharfe Fassung, sobald sie da ist.
-- **Buzzer.** Bisher war dran, wer zuerst beim Server ankam. Jetzt misst das
-  Handy, wie lange es vom Anzeigen des Buzzers (mit Bild: ab dem Moment, in
-  dem das Bild zu sehen ist) bis zum Druck dauerte, und schickt das mit. Der
+- **Buzzer freigeben.** "Frage zeigen" zeigt nur die Frage; gedrückt werden
+  darf erst, wenn die Leitung den Buzzer von Hand freigibt - also wenn auch
+  das langsamste Handy die Frage hat. Vorher weist der Server jeden Druck ab.
+  Ein Timer läuft ab der Freigabe. "Buzzer sperren und neu ansetzen" verwirft
+  alle Drücke und macht wieder zu. Frei ist der Buzzer genau dann, wenn es
+  einen Eintrag in `quiz_buzzerstarts` gibt.
+- **Buzzer werten.** Das Handy misst, wie lange es vom Freiwerden des Buzzers
+  (mit Bild: frühestens ab dem Moment, in dem das Bild zu sehen ist) bis zum
+  Druck dauerte, und schickt das mit. Der
   Server glaubt das nur in Grenzen: höchstens **2 s** gutgeschrieben
   (`dienst.BUZZER_AUSGLEICH_MS`), nie langsamer als das, was er selbst sah.
   Bis kein späterer Druck den Ersten mehr überholen kann, heißt es "wird

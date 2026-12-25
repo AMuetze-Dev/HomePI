@@ -393,8 +393,9 @@ class Korrektur(Base):
 
 
 class Buzzerstart(Base):
-    """Wann der Buzzer einer Frage freigegeben wurde - der Nullpunkt, an dem
-    der Server misst, wie lange ein Druck unterwegs war."""
+    """Wann die Leitung den Buzzer einer Frage freigegeben hat - der
+    Nullpunkt, an dem der Server misst, wie lange ein Druck unterwegs war.
+    Kein Eintrag: Der Buzzer ist noch zu."""
 
     __tablename__ = "quiz_buzzerstarts"
 

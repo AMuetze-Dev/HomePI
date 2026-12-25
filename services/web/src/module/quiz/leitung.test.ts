@@ -98,7 +98,20 @@ describe("die nächste Handlung", () => {
     expect(naechsteHandlung(falsch, undefined, zeit)?.wort).toBe("Auflösen");
   });
 
-  it("löst beim Buzzer gleich auf", () => {
+  it("gibt den Buzzer nach dem Zeigen erst von Hand frei", () => {
+    const s = steuerung({ phase: "offen", buzzer_frei_seit: null });
+    const zu = { ...s, frage: s.fragen[1]! };
+    expect(naechsteHandlung(zu, undefined, { timer: true, sekunden: 20 })).toEqual({
+      wort: "Buzzer freigeben",
+      symbol: "start",
+      aktion: { art: "buzzer/freigeben", timer: true, sekunden: 20 },
+    });
+    expect(
+      naechsteHandlung(zu, undefined, { timer: false, sekunden: 20 })?.aktion,
+    ).toEqual({ art: "buzzer/freigeben", timer: false });
+  });
+
+  it("löst beim freien Buzzer gleich auf", () => {
     const s = steuerung({ phase: "offen" });
     expect(naechsteHandlung({ ...s, frage: s.fragen[1]! }, undefined, zeit)?.wort).toBe(
       "Auflösen",
@@ -156,6 +169,21 @@ describe("Antworten nach dem Auflösen", () => {
       "4",
       "3",
       "1",
+    ]);
+  });
+
+  it("stellt bei Klicks ins Bild den nächsten Treffer nach vorn", () => {
+    const klicks = [
+      antwort({ id: "weit", richtig: false, abweichung: 400 }),
+      antwort({ id: "rand", richtig: true, abweichung: 60 }),
+      antwort({ id: "knapp", richtig: false, abweichung: 90 }),
+      antwort({ id: "mitte", richtig: true, abweichung: 5 }),
+    ];
+    expect(sortierteAntworten(klicks, true).map((a) => a.id)).toEqual([
+      "mitte",
+      "rand",
+      "knapp",
+      "weit",
     ]);
   });
 

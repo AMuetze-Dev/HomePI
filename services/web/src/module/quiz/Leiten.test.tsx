@@ -474,7 +474,79 @@ describe("Dashboard", () => {
     expect(steuern).toHaveBeenCalledWith("r1", { art: "frage", frage_id: "f2" });
   });
 
-  it("urteilt über den Buzzer und gibt ihn frei", async () => {
+  it("zeigt erst die Frage und gibt den Buzzer dann von Hand frei", async () => {
+    const buzzerfrage = steuerung().fragen[1]!;
+    const zu = steuerung({ frage: buzzerfrage, antworten: [], buzzer_frei_seit: null });
+    vi.spyOn(api, "ladeSteuerung").mockResolvedValue(zu);
+    const steuern = vi
+      .spyOn(api, "steuere")
+      .mockResolvedValue({ ...zu, buzzer_frei_seit: zu.jetzt });
+    dashboard();
+
+    expect(await screen.findByText(/Der Buzzer ist noch zu/)).toBeInTheDocument();
+    // Die Uhr läuft erst mit dem Buzzer - also wird sie auch hier gestellt.
+    expect(screen.getByRole("checkbox", { name: "Mit Timer" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Sofort auflösen" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Buzzer freigeben" }));
+    expect(steuern).toHaveBeenCalledWith(
+      "r1",
+      expect.objectContaining({ art: "buzzer/freigeben" }),
+    );
+    expect(await screen.findByText("Warte auf den ersten Druck …")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Buzzer freigeben" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("zeigt bei Bild antippen, wo geklickt wurde, wo die Lösung ist und wie weit daneben", async () => {
+    const klickfrage = frage({
+      id: "f9",
+      text: "Wo ist der Turm?",
+      hat_bild: true,
+      daten: { typ: "hotspot", ziele: [{ x: 30, y: 70, radius: 8 }] },
+    });
+    const klick = (id: string, spieler: string, x: number, y: number, px: number) => ({
+      id,
+      spieler_id: id,
+      spieler,
+      anzeige: `Abweichung ${px} px`,
+      eingeloggt: true,
+      punkte: null,
+      richtig: null,
+      wert: { x, y },
+      abweichung: px,
+    });
+    vi.spyOn(api, "ladeSteuerung").mockResolvedValue(
+      steuerung({
+        frage: klickfrage,
+        fragen: [klickfrage],
+        antworten: [klick("a1", "Anna", 32, 71, 24), klick("a2", "Ben", 80, 10, 640)],
+      }),
+    );
+    dashboard();
+
+    const bild = await screen.findByRole("figure", { name: "Klicks im Bild" });
+    expect(within(bild).getByRole("img", { name: "Bild zur Frage" })).toHaveAttribute(
+      "src",
+      expect.stringContaining("/leitung/r1/medien/bild"),
+    );
+    expect(within(bild).getByTestId("zielkreis")).toHaveStyle({
+      left: "30%",
+      top: "70%",
+      width: "16%",
+    });
+    expect(within(bild).getByLabelText("Klick von Anna")).toHaveStyle({
+      left: "32%",
+      top: "71%",
+    });
+    expect(within(bild).getByLabelText("Klick von Ben")).toHaveTextContent("2");
+    const ben = screen.getByRole("listitem", { name: "Antwort von Ben" });
+    expect(ben).toHaveTextContent("2");
+    expect(ben).toHaveTextContent("Abweichung 640 px");
+    expect(ben).not.toHaveTextContent("%");
+  });
+
+  it("urteilt über den Buzzer und sperrt ihn für einen neuen Anlauf", async () => {
     const buzzerfrage = steuerung().fragen[1]!;
     vi.spyOn(api, "ladeSteuerung").mockResolvedValue(
       steuerung({
@@ -496,7 +568,9 @@ describe("Dashboard", () => {
     expect(steuern).toHaveBeenCalledWith("r1", { art: "buzzer", richtig: false });
     await userEvent.click(screen.getByRole("button", { name: "Richtig" }));
     expect(steuern).toHaveBeenCalledWith("r1", { art: "buzzer", richtig: true });
-    await userEvent.click(screen.getByRole("button", { name: "Buzzer freigeben" }));
+    await userEvent.click(
+      screen.getByRole("button", { name: "Buzzer sperren und neu ansetzen" }),
+    );
     expect(steuern).toHaveBeenCalledWith("r1", { art: "buzzer/zuruecksetzen" });
   });
 

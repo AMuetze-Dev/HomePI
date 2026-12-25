@@ -319,6 +319,8 @@ class Buzzerlage:
     wertung: dict[uuid.UUID, Buzzerwertung]
     #: So lange kann der Erste noch ueberholt werden. 0: Er ist sicher dran.
     wartezeit_ms: int
+    #: Wann die Leitung freigegeben hat. None: Der Buzzer ist noch zu.
+    frei_seit: dt.datetime | None
 
     @property
     def wertet(self) -> bool:
@@ -338,14 +340,20 @@ async def _buzzerlage(sitzung: DbSitzung, runde_id: uuid.UUID, frage_id: uuid.UU
         [(d, wertung[d.id].wertung_ms if d.id in wertung else None, d.reihe) for d in druecke]
     )
     kopf = dienst.buzzer_dran([(d, d.urteil) for d in reihe])
+    start = await speicher.buzzerstart(sitzung, runde_id, frage_id)
     warten = 0
-    if kopf is not None and kopf.id in wertung:
-        start = await speicher.buzzerstart(sitzung, runde_id, frage_id)
-        if start is not None:
-            warten = dienst.buzzer_wartezeit(
-                wertung[kopf.id].wertung_ms, verstrichen_ms=_ms(_jetzt() - start)
-            )
-    return Buzzerlage(reihe, wertung, warten)
+    if kopf is not None and kopf.id in wertung and start is not None:
+        warten = dienst.buzzer_wartezeit(
+            wertung[kopf.id].wertung_ms, verstrichen_ms=_ms(_jetzt() - start)
+        )
+    return Buzzerlage(reihe, wertung, warten, start)
+
+
+async def _buzzer_zumachen(sitzung: DbSitzung, runde: Runde, frage_id: uuid.UUID) -> None:
+    """Alles auf Anfang: keine Druecke, keine Freigabe, keine laufende Uhr."""
+    await speicher.buzzer_loeschen(sitzung, runde.id, frage_id)
+    await speicher.buzzerstart_loeschen(sitzung, runde.id, frage_id)
+    runde.frist = None
 
 
 def _wecken_nach(runde_id: uuid.UUID, ms: int) -> None:
@@ -384,6 +392,30 @@ async def _kleinbild(
                     return klein
         _RECHNET.pop(kennung, None)
     return _KLEIN.holen(kennung)
+
+
+#: Breite und Hoehe je Fassung eines Bildes - die Leitung fragt bei jeder
+#: Antwort nach, und das Bild selbst hat Megabytes.
+_BILDMASS: dict[tuple[uuid.UUID, int], dienst.Bildmass | None] = {}
+_BILDMASS_GRENZE = 500
+
+
+async def _bildmass(sitzung: DbSitzung, frage: FrageAusgabe) -> dienst.Bildmass | None:
+    """Nur fuer "Bild antippen" - alles andere hat keine Abweichung."""
+    if not isinstance(frage.daten, HotspotDaten):
+        return None
+    fassung = next(
+        (f for _, t, f in await speicher.vorratsquellen(sitzung, [frage.id]) if t == "bild"), None
+    )
+    if fassung is None:
+        return None
+    kennung = (frage.id, fassung)
+    if kennung not in _BILDMASS:
+        if len(_BILDMASS) >= _BILDMASS_GRENZE:
+            _BILDMASS.clear()
+        inhalt = await speicher.vorratsinhalt(sitzung, frage.id, "bild")
+        _BILDMASS[kennung] = vorrat.bildmass(inhalt) if inhalt else None
+    return _BILDMASS[kennung]
 
 
 async def _geheimnis(sitzung: DbSitzung, runde_id: uuid.UUID) -> bytes:
@@ -794,24 +826,28 @@ async def _steuerung(sitzung: DbSitzung, runde: Runde) -> Steuerung:
     antworten: list[AntwortSicht] = []
     buzzer: list[BuzzerSicht] = []
     buzzer_wertet = False
+    frei_seit = None
     if aktuell is not None:
         _, frage = aktuell
+        mass = await _bildmass(sitzung, frage)
         for eintrag in await speicher.antworten(sitzung, runde.id, frage.id):
             antworten.append(
                 AntwortSicht(
                     id=eintrag.id,
                     spieler_id=eintrag.spieler_id,
                     spieler=namen.get(eintrag.spieler_id, "?"),
-                    anzeige=dienst.anzeige(frage.daten, eintrag.wert, frage.id),
+                    anzeige=dienst.anzeige(frage.daten, eintrag.wert, frage.id, mass),
                     eingeloggt=eintrag.eingeloggt,
                     punkte=eintrag.punkte,
                     richtig=eintrag.richtig,
                     wert=eintrag.wert,
+                    abweichung=dienst.abweichung(frage.daten, eintrag.wert, mass),
                 )
             )
         antworten.sort(key=lambda a: a.spieler.casefold())
         buzzerlage = await _buzzerlage(sitzung, runde.id, frage.id)
         buzzer_wertet = buzzerlage.wertet
+        frei_seit = buzzerlage.frei_seit
         for position, druck in enumerate(buzzerlage.druecke, start=1):
             wertung = buzzerlage.wertung.get(druck.id)
             buzzer.append(
@@ -848,6 +884,7 @@ async def _steuerung(sitzung: DbSitzung, runde: Runde) -> Steuerung:
         ],
         antworten=antworten,
         buzzer=buzzer,
+        buzzer_frei_seit=frei_seit,
         buzzer_wertet=buzzer_wertet,
         teams=_teamplaetze(lage),
         joker=_in_reihe({k for k, start in arten.items() if start}),
@@ -1019,6 +1056,7 @@ async def _rundenstand(
     anzahl_antworten = 0
     dran: str | None = None
     wertet = False
+    frei_seit = None
     schluessel: dict[str, str] = {}
     druecke: list[tuple[uuid.UUID, str]] = []
     if aktuell is not None:
@@ -1034,6 +1072,7 @@ async def _rundenstand(
         wer = buzzerlage.dran.spieler_id if buzzerlage.dran else None
         dran = next((p.name for p in plaetze if p.schluessel == wer), None)
         wertet = buzzerlage.wertet
+        frei_seit = buzzerlage.frei_seit
         schluessel = await _schluessel(sitzung, runde, frage, phase)
 
     ich = None
@@ -1092,6 +1131,7 @@ async def _rundenstand(
         ],
         anzahl_antworten=anzahl_antworten,
         buzzer=dran,
+        buzzer_frei_seit=frei_seit,
         buzzer_wertet=wertet,
         schluessel=schluessel,
         ich=ich,
@@ -1285,8 +1325,9 @@ async def _auswerten(sitzung: DbSitzung, runde: Runde, frage: FrageAusgabe) -> N
                 True,
             )
     eintraege = await speicher.antworten(sitzung, runde.id, frage.id)
+    mass = await _bildmass(sitzung, frage)
     bewertungen = dienst.bewerte(
-        frage.daten, frage.punkte, {e.id: e.wert for e in eintraege}, frage.id
+        frage.daten, frage.punkte, {e.id: e.wert for e in eintraege}, frage.id, mass
     )
     mit_lupe = {e.spieler_id for e in einsaetze if e.kennung == "lupe"}
     if mit_lupe and isinstance(frage.daten, HotspotDaten):
@@ -1296,6 +1337,7 @@ async def _auswerten(sitzung: DbSitzung, runde: Runde, frage: FrageAusgabe) -> N
                 frage.punkte,
                 {e.id: e.wert for e in eintraege if e.spieler_id in mit_lupe},
                 frage.id,
+                mass,
             )
         )
     richtige = sum(1 for b in bewertungen.values() if b.richtig)
@@ -1776,21 +1818,18 @@ async def buzzern(
     druecke = await speicher.druecke(sitzung, runde.id, frage.id)
     team_von = await speicher.mitgliedschaften(sitzung, runde.id)
     mein_team = team_von.get(spieler.id)
+    start = await speicher.buzzerstart(sitzung, runde.id, frage.id)
     dienst.pruefe_buzzer_erlaubt(
         _status(runde),
         _phase(runde),
         frage.daten.typ,
+        frei=start is not None,
         schon_gedrueckt=any(d.spieler_id == spieler.id for d in druecke),
         team_schon_gedrueckt=mein_team is not None
         and any(team_von.get(d.spieler_id) == mein_team for d in druecke),
     )
-    jetzt = _jetzt()
-    start = await speicher.buzzerstart(sitzung, runde.id, frage.id)
-    if start is None:
-        # Gezeigt, bevor es diese Messung gab: ab hier wird gezaehlt.
-        start = jetzt
-        await speicher.buzzerstart_setzen(sitzung, runde.id, frage.id, start)
-    verstrichen = max(0, _ms(jetzt - start))
+    assert start is not None
+    verstrichen = max(0, _ms(_jetzt() - start))
     await speicher.druecken(
         sitzung,
         runde.id,
@@ -2488,7 +2527,9 @@ async def zeigen(runde_id: uuid.UUID, daten: Zeigen, sitzung: DbSitzung) -> Steu
     runde.frist = dienst.frist_fuer(frage.zeitlimit, daten.timer, _jetzt(), sekunden=daten.sekunden)
     runde.bild_sichtbar = frage.hat_bild
     if frage.daten.typ == "buzzer":
-        await speicher.buzzerstart_setzen(sitzung, runde.id, frage.id, _jetzt())
+        # Die Frage ist da, der Buzzer noch nicht - und die Uhr laeuft erst
+        # mit ihm. Freigegeben wird von Hand, wenn alle die Frage haben.
+        await _buzzer_zumachen(sitzung, runde, frage.id)
     await speicher.speichern(sitzung, runde)
     return await _steuerung(sitzung, runde)
 
@@ -2566,16 +2607,32 @@ async def buzzer_urteil(runde_id: uuid.UUID, daten: BuzzerUrteil, sitzung: DbSit
 
 
 @router.post(
+    "/leitung/{runde_id}/buzzer/freigeben",
+    summary="Buzzer freigeben - erst ab jetzt zählt ein Druck",
+    dependencies=[FUEHREN],
+)
+async def buzzer_freigeben(runde_id: uuid.UUID, daten: Zeigen, sitzung: DbSitzung) -> Steuerung:
+    runde = await speicher.runde(sitzung, runde_id)
+    frage = await _aktuelle_frage(sitzung, runde)
+    start = await speicher.buzzerstart(sitzung, runde.id, frage.id)
+    dienst.pruefe_buzzer_freigabe(frage.daten.typ, _phase(runde), frei=start is not None)
+    jetzt = _jetzt()
+    await speicher.buzzerstart_setzen(sitzung, runde.id, frage.id, jetzt)
+    runde.frist = dienst.frist_fuer(frage.zeitlimit, daten.timer, jetzt, sekunden=daten.sekunden)
+    await speicher.speichern(sitzung, runde)
+    return await _steuerung(sitzung, runde)
+
+
+@router.post(
     "/leitung/{runde_id}/buzzer/zuruecksetzen",
-    summary="Buzzer freigeben (alle Drücke verwerfen)",
+    summary="Buzzer sperren und alle Drücke verwerfen",
     dependencies=[FUEHREN],
 )
 async def buzzer_zuruecksetzen(runde_id: uuid.UUID, sitzung: DbSitzung) -> Steuerung:
     runde = await speicher.runde(sitzung, runde_id)
     frage = await _aktuelle_frage(sitzung, runde)
-    await speicher.buzzer_loeschen(sitzung, runde.id, frage.id)
-    # Neue Freigabe, neuer Nullpunkt: gemessen wird ab jetzt.
-    await speicher.buzzerstart_setzen(sitzung, runde.id, frage.id, _jetzt())
+    await _buzzer_zumachen(sitzung, runde, frage.id)
+    await speicher.speichern(sitzung, runde)
     return await _steuerung(sitzung, runde)
 
 
@@ -2708,10 +2765,11 @@ async def _auswertung(sitzung: DbSitzung, runde: Runde) -> list[FrageAuswertung]
     for nummer, frage in enumerate(fragen, start=1):
         if str(frage.id) not in runde.erledigt:
             continue
+        mass = await _bildmass(sitzung, frage)
         zeilen = [
             AuswertungAntwort(
                 spieler=namen.get(a.spieler_id, "?"),
-                anzeige=dienst.anzeige(frage.daten, a.wert, frage.id),
+                anzeige=dienst.anzeige(frage.daten, a.wert, frage.id, mass),
                 punkte=a.punkte,
                 richtig=a.richtig,
             )

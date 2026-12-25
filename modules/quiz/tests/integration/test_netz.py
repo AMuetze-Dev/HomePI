@@ -279,6 +279,101 @@ async def _drueck(handy: AsyncClient, code: str, reaktion: int | None = None) ->
     return (await handy.post(f"/quiz/runden/{code}/buzzer", json=daten)).status_code
 
 
+async def _buzzerrunde(client: AsyncClient, **mehr: Any) -> dict[str, Any]:
+    katalog_id, ids = await _katalog(client, {**BUZZER, **mehr})
+    runde = await _runde(client, katalog_id)
+    await _steuern(client, runde["id"], "frage", frage_id=ids[0])
+    return runde
+
+
+async def test_vor_der_freigabe_zaehlt_kein_druck(
+    client: AsyncClient, spieler: Spielerfabrik, uhr: Uhr
+) -> None:
+    # Der Quizabend am 25.12.2026: Ein Handy sah die Frage zehn Sekunden
+    # spaeter - und das andere Team hatte laengst gebuzzert.
+    runde = await _buzzerrunde(client)
+    rid, code = runde["id"], runde["code"]
+    async with spieler() as anna:
+        await anna.post(f"/quiz/runden/{code}/beitreten", json={"name": "Anna"})
+        leitung = await _steuern(client, rid, "zeigen", timer=False)
+        assert leitung["phase"] == "offen" and leitung["buzzer_frei_seit"] is None
+
+        stand = (await anna.get(f"/quiz/runden/{code}")).json()
+        assert stand["frage"]["text"] == "Frage?", "die Frage ist da, nur der Buzzer nicht"
+        assert stand["buzzer_frei_seit"] is None
+        zu_frueh = await anna.post(f"/quiz/runden/{code}/buzzer", json={"reaktion_ms": 100})
+        assert zu_frueh.status_code == 409
+        assert "noch nicht freigegeben" in zu_frueh.json()["detail"]
+
+        uhr.vor(10_000)
+        leitung = await _steuern(client, rid, "buzzer/freigeben", timer=False)
+        assert leitung["buzzer_frei_seit"] is not None and leitung["buzzer"] == []
+        stand = (await anna.get(f"/quiz/runden/{code}")).json()
+        assert stand["buzzer_frei_seit"] == leitung["buzzer_frei_seit"]
+
+        uhr.vor(700)
+        assert await _drueck(anna, code, reaktion=650) == 200
+        # Gemessen ab der Freigabe, nicht ab der Frage.
+        [druck] = (await client.get(f"/quiz/leitung/{rid}")).json()["buzzer"]
+        assert druck["reaktion_ms"] == 650 and druck["ausgleich_ms"] < 1050
+
+
+async def test_die_uhr_laeuft_beim_buzzer_erst_ab_der_freigabe(client: AsyncClient) -> None:
+    runde = await _buzzerrunde(client)
+    rid = runde["id"]
+    assert (await _steuern(client, rid, "zeigen", timer=True, sekunden=20))["frist"] is None
+    stand = await _steuern(client, rid, "buzzer/freigeben", timer=True, sekunden=20)
+    rest = dt.datetime.fromisoformat(stand["frist"]) - dt.datetime.fromisoformat(
+        stand["buzzer_frei_seit"]
+    )
+    assert rest == dt.timedelta(seconds=20)
+    assert (await _steuern(client, rid, "buzzer/zuruecksetzen"))["frist"] is None
+
+
+async def test_freigeben_geht_nur_einmal_und_nur_bei_gezeigter_buzzerfrage(
+    client: AsyncClient,
+) -> None:
+    runde = await _buzzerrunde(client)
+    adresse = f"/quiz/leitung/{runde['id']}/buzzer/freigeben"
+    assert (await client.post(adresse, json={"timer": False})).status_code == 409
+    await _steuern(client, runde["id"], "zeigen", timer=False)
+    assert (await client.post(adresse, json={"timer": False})).status_code == 200
+    doppelt = await client.post(adresse, json={"timer": False})
+    assert doppelt.status_code == 409 and "schon frei" in doppelt.json()["detail"]
+
+
+async def test_zuruecksetzen_sperrt_den_buzzer_wieder(
+    client: AsyncClient, spieler: Spielerfabrik
+) -> None:
+    runde = await _buzzerrunde(client)
+    rid, code = runde["id"], runde["code"]
+    async with spieler() as anna:
+        await anna.post(f"/quiz/runden/{code}/beitreten", json={"name": "Anna"})
+        await _steuern(client, rid, "zeigen", timer=False)
+        await _steuern(client, rid, "buzzer/freigeben", timer=False)
+        assert await _drueck(anna, code) == 200
+        stand = await _steuern(client, rid, "buzzer/zuruecksetzen")
+        assert stand["buzzer"] == [] and stand["buzzer_frei_seit"] is None
+        assert await _drueck(anna, code) == 409
+
+
+async def test_neu_gezeigt_faengt_der_buzzer_von_vorn_an(
+    client: AsyncClient, spieler: Spielerfabrik
+) -> None:
+    # Weggeblaettert und zurueck: Weder die alte Freigabe noch ein alter
+    # Druck gelten weiter.
+    runde = await _buzzerrunde(client)
+    rid, code = runde["id"], runde["code"]
+    async with spieler() as anna:
+        await anna.post(f"/quiz/runden/{code}/beitreten", json={"name": "Anna"})
+        await _steuern(client, rid, "zeigen", timer=False)
+        stand = await _steuern(client, rid, "buzzer/freigeben", timer=False)
+        await _drueck(anna, code)
+        await _steuern(client, rid, "frage", frage_id=stand["frage"]["id"])
+        stand = await _steuern(client, rid, "zeigen", timer=False)
+        assert stand["buzzer"] == [] and stand["buzzer_frei_seit"] is None
+
+
 async def test_die_schnellere_reaktion_gewinnt_trotz_spaeterem_eingang(
     client: AsyncClient, spieler: Spielerfabrik, uhr: Uhr
 ) -> None:
@@ -290,6 +385,7 @@ async def test_die_schnellere_reaktion_gewinnt_trotz_spaeterem_eingang(
             await handy.post(f"/quiz/runden/{code}/beitreten", json={"name": name})
         await _steuern(client, runde["id"], "frage", frage_id=ids[0])
         await _steuern(client, runde["id"], "zeigen", timer=False)
+        await _steuern(client, runde["id"], "buzzer/freigeben", timer=False)
 
         uhr.vor(850)
         assert await _drueck(anna, code, reaktion=800) == 200  # gutes Netz
@@ -330,6 +426,7 @@ async def test_eine_behauptete_nullzeit_bringt_hoechstens_den_ausgleich(
         await schummler.post(f"/quiz/runden/{code}/beitreten", json={"name": "Schummler"})
         await _steuern(client, runde["id"], "frage", frage_id=ids[0])
         await _steuern(client, runde["id"], "zeigen", timer=False)
+        await _steuern(client, runde["id"], "buzzer/freigeben", timer=False)
 
         uhr.vor(1000)
         await _drueck(ehrlich, code, reaktion=950)
@@ -352,6 +449,7 @@ async def test_ohne_messung_gilt_der_eingang_wie_bisher(
         await ben.post(f"/quiz/runden/{code}/beitreten", json={"name": "Ben"})
         await _steuern(client, runde["id"], "frage", frage_id=ids[0])
         await _steuern(client, runde["id"], "zeigen", timer=False)
+        await _steuern(client, runde["id"], "buzzer/freigeben", timer=False)
         uhr.vor(300)
         assert await _drueck(ben, code) == 200
         uhr.vor(300)
@@ -371,6 +469,7 @@ async def test_unsinnige_messungen_werden_abgewiesen(
         await anna.post(f"/quiz/runden/{code}/beitreten", json={"name": "Anna"})
         await _steuern(client, runde["id"], "frage", frage_id=ids[0])
         await _steuern(client, runde["id"], "zeigen", timer=False)
+        await _steuern(client, runde["id"], "buzzer/freigeben", timer=False)
         antwort = await anna.post(f"/quiz/runden/{code}/buzzer", json={"reaktion_ms": reaktion})
         assert antwort.status_code == 422
 
@@ -385,8 +484,11 @@ async def test_zuruecksetzen_misst_von_neuem(
         await anna.post(f"/quiz/runden/{code}/beitreten", json={"name": "Anna"})
         await _steuern(client, runde["id"], "frage", frage_id=ids[0])
         await _steuern(client, runde["id"], "zeigen", timer=False)
+        await _steuern(client, runde["id"], "buzzer/freigeben", timer=False)
         uhr.vor(60_000)
         await _steuern(client, runde["id"], "buzzer/zuruecksetzen")
+        uhr.vor(5_000)
+        await _steuern(client, runde["id"], "buzzer/freigeben", timer=False)
         uhr.vor(700)
         await _drueck(anna, code, reaktion=650)
         leitung = (await client.get(f"/quiz/leitung/{runde['id']}")).json()
@@ -408,6 +510,7 @@ async def test_nach_der_auswertung_kommt_von_selbst_ein_neuer_stand(
         await anna.post(f"/quiz/runden/{code}/beitreten", json={"name": "Anna"})
         await _steuern(client, runde["id"], "frage", frage_id=ids[0])
         await _steuern(client, runde["id"], "zeigen", timer=False)
+        await _steuern(client, runde["id"], "buzzer/freigeben", timer=False)
         await _drueck(anna, code, reaktion=10)
         vorher = kanal.kanal.version(_runden_id(runde))
         assert (await anna.get(f"/quiz/runden/{code}")).json()["buzzer_wertet"] is True

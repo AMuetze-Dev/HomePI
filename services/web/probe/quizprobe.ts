@@ -682,6 +682,9 @@ async function main(): Promise<void> {
     ).frage;
 
     if (frage.typ === "buzzer") {
+      await schritt(`Frage ${nr}: die Leitung gibt den Buzzer frei`, async () => {
+        await tippen(leitung.getByRole("button", { name: "Buzzer freigeben" }));
+      });
       await schritt(`Frage ${nr}: Ben buzzert zuerst, dann Anna`, async () => {
         await tippen(benF.seite.getByRole("button", { name: "Buzzer" }));
         await tippen(annaF.seite.getByRole("button", { name: "Anstellen" }));
