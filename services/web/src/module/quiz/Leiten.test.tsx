@@ -9,7 +9,7 @@ import { ApiError } from "../../api/client";
 import { TESTBENUTZER, mitAnmeldung } from "../../testhilfen";
 import * as api from "./api";
 import { QuizSeite } from "./QuizSeite";
-import { frage, katalog, runde, steuerung } from "./testdaten";
+import { bewirkt, frage, katalog, runde, steuerung } from "./testdaten";
 
 const LEITUNG: Benutzer = { ...TESTBENUTZER, rechte: { quiz: "verwalter" } };
 const TEAMS: api.TeamPlatz[] = [
@@ -365,10 +365,11 @@ describe("Dashboard", () => {
   });
 
   it("zeigt ohne Timer, sperrt, öffnet wieder und löst auf", async () => {
-    vi.spyOn(api, "ladeSteuerung").mockResolvedValue(steuerung({ phase: "bereit" }));
-    const steuern = vi
-      .spyOn(api, "steuere")
-      .mockResolvedValue(steuerung({ phase: "offen" }));
+    const laden = vi
+      .spyOn(api, "ladeSteuerung")
+      .mockResolvedValue(steuerung({ phase: "bereit" }));
+    const steuern = vi.spyOn(api, "steuere");
+    bewirkt(laden, steuern, steuerung({ phase: "offen" }));
     dashboard();
 
     const timer = await screen.findByRole("checkbox", { name: "Mit Timer" });
@@ -378,17 +379,17 @@ describe("Dashboard", () => {
     await userEvent.click(screen.getByRole("button", { name: "Frage zeigen" }));
     expect(steuern).toHaveBeenCalledWith("r1", { art: "zeigen", timer: false });
 
-    steuern.mockResolvedValue(steuerung({ phase: "gesperrt" }));
+    bewirkt(laden, steuern, steuerung({ phase: "gesperrt" }));
     await userEvent.click(await screen.findByRole("button", { name: "Eingabe sperren" }));
     expect(steuern).toHaveBeenCalledWith("r1", { art: "sperren" });
 
-    steuern.mockResolvedValue(steuerung({ phase: "offen" }));
+    bewirkt(laden, steuern, steuerung({ phase: "offen" }));
     await userEvent.click(
       await screen.findByRole("button", { name: "Eingabe wieder öffnen" }),
     );
     expect(steuern).toHaveBeenCalledWith("r1", { art: "oeffnen" });
 
-    steuern.mockResolvedValue(steuerung({ phase: "gesperrt" }));
+    bewirkt(laden, steuern, steuerung({ phase: "gesperrt" }));
     await userEvent.click(await screen.findByRole("button", { name: "Eingabe sperren" }));
     await userEvent.click(await screen.findByRole("button", { name: "Auflösen" }));
     expect(steuern).toHaveBeenCalledWith("r1", { art: "aufloesen" });
@@ -477,10 +478,9 @@ describe("Dashboard", () => {
   it("zeigt erst die Frage und gibt den Buzzer dann von Hand frei", async () => {
     const buzzerfrage = steuerung().fragen[1]!;
     const zu = steuerung({ frage: buzzerfrage, antworten: [], buzzer_frei_seit: null });
-    vi.spyOn(api, "ladeSteuerung").mockResolvedValue(zu);
-    const steuern = vi
-      .spyOn(api, "steuere")
-      .mockResolvedValue({ ...zu, buzzer_frei_seit: zu.jetzt });
+    const laden = vi.spyOn(api, "ladeSteuerung").mockResolvedValue(zu);
+    const steuern = vi.spyOn(api, "steuere");
+    bewirkt(laden, steuern, { ...zu, buzzer_frei_seit: zu.jetzt });
     dashboard();
 
     expect(await screen.findByText(/Der Buzzer ist noch zu/)).toBeInTheDocument();
@@ -764,11 +764,9 @@ describe("Dashboard", () => {
           { ...vorlage, richtig, punkte: richtig === null ? null : richtig ? 2 : 0 },
         ],
       });
-    vi.spyOn(api, "ladeSteuerung").mockResolvedValue(stand(false));
-    const bewerten = vi
-      .spyOn(api, "bewerteAntwort")
-      .mockResolvedValueOnce(stand(true))
-      .mockResolvedValue(stand(null));
+    const laden = vi.spyOn(api, "ladeSteuerung").mockResolvedValue(stand(false));
+    const bewerten = vi.spyOn(api, "bewerteAntwort");
+    bewirkt(laden, bewerten, stand(true));
     dashboard();
 
     await userEvent.click(
@@ -777,6 +775,7 @@ describe("Dashboard", () => {
     expect(bewerten).toHaveBeenCalledWith("r1", "a1", { richtig: true });
 
     // Aus Versehen gedrückt? Derselbe Platz nimmt es zurück.
+    bewirkt(laden, bewerten, stand(null));
     await userEvent.click(
       await screen.findByRole("button", { name: "Doch falsch - Antwort von Anna" }),
     );
@@ -894,10 +893,9 @@ describe("Dashboard", () => {
   });
 
   it("schließt und öffnet den Beitritt mit einem Knopf", async () => {
-    vi.spyOn(api, "ladeSteuerung").mockResolvedValue(steuerung());
-    const steuern = vi
-      .spyOn(api, "steuere")
-      .mockResolvedValue(steuerung({ runde: runde({ beitritt_offen: false }) }));
+    const laden = vi.spyOn(api, "ladeSteuerung").mockResolvedValue(steuerung());
+    const steuern = vi.spyOn(api, "steuere");
+    bewirkt(laden, steuern, steuerung({ runde: runde({ beitritt_offen: false }) }));
     dashboard();
 
     await userEvent.click(

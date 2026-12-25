@@ -10,7 +10,7 @@ import { ApiError } from "../../api/client";
 import { TESTBENUTZER, mitAnmeldung } from "../../testhilfen";
 import * as api from "./api";
 import { QuizSeite } from "./QuizSeite";
-import { frage, katalog, oeffentlicheFrage, rundenstand } from "./testdaten";
+import { bewirkt, frage, katalog, oeffentlicheFrage, rundenstand } from "./testdaten";
 
 const LEITUNG: Benutzer = { ...TESTBENUTZER, rechte: { quiz: "verwalter" } };
 
@@ -109,8 +109,11 @@ describe("Mitspielen ohne Konto", () => {
   });
 
   it("kommt mit dem Wiederkehrcode zurück an den eigenen Namen", async () => {
-    vi.spyOn(api, "ladeRundenstand").mockResolvedValue(rundenstand({ ich: null }));
-    const beitritt = vi.spyOn(api, "trittBei").mockResolvedValue(rundenstand());
+    const laden = vi
+      .spyOn(api, "ladeRundenstand")
+      .mockResolvedValue(rundenstand({ ich: null }));
+    const beitritt = vi.spyOn(api, "trittBei");
+    bewirkt(laden, beitritt, rundenstand());
     zeige(<QuizSeite unterseite="spielen" />, "/modul/quiz/spielen?code=ABC234");
 
     await userEvent.click(
@@ -125,8 +128,11 @@ describe("Mitspielen ohne Konto", () => {
   });
 
   it("gibt eine Antwort ab und zeigt sie als abgegeben", async () => {
-    vi.spyOn(api, "ladeRundenstand").mockResolvedValue(rundenstand());
-    const antwort = vi.spyOn(api, "antworte").mockResolvedValue(
+    const laden = vi.spyOn(api, "ladeRundenstand").mockResolvedValue(rundenstand());
+    const antwort = vi.spyOn(api, "antworte");
+    bewirkt(
+      laden,
+      antwort,
       rundenstand({
         ich: {
           ...rundenstand().ich!,
@@ -190,10 +196,13 @@ describe("Mitspielen ohne Konto", () => {
 
   it("buzzert und zeigt den Platz in der Reihe", async () => {
     const buzzerfrage = oeffentlicheFrage({ typ: "buzzer" });
-    vi.spyOn(api, "ladeRundenstand").mockResolvedValue(
-      rundenstand({ frage: buzzerfrage }),
-    );
-    const druck = vi.spyOn(api, "buzzere").mockResolvedValue(
+    const laden = vi
+      .spyOn(api, "ladeRundenstand")
+      .mockResolvedValue(rundenstand({ frage: buzzerfrage }));
+    const druck = vi.spyOn(api, "buzzere");
+    bewirkt(
+      laden,
+      druck,
       rundenstand({
         frage: buzzerfrage,
         buzzer: "Ben",

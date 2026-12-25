@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -7,7 +7,7 @@ import * as client from "../../api/client";
 import { mitAnmeldung } from "../../testhilfen";
 import * as api from "./api";
 import { QuizSeite } from "./QuizSeite";
-import { oeffentlicheFrage, rundenstand } from "./testdaten";
+import { bewirkt, oeffentlicheFrage, rundenstand } from "./testdaten";
 
 function handy() {
   return render(
@@ -37,12 +37,13 @@ afterEach(() => {
 
 describe("Mitspielen am Handy", () => {
   it("gibt bei einer Antwort mit einem Tipp ab - und ändert mit dem nächsten", async () => {
-    vi.spyOn(api, "ladeRundenstand").mockResolvedValue(
+    const laden = vi.spyOn(api, "ladeRundenstand").mockResolvedValue(
       rundenstand({
         frage: oeffentlicheFrage({ typ: "auswahl", optionen: ["Rot", "Blau", "Grün"] }),
       }),
     );
-    const antworte = vi.spyOn(api, "antworte").mockResolvedValue(mitAntwort([1]));
+    const antworte = vi.spyOn(api, "antworte");
+    bewirkt(laden, antworte, mitAntwort([1]));
     handy();
 
     await userEvent.click(await screen.findByRole("radio", { name: "Blau" }));
@@ -52,7 +53,7 @@ describe("Mitspielen am Handy", () => {
     ).not.toBeInTheDocument();
     expect(await screen.findByText("Abgegeben")).toBeInTheDocument();
 
-    antworte.mockResolvedValue(mitAntwort([2]));
+    bewirkt(laden, antworte, mitAntwort([2]));
     await userEvent.click(screen.getByRole("radio", { name: "Grün" }));
     expect(antworte).toHaveBeenLastCalledWith("ABC234", {
       auswahl: [2],
@@ -61,26 +62,30 @@ describe("Mitspielen am Handy", () => {
   });
 
   it("verlangt bei mehreren richtigen den Knopf", async () => {
-    vi.spyOn(api, "ladeRundenstand").mockResolvedValue(
-      rundenstand({
-        frage: oeffentlicheFrage({
-          typ: "auswahl",
-          optionen: ["Rot", "Blau", "Grün"],
-          mehrfach: true,
-        }),
-      }),
-    );
-    const antworte = vi.spyOn(api, "antworte").mockResolvedValue(mitAntwort([0, 2]));
+    const mehrere = oeffentlicheFrage({
+      typ: "auswahl",
+      optionen: ["Rot", "Blau", "Grün"],
+      mehrfach: true,
+    });
+    vi.spyOn(api, "ladeRundenstand").mockResolvedValue(rundenstand({ frage: mehrere }));
+    const antworte = vi
+      .spyOn(api, "antworte")
+      .mockResolvedValue({ ...mitAntwort([0, 2]), frage: mehrere });
+    const abgegeben = expect.objectContaining({ eingeloggt: true }) as unknown;
     handy();
 
+    // Ein Entwurf darf schon unterwegs sein, eine Abgabe nicht.
     await userEvent.click(await screen.findByRole("checkbox", { name: "Rot" }));
-    expect(antworte).not.toHaveBeenCalled();
+    expect(antworte).not.toHaveBeenCalledWith("ABC234", abgegeben);
     await userEvent.click(screen.getByRole("checkbox", { name: "Grün" }));
+    expect(antworte).not.toHaveBeenCalledWith("ABC234", abgegeben);
     await userEvent.click(screen.getByRole("button", { name: "Antwort abgeben" }));
-    expect(antworte).toHaveBeenCalledWith("ABC234", {
-      auswahl: [0, 2],
-      eingeloggt: true,
-    });
+    await waitFor(() =>
+      expect(antworte).toHaveBeenLastCalledWith("ABC234", {
+        auswahl: [0, 2],
+        eingeloggt: true,
+      }),
+    );
   });
 
   it("tippt in einer gesperrten Frage nichts ab", async () => {
@@ -109,10 +114,13 @@ describe("Buzzer am Handy", () => {
   });
 
   it("wird zum Anstellen, sobald jemand anderes dran ist", async () => {
-    vi.spyOn(api, "ladeRundenstand").mockResolvedValue(
-      rundenstand({ frage: buzzerfrage, buzzer: "Ben" }),
-    );
-    const buzzere = vi.spyOn(api, "buzzere").mockResolvedValue(
+    const laden = vi
+      .spyOn(api, "ladeRundenstand")
+      .mockResolvedValue(rundenstand({ frage: buzzerfrage, buzzer: "Ben" }));
+    const buzzere = vi.spyOn(api, "buzzere");
+    bewirkt(
+      laden,
+      buzzere,
       rundenstand({
         frage: buzzerfrage,
         buzzer: "Ben",

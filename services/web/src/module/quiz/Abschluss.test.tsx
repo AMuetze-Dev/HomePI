@@ -10,7 +10,13 @@ import { katalogVergessen } from "./jokerkatalog";
 import { TON_SCHLUESSEL, useTafelKlang, type Klang } from "./klang";
 import { QuizSeite } from "./QuizSeite";
 import { REAKTION_PAUSE } from "./reaktionen";
-import { JOKERKATALOG, oeffentlicheFrage, rundenstand, steuerung } from "./testdaten";
+import {
+  bewirkt,
+  JOKERKATALOG,
+  oeffentlicheFrage,
+  rundenstand,
+  steuerung,
+} from "./testdaten";
 
 const KLATSCHEN = "\u{1F44F}";
 const AUSWAHL = ["\u{1F44F}", "\u{1F602}", "\u{1F62E}", "\u{1F525}", "\u{1F914}"];
@@ -309,10 +315,11 @@ describe("Abschluss - Klänge", () => {
 
 describe("Abschluss - Leitung", () => {
   it("schaltet Reaktionen ab und wieder an", async () => {
-    vi.spyOn(api, "ladeSteuerung").mockResolvedValue(steuerung({ reaktionen_an: true }));
-    const schalten = vi
-      .spyOn(api, "schalteReaktionen")
-      .mockResolvedValue(steuerung({ reaktionen_an: false }));
+    const laden = vi
+      .spyOn(api, "ladeSteuerung")
+      .mockResolvedValue(steuerung({ reaktionen_an: true }));
+    const schalten = vi.spyOn(api, "schalteReaktionen");
+    bewirkt(laden, schalten, steuerung({ reaktionen_an: false }));
     zeige("leiten", "/modul/quiz/leiten?runde=r1");
     const knopf = await screen.findByRole("button", { name: "Reaktionen abschalten" });
     expect(knopf).toHaveAttribute("aria-pressed", "true");

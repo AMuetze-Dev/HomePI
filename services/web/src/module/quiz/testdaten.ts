@@ -1,3 +1,5 @@
+import type { MockInstance } from "vitest";
+
 import type {
   JokerEintrag,
   JokerMeins,
@@ -10,6 +12,25 @@ import type {
 } from "./api";
 
 export const JETZT = "2026-11-28T20:00:00Z";
+
+/**
+ * Eine Aktion, die der Server behält: Sie liefert `stand`, und jeder Abruf
+ * danach auch.
+ *
+ * Die Seiten fragen im Test alle anderthalb Sekunden nach. Vergisst die
+ * Attrappe, was die Aktion geändert hat, nimmt der nächste Abruf es wieder
+ * weg - einzeln merkt das niemand, im vollen Lauf wird der Test rot.
+ */
+export function bewirkt<T, L extends unknown[], A extends unknown[]>(
+  laden: MockInstance<(...args: L) => Promise<T>>,
+  aktion: MockInstance<(...args: A) => Promise<T>>,
+  stand: T,
+): void {
+  aktion.mockImplementation(() => {
+    laden.mockImplementation(() => Promise.resolve(stand));
+    return Promise.resolve(stand);
+  });
+}
 
 export function oeffentlicheFrage(
   mehr: Partial<OeffentlicheFrage> = {},
