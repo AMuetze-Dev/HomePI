@@ -1,8 +1,7 @@
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { TAKT } from "./abruf";
-import { GETRENNT_NACH, RUHETAKT, useLive } from "./live";
+import { GETRENNT_NACH, RUHETAKT, TAKT, useLive } from "./live";
 
 /** Ein EventSource zum Anfassen: Der Test schickt Ereignisse von Hand. */
 class FalscheQuelle {

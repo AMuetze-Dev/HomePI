@@ -1,0 +1,173 @@
+.startraster {
+  display: grid;
+  gap: var(--raum-8);
+}
+
+@media (min-width: 48rem) {
+  .startraster {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.formular {
+  display: grid;
+  gap: var(--raum-4);
+}
+
+.laden {
+  display: grid;
+  gap: var(--raum-4);
+}
+
+.leise {
+  margin: 0;
+  color: var(--farbe-text-gedaempft);
+}
+
+.status {
+  margin: 0;
+  font-size: var(--lese-lg);
+  font-weight: var(--gewicht-halbfett);
+}
+
+.code {
+  font-family: var(--schrift-mono);
+  letter-spacing: var(--laufweite-weit);
+}
+
+.grosserCode {
+  margin: var(--raum-2) 0 0;
+  font-family: var(--schrift-mono);
+  font-size: var(--text-4xl);
+  font-weight: var(--gewicht-fett);
+  letter-spacing: var(--laufweite-marke);
+}
+
+.qr {
+  max-inline-size: 16rem;
+}
+
+.einladung {
+  display: grid;
+  gap: var(--raum-6);
+  align-items: center;
+}
+
+@media (min-width: 48rem) {
+  .einladung {
+    grid-template-columns: 1fr auto;
+  }
+}
+
+.sitze {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--raum-2) var(--raum-6);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sitz {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--raum-2);
+  font-weight: var(--gewicht-mittel);
+}
+
+.marke1,
+.marke2 {
+  inline-size: 0.75rem;
+  aspect-ratio: 1;
+  border-radius: 50%;
+}
+
+.marke1 {
+  background: var(--reihe-1);
+}
+
+.marke2 {
+  background: var(--reihe-2);
+}
+
+.verbunden {
+  display: inline-flex;
+}
+
+.du {
+  padding: 0 var(--raum-2);
+  border-radius: var(--rundung-voll);
+  background: var(--farbe-akzent-fuellung);
+  color: var(--farbe-akzent-schrift);
+  font-size: var(--text-xs);
+}
+
+.unsichtbar {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.ergebnis {
+  padding: var(--raum-4) var(--raum-5);
+  border-radius: var(--rundung-lg);
+  background: var(--farbe-akzent-fuellung);
+}
+
+.ergebnisSatz {
+  margin: 0;
+  font-size: var(--text-2xl);
+  font-weight: var(--gewicht-fett);
+  color: var(--farbe-akzent-schrift);
+}
+
+.spielliste {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr));
+  gap: var(--raum-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.spielkarte {
+  display: grid;
+  gap: var(--raum-1);
+  inline-size: 100%;
+  block-size: 100%;
+  padding: var(--raum-4);
+  border: 1px solid var(--farbe-rand);
+  border-radius: var(--rundung-lg);
+  background: var(--farbe-flaeche-erhoben);
+  transition:
+    border-color var(--dauer-schnell) var(--verlauf),
+    transform var(--dauer-sofort) var(--verlauf);
+}
+
+.spielkarte:not(:disabled):hover {
+  border-color: var(--farbe-akzent);
+}
+
+.spielkarte:not(:disabled):active {
+  transform: scale(0.98);
+}
+
+.spieltitel {
+  font-weight: var(--gewicht-halbfett);
+}
+
+.schrank {
+  display: grid;
+  gap: var(--raum-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Der Fernseher wird aus drei Metern gelesen. */
+.tafel {
+  font-size: var(--lese-md);
+}

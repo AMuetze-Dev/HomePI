@@ -900,6 +900,7 @@ dependencies = [
     { name = "homepi-kinderzimmer" },
     { name = "homepi-quiz" },
     { name = "homepi-schiedsrichter" },
+    { name = "homepi-spiele" },
     { name = "homepi-spielrecht" },
     { name = "homepi-staffelpilot" },
     { name = "homepi-tischtennis" },
@@ -929,6 +930,7 @@ requires-dist = [
     { name = "homepi-kinderzimmer", editable = "../../modules/kinderzimmer" },
     { name = "homepi-quiz", editable = "../../modules/quiz" },
     { name = "homepi-schiedsrichter", editable = "../../modules/schiedsrichter" },
+    { name = "homepi-spiele", editable = "../../modules/spiele" },
     { name = "homepi-spielrecht", editable = "../../modules/spielrecht" },
     { name = "homepi-staffelpilot", editable = "../../modules/staffelpilot" },
     { name = "homepi-tischtennis", editable = "../../modules/tischtennis" },
@@ -1079,6 +1081,28 @@ requires-dist = [
     { name = "httpx", specifier = ">=0.28" },
     { name = "pypdf", specifier = ">=5.1" },
 ]
+
+[package.metadata.requires-dev]
+dev = [
+    { name = "httpx", specifier = ">=0.28" },
+    { name = "mypy", specifier = ">=1.14" },
+    { name = "pytest", specifier = ">=8.3" },
+    { name = "pytest-asyncio", specifier = ">=0.25" },
+    { name = "pytest-cov", specifier = ">=6.0" },
+    { name = "pytest-watcher", specifier = ">=0.4" },
+    { name = "ruff", specifier = ">=0.9" },
+]
+
+[[package]]
+name = "homepi-spiele"
+version = "0.1.0"
+source = { editable = "../../modules/spiele" }
+dependencies = [
+    { name = "homepi-core" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "homepi-core", editable = "../../packages/homepi-core" }]
 
 [package.metadata.requires-dev]
 dev = [

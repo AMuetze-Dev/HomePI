@@ -1,0 +1,134 @@
+.feld[data-art="schiff"] {
+  background: var(--farbe-rand-stark);
+}
+
+.feld[data-art="wasser"]::after {
+  content: "";
+  inline-size: 28%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--farbe-text-leise);
+}
+
+.feld[data-art="treffer"] {
+  background: var(--signal-fehler);
+}
+
+.feld[data-art="treffer"]::after {
+  content: "";
+  inline-size: 46%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--signal-fehler-flaeche);
+}
+
+.feld[data-art="versenkt"] {
+  background: color-mix(in srgb, var(--signal-fehler) 55%, var(--ton-900));
+}
+
+.feld[data-art="schiff"][data-gewaehlt] {
+  background: var(--farbe-akzent);
+}
+
+.spalten {
+  display: grid;
+  gap: var(--raum-6);
+}
+
+/* Fernseher und Tablet quer: beide Felder nebeneinander. */
+@media (min-width: 52rem) {
+  .spalten {
+    grid-template-columns: 1fr 1fr;
+    align-items: start;
+  }
+}
+
+.kopf {
+  display: flex;
+  align-items: center;
+  gap: var(--raum-2);
+  margin-block-end: var(--raum-2);
+  font-weight: var(--gewicht-halbfett);
+}
+
+.marke1,
+.marke2 {
+  inline-size: 0.75rem;
+  aspect-ratio: 1;
+  border-radius: 50%;
+}
+
+.marke1 {
+  background: var(--reihe-1);
+}
+
+.marke2 {
+  background: var(--reihe-2);
+}
+
+.status {
+  margin: 0;
+  font-size: var(--lese-lg);
+  font-weight: var(--gewicht-halbfett);
+}
+
+.status[data-dran] {
+  color: var(--farbe-akzent-schrift);
+}
+
+.flotte {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--raum-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.schiffwahl {
+  display: flex;
+  align-items: center;
+  gap: var(--raum-2);
+  padding: var(--raum-1) var(--raum-3);
+  border: 1px solid var(--farbe-rand);
+  border-radius: var(--rundung-voll);
+  font-size: var(--text-sm);
+}
+
+.schiffwahl[aria-pressed="true"] {
+  border-color: var(--farbe-akzent);
+  background: var(--farbe-akzent-fuellung);
+  color: var(--farbe-akzent-schrift);
+}
+
+.laenge {
+  display: inline-flex;
+  gap: 2px;
+}
+
+.laenge > span {
+  inline-size: 0.5rem;
+  block-size: 0.5rem;
+  border-radius: 2px;
+  background: currentcolor;
+  opacity: 0.6;
+}
+
+.versenkt {
+  text-decoration: line-through;
+  color: var(--farbe-text-leise);
+}
+
+.klein {
+  max-inline-size: 22rem;
+}
+
+.fehler {
+  margin: 0;
+  color: var(--signal-fehler);
+}
+
+.leise {
+  margin: 0;
+  color: var(--farbe-text-gedaempft);
+}

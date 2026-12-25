@@ -42,7 +42,7 @@ import { Rangliste } from "./Rangliste";
 import { JokerHinweise, JokerKnopf } from "./JokerTeile";
 import { gemerkteRunde, merkeRunde, vergissRunde } from "./merken";
 import { Verbindung } from "./Verbindung";
-import { useWachhalten } from "./wachhalten";
+import { useWachhalten } from "../gemeinsam/wachhalten";
 import { useEntsperrt, useVorrat, useVorratKontext, VorratKontext } from "./vorrat";
 import stil from "./Quiz.module.css";
 
