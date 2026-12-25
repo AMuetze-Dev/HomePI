@@ -110,7 +110,52 @@ export interface SchachSicht {
   remis_angeboten: number | null;
 }
 
-export type PartieSicht = SchiffeSicht | VierSicht | SchachSicht;
+// ------------------------------------------------------------------- Halma
+
+export interface HalmaSicht {
+  spiel: "halma";
+  /** [Spalte 0-24, Zeile 0-16] je Loch; Spieler 1 sitzt unten. */
+  orte: [number, number][];
+  /** Je Loch: 0 frei, sonst der Platz. */
+  steine: number[];
+  /** Wessen Startlager ein Loch ist - das Ziel des anderen. */
+  lager: number[];
+  dran: number | null;
+  /** Der Weg des letzten Zugs: Start, Sprungpunkte, Ziel. */
+  letzter: number[] | null;
+  /** Nur für den, der dran ist: jeder bewegliche Stein mit seinen Zielen. */
+  zuege: { von: number; nach: number[] }[];
+  im_ziel: number[];
+  zugzahl: number;
+}
+
+// ------------------------------------------------------------------- Mühle
+
+export interface MuehleSicht {
+  spiel: "muehle";
+  /** [Spalte, Zeile] je Punkt im Raster 7 x 7, Zeile 0 oben. */
+  orte: [number, number][];
+  /** "a7" bis "g1". */
+  namen: string[];
+  /** Je Punkt: 0 frei, sonst der Platz. */
+  steine: number[];
+  dran: number | null;
+  /** Nur für den, der dran ist. */
+  aktion: "setzen" | "ziehen" | "schlagen" | null;
+  /** Beim Setzen die freien Punkte, beim Schlagen die nehmbaren Steine. */
+  ziele: number[];
+  zuege: { von: number; nach: number[] }[];
+  zu_setzen: number[];
+  auf_dem_brett: number[];
+  springen: boolean[];
+  muss_schlagen: boolean;
+  letzter: number[] | null;
+  geschlagen: number | null;
+  muehle: number[];
+}
+
+export type PartieSicht =
+  SchiffeSicht | VierSicht | SchachSicht | HalmaSicht | MuehleSicht;
 
 export interface Tischstand {
   code: string;
