@@ -259,6 +259,17 @@ anhaeufen, zaehlte Paragraf 58 nach dem dritten Prueflauf die dreifache Zahl.
 Artefakt weiss (aus den eigenen Staffeln); die Schwellen stehen in den Regeldateien des Staffelleiters
 (`30_karten.py`), und der Zaehler selbst im Pruefdienst (`auskunft.py`).
 
+**Ausser fuer die Anzeige.** `statistik.py` rechnet die Saison zusammen, rein
+und ohne Datenbank: `GET /statistik/karten` je Mannschaft und Spieler,
+`GET /statistik/saison` Tore, Ausgaenge, Monate, Spielminuten und den
+Vergleich der Staffeln. Der Stand bis zur naechsten Sperre folgt dabei
+derselben Regel wie der Pruefdienst: nur Meisterschaft, nach einer Sperre von
+vorn, und eine Gelbe im selben Spiel wie Gelb-Rot oder Rot zaehlt nicht mit.
+Aendert sich die eine Stelle, muss die andere mit.
+
+Fairnesspunkte: Gelb 1, Gelb-Rot 3, Rot 5. Ein ausgefallenes Spiel zaehlt in
+keinem Durchschnitt.
+
 ### Erfundene Spiele
 
 Der Pruefdienst kann statt DFBnet eine Attrappe lesen, die zu jeder Staffel

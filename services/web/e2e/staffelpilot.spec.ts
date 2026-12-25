@@ -303,8 +303,9 @@ test.describe("Ein Staffelleiter richtet ein und prüft", () => {
     await zuStaffelpilot(page);
     await bereich(page, "Statistik").click();
 
-    const bilanz = page.getByRole("list", { name: "Bilanz" });
-    await expect(bilanz.getByText("Spiele")).toBeVisible();
+    // Drei Ansichten; die Karten stehen vorn.
+    await page.getByRole("radio", { name: "Befunde" }).check();
+    await expect(page.getByRole("list", { name: "Befunde im Überblick" })).toBeVisible();
     await expect(page.getByRole("list", { name: "Nach Schwere" })).toBeVisible();
   });
 });

@@ -1,0 +1,213 @@
+/* Nur Tokens (docs/08-design.md). */
+
+.diagramm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--raum-4);
+  min-width: 0;
+}
+
+.legende {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--raum-1) var(--raum-4);
+  font-size: var(--text-xs);
+  color: var(--farbe-text-gedaempft);
+}
+
+.legende > span {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--raum-2);
+}
+
+.legende i,
+.stuecke i {
+  flex: 0 0 auto;
+  width: var(--raum-2);
+  height: var(--raum-2);
+  border-radius: var(--rundung-voll);
+}
+
+.saeulen {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: var(--raum-2);
+}
+
+.saeule {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--raum-2);
+  min-width: 0;
+}
+
+/* Die Grundlinie. Mehr Achse braucht es nicht - die Zahl steht darueber. */
+.bahn {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  height: 9rem;
+  /* Platz fuer die Zahl ueber der hoechsten Saeule. */
+  padding-top: var(--raum-6);
+  border-bottom: 1px solid var(--farbe-rand-stark);
+}
+
+.stapel {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 2px;
+  flex-shrink: 0;
+  width: min(100%, var(--raum-8));
+  overflow: hidden;
+  border-radius: var(--raum-1) var(--raum-1) 0 0;
+}
+
+.stapel > span {
+  flex-basis: 0;
+  min-height: 2px;
+}
+
+.zahl,
+.zahlLeer {
+  height: 0;
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  color: var(--farbe-text);
+  transform: translateY(calc(-1 * var(--raum-4)));
+}
+
+.zahlLeer {
+  color: var(--farbe-text-leise);
+}
+
+.kurz {
+  overflow: hidden;
+  font-size: var(--text-xs);
+  text-align: center;
+  white-space: nowrap;
+  color: var(--farbe-text-gedaempft);
+}
+
+.fenster {
+  position: absolute;
+  bottom: calc(100% - var(--raum-4));
+  left: 50%;
+  z-index: var(--ebene-klebend);
+  display: none;
+  flex-direction: column;
+  padding: var(--raum-2) var(--raum-3);
+  border-radius: var(--rundung-md);
+  background: var(--farbe-flaeche-erhoben);
+  box-shadow: var(--schatten-md);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+  line-height: var(--zeile-normal);
+  white-space: nowrap;
+  color: var(--farbe-text-gedaempft);
+  pointer-events: none;
+  transform: translateX(-50%);
+}
+
+.fenster strong {
+  font-weight: var(--gewicht-halbfett);
+  color: var(--farbe-text);
+}
+
+/* Am Rand klappt es nach innen, sonst haengt es aus der Seite. */
+.saeule:first-child .fenster {
+  left: 0;
+  transform: none;
+}
+
+.saeule:last-child .fenster {
+  right: 0;
+  left: auto;
+  transform: none;
+}
+
+.saeule:hover .fenster {
+  display: flex;
+}
+
+.saeule:hover .kurz {
+  color: var(--farbe-text);
+}
+
+/* ── Anteile ─────────────────────────────────────────────────────────── */
+
+.anteile {
+  display: flex;
+  flex-direction: column;
+  gap: var(--raum-4);
+}
+
+.streifen {
+  display: flex;
+  gap: 2px;
+  height: var(--raum-3);
+  overflow: hidden;
+  border-radius: var(--rundung-voll);
+}
+
+.streifen > span {
+  flex-basis: 0;
+}
+
+.stuecke {
+  display: flex;
+  flex-direction: column;
+  gap: var(--raum-2);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.stuecke > li {
+  display: flex;
+  align-items: center;
+  gap: var(--raum-2);
+}
+
+.stueckName {
+  flex: 1 1 auto;
+}
+
+.stuecke strong {
+  font-weight: var(--gewicht-halbfett);
+}
+
+.stueckZahl {
+  min-width: var(--raum-8);
+  text-align: right;
+  color: var(--farbe-text-gedaempft);
+}
+
+/* ── Farben ──────────────────────────────────────────────────────────── */
+
+.akzent {
+  background: var(--farbe-akzent);
+}
+
+.gelb {
+  background: var(--karte-gelb);
+}
+
+.platzverweis {
+  background: var(--karte-platzverweis);
+}
+
+.eins {
+  background: var(--reihe-1);
+}
+
+.zwei {
+  background: var(--reihe-2);
+}
+
+.neutral {
+  background: var(--farbe-rand-bedien);
+}

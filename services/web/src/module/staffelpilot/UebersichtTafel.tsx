@@ -28,7 +28,7 @@ const WEGE = [
   {
     ziel: "statistik",
     wort: "Statistik",
-    satz: "Karten je Mannschaft und Spieler, Befunde der Saison.",
+    satz: "Karten, Tore und Befunde der Saison.",
   },
   {
     ziel: "vorgaenge",

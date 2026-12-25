@@ -138,6 +138,8 @@ export interface Auswertung {
   offen: number;
   spiele: number;
   abgehakt: number;
+  /** Spiele, bei denen nichts aufgefallen ist. */
+  ohne_befund: number;
   vorgaenge: number;
   nach_schwere: Posten[];
   nach_regel: Posten[];
@@ -693,7 +695,9 @@ export interface SpielerKarten {
   gelb: number;
   gelbrot: number;
   rot: number;
-  /** Die nächste Gelbe sperrt (4, 9, 14 …). Pokal und Meisterschaft zusammen. */
+  /** Verwarnungen in der Meisterschaft seit der letzten Sperre (§ 58 SpO). */
+  verwarnungen: number;
+  /** Die nächste Gelbe sperrt. */
   vorwarnung: boolean;
 }
 
@@ -703,7 +707,49 @@ export interface MannschaftKarten {
   gelb: number;
   gelbrot: number;
   rot: number;
+  /** Gespielte Spiele. Ausgefallene zählen nicht. */
+  spiele: number;
+  /** Gelb 1, Gelb-Rot 3, Rot 5 - weniger ist fairer. */
+  fairness: number;
   spieler: SpielerKarten[];
+}
+
+export interface Kartenzahl {
+  gelb: number;
+  gelbrot: number;
+  rot: number;
+}
+
+export interface Partie {
+  datum: string;
+  heim: string;
+  gast: string;
+  ergebnis: string;
+}
+
+/** Spiele, Tore und Karten - `mit_ergebnis` ohne die abgebrochenen. */
+export interface SpieleZahlen extends Kartenzahl {
+  spiele: number;
+  mit_ergebnis: number;
+  tore: number;
+}
+
+export interface Saison extends SpieleZahlen {
+  heimsiege: number;
+  remis: number;
+  auswaertssiege: number;
+  ohne_karte: number;
+  torreichstes: Partie | null;
+  hoechster_sieg: Partie | null;
+  monate: (SpieleZahlen & { monat: string })[];
+  abschnitte: (Kartenzahl & { wort: string })[];
+  mannschaften: { mannschaft: string; spiele: number; tore: number; gegentore: number }[];
+  staffeln: (SpieleZahlen & { staffel: string; befunde: number })[];
+}
+
+export function ladeSaison(staffelId?: string, signal?: AbortSignal): Promise<Saison> {
+  const frage = staffelId ? `?staffel_id=${encodeURIComponent(staffelId)}` : "";
+  return anfrage<Saison>(`/statistik/saison${frage}`, {}, signal);
 }
 
 export function ladeKartenstatistik(

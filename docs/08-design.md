@@ -315,6 +315,8 @@ Hintergrund oder Fokus nachbaut, hebt die Einheitlichkeit wieder auf.
 | `Ladefehler`    | die Meldung des Backends wörtlich und „Erneut versuchen"         |
 | `DfbnetZugang` (`module/gemeinsam`) | die eine Anmeldung bei DFBnet für Schiri-Quittung, Spielrecht und StaffelPilot |
 | `Kennzahlen` + `Kennzahl` | eine Reihe großer Zahlen, jede mit ihrer Bezeichnung   |
+| `Saeulen`       | Säulen je Monat oder Klasse, gestapelt bei mehreren Reihen; die Summe steht darüber |
+| `Anteile`       | wie sich ein Ganzes verteilt: Streifen, darunter Name, Prozent, Zahl |
 | `KnopfWeg`      | ein Weg in der Oberfläche, der aussieht wie ein Knopf            |
 | `Zeichenknopf`  | runder Knopf aus einem Zeichen; Beschriftung wird Name und Hinweis |
 | `Spielknopf`    | große, gefüllte Fläche zum Spielen; gibt beim Drücken nach       |
@@ -372,6 +374,12 @@ der Reihe, die übrigen zu einer Zeile dahinter, mit Mittelpunkten getrennt.
 Eine Tabelle, die auf einem Telefon waagerecht scrollt, versteckt
 ausgerechnet die rechte Spalte — also meist den Zustand, wegen dessen man
 hinsieht.
+
+**Zahlen stehen rechts, und ihr Spaltenkopf steht darüber auch rechts.** Eine
+Zahlenspalte braucht beides: `<Zelle rechts einheit="Gelb">` und im Kopf
+`{ wort: "Gelb", rechts: true }`. Die `einheit` ist neben dem Kopf unsichtbar
+und wird immer vorgelesen; am Telefon, wo der Kopf fehlt, macht sie aus
+„25 · 1 · 0" wieder „25 Gelb · 1 Gelb-Rot · 0 Rot".
 
 ### Handlungen stehen in der Ausklappung, nicht in jeder Zeile
 

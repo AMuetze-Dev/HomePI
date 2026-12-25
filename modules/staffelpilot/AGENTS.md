@@ -82,6 +82,7 @@ modules/staffelpilot/
     schemas.py     Pydantic: was rein- und rausgeht
     modelle.py     SQLAlchemy: Tabellen (löschen, wenn kein DB-Bedarf)
     dienst.py      REINE Fachlogik - keine DB, kein await, keine Fixtures
+    statistik.py   REINE Auswertung der Saison - Karten, Tore, Verlauf
     speicher.py    DB-Zugriff - kein einziges if
     router.py      HTTP: übersetzt Anfrage ↔ Fachlichkeit, sonst nichts
   tests/

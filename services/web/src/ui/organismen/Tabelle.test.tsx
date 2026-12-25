@@ -44,6 +44,40 @@ describe("Tabelle", () => {
     expect(screen.queryByText("Paarung", { ignore: "[aria-hidden] *" })).toBeNull();
   });
 
+  it("stellt den Kopf einer Zahlenspalte dorthin, wo ihre Zahlen stehen", () => {
+    // In der Kartenstatistik standen drei Zahlenspalten rechts und ihre
+    // Koepfe links - „Gelb" gehoerte dem Auge nach zur Spalte daneben.
+    render(
+      <Tabelle
+        beschriftung="Karten"
+        raster="1fr 3rem 3rem"
+        spalten={["Mannschaft", { wort: "Gelb", rechts: true }, "Rot"]}
+      >
+        <Reihe>
+          <Zelle>SG Gittersee</Zelle>
+          <Zelle rechts>25</Zelle>
+          <Zelle>1</Zelle>
+        </Reihe>
+      </Tabelle>,
+    );
+
+    expect(screen.getByText("Gelb").className).toMatch(/kopfRechts/);
+    expect(screen.getByText("Rot").className).toBe("");
+  });
+
+  it("sagt mit der Einheit, was eine Zahl zählt", () => {
+    zeige(
+      <Reihe onKlick={vi.fn()}>
+        <Zelle>SG Gittersee</Zelle>
+        <Zelle rechts einheit="Gelb">
+          25
+        </Zelle>
+      </Reihe>,
+    );
+
+    expect(screen.getByRole("button")).toHaveAccessibleName("SG Gittersee 25 Gelb");
+  });
+
   it("macht aus einer Reihe mit Ausklappung einen Knopf, der seinen Zustand nennt", async () => {
     const klick = vi.fn();
     zeige(

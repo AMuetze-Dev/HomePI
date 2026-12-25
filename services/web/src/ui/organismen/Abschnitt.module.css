@@ -25,6 +25,17 @@
   letter-spacing: 0;
 }
 
+.aktionen {
+  margin-left: auto;
+}
+
+@media (width < 40rem) {
+  .aktionen {
+    flex-basis: 100%;
+    margin: var(--raum-1) 0 0;
+  }
+}
+
 .titel {
   margin: 0;
   font-size: var(--text-xs);
