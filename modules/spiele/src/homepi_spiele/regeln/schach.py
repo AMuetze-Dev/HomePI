@@ -365,6 +365,7 @@ def _code(figur: str) -> str:
 class Schach(Spiel[SchachZustand]):
     kennung: ClassVar[str] = "schach"
     titel: ClassVar[str] = "Schach"
+    familie = "brett"
     beschreibung: ClassVar[str] = "Mit allem: Rochade, en passant, Umwandlung, Patt."
     ziel: ClassVar[str] = "Den König des anderen schachmatt setzen - angegriffen und ohne Ausweg."
     ablauf: ClassVar[tuple[str, ...]] = (

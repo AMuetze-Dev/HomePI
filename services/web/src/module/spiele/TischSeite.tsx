@@ -31,7 +31,8 @@ import { SpielerAnsicht } from "./katalog";
 import stil from "./Spiele.module.css";
 import { spielTitel, useSpiele } from "./spielinfo";
 import { Anleitung } from "./Anleitung";
-import { ErgebnisBanner, Sitze, Spielwahl } from "./Teile";
+import { Spielesammlung } from "./Spielesammlung";
+import { ErgebnisBanner, Sitze } from "./Teile";
 import { bilanzSatz, namenVon, tischAdresse, useTisch } from "./useTisch";
 
 export function Laden() {
@@ -282,11 +283,13 @@ export function TischSeite() {
               </Spielknopf>
             </Knopfzeile>
           )}
-          <Spielwahl
-            spiele={spiele}
-            gesperrt={arbeitet}
-            onWahl={(k) => void los(() => waehleSpiel(stand.code, k))}
-          />
+          {spiele && (
+            <Spielesammlung
+              spiele={spiele}
+              gesperrt={arbeitet}
+              onWahl={(k) => void los(() => waehleSpiel(stand.code, k))}
+            />
+          )}
         </Abschnitt>
       )}
 

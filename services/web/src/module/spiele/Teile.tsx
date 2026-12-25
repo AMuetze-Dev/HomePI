@@ -1,6 +1,5 @@
-import { Druckflaeche, Statuspunkt } from "../../ui";
-import { Anleitung } from "./Anleitung";
-import type { SpielInfo, Tischstand } from "./api";
+import { Statuspunkt } from "../../ui";
+import type { Tischstand } from "./api";
 import { ergebnisSatz } from "./spielinfo";
 import stil from "./Spiele.module.css";
 
@@ -38,40 +37,6 @@ export function ErgebnisBanner({ stand }: { stand: Tischstand }) {
       <p className={stil.ergebnisSatz}>{satz}</p>
       <p className={stil.leise}>{stand.ergebnis.grund}</p>
     </div>
-  );
-}
-
-/** Die Spiele zur Auswahl - jedes eine Karte, ein Tipp startet die Partie. */
-export function Spielwahl({
-  spiele,
-  onWahl,
-  gesperrt,
-}: {
-  spiele: SpielInfo[] | null;
-  onWahl: (kennung: string) => void;
-  gesperrt: boolean;
-}) {
-  return (
-    <ul className={stil.spielliste} aria-label="Spiele">
-      {(spiele ?? []).map((s) => (
-        <li key={s.kennung} className={stil.spieleintrag}>
-          <Druckflaeche
-            className={stil.spielkarte}
-            disabled={gesperrt}
-            onClick={() => onWahl(s.kennung)}
-          >
-            <span className={stil.spieltitel}>
-              {s.titel}
-              {s.gemeinsam && <span className={stil.zusammen}>zusammen</span>}
-            </span>
-            <span className={stil.leise}>{s.beschreibung}</span>
-          </Druckflaeche>
-          <span className={stil.info}>
-            <Anleitung spiel={s} />
-          </span>
-        </li>
-      ))}
-    </ul>
   );
 }
 

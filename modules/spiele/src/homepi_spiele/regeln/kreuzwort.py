@@ -401,7 +401,8 @@ def _richtig(z: KreuzZustand, w: Wort) -> bool:
 class Kreuzwort(Spiel[KreuzZustand]):
     kennung: ClassVar[str] = "kreuzwort"
     titel: ClassVar[str] = "Kreuzwort zu zweit"
-    beschreibung: ClassVar[str] = "Gemeinsam: Jeder sieht nur die Hälfte der Hinweise."
+    familie = "raten"
+    beschreibung: ClassVar[str] = "Jeder sieht nur die Hälfte der Hinweise."
     ziel: ClassVar[str] = "Gemeinsam alle Wörter finden."
     ablauf: ClassVar[tuple[str, ...]] = (
         "Jeder sieht nur die Hälfte der Hinweise - die andere hat der Mitspieler.",
@@ -415,7 +416,7 @@ class Kreuzwort(Spiel[KreuzZustand]):
         ),
     )
     zustand_typ: ClassVar[type[BaseModel]] = KreuzZustand
-    gemeinsam: ClassVar[bool] = True
+    modus = "gemeinsam"
 
     def neu(self, beginner: int, zufall: random.Random) -> KreuzZustand:
         breite, hoehe, woerter = gitter_erzeugen(zufall)

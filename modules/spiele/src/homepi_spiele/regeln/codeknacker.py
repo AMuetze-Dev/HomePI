@@ -103,6 +103,7 @@ def _phase(z: CodeZustand) -> Literal["verstecken", "raten", "ende"]:
 class Codeknacker(Spiel[CodeZustand]):
     kennung: ClassVar[str] = "code"
     titel: ClassVar[str] = "Codeknacker"
+    familie = "raten"
     beschreibung: ClassVar[str] = "Vier Farben verstecken, den Code des anderen schneller knacken."
     ziel: ClassVar[str] = "Den Code des anderen mit weniger Versuchen knacken."
     ablauf: ClassVar[tuple[str, ...]] = (

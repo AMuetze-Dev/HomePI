@@ -414,7 +414,8 @@ class TatortSicht(BaseModel):
 class Tatort(Spiel[TatortZustand]):
     kennung: ClassVar[str] = "tatort"
     titel: ClassVar[str] = "Tatort"
-    beschreibung: ClassVar[str] = "Gemeinsam: Grundriss, Hinweise, sechs Personen. Wer war es?"
+    familie = "raten"
+    beschreibung: ClassVar[str] = "Grundriss, Hinweise, sechs Personen. Wer war es?"
     ziel: ClassVar[str] = "Gemeinsam herausfinden, wer es war - mit höchstens drei Anklagen."
     ablauf: ClassVar[tuple[str, ...]] = (
         (
@@ -429,7 +430,7 @@ class Tatort(Spiel[TatortZustand]):
         "Klagt an, wenn ihr sicher seid. Drei Fehlgriffe, und der Fall ist verloren.",
     )
     zustand_typ: ClassVar[type[BaseModel]] = TatortZustand
-    gemeinsam: ClassVar[bool] = True
+    modus = "gemeinsam"
 
     def neu(self, beginner: int, zufall: random.Random) -> TatortZustand:
         return TatortZustand(fall=fall_erzeugen(zufall), platz=[None] * len(PERSONEN))

@@ -94,6 +94,20 @@ def test_jedes_spiel_hat_eine_anleitung(kennung: str) -> None:
     assert all(schritt.endswith((".", "!", "?")) for schritt in spiel.ablauf)
 
 
+@pytest.mark.parametrize("kennung", list(dienst.SPIELE))
+def test_jedes_spiel_hat_spielart_und_familie(kennung: str) -> None:
+    """Die Übersicht gruppiert danach: erst Spielart, dann Familie."""
+    spiel = dienst.SPIELE[kennung]
+    assert spiel.modus in ("einzel", "duell", "gemeinsam", "teams")
+    assert spiel.familie in ("brett", "karten", "raten")
+    assert spiel.gemeinsam == (spiel.modus == "gemeinsam")
+
+
+def test_teamwork_steht_nicht_mehr_in_der_beschreibung() -> None:
+    """Dass ein Spiel gemeinsam ist, sagt die Gruppe - nicht ein Vorsatz."""
+    assert not any(s.beschreibung.startswith("Gemeinsam") for s in dienst.SPIELE.values())
+
+
 def test_eine_partie_beginnt_erst_wenn_beide_da_sind() -> None:
     with pytest.raises(Regelverstoss, match="zwei"):
         dienst.neue_partie("schiffe", None, beide_da=False, zufall=zufall())

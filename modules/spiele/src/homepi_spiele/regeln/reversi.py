@@ -79,6 +79,7 @@ def _zaehler(brett: list[int]) -> list[int]:
 class Reversi(Spiel[ReversiZustand]):
     kennung: ClassVar[str] = "reversi"
     titel: ClassVar[str] = "Reversi"
+    familie = "brett"
     beschreibung: ClassVar[str] = "Einschließen und umdrehen. Am Ende zählt die Farbe."
     ziel: ClassVar[str] = "Am Ende mehr Steine in der eigenen Farbe auf dem Brett haben."
     ablauf: ClassVar[tuple[str, ...]] = (

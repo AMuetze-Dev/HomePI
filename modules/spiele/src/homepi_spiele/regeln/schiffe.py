@@ -240,6 +240,7 @@ def _zufaellig(zufall: random.Random) -> list[Schiff | None]:
 class Schiffe(Spiel[SchiffeZustand]):
     kennung: ClassVar[str] = "schiffe"
     titel: ClassVar[str] = "Schiffe versenken"
+    familie = "brett"
     beschreibung: ClassVar[str] = (
         "Flotte verdeckt aufstellen, abwechselnd schießen. Wer trifft, schießt nochmal."
     )

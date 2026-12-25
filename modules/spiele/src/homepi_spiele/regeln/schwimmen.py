@@ -150,6 +150,7 @@ def _zahl(wert: float) -> str:
 class Schwimmen(Spiel[SchwimmZustand]):
     kennung: ClassVar[str] = "schwimmen"
     titel: ClassVar[str] = "Schwimmen"
+    familie = "karten"
     beschreibung: ClassVar[str] = "Karten mit der Mitte tauschen, bis 31 - oder klopfen."
     ziel: ClassVar[str] = (
         "Möglichst nah an 31 Punkte in einer Farbe - und nicht als Erster baden gehen."

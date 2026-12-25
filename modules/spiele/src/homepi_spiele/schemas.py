@@ -11,6 +11,7 @@ from typing import Annotated
 
 from pydantic import BaseModel, Field
 
+from .regeln import Familie, Modus
 from .regeln.backgammon import BackgammonSicht
 from .regeln.codeknacker import CodeSicht
 from .regeln.dame import DameSicht
@@ -78,6 +79,9 @@ class SpielInfo(BaseModel):
     ablauf: list[str]
     #: Zusammen gegen das Raetsel statt gegeneinander.
     gemeinsam: bool
+    #: Nach diesen beiden gruppiert die Übersicht.
+    modus: Modus
+    familie: Familie
 
 
 class Uebersicht(BaseModel):

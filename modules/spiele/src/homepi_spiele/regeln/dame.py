@@ -173,6 +173,7 @@ def zuege(brett: list[int], sitz: int) -> list[list[int]]:
 class Dame(Spiel[DameZustand]):
     kennung: ClassVar[str] = "dame"
     titel: ClassVar[str] = "Dame"
+    familie = "brett"
     beschreibung: ClassVar[str] = "Schräg ziehen, überspringen, Schlagzwang. Hinten wird man Dame."
     ziel: ClassVar[str] = (
         "Alle Steine des anderen schlagen oder ihn so einsperren, dass er nicht mehr ziehen kann."
