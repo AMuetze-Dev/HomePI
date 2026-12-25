@@ -32,7 +32,7 @@ import random
 import secrets
 import uuid
 from collections import defaultdict
-from collections.abc import AsyncIterator, Callable, Coroutine, Hashable
+from collections.abc import AsyncIterator, Callable, Coroutine, Hashable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Annotated, Any, Literal, cast
 
@@ -51,7 +51,7 @@ from starlette.background import BackgroundTask, BackgroundTasks
 
 from . import abschluss, austausch, dienst, joker, speicher, statistik, urkunde, vorrat
 from .kanal import kanal
-from .modelle import Buzzer, Buzzerwertung, Frage, Katalog, Runde, Spieler
+from .modelle import Antwort, Buzzer, Buzzerwertung, Frage, Katalog, Runde, Spieler
 from .schemas import (
     AntwortEingabe,
     AntwortSicht,
@@ -78,6 +78,7 @@ from .schemas import (
     FreierKatalog,
     Freigabe,
     FreitextDaten,
+    Handwertung,
     Herkunftsangabe,
     HotspotDaten,
     Ich,
@@ -97,7 +98,6 @@ from .schemas import (
     Korrektur,
     Phase,
     Platz,
-    PunkteSetzen,
     Reaktion,
     ReaktionenSchalter,
     Reihenfolge,
@@ -1307,11 +1307,7 @@ async def _eine_frage(sitzung: DbSitzung, frage: Frage) -> FrageAusgabe:
 
 
 async def _auswerten(sitzung: DbSitzung, runde: Runde, frage: FrageAusgabe) -> None:
-    einsaetze = [
-        e
-        for e in joker.bei_frage(await _einsaetze(sitzung, runde.id), frage.id)
-        if not e.wert.get("geblockt")
-    ]
+    einsaetze = await _wirksame_einsaetze(sitzung, runde.id, frage.id)
     # Abschreiben: Wer den Joker gezogen hat, antwortet mit der Antwort der Spitze.
     for e in einsaetze:
         if e.kennung == "abschreiben" and e.ziel_id is not None:
@@ -1325,6 +1321,42 @@ async def _auswerten(sitzung: DbSitzung, runde: Runde, frage: FrageAusgabe) -> N
                 True,
             )
     eintraege = await speicher.antworten(sitzung, runde.id, frage.id)
+    bewertungen = await _bewerten(sitzung, frage, eintraege, einsaetze)
+    richtige = sum(1 for b in bewertungen.values() if b.richtig)
+    richtig_von: dict[uuid.UUID, bool | None] = {}
+    for eintrag in eintraege:
+        basis = bewertungen.get(eintrag.id)
+        if basis is None:
+            continue
+        richtig_von[eintrag.spieler_id] = basis.richtig
+        bewertung = joker.wertung(
+            basis,
+            frage.punkte,
+            joker.eigene(einsaetze, eintrag.spieler_id),
+            einzig=basis.richtig is True and richtige == 1,
+        )
+        eintrag.punkte, eintrag.richtig = bewertung.punkte, bewertung.richtig
+    await _wette_und_duell(sitzung, runde.id, frage, einsaetze, richtig_von)
+    _erledigen(runde, frage.id)
+
+
+async def _wirksame_einsaetze(
+    sitzung: DbSitzung, runde_id: uuid.UUID, frage_id: uuid.UUID
+) -> list[joker.Einsatz]:
+    return [
+        e
+        for e in joker.bei_frage(await _einsaetze(sitzung, runde_id), frage_id)
+        if not e.wert.get("geblockt")
+    ]
+
+
+async def _bewerten(
+    sitzung: DbSitzung,
+    frage: FrageAusgabe,
+    eintraege: Sequence[Antwort],
+    einsaetze: Sequence[joker.Einsatz],
+) -> dict[uuid.UUID, dienst.Bewertung]:
+    """Die automatische Wertung je Antwort, noch ohne die Punkte-Joker."""
     mass = await _bildmass(sitzung, frage)
     bewertungen = dienst.bewerte(
         frage.daten, frage.punkte, {e.id: e.wert for e in eintraege}, frage.id, mass
@@ -1340,23 +1372,19 @@ async def _auswerten(sitzung: DbSitzung, runde: Runde, frage: FrageAusgabe) -> N
                 mass,
             )
         )
-    richtige = sum(1 for b in bewertungen.values() if b.richtig)
-    richtig_von: dict[uuid.UUID, bool | None] = {}
-    for eintrag in eintraege:
-        basis = bewertungen.get(eintrag.id)
-        if basis is None:
-            continue
-        richtig_von[eintrag.spieler_id] = basis.richtig
-        bewertung = joker.wertung(
-            basis,
-            frage.punkte,
-            joker.eigene(einsaetze, eintrag.spieler_id),
-            einzig=basis.richtig is True and richtige == 1,
-        )
-        eintrag.punkte, eintrag.richtig = bewertung.punkte, bewertung.richtig
-    # Wette und Duell als Korrekturen - je Frage genau einmal.
+    return bewertungen
+
+
+async def _wette_und_duell(
+    sitzung: DbSitzung,
+    runde_id: uuid.UUID,
+    frage: FrageAusgabe,
+    einsaetze: Sequence[joker.Einsatz],
+    richtig_von: Mapping[uuid.UUID, bool | None],
+) -> None:
+    """Wette und Duell als Korrekturen - je Frage genau einmal."""
     grund = f"joker:{frage.id}"
-    await speicher.korrekturen_loeschen(sitzung, runde.id, grund)
+    await speicher.korrekturen_loeschen(sitzung, runde_id, grund)
     for e in einsaetze:
         aenderungen: list[tuple[uuid.UUID, int]] = []
         if e.kennung == "wette":
@@ -1365,9 +1393,40 @@ async def _auswerten(sitzung: DbSitzung, runde: Runde, frage: FrageAusgabe) -> N
             aenderungen = joker.duell(e.spieler_id, e.ziel_id, frage.punkte, richtig_von)
         for spieler_id, punkte in aenderungen:
             await speicher.korrektur_anlegen(
-                sitzung, runde.id, spieler_id, punkte, f"{grund}:{e.kennung}"
+                sitzung, runde_id, spieler_id, punkte, f"{grund}:{e.kennung}"
             )
-    _erledigen(runde, frage.id)
+
+
+async def _von_hand_werten(
+    sitzung: DbSitzung, runde: Runde, eintrag: Antwort, wertung: Handwertung
+) -> None:
+    """Das Urteil der Leitung sticht die automatische Wertung. "Richtig" gibt,
+    was eine richtige Antwort gebracht haette, samt Jokern; Wette und Duell
+    richten sich nach dem neuen Urteil. Alle anderen Antworten bleiben."""
+    if str(eintrag.frage_id) not in runde.erledigt:
+        raise dienst.AktionNichtMoeglich("Löse die Frage erst auf - dann kannst du sie werten.")
+    frage = await _eine_frage(sitzung, await speicher.frage(sitzung, eintrag.frage_id))
+    einsaetze = await _wirksame_einsaetze(sitzung, runde.id, frage.id)
+    eintraege = await speicher.antworten(sitzung, runde.id, frage.id)
+    if wertung.punkte is not None:
+        eintrag.punkte, eintrag.richtig = wertung.punkte, wertung.punkte > 0
+    else:
+        richtig = bool(wertung.richtig)
+        ergebnis = joker.wertung(
+            dienst.Bewertung(frage.punkte if richtig else 0, richtig),
+            frage.punkte,
+            joker.eigene(einsaetze, eintrag.spieler_id),
+            einzig=not any(e.richtig for e in eintraege if e.id != eintrag.id),
+        )
+        eintrag.punkte, eintrag.richtig = ergebnis.punkte, richtig
+    automatisch = await _bewerten(sitzung, frage, eintraege, einsaetze)
+    richtig_von = {
+        e.spieler_id: e.richtig
+        if e.richtig is not None
+        else (automatisch[e.id].richtig if e.id in automatisch else None)
+        for e in eintraege
+    }
+    await _wette_und_duell(sitzung, runde.id, frage, einsaetze, richtig_von)
 
 
 def _erledigen(runde: Runde, frage_id: uuid.UUID) -> None:
@@ -2653,16 +2712,15 @@ async def beenden(runde_id: uuid.UUID, sitzung: DbSitzung) -> Steuerung:
 
 @router.put(
     "/leitung/{runde_id}/antworten/{antwort_id}",
-    summary="Punkte einer Antwort von Hand setzen",
+    summary="Eine Antwort von Hand werten: richtig, falsch oder eigene Punkte",
     dependencies=[FUEHREN],
 )
 async def antwort_bewerten(
-    runde_id: uuid.UUID, antwort_id: uuid.UUID, daten: PunkteSetzen, sitzung: DbSitzung
+    runde_id: uuid.UUID, antwort_id: uuid.UUID, daten: Handwertung, sitzung: DbSitzung
 ) -> Steuerung:
     runde = await speicher.runde(sitzung, runde_id)
     eintrag = await speicher.antwort(sitzung, runde.id, antwort_id)
-    eintrag.punkte = daten.punkte
-    eintrag.richtig = daten.punkte > 0
+    await _von_hand_werten(sitzung, runde, eintrag, daten)
     await speicher.speichern(sitzung, eintrag)
     return await _steuerung(sitzung, runde)
 

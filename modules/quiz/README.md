@@ -54,8 +54,8 @@ zusehen.
 ## Dashboard
 
 Die Leitung ist ein Dashboard in Bildschirmhöhe, ohne Seitenscrollen: links
-die Fragen, in der Mitte die Bühne mit **der einen** nächsten Handlung
-(zeigen, sperren, auflösen, nächste Frage), rechts die Spieler. Was nicht
+die Spieler, in der Mitte die Bühne mit **der einen** nächsten Handlung
+(zeigen, sperren, auflösen, nächste Frage), rechts die Fragen. Was nicht
 dauernd zu sehen sein muss, liegt hinter einem Symbol in der Kopfleiste und
 öffnet sich als Dialog: QR-Code zum Mitspielen, Anzeigetafel, Teams,
 Beitritt, Auswertung, Moderatorcode, Beenden. Ein Klick auf einen Spieler
@@ -101,8 +101,9 @@ stehen klein bei der Frage - auf der Tafel und im Dashboard.
 | Zeit | Mehr Zeit (+15 s), Nachspielzeit (10 s nach dem Sperren), Zweite Chance (Buzzer), Zeitdruck (-10 s) |
 | Zufall | Glücksrad - zieht einen passenden Joker ohne Ziel und Einsatz |
 
-Punkte-Joker wirken beim Auflösen auf automatisch bewertete Fragen; von Hand
-bewertete bleiben unberührt. Wette und Duell erscheinen als Korrekturen. Das
+Punkte-Joker wirken beim Auflösen auf automatisch bewertete Fragen und auf
+jedes Richtig oder Falsch der Leitung; von Hand eingetragene Punkte bleiben,
+wie sie sind. Wette und Duell erscheinen als Korrekturen. Das
 Schild wehrt einmal Punkteklau, Duell oder Zeitdruck ab. Die Regeln stehen in
 `joker.py`, rein wie `dienst.py`.
 
@@ -149,8 +150,12 @@ damit herantasten.
 Jede Frage kann zusätzlich ein Bild und einen **Ton** tragen. Den Ton spielt
 die Leitung oder die Anzeigetafel ab, nicht das Handy.
 
-`punkte` einer Frage ist immer die Höchstzahl. Jede Bewertung lässt sich
-danach von Hand ändern, dazu kommen Korrekturen ±1 je Spieler.
+`punkte` einer Frage ist immer die Höchstzahl. Nach dem Auflösen hat die
+Leitung das letzte Wort: "Doch richtig" oder "Doch falsch" dreht das Urteil
+einer Antwort um, der Dienst rechnet Punkte, Joker, Wette und Duell neu, und
+der Punktestand gilt sofort. Ein Tipp auf die Punkte trägt eine eigene Zahl
+ein. Für alles ohne Antwort - eine mündliche Zusatzaufgabe - gibt der Dialog
+eines Spielers beliebig viele Punkte dazu oder zieht sie ab.
 
 ## Spieler ohne Konto
 

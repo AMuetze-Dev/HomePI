@@ -159,7 +159,7 @@ describe("Pfade zum Backend", () => {
     ],
     [
       "bewerten",
-      () => api.bewerteAntwort("r1", "a1", 3),
+      () => api.bewerteAntwort("r1", "a1", { punkte: 3 }),
       "PUT",
       "/quiz/leitung/r1/antworten/a1",
       { punkte: 3 },

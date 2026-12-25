@@ -468,7 +468,7 @@ describe("Dashboard", () => {
     await userEvent.click(
       screen.getByRole("button", { name: "Punkte für Anna speichern" }),
     );
-    expect(bewerten).toHaveBeenCalledWith("r1", "a1", 2);
+    expect(bewerten).toHaveBeenCalledWith("r1", "a1", { punkte: 2 });
 
     await userEvent.click(screen.getByRole("button", { name: "Nächste Frage" }));
     expect(steuern).toHaveBeenCalledWith("r1", { art: "frage", frage_id: "f2" });
@@ -750,7 +750,66 @@ describe("Dashboard", () => {
     await userEvent.click(
       screen.getByRole("button", { name: "Punkte für Anna speichern" }),
     );
-    expect(bewerten).toHaveBeenCalledWith("r1", "a2", 1);
+    expect(bewerten).toHaveBeenCalledWith("r1", "a2", { punkte: 1 });
+    // Gespeichert: Das Feld weicht wieder dem Etikett.
+    expect(screen.queryByLabelText("Punkte für Anna")).not.toBeInTheDocument();
+  });
+
+  it("wertet eine Antwort von Hand als richtig oder falsch", async () => {
+    const vorlage = steuerung().antworten[0]!;
+    const stand = (richtig: boolean | null) =>
+      steuerung({
+        phase: "aufgeloest",
+        antworten: [
+          { ...vorlage, richtig, punkte: richtig === null ? null : richtig ? 2 : 0 },
+        ],
+      });
+    vi.spyOn(api, "ladeSteuerung").mockResolvedValue(stand(false));
+    const bewerten = vi
+      .spyOn(api, "bewerteAntwort")
+      .mockResolvedValueOnce(stand(true))
+      .mockResolvedValue(stand(null));
+    dashboard();
+
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Doch richtig - Antwort von Anna" }),
+    );
+    expect(bewerten).toHaveBeenCalledWith("r1", "a1", { richtig: true });
+
+    // Aus Versehen gedrückt? Derselbe Platz nimmt es zurück.
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Doch falsch - Antwort von Anna" }),
+    );
+    expect(bewerten).toHaveBeenLastCalledWith("r1", "a1", { richtig: false });
+
+    // Ohne hinterlegte Lösung stehen beide Urteile und das Punktefeld bereit.
+    expect(
+      await screen.findByRole("button", { name: "Richtig - Antwort von Anna" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Falsch - Antwort von Anna" }),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText("Punkte für Anna")).toBeInTheDocument();
+  });
+
+  it("wertet erst nach dem Auflösen von Hand", async () => {
+    vi.spyOn(api, "ladeSteuerung").mockResolvedValue(steuerung());
+    dashboard();
+    await screen.findByRole("listitem", { name: "Antwort von Anna" });
+    expect(
+      screen.queryByRole("button", { name: /- Antwort von Anna$/ }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("stellt die Spieler vor die Bühne und die Fragen dahinter", async () => {
+    vi.spyOn(api, "ladeSteuerung").mockResolvedValue(steuerung());
+    dashboard();
+    await screen.findByRole("region", { name: "Spieler" });
+    const namen = screen
+      .getAllByRole("region")
+      .map((r) => r.getAttribute("aria-label"))
+      .filter((n) => ["Spieler", "Aktuelle Frage", "Fragen"].includes(n ?? ""));
+    expect(namen).toEqual(["Spieler", "Aktuelle Frage", "Fragen"]);
   });
 
   it("zeigt dezent, welche Frage schon in einer früheren Runde lief", async () => {
@@ -1072,6 +1131,19 @@ describe("Dashboard - Dialoge", () => {
       within(ben).getByRole("button", { name: "Ben einen Punkt abziehen" }),
     );
     expect(korrektur).toHaveBeenCalledWith("r1", "s2", -1);
+
+    // Eine Zusatzaufgabe bringt auch mal mehr als einen Punkt.
+    await userEvent.type(within(ben).getByLabelText("Punkte für Ben"), "5");
+    await userEvent.click(
+      within(ben).getByRole("button", { name: "Punkte für Ben gutschreiben" }),
+    );
+    expect(korrektur).toHaveBeenLastCalledWith("r1", "s2", 5);
+    expect(within(ben).getByLabelText("Punkte für Ben")).toHaveValue(null);
+    // Null ändert nichts - dann geht auch nichts hinaus.
+    await userEvent.type(within(ben).getByLabelText("Punkte für Ben"), "0");
+    expect(
+      within(ben).getByRole("button", { name: "Punkte für Ben gutschreiben" }),
+    ).toBeDisabled();
 
     await userEvent.click(
       within(ben).getByRole("button", { name: /Wiederkehrcode für ein neues Gerät/ }),

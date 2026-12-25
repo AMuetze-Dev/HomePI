@@ -52,6 +52,7 @@ import {
   type AntwortSicht,
   type Frage,
   type FrageAuswertung,
+  type Handwertung,
   type SpielerSicht,
   type Steuerung,
   type TeamPlatz,
@@ -144,8 +145,8 @@ function tipptGerade(ziel: EventTarget | null): boolean {
 /**
  * Die Leitung einer Runde - ein Dashboard, kein Formular.
  *
- * Drei Spalten in Bildschirmhöhe: links die Fragen, in der Mitte die Bühne
- * mit der einen nächsten Handlung, rechts die Spieler. Nichts davon zwingt
+ * Drei Spalten in Bildschirmhöhe: links die Spieler, in der Mitte die Bühne
+ * mit der einen nächsten Handlung, rechts die Fragen. Nichts davon zwingt
  * die Seite zum Scrollen; was länger wird, scrollt in seiner Spalte. Alles,
  * was gebraucht wird, aber nicht dauernd zu sehen sein muss, liegt hinter
  * einem Symbol in der Kopfleiste und öffnet sich als Dialog. Die Leertaste
@@ -425,120 +426,6 @@ export function Dashboard({ id, zurueck }: { id: string; zurueck: () => void }) 
 
       <div className={stil.rasterflaeche}>
         <div className={stil.dashboardRaster}>
-          {/* ---------------------------------------------------- Fragen */}
-          <section className={stil.spalte} aria-label="Fragen">
-            <h2 className={stil.spaltenKopf}>
-              Fragen{" "}
-              <span className={stil.nebensache}>
-                {s.beantwortet.length}/{s.fragen.length}
-              </span>
-            </h2>
-            <ol className={stil.fragenleiste}>
-              {s.fragen.map((f, i) => {
-                const aktuell = f.id === frage?.id;
-                const gespielt = s.beantwortet.includes(f.id);
-                const problem = bildProblem(f);
-                return (
-                  <li key={f.id}>
-                    <Druckflaeche
-                      className={stil.fragenknopf}
-                      aria-current={aktuell ? "true" : undefined}
-                      data-gespielt={gespielt || undefined}
-                      data-problem={problem ? true : undefined}
-                      disabled={beendet || aktuell}
-                      onClick={() => tu({ art: "frage", frage_id: f.id })}
-                      aria-label={`Frage ${i + 1} wählen: ${f.text}${problem ? " - Bild fehlt" : ""}`}
-                      title={problem ?? undefined}
-                    >
-                      <span className={stil.fragennummer}>
-                        {gespielt ? <Symbol name="haken" /> : i + 1}
-                      </span>
-                      <span className={stil.fragenzeile}>
-                        <span className={stil.fragenkurz}>{f.text}</span>
-                        <span className={stil.nebensache}>
-                          {TYPWORT[f.daten.typ]}
-                          {f.gespielt && !gespielt && (
-                            <span className={stil.gespielt}>
-                              {" "}
-                              · gespielt am {kurzdatum(f.gespielt)}
-                            </span>
-                          )}
-                          {problem && (
-                            <span className={stil.fragenwarnung}>
-                              {" "}
-                              <Symbol name="warnung" /> Bild fehlt
-                            </span>
-                          )}
-                        </span>
-                      </span>
-                    </Druckflaeche>
-                  </li>
-                );
-              })}
-            </ol>
-          </section>
-
-          {/* ---------------------------------------------------- Bühne */}
-          <section className={stil.buehne} aria-label="Aktuelle Frage">
-            {s.block_ende && (
-              <BlockEndeLeitung
-                block={s.block_ende}
-                pool={[...s.joker, ...(s.joker_verdienen ?? [])]}
-                schenken={(joker, spieler) =>
-                  void handeln(() => schenkeJoker(id, joker, spieler))
-                }
-              />
-            )}
-            {frage ? (
-              <Buehne
-                s={s}
-                frage={frage}
-                index={index}
-                versatz={stand.versatz}
-                haupt={haupt}
-                siegerehrung={
-                  s.phase === "aufgeloest" && !naechste && !beendet
-                    ? () => {
-                        setLoeschenFragen(false);
-                        setFenster("ende");
-                      }
-                    : null
-                }
-                timer={timer}
-                setTimer={setTimer}
-                zeit={eingabe ?? String(vorschlag)}
-                setZeit={zeitAendern}
-                beendet={beendet}
-                tu={tu}
-                rundeId={id}
-                bewerten={(antwort, punkte) =>
-                  void handeln(() => bewerteAntwort(id, antwort.id, punkte))
-                }
-              />
-            ) : (
-              <div className={stil.buehneLeer}>
-                {!beendet && (
-                  <>
-                    <p className={stil.kapitaelchen}>Mitspielen mit dem Code</p>
-                    <p className={stil.buehnenCode}>{runde.code}</p>
-                  </>
-                )}
-                <p className={stil.buehneHinweis}>
-                  {beendet
-                    ? "Die Runde ist beendet. Die Auswertung steht oben rechts."
-                    : "Die Spieler treten gerade bei. Wähle links eine Frage - sie bleibt verdeckt, bis du sie zeigst."}
-                </p>
-                {!beendet && s.fragen[0] && (
-                  <Spielknopf
-                    onClick={() => tu({ art: "frage", frage_id: s.fragen[0]!.id })}
-                  >
-                    <Symbol name="start" gefuellt /> Mit Frage 1 beginnen
-                  </Spielknopf>
-                )}
-              </div>
-            )}
-          </section>
-
           {/* ---------------------------------------------------- Spieler */}
           <section className={stil.spalte} aria-label="Spieler">
             <h2 className={stil.spaltenKopf}>
@@ -597,6 +484,120 @@ export function Dashboard({ id, zurueck }: { id: string; zurueck: () => void }) 
                 })}
               </ol>
             )}
+          </section>
+
+          {/* ---------------------------------------------------- Bühne */}
+          <section className={stil.buehne} aria-label="Aktuelle Frage">
+            {s.block_ende && (
+              <BlockEndeLeitung
+                block={s.block_ende}
+                pool={[...s.joker, ...(s.joker_verdienen ?? [])]}
+                schenken={(joker, spieler) =>
+                  void handeln(() => schenkeJoker(id, joker, spieler))
+                }
+              />
+            )}
+            {frage ? (
+              <Buehne
+                s={s}
+                frage={frage}
+                index={index}
+                versatz={stand.versatz}
+                haupt={haupt}
+                siegerehrung={
+                  s.phase === "aufgeloest" && !naechste && !beendet
+                    ? () => {
+                        setLoeschenFragen(false);
+                        setFenster("ende");
+                      }
+                    : null
+                }
+                timer={timer}
+                setTimer={setTimer}
+                zeit={eingabe ?? String(vorschlag)}
+                setZeit={zeitAendern}
+                beendet={beendet}
+                tu={tu}
+                rundeId={id}
+                bewerten={(antwort, wertung) =>
+                  void handeln(() => bewerteAntwort(id, antwort.id, wertung))
+                }
+              />
+            ) : (
+              <div className={stil.buehneLeer}>
+                {!beendet && (
+                  <>
+                    <p className={stil.kapitaelchen}>Mitspielen mit dem Code</p>
+                    <p className={stil.buehnenCode}>{runde.code}</p>
+                  </>
+                )}
+                <p className={stil.buehneHinweis}>
+                  {beendet
+                    ? "Die Runde ist beendet. Die Auswertung steht oben rechts."
+                    : "Die Spieler treten gerade bei. Wähle eine Frage - sie bleibt verdeckt, bis du sie zeigst."}
+                </p>
+                {!beendet && s.fragen[0] && (
+                  <Spielknopf
+                    onClick={() => tu({ art: "frage", frage_id: s.fragen[0]!.id })}
+                  >
+                    <Symbol name="start" gefuellt /> Mit Frage 1 beginnen
+                  </Spielknopf>
+                )}
+              </div>
+            )}
+          </section>
+
+          {/* ---------------------------------------------------- Fragen */}
+          <section className={stil.spalte} aria-label="Fragen">
+            <h2 className={stil.spaltenKopf}>
+              Fragen{" "}
+              <span className={stil.nebensache}>
+                {s.beantwortet.length}/{s.fragen.length}
+              </span>
+            </h2>
+            <ol className={stil.fragenleiste}>
+              {s.fragen.map((f, i) => {
+                const aktuell = f.id === frage?.id;
+                const gespielt = s.beantwortet.includes(f.id);
+                const problem = bildProblem(f);
+                return (
+                  <li key={f.id}>
+                    <Druckflaeche
+                      className={stil.fragenknopf}
+                      aria-current={aktuell ? "true" : undefined}
+                      data-gespielt={gespielt || undefined}
+                      data-problem={problem ? true : undefined}
+                      disabled={beendet || aktuell}
+                      onClick={() => tu({ art: "frage", frage_id: f.id })}
+                      aria-label={`Frage ${i + 1} wählen: ${f.text}${problem ? " - Bild fehlt" : ""}`}
+                      title={problem ?? undefined}
+                    >
+                      <span className={stil.fragennummer}>
+                        {gespielt ? <Symbol name="haken" /> : i + 1}
+                      </span>
+                      <span className={stil.fragenzeile}>
+                        <span className={stil.fragenkurz}>{f.text}</span>
+                        <span className={stil.nebensache}>
+                          {TYPWORT[f.daten.typ]}
+                          {f.gespielt && !gespielt && (
+                            <span className={stil.gespielt}>
+                              {" "}
+                              · gespielt am {kurzdatum(f.gespielt)}
+                            </span>
+                          )}
+                          {problem && (
+                            <span className={stil.fragenwarnung}>
+                              {" "}
+                              <Symbol name="warnung" /> Bild fehlt
+                            </span>
+                          )}
+                        </span>
+                      </span>
+                    </Druckflaeche>
+                  </li>
+                );
+              })}
+            </ol>
           </section>
         </div>
       </div>
@@ -873,7 +874,7 @@ function Buehne({
   beendet: boolean;
   tu: (aktion: Aktion) => void;
   rundeId: string;
-  bewerten: (antwort: AntwortSicht, punkte: number) => void;
+  bewerten: (antwort: AntwortSicht, wertung: Handwertung) => void;
 }) {
   const buzzer = frage.daten.typ === "buzzer";
   const zu = buzzerZu(s);
@@ -1108,7 +1109,7 @@ function Antworten({
   antworten: AntwortSicht[];
   anzahlSpieler: number;
   aufgeloest: boolean;
-  bewerten: (antwort: AntwortSicht, punkte: number) => void;
+  bewerten: (antwort: AntwortSicht, wertung: Handwertung) => void;
 }) {
   // Was noch getippt wird, steht mit „tippt“ in der Liste, zählt aber nicht.
   const abgegeben = aufgeloest
@@ -1266,7 +1267,7 @@ function AntwortKarte({
   nummer: number | undefined;
   antwort: AntwortSicht;
   aufgeloest: boolean;
-  bewerten: (antwort: AntwortSicht, punkte: number) => void;
+  bewerten: (antwort: AntwortSicht, wertung: Handwertung) => void;
 }) {
   // Automatisch bewertet: die Punkte als Etikett, das Feld nur auf Wunsch.
   // Von Hand zu bewerten: das Feld sofort - dort wartet die Leitung.
@@ -1286,19 +1287,50 @@ function AntwortKarte({
         )}
       </span>
       <span className={stil.antworttext}>{antwort.anzeige}</span>
-      {aufgeloest &&
-        (vonHand || aendern ? (
-          <PunkteFeld antwort={antwort} bewerten={bewerten} />
-        ) : (
-          <Chip
-            className={stil.punkteChip}
-            aria-label={`Punkte für ${antwort.spieler} ändern`}
-            title="Punkte ändern"
-            onClick={() => setAendern(true)}
-          >
-            {antwort.punkte ?? 0} P.
-          </Chip>
-        ))}
+      {aufgeloest && (
+        <span className={stil.wertungszeile}>
+          {vonHand || aendern ? (
+            <PunkteFeld
+              antwort={antwort}
+              bewerten={(wen, wertung) => {
+                setAendern(false);
+                bewerten(wen, wertung);
+              }}
+            />
+          ) : (
+            <Chip
+              className={stil.punkteChip}
+              aria-label={`Punkte für ${antwort.spieler} ändern`}
+              title="Punkte ändern"
+              onClick={() => setAendern(true)}
+            >
+              {antwort.punkte ?? 0} P.
+            </Chip>
+          )}
+          {/* Das letzte Wort hat die Leitung: Wo schon ein Urteil steht, dreht
+              ein Knopf es um; wo keines steht, liegen beide bereit. */}
+          {[true, false]
+            .filter((richtig) => antwort.richtig !== richtig)
+            .map((richtig) => {
+              const wort = vonHand
+                ? richtig
+                  ? "Richtig"
+                  : "Falsch"
+                : richtig
+                  ? "Doch richtig"
+                  : "Doch falsch";
+              return (
+                <Chip
+                  key={wort}
+                  aria-label={`${wort} - Antwort von ${antwort.spieler}`}
+                  onClick={() => bewerten(antwort, { richtig })}
+                >
+                  <Symbol name={richtig ? "haken" : "kreuz"} /> {wort}
+                </Chip>
+              );
+            })}
+        </span>
+      )}
     </li>
   );
 }
@@ -1308,7 +1340,7 @@ function PunkteFeld({
   bewerten,
 }: {
   antwort: AntwortSicht;
-  bewerten: (antwort: AntwortSicht, punkte: number) => void;
+  bewerten: (antwort: AntwortSicht, wertung: Handwertung) => void;
 }) {
   const [wert, setWert] = useState(String(antwort.punkte ?? ""));
   useEffect(() => setWert(String(antwort.punkte ?? "")), [antwort.punkte]);
@@ -1317,7 +1349,7 @@ function PunkteFeld({
       className={stil.punkteform}
       onSubmit={(e) => {
         e.preventDefault();
-        if (wert.trim() !== "") bewerten(antwort, Number(wert));
+        if (wert.trim() !== "") bewerten(antwort, { punkte: Number(wert) });
       }}
     >
       <Beschriftet
@@ -1390,6 +1422,7 @@ function SpielerDialog({
         >
           <Symbol name="minus" /> 1 Punkt
         </Knopf>
+        <Gutschrift wer={wer} korrigieren={korrigieren} />
       </div>
       {joker}
       {wiederkehr ? (
@@ -1406,6 +1439,54 @@ function SpielerDialog({
         <Symbol name="kreuz" /> {wer.name} aus der Runde entfernen
       </Knopf>
     </div>
+  );
+}
+
+/** Eine freie Punktzahl - für die Zusatzaufgabe, die in keinem Quiz steht. */
+function Gutschrift({
+  wer,
+  korrigieren,
+}: {
+  wer: SpielerSicht;
+  korrigieren: (punkte: number) => void;
+}) {
+  const [wert, setWert] = useState("");
+  const punkte = Number(wert);
+  const gueltig = Number.isInteger(punkte) && punkte !== 0 && Math.abs(punkte) <= 100;
+  return (
+    <form
+      className={stil.punkteform}
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (!gueltig) return;
+        korrigieren(punkte);
+        setWert("");
+      }}
+    >
+      <Beschriftet
+        text={<>Punkte für {wer.name}</>}
+        verborgen
+        className={stil.punkteLabel}
+      >
+        <Eingabe
+          breite="zahl"
+          className={stil.punkteEingabe}
+          type="number"
+          min={-100}
+          max={100}
+          step={1}
+          placeholder="± P."
+          value={wert}
+          onChange={(e) => setWert(e.target.value)}
+        />
+      </Beschriftet>
+      <Zeichenknopf
+        type="submit"
+        zeichen="haken"
+        beschriftung={`Punkte für ${wer.name} gutschreiben`}
+        disabled={!gueltig}
+      />
+    </form>
   );
 }
 

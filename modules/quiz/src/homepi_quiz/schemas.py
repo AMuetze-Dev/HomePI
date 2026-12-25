@@ -17,7 +17,7 @@ from __future__ import annotations
 
 import datetime as dt
 import uuid
-from typing import Annotated, Literal
+from typing import Annotated, Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
@@ -406,8 +406,18 @@ class Vorratsteil(BaseModel):
     version: str
 
 
-class PunkteSetzen(BaseModel):
-    punkte: int = Field(ge=-1000, le=1000)
+class Handwertung(BaseModel):
+    """Eine Antwort von Hand werten: als richtig oder falsch - dann rechnet der
+    Dienst die Punkte samt Jokern aus - oder mit einer eigenen Punktzahl."""
+
+    richtig: bool | None = None
+    punkte: int | None = Field(default=None, ge=-1000, le=1000)
+
+    @model_validator(mode="after")
+    def _genau_eins(self) -> Self:
+        if (self.richtig is None) == (self.punkte is None):
+            raise ValueError("Entweder richtig/falsch oder Punkte angeben")
+        return self
 
 
 class Korrektur(_Getrimmt):

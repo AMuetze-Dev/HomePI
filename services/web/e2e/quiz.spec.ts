@@ -145,7 +145,7 @@ test.describe("Ein Quizabend", () => {
     const chip = page.getByLabel(/^Rundencode /);
     code = ((await chip.getAttribute("aria-label")) ?? "").replace("Rundencode ", "");
     expect(code).toMatch(/^[A-Z0-9]{6}$/);
-    await expect(page.getByText(/Wähle links eine Frage/)).toBeVisible();
+    await expect(page.getByText(/Wähle eine Frage/)).toBeVisible();
   });
 
   test("Anna spielt ohne Konto, ihr Name gehört ihr", async ({ browser }) => {

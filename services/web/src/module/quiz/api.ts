@@ -698,14 +698,15 @@ export function steuere(rundeId: string, aktion: Aktion): Promise<Steuerung> {
   return sende<Steuerung>("POST", `/leitung/${rundeId}/${art}`, daten);
 }
 
+/** Von Hand: richtig oder falsch - dann rechnet der Dienst - oder eigene Punkte. */
+export type Handwertung = { richtig: boolean } | { punkte: number };
+
 export function bewerteAntwort(
   rundeId: string,
   antwortId: string,
-  punkte: number,
+  wertung: Handwertung,
 ): Promise<Steuerung> {
-  return sende<Steuerung>("PUT", `/leitung/${rundeId}/antworten/${antwortId}`, {
-    punkte,
-  });
+  return sende<Steuerung>("PUT", `/leitung/${rundeId}/antworten/${antwortId}`, wertung);
 }
 
 export function korrigiere(

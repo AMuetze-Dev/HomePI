@@ -361,3 +361,86 @@ async def test_ein_joker_nicht_beides(client: AsyncClient, spieler: Spielerfabri
             f"/quiz/leitung/{abend.rid}/joker", json={"joker": ["spion"], "verdienen": ["spion"]}
         )
         assert antwort.status_code == 409
+
+
+# ------------------------------------------------- Richtig oder falsch von Hand
+
+FREITEXT = {
+    "text": "Hauptstadt von Peru?",
+    "punkte": 2,
+    "daten": {"typ": "freitext", "loesungen": ["Lima"]},
+}
+
+
+async def _werten(abend: Abend, wer: str, **wertung: Any) -> Any:
+    stand = (await abend.client.get(f"/quiz/leitung/{abend.rid}")).json()
+    antwort = next(a for a in stand["antworten"] if a["spieler"] == wer)
+    return await abend.client.put(
+        f"/quiz/leitung/{abend.rid}/antworten/{antwort['id']}", json=wertung
+    )
+
+
+async def test_falsch_gewertete_eingabe_wird_von_hand_richtig(
+    client: AsyncClient, spieler: Spielerfabrik
+) -> None:
+    async with _abend(client, spieler, "Anna", "Ben", fragen=(FREITEXT,)) as abend:
+        await abend.frage(0)
+        await abend.antwort("Anna", text="Lama")
+        await abend.antwort("Ben", text="Alpaka")
+        zu_frueh = await _werten(abend, "Anna", richtig=True)
+        assert zu_frueh.status_code == 409, "vor dem Aufloesen wuerde es ueberschrieben"
+        await client.post(f"/quiz/leitung/{abend.rid}/aufloesen")
+        assert await abend.punkte() == {"Anna": 0, "Ben": 0}
+
+        # Mehrere duerfen richtig liegen, und der Punktestand steht sofort.
+        stand = (await _werten(abend, "Anna", richtig=True)).json()
+        assert {s["name"]: s["punkte"] for s in stand["spieler"]} == {"Anna": 2, "Ben": 0}
+        await _werten(abend, "Ben", richtig=True)
+        assert (await abend.stand("Ben"))["ich"]["punkte"] == 2
+        assert (await abend.stand("Ben"))["ich"]["antwort"]["richtig"] is True
+
+        await _werten(abend, "Ben", richtig=False)
+        assert await abend.punkte() == {"Anna": 2, "Ben": 0}
+
+        # Das Beenden wertet nicht noch einmal darueber.
+        await client.post(f"/quiz/leitung/{abend.rid}/beenden")
+        assert await abend.punkte() == {"Anna": 2, "Ben": 0}
+
+
+async def test_werten_verlangt_genau_eine_angabe(
+    client: AsyncClient, spieler: Spielerfabrik
+) -> None:
+    async with _abend(client, spieler, "Anna", fragen=(FREITEXT,)) as abend:
+        await abend.frage(0)
+        await abend.antwort("Anna", text="Lama")
+        await client.post(f"/quiz/leitung/{abend.rid}/aufloesen")
+        assert (await _werten(abend, "Anna")).status_code == 422
+        assert (await _werten(abend, "Anna", punkte=1, richtig=True)).status_code == 422
+
+
+async def test_werten_von_hand_nimmt_joker_wette_und_duell_mit(
+    client: AsyncClient, spieler: Spielerfabrik
+) -> None:
+    async with _abend(client, spieler, "Anna", "Ben", "Cem", "Dana", fragen=(FREITEXT,)) as abend:
+        await abend.joker_waehlen("doppelt", "wette", "duell")
+        await abend.frage(0)
+        assert (await abend.joker("Anna", "doppelt")).status_code == 200
+        assert (await abend.joker("Ben", "wette", einsatz=3)).status_code == 200
+        assert (await abend.joker("Cem", "duell", ziel="Dana")).status_code == 200
+        for wer in ("Anna", "Ben", "Cem", "Dana"):
+            await abend.antwort(wer, text="Lama")
+        await client.post(f"/quiz/leitung/{abend.rid}/aufloesen")
+        assert await abend.punkte() == {"Anna": 0, "Ben": -3, "Cem": 0, "Dana": 0}
+
+        await _werten(abend, "Anna", richtig=True)
+        await _werten(abend, "Ben", richtig=True)
+        await _werten(abend, "Cem", richtig=True)
+        assert await abend.punkte() == {"Anna": 4, "Ben": 5, "Cem": 4, "Dana": -2}
+
+        # Zieht Dana nach, ist das Duell unentschieden.
+        await _werten(abend, "Dana", richtig=True)
+        assert await abend.punkte() == {"Anna": 4, "Ben": 5, "Cem": 2, "Dana": 2}
+
+        # Eigene Punkte bleiben, wie sie eingegeben sind - auch ohne Joker.
+        await _werten(abend, "Anna", punkte=1)
+        assert (await abend.punkte())["Anna"] == 1

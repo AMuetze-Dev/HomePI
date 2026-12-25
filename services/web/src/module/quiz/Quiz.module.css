@@ -898,7 +898,7 @@
 
 .dashboardRaster {
   display: grid;
-  grid-template-columns: minmax(13rem, 17rem) minmax(0, 1fr) minmax(14rem, 19rem);
+  grid-template-columns: minmax(14rem, 19rem) minmax(0, 1fr) minmax(13rem, 17rem);
   gap: var(--raum-4);
   flex: 1;
   min-height: 0;
@@ -1206,7 +1206,11 @@
   overflow-wrap: anywhere;
 }
 
-.antwortkarte .punkteform {
+.wertungszeile {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--raum-2);
   margin-top: var(--raum-1);
 }
 
@@ -3050,8 +3054,6 @@ li[data-richtig="true"] .stimmenBalken > span {
 }
 
 .punkteChip {
-  align-self: flex-start;
-  margin-top: var(--raum-1);
   font-family: var(--schrift-mono);
 }
 
@@ -3130,7 +3132,7 @@ li[data-richtig="true"] .stimmenBalken > span {
 
 @container raster (width < 71rem) {
   .dashboardRaster {
-    grid-template-columns: minmax(11rem, 14rem) minmax(0, 1fr) minmax(12rem, 16rem);
+    grid-template-columns: minmax(12rem, 16rem) minmax(0, 1fr) minmax(11rem, 14rem);
   }
 }
 
