@@ -212,6 +212,7 @@ def _nimm(hand: list[str], karten: list[str]) -> None:
 class Romme(Spiel[RommeZustand]):
     kennung: ClassVar[str] = "romme"
     titel: ClassVar[str] = "Rommé"
+    familie = "karten"
     beschreibung: ClassVar[str] = "Sätze und Folgen auslegen, anlegen, als Erster leer sein."
     ziel: ClassVar[str] = "Als Erster alle Karten auslegen, anlegen oder ablegen."
     ablauf: ClassVar[tuple[str, ...]] = (

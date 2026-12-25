@@ -162,7 +162,8 @@ def _geloest(z: SudokuZustand) -> bool:
 class Sudoku(Spiel[SudokuZustand]):
     kennung: ClassVar[str] = "sudoku"
     titel: ClassVar[str] = "Sudoku zu zweit"
-    beschreibung: ClassVar[str] = "Gemeinsam: ein Rätsel, zwei Handys, jeder trägt ein."
+    familie = "raten"
+    beschreibung: ClassVar[str] = "Ein Rätsel, zwei Handys, jeder trägt ein."
     ziel: ClassVar[str] = "Gemeinsam das Rätsel lösen."
     ablauf: ClassVar[tuple[str, ...]] = (
         (
@@ -176,7 +177,7 @@ class Sudoku(Spiel[SudokuZustand]):
         ),
     )
     zustand_typ: ClassVar[type[BaseModel]] = SudokuZustand
-    gemeinsam: ClassVar[bool] = True
+    modus = "gemeinsam"
 
     def neu(self, beginner: int, zufall: random.Random) -> SudokuZustand:
         vorgabe, loesung = raetsel(zufall)

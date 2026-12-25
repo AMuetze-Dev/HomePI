@@ -149,6 +149,7 @@ def _phase(z: NebelZustand) -> Literal["aufstellen", "gefecht", "ende"]:
 class Nebelschlacht(Spiel[NebelZustand]):
     kennung: ClassVar[str] = "nebel"
     titel: ClassVar[str] = "Nebelschlacht"
+    familie = "brett"
     beschreibung: ClassVar[str] = (
         "Verdeckte Figuren, nur die Stärke entscheidet. Erbeute die Krone."
     )

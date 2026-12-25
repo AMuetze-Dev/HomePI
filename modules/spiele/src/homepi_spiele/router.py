@@ -190,6 +190,8 @@ async def uebersicht() -> Uebersicht:
                 ziel=s.ziel,
                 ablauf=list(s.ablauf),
                 gemeinsam=s.gemeinsam,
+                modus=s.modus,
+                familie=s.familie,
             )
             for s in dienst.SPIELE.values()
         ]

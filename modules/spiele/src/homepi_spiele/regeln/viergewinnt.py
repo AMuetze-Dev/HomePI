@@ -72,6 +72,7 @@ def _voll(brett: list[list[int]]) -> bool:
 class VierGewinnt(Spiel[VierZustand]):
     kennung: ClassVar[str] = "vier"
     titel: ClassVar[str] = "Vier gewinnt"
+    familie = "brett"
     beschreibung: ClassVar[str] = "Steine einwerfen, vier in einer Reihe gewinnen."
     ziel: ClassVar[str] = "Als Erster vier eigene Steine in eine Reihe bringen."
     ablauf: ClassVar[tuple[str, ...]] = (

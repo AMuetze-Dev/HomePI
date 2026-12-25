@@ -66,6 +66,7 @@ def _leer(z: KalahaZustand) -> bool:
 class Kalaha(Spiel[KalahaZustand]):
     kennung: ClassVar[str] = "kalaha"
     titel: ClassVar[str] = "Kalaha"
+    familie = "brett"
     beschreibung: ClassVar[str] = "Steine reihum in Mulden säen. Wer mehr im Speicher hat, gewinnt."
     ziel: ClassVar[str] = "Am Ende mehr Steine im eigenen Speicher haben."
     ablauf: ClassVar[tuple[str, ...]] = (

@@ -10,6 +10,11 @@ import { schnittstelle } from "../../api/schnittstelle";
  */
 const { anfrage, sende, adresse } = schnittstelle("/spiele");
 
+/** Wie viele gegen wen - die erste Ebene der Übersicht. */
+export type Modus = "einzel" | "duell" | "gemeinsam" | "teams";
+/** Welche Art Spiel - die zweite Ebene. */
+export type Familie = "brett" | "karten" | "raten";
+
 export interface SpielInfo {
   kennung: string;
   titel: string;
@@ -20,6 +25,8 @@ export interface SpielInfo {
   ablauf: string[];
   /** Zusammen gegen das Rätsel statt gegeneinander. */
   gemeinsam: boolean;
+  modus: Modus;
+  familie: Familie;
 }
 
 export interface Sitz {

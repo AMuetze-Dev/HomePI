@@ -230,6 +230,7 @@ def _wechsel(z: BackgammonZustand, zufall: random.Random) -> None:
 class Backgammon(Spiel[BackgammonZustand]):
     kennung: ClassVar[str] = "backgammon"
     titel: ClassVar[str] = "Backgammon"
+    familie = "brett"
     beschreibung: ClassVar[str] = "Würfeln, ziehen, schlagen. Wer zuerst alle abträgt, gewinnt."
     ziel: ClassVar[str] = "Als Erster alle 15 Steine ins eigene Haus bringen und abtragen."
     ablauf: ClassVar[tuple[str, ...]] = (

@@ -5,6 +5,7 @@ import { meldung } from "../../api/client";
 import { Abschnitt, Feld, Hinweis, Knopf, Knopfzeile, KnopfWeg, Tafel } from "../../ui";
 import { legeTischAn, setzeDich } from "./api";
 import stil from "./Spiele.module.css";
+import { Spielesammlung } from "./Spielesammlung";
 import { useSpiele } from "./spielinfo";
 import { codeAusEingabe } from "./useTisch";
 
@@ -130,9 +131,8 @@ export function Start() {
 
       <Abschnitt titel="Fernseher" id="spiele-tafel">
         <p className={stil.leise}>
-          Öffne auf dem Fernseher die Tafel. Sie macht einen Tisch auf und zeigt einen
-          QR-Code - beide scannen ihn mit dem Handy, und das Spielfeld steht für alle
-          sichtbar auf dem großen Bild.
+          Auf dem Fernseher die Tafel öffnen - beide scannen den QR-Code, das Spielfeld
+          steht auf dem großen Bild.
         </p>
         <Knopfzeile>
           <KnopfWeg to="/modul/spiele/tafel">Tafel öffnen</KnopfWeg>
@@ -140,15 +140,8 @@ export function Start() {
       </Abschnitt>
 
       {spiele && spiele.length > 0 && (
-        <Abschnitt titel="Im Schrank" id="spiele-schrank">
-          <ul className={stil.schrank}>
-            {spiele.map((s) => (
-              <li key={s.kennung}>
-                <span className={stil.spieltitel}>{s.titel}</span>{" "}
-                <span className={stil.leise}>{s.beschreibung}</span>
-              </li>
-            ))}
-          </ul>
+        <Abschnitt titel="Die Spiele" id="spiele-sammlung">
+          <Spielesammlung spiele={spiele} />
         </Abschnitt>
       )}
     </Tafel>

@@ -67,6 +67,7 @@ def _geschlossen(z: KaeseZustand, x: int, y: int) -> bool:
 class Kaesekaestchen(Spiel[KaeseZustand]):
     kennung: ClassVar[str] = "kaese"
     titel: ClassVar[str] = "Käsekästchen"
+    familie = "brett"
     beschreibung: ClassVar[str] = "Striche ziehen. Wer ein Kästchen schließt, bekommt es."
     ziel: ClassVar[str] = "Mehr Kästchen schließen als der andere."
     ablauf: ClassVar[tuple[str, ...]] = (

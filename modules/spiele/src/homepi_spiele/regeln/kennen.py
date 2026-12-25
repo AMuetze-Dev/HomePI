@@ -169,6 +169,7 @@ def _vorbei(z: KennenZustand) -> bool:
 class Kennen(Spiel[KennenZustand]):
     kennung: ClassVar[str] = "kennen"
     titel: ClassVar[str] = "Wer kennt wen besser?"
+    familie = "raten"
     beschreibung: ClassVar[str] = "Zehn Fragen: für sich antworten, den anderen tippen."
     ziel: ClassVar[str] = "Öfter richtig tippen, was der andere antwortet."
     ablauf: ClassVar[tuple[str, ...]] = (

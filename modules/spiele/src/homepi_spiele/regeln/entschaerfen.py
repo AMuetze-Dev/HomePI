@@ -236,8 +236,9 @@ def _dauer(sekunden: float) -> str:
 class Entschaerfen(Spiel[BombenZustand]):
     kennung: ClassVar[str] = "entschaerfen"
     titel: ClassVar[str] = "Entschärfen"
-    beschreibung: ClassVar[str] = "Gemeinsam: Einer hat das Gerät, der andere das Handbuch."
-    gemeinsam: ClassVar[bool] = True
+    familie = "raten"
+    beschreibung: ClassVar[str] = "Einer hat das Gerät, der andere das Handbuch."
+    modus = "gemeinsam"
     zeitgebunden: ClassVar[bool] = True
     ziel: ClassVar[str] = "Gemeinsam drei Module entschärfen - in fünf Minuten, mit wenig Fehlern."
     ablauf: ClassVar[tuple[str, ...]] = (

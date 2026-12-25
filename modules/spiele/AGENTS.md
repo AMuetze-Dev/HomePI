@@ -59,6 +59,7 @@ services/web/src/module/spiele/
   code/ nebel/ backgammon/ sudoku/ tatort/ kreuz/
   poker/ hex/ go/ maumau/ schwimmen/ sechs/ romme/ wort/ kennen/ bombe/
   karten/                           Karte, Hand, verdeckte Hand - für alle Kartenspiele
+  Spielesammlung.tsx                die Übersicht: Spielart oben, darin nach Familie
   Anleitung.tsx                     das "i": Ziel und Ablauf, vor und während der Partie
   Feldbrett.tsx                     Brett aus gleichen Feldern, für Dame & Co.
 ```
@@ -78,7 +79,9 @@ verdeckter Information (`test_die_tafel_vom_eigenen_handy_zeigt_keine_eigenen_sc
    ableiten, Sicht-Modell mit `spiel: Literal["<kennung>"]`. **Pflicht:**
    `ziel` (ein Satz) und `ablauf` (Schritte) - daraus wird das „i" mit der
    Spielanleitung; manche Spiele kennt am Tisch niemand.
-   `test_jedes_spiel_hat_eine_anleitung` fällt sonst.
+   `test_jedes_spiel_hat_eine_anleitung` fällt sonst. Ebenso Pflicht:
+   `familie` (`brett`, `karten` oder `raten`) - danach gruppiert die
+   Übersicht. `modus` ist `duell`, wenn nichts anderes gesetzt ist.
 3. In `dienst.SPIELE` und in `schemas.PartieSicht` eintragen.
 4. Ein Integrationstest in `tests/integration/test_router.py`.
 5. Oberfläche: Typ in `api.ts`, `<spiel>/` mit Spieler- und Tafelansicht,
@@ -88,10 +91,18 @@ verdeckter Information (`test_die_tafel_vom_eigenen_handy_zeigt_keine_eigenen_sc
 Der Rahmen (Tisch, Platz, Spielwahl, Ergebnis, Revanche, Aufgeben, Bilanz)
 kommt dann von selbst.
 
-**Gemeinsam statt gegeneinander:** `gemeinsam = True` setzen, `am_zug` gibt
+**Gemeinsam statt gegeneinander:** `modus = "gemeinsam"` setzen
+(`gemeinsam` folgt daraus), `am_zug` gibt
 beide Plätze zurück, `ergebnis` meldet `gemeinsam=True` und `geschafft`.
 Aufgeben heißt dann Auflösen: der Dienst ruft `aufloesen(zustand)`, danach
 zeigt die Sicht die Lösung. Gemeinsame Partien zählen nicht in der Bilanz.
+
+**Allein und 2 gegen 2:** `modus` kennt schon `einzel` und `teams`; die
+Übersicht zeigt diese Spielarten, sobald es ein Spiel dafür gibt. Gebaut ist
+dafür noch nichts: Ein Tisch hat genau zwei Plätze, und eine Partie beginnt,
+wenn beide da sind. Wer das erste solche Spiel baut, braucht vorher Tische
+mit einem bzw. vier Plätzen (Sitz 1-4, Teams als Paare) - Dienst, Speicher
+und Sitze-Anzeige zuerst, dann das Spiel.
 
 **Gegen die Uhr:** `zeitgebunden = True` setzen. Der Dienst gibt dann jedem
 Zug `jetzt` mit - die Zeit des Servers; was der Browser schickt, wird
