@@ -25,6 +25,7 @@ export function spielTitel(spiele: SpielInfo[] | null, kennung: string | null): 
 export function ergebnisSatz(stand: Tischstand): string | null {
   const ergebnis = stand.ergebnis;
   if (!ergebnis) return null;
+  if (ergebnis.gemeinsam) return ergebnis.geschafft ? "Geschafft!" : "Nicht geschafft";
   if (ergebnis.gewinner === null) return "Unentschieden";
   if (ergebnis.gewinner === stand.mein_sitz) return "Du gewinnst!";
   const name = stand.sitze[ergebnis.gewinner - 1]?.name ?? `Spieler ${ergebnis.gewinner}`;

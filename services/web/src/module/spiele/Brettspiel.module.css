@@ -1,0 +1,65 @@
+/* Was alle Brettspiele teilen: die Spalte am Handy, die Zeile mit dem
+   Auftrag, die Fehlermeldung und die Tafel, deren Brett so groß wird, wie
+   der Fernseher hoch ist. */
+
+.spiel {
+  display: grid;
+  gap: var(--raum-3);
+  max-inline-size: 30rem;
+}
+
+.auftrag {
+  margin: 0;
+  font-weight: 600;
+}
+
+.fehler {
+  margin: 0;
+  color: var(--signal-fehler);
+}
+
+.fehler:empty {
+  display: none;
+}
+
+.tafel {
+  display: grid;
+  gap: var(--raum-3);
+  justify-items: center;
+}
+
+.tafel > * {
+  inline-size: min(100dvh - 17rem, 48rem, 100%);
+}
+
+/* Ein Spielstein: rund, in der Farbe seines Platzes. */
+.stein {
+  display: grid;
+  place-items: center;
+  inline-size: 78%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  box-shadow: 0 1px 3px color-mix(in srgb, var(--ton-900) 40%, transparent);
+  color: var(--ton-50);
+  font-size: var(--text-lg);
+  line-height: 1;
+}
+
+.stein[data-sitz="1"] {
+  background: var(--reihe-1);
+}
+
+.stein[data-sitz="2"] {
+  background: var(--reihe-2);
+}
+
+/* Wohin es gehen kann: ein Punkt in der Mitte des Feldes. */
+.ziel::after {
+  content: "";
+  position: absolute;
+  inline-size: 30%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--farbe-text) 55%, transparent);
+  pointer-events: none;
+}

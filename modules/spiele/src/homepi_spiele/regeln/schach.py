@@ -366,6 +366,23 @@ class Schach(Spiel[SchachZustand]):
     kennung: ClassVar[str] = "schach"
     titel: ClassVar[str] = "Schach"
     beschreibung: ClassVar[str] = "Mit allem: Rochade, en passant, Umwandlung, Patt."
+    ziel: ClassVar[str] = "Den König des anderen schachmatt setzen - angegriffen und ohne Ausweg."
+    ablauf: ClassVar[tuple[str, ...]] = (
+        (
+            "Weiß beginnt. Jede Figur zieht auf ihre Art: Turm gerade, Läufer schräg, "
+            "Dame beides, Springer im Haken, König ein Feld, Bauer nach vorn und schlägt "
+            "schräg."
+        ),
+        "Tipp eine eigene Figur an - die erlaubten Felder leuchten auf. Dann tipp das Ziel.",
+        (
+            "Sonderzüge gehen auch: Rochade, en passant und die Umwandlung eines Bauern "
+            "auf der letzten Reihe."
+        ),
+        (
+            "Kann der König nicht ziehen, steht aber nicht im Schach, ist es Patt und "
+            "damit unentschieden."
+        ),
+    )
     zustand_typ: ClassVar[type[BaseModel]] = SchachZustand
 
     def neu(self, beginner: int, zufall: random.Random) -> SchachZustand:

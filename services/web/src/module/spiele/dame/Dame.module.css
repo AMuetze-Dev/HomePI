@@ -1,0 +1,45 @@
+.brett {
+  overflow: hidden;
+  border-radius: var(--rundung-md);
+  box-shadow: 0 0 0 2px var(--ton-700);
+}
+
+.feld {
+  background: color-mix(in srgb, var(--reihe-1) 10%, var(--ton-100));
+}
+
+.feld[data-dunkel] {
+  background: color-mix(in srgb, var(--reihe-1) 40%, var(--ton-500));
+}
+
+.feld[data-neu] {
+  background: color-mix(in srgb, var(--reihe-4) 45%, var(--ton-400));
+}
+
+.feld[data-geschlagen] {
+  background: color-mix(in srgb, var(--signal-fehler) 35%, var(--ton-400));
+}
+
+.feld[data-gewaehlt] {
+  box-shadow: inset 0 0 0 100vmax color-mix(in srgb, var(--reihe-3) 55%, transparent);
+}
+
+.feld[data-ziel]::after {
+  content: "";
+  position: absolute;
+  inline-size: 30%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--ton-50) 75%, transparent);
+  pointer-events: none;
+}
+
+.feld[data-waehlbar] .krone,
+.feld[data-waehlbar] > span {
+  outline: 2px solid color-mix(in srgb, var(--ton-50) 70%, transparent);
+  outline-offset: 1px;
+}
+
+.krone {
+  font-size: min(6vw, var(--text-xl));
+}

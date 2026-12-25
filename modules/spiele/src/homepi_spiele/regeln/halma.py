@@ -178,6 +178,19 @@ class Halma(Spiel[HalmaZustand]):
     kennung: ClassVar[str] = "halma"
     titel: ClassVar[str] = "Halma"
     beschreibung: ClassVar[str] = "Mit Schritten und Sprungketten ins Lager gegenüber."
+    ziel: ClassVar[str] = "Als Erster alle zehn Steine in die Zacke gegenüber bringen."
+    ablauf: ClassVar[tuple[str, ...]] = (
+        "Ein Zug ist entweder ein Schritt in ein freies Nachbarloch oder eine Kette von Sprüngen.",
+        (
+            "Gesprungen wird über genau einen Stein - eigen oder fremd - in das freie "
+            "Loch dahinter. Übersprungene Steine bleiben stehen."
+        ),
+        (
+            "Eine Sprungkette darf so lang sein, wie es geht. Tipp den Stein an und dann "
+            "nacheinander die Löcher."
+        ),
+        "Wer im Ziel angekommen ist, bleibt dort.",
+    )
     zustand_typ: ClassVar[type[BaseModel]] = HalmaZustand
 
     def neu(self, beginner: int, zufall: random.Random) -> HalmaZustand:

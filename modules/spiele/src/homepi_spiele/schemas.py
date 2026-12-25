@@ -11,14 +11,61 @@ from typing import Annotated
 
 from pydantic import BaseModel, Field
 
+from .regeln.backgammon import BackgammonSicht
+from .regeln.codeknacker import CodeSicht
+from .regeln.dame import DameSicht
+from .regeln.entschaerfen import BombenSicht
+from .regeln.fuenf import FuenfSicht
+from .regeln.go import GoSicht
 from .regeln.halma import HalmaSicht
+from .regeln.hex import HexSicht
+from .regeln.kaesekaestchen import KaeseSicht
+from .regeln.kalaha import KalahaSicht
+from .regeln.kennen import KennenSicht
+from .regeln.kreuzwort import KreuzSicht
+from .regeln.maumau import MauSicht
 from .regeln.muehle import MuehleSicht
+from .regeln.nebel import NebelSicht
+from .regeln.reversi import ReversiSicht
+from .regeln.romme import RommeSicht
 from .regeln.schach import SchachSicht
 from .regeln.schiffe import SchiffeSicht
+from .regeln.schwimmen import SchwimmSicht
+from .regeln.sechsundsechzig import SechsSicht
+from .regeln.sudoku import SudokuSicht
+from .regeln.tatort import TatortSicht
 from .regeln.viergewinnt import VierSicht
+from .regeln.wortduell import WortSicht
+from .regeln.wuerfelpoker import PokerSicht
 
 PartieSicht = Annotated[
-    SchiffeSicht | VierSicht | SchachSicht | HalmaSicht | MuehleSicht, Field(discriminator="spiel")
+    SchiffeSicht
+    | VierSicht
+    | SchachSicht
+    | HalmaSicht
+    | MuehleSicht
+    | DameSicht
+    | ReversiSicht
+    | FuenfSicht
+    | KaeseSicht
+    | KalahaSicht
+    | CodeSicht
+    | NebelSicht
+    | BackgammonSicht
+    | SudokuSicht
+    | TatortSicht
+    | KreuzSicht
+    | PokerSicht
+    | HexSicht
+    | GoSicht
+    | MauSicht
+    | SchwimmSicht
+    | SechsSicht
+    | RommeSicht
+    | WortSicht
+    | KennenSicht
+    | BombenSicht,
+    Field(discriminator="spiel"),
 ]
 
 
@@ -26,6 +73,11 @@ class SpielInfo(BaseModel):
     kennung: str
     titel: str
     beschreibung: str
+    #: Die Spielanleitung hinter dem i.
+    ziel: str
+    ablauf: list[str]
+    #: Zusammen gegen das Raetsel statt gegeneinander.
+    gemeinsam: bool
 
 
 class Uebersicht(BaseModel):
@@ -58,6 +110,8 @@ class SitzAusgabe(BaseModel):
 class ErgebnisAusgabe(BaseModel):
     gewinner: int | None
     grund: str
+    gemeinsam: bool
+    geschafft: bool
 
 
 class BilanzAusgabe(BaseModel):
@@ -74,6 +128,8 @@ class Tischstand(BaseModel):
     #: Der Platz dieses Geraets; ``None`` ist die Tafel oder ein Zuschauer.
     mein_sitz: int | None
     spiel: str | None
+    #: Spielen die beiden gerade zusammen?
+    gemeinsam: bool
     partie_nummer: int
     partie: PartieSicht | None
     am_zug: list[int]

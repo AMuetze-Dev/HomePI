@@ -1,0 +1,141 @@
+.wurf {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: var(--raum-2);
+  max-inline-size: 22rem;
+}
+
+.wuerfel {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  padding: 14%;
+  border: 2px solid transparent;
+  border-radius: var(--rundung-lg);
+  background: var(--ton-50);
+  box-shadow: 0 2px 4px color-mix(in srgb, var(--ton-950) 35%, transparent);
+  transition: transform 120ms ease;
+}
+
+.wuerfel[data-gehalten] {
+  border-color: var(--reihe-3);
+  transform: translateY(-4px);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--reihe-3) 45%, transparent);
+}
+
+.wuerfel:disabled {
+  cursor: default;
+}
+
+.augen {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: repeat(3, 1fr);
+  inline-size: 100%;
+  aspect-ratio: 1;
+}
+
+.auge[data-an] {
+  place-self: center;
+  inline-size: 70%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--ton-950);
+}
+
+.block {
+  inline-size: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.block th,
+.block td {
+  padding: var(--raum-1) var(--raum-2);
+  border-block-end: 1px solid var(--farbe-rand);
+  text-align: start;
+}
+
+.block td,
+.block thead th {
+  inline-size: 5.5rem;
+  text-align: center;
+}
+
+.block th[scope="row"] {
+  font-weight: var(--gewicht-mittel);
+}
+
+.block th[data-sitz="1"] {
+  color: var(--reihe-1);
+}
+
+.block th[data-sitz="2"] {
+  color: var(--reihe-2);
+}
+
+.block td[data-frisch] {
+  background: color-mix(in srgb, var(--reihe-4) 25%, transparent);
+  font-weight: var(--gewicht-halbfett);
+}
+
+.zwischen th,
+.zwischen td {
+  color: var(--farbe-text-gedaempft);
+  font-size: var(--text-sm);
+}
+
+.block tfoot th,
+.block tfoot td {
+  border-block-end: 0;
+  font-weight: var(--gewicht-fett);
+}
+
+.eintragen {
+  inline-size: 100%;
+  padding: var(--raum-1) 0;
+  border: 1px dashed var(--farbe-akzent);
+  border-radius: var(--rundung-md);
+  background: var(--farbe-akzent-fuellung);
+  color: var(--farbe-akzent-schrift);
+  font: inherit;
+  font-weight: var(--gewicht-halbfett);
+  cursor: pointer;
+}
+
+.eintragen[data-null] {
+  border-color: var(--farbe-rand);
+  background: transparent;
+  color: var(--farbe-text-gedaempft);
+}
+
+.eintragen:disabled {
+  cursor: default;
+}
+
+.tafel {
+  display: grid;
+  gap: var(--raum-6);
+  align-items: start;
+}
+
+@media (width >= 60rem) {
+  .tafel {
+    grid-template-columns: 1fr minmax(0, 28rem);
+  }
+}
+
+.tafelspalte {
+  display: grid;
+  gap: var(--raum-4);
+  justify-items: start;
+}
+
+.unsichtbar {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

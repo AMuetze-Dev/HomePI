@@ -1,0 +1,107 @@
+.zeile {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--raum-2);
+}
+
+.stift {
+  display: grid;
+  place-items: center;
+  inline-size: 2.5rem;
+  aspect-ratio: 1;
+  padding: 0;
+  border-radius: 50%;
+  border: 2px solid color-mix(in srgb, var(--farbe-text) 25%, transparent);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  color: var(--ton-950);
+  background: var(--farbe-flaeche-gedaempft);
+}
+
+.klein .stift {
+  inline-size: 1.6rem;
+  font-size: var(--text-xs);
+}
+
+.stift[data-farbe="0"] {
+  background: var(--reihe-1);
+}
+
+.stift[data-farbe="1"] {
+  background: var(--reihe-2);
+}
+
+.stift[data-farbe="2"] {
+  background: var(--reihe-3);
+}
+
+.stift[data-farbe="3"] {
+  background: var(--reihe-4);
+}
+
+.stift[data-farbe="4"] {
+  background: var(--reihe-5);
+}
+
+.stift[data-farbe="5"] {
+  background: var(--ton-50);
+}
+
+.stift:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.bewertung {
+  display: inline-flex;
+  gap: 3px;
+}
+
+.punkt {
+  inline-size: 0.6rem;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 1px solid var(--farbe-text);
+}
+
+.punkt[data-art="schwarz"] {
+  background: var(--farbe-text);
+}
+
+.versuche {
+  display: grid;
+  gap: var(--raum-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.versuche li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--raum-2);
+}
+
+.nummer {
+  inline-size: 1.5rem;
+  color: var(--farbe-text-leise);
+  font-variant-numeric: tabular-nums;
+}
+
+.unsichtbar {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.spalten {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  gap: var(--raum-5);
+  inline-size: 100%;
+}

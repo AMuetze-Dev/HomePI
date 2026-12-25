@@ -1,0 +1,38 @@
+.brett {
+  padding: var(--raum-1);
+  border-radius: var(--rundung-md);
+  background: color-mix(in srgb, var(--reihe-4) 30%, var(--farbe-flaeche-erhoben));
+}
+
+/* Gespielt wird auf den Kreuzungen: zwei Linien durch die Mitte des Feldes. */
+.feld {
+  background:
+    linear-gradient(var(--farbe-text-leise), var(--farbe-text-leise)) center / 1px 100%
+      no-repeat,
+    linear-gradient(var(--farbe-text-leise), var(--farbe-text-leise)) center / 100% 1px
+      no-repeat;
+}
+
+.feld > span {
+  inline-size: 86%;
+  font-size: var(--text-xs);
+}
+
+.feld[data-neu] > span {
+  outline: 2px solid var(--farbe-text);
+  outline-offset: 1px;
+}
+
+.feld[data-reihe] > span {
+  box-shadow: 0 0 0 3px var(--reihe-4);
+}
+
+.feld[data-gewaehlt]::after {
+  content: "";
+  position: absolute;
+  inline-size: 80%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 2px dashed var(--farbe-text);
+  pointer-events: none;
+}

@@ -1,0 +1,44 @@
+.brett {
+  gap: 2px;
+  padding: 2px;
+  border-radius: var(--rundung-md);
+  background: color-mix(in srgb, var(--reihe-3) 55%, var(--ton-900));
+}
+
+.feld {
+  background: color-mix(in srgb, var(--reihe-3) 45%, var(--ton-700));
+}
+
+.feld:not(:disabled):hover {
+  background: color-mix(in srgb, var(--reihe-3) 30%, var(--ton-500));
+}
+
+.feld[data-ziel]::after {
+  content: "";
+  position: absolute;
+  inline-size: 26%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--ton-50) 70%, transparent);
+  pointer-events: none;
+}
+
+.feld[data-neu] {
+  box-shadow: inset 0 0 0 3px var(--reihe-4);
+}
+
+.feld[data-gedreht] > span {
+  animation: drehen var(--dauer-langsam) var(--verlauf-eintritt);
+}
+
+@keyframes drehen {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .feld[data-gedreht] > span {
+    animation: none;
+  }
+}

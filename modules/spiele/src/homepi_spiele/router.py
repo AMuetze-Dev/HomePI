@@ -149,11 +149,17 @@ async def _stand(sitzung: DbSitzung, tisch: Tisch, sitz: int | None) -> Tischsta
         ],
         mein_sitz=sitz,
         spiel=partie.spiel if partie is not None else None,
+        gemeinsam=dienst.gemeinsam(partie.spiel) if partie is not None else False,
         partie_nummer=partie.nummer if partie is not None else 0,
         partie=dienst.sicht(partie, sitz) if partie is not None else None,  # type: ignore[arg-type]
         am_zug=sorted(dienst.am_zug(partie)) if partie is not None else [],
         ergebnis=(
-            ErgebnisAusgabe(gewinner=ergebnis.gewinner, grund=ergebnis.grund)
+            ErgebnisAusgabe(
+                gewinner=ergebnis.gewinner,
+                grund=ergebnis.grund,
+                gemeinsam=ergebnis.gemeinsam,
+                geschafft=ergebnis.geschafft,
+            )
             if ergebnis is not None
             else None
         ),
@@ -177,7 +183,14 @@ async def _abrechnen(sitzung: DbSitzung, tisch: Tisch, partie: dienst.Partie) ->
 async def uebersicht() -> Uebersicht:
     return Uebersicht(
         spiele=[
-            SpielInfo(kennung=s.kennung, titel=s.titel, beschreibung=s.beschreibung)
+            SpielInfo(
+                kennung=s.kennung,
+                titel=s.titel,
+                beschreibung=s.beschreibung,
+                ziel=s.ziel,
+                ablauf=list(s.ablauf),
+                gemeinsam=s.gemeinsam,
+            )
             for s in dienst.SPIELE.values()
         ]
     )
@@ -332,7 +345,9 @@ async def zug(
     partie = _partie(tisch)
     if partie is None:
         raise Regelverstoss("Es läuft keine Partie - erst ein Spiel wählen.")
-    partie = await _abrechnen(sitzung, tisch, dienst.ziehen(partie, sitz, daten, _zufall()))
+    partie = await _abrechnen(
+        sitzung, tisch, dienst.ziehen(partie, sitz, daten, _zufall(), _jetzt())
+    )
     tisch.partie = partie.model_dump(mode="json")
     _melden(hintergrund, tisch)
     return await _stand(sitzung, tisch, sitz)

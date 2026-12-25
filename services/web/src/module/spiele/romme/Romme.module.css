@@ -1,0 +1,52 @@
+.auslage {
+  display: grid;
+  gap: var(--raum-3);
+}
+
+.stapel {
+  display: flex;
+  gap: var(--raum-4);
+}
+
+.platz {
+  display: grid;
+  justify-items: center;
+  gap: var(--raum-1);
+  color: var(--farbe-text-gedaempft);
+  font-size: var(--text-sm);
+}
+
+.leer {
+  inline-size: 3.25rem;
+  aspect-ratio: 5 / 7;
+  border: 1px dashed var(--farbe-rand);
+  border-radius: var(--rundung-md);
+}
+
+.meldungen,
+.plan {
+  display: grid;
+  gap: var(--raum-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.plan {
+  padding: var(--raum-2);
+  border: 1px dashed var(--farbe-akzent);
+  border-radius: var(--rundung-lg);
+}
+
+.meldung {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--raum-2);
+}
+
+.reihe {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--raum-1);
+}

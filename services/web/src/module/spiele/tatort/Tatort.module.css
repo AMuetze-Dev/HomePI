@@ -1,0 +1,230 @@
+/* Tatort: ein Grundriss mit Räumen in Pastell und dicken Wänden. */
+
+.brett {
+  border: 3px solid var(--farbe-text);
+  border-radius: var(--rundung-sm);
+  overflow: hidden;
+}
+
+.feld {
+  --wand: 3px solid var(--farbe-text);
+
+  gap: 0;
+  border: 1px solid color-mix(in srgb, var(--farbe-text) 12%, transparent);
+  color: var(--farbe-text);
+  font-size: var(--text-lg);
+}
+
+.feld[data-raum="0"],
+.farbfleck[data-raum="0"] {
+  background: color-mix(in srgb, var(--reihe-1) 28%, var(--farbe-flaeche));
+}
+
+.feld[data-raum="1"],
+.farbfleck[data-raum="1"] {
+  background: color-mix(in srgb, var(--reihe-2) 28%, var(--farbe-flaeche));
+}
+
+.feld[data-raum="2"],
+.farbfleck[data-raum="2"] {
+  background: color-mix(in srgb, var(--reihe-3) 28%, var(--farbe-flaeche));
+}
+
+.feld[data-raum="3"],
+.farbfleck[data-raum="3"] {
+  background: color-mix(in srgb, var(--reihe-4) 28%, var(--farbe-flaeche));
+}
+
+.feld[data-raum="4"],
+.farbfleck[data-raum="4"] {
+  background: color-mix(in srgb, var(--reihe-5) 28%, var(--farbe-flaeche));
+}
+
+.feld[data-n] {
+  border-block-start: var(--wand);
+}
+
+.feld[data-s] {
+  border-block-end: var(--wand);
+}
+
+.feld[data-w] {
+  border-inline-start: var(--wand);
+}
+
+.feld[data-o] {
+  border-inline-end: var(--wand);
+}
+
+.ding {
+  position: absolute;
+  inset-block-start: 2px;
+  inset-inline-start: 3px;
+  font-size: var(--text-sm);
+  line-height: 1;
+}
+
+.feld[data-gesperrt] .ding {
+  position: static;
+  font-size: var(--text-xl);
+}
+
+.figur {
+  display: grid;
+  place-items: center;
+  inline-size: 70%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  color: var(--ton-950);
+  font-size: var(--text-md);
+  font-weight: var(--gewicht-fett);
+  line-height: 1;
+  box-shadow: 0 1px 3px color-mix(in srgb, var(--ton-900) 40%, transparent);
+}
+
+.figur.klein {
+  inline-size: 1.5rem;
+  font-size: var(--text-xs);
+}
+
+.feld .figur.klein {
+  inline-size: 45%;
+}
+
+.figur[data-person="0"] {
+  background: var(--reihe-1);
+}
+
+.figur[data-person="1"] {
+  background: var(--reihe-2);
+}
+
+.figur[data-person="2"] {
+  background: var(--reihe-3);
+}
+
+.figur[data-person="3"] {
+  background: var(--reihe-4);
+}
+
+.figur[data-person="4"] {
+  background: var(--reihe-5);
+}
+
+.figur[data-opfer] {
+  background: var(--ton-50);
+  outline: 3px solid var(--signal-fehler);
+  outline-offset: -3px;
+}
+
+.figur[data-taeter] {
+  outline: 3px solid var(--farbe-text);
+  outline-offset: 1px;
+}
+
+.kreuz {
+  color: var(--signal-fehler);
+  font-size: var(--text-xl);
+  font-weight: var(--gewicht-fett);
+  line-height: 1;
+}
+
+.feld:has(.figur:nth-of-type(2)) {
+  grid-template-columns: 1fr 1fr;
+}
+
+.raeume {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--raum-2) var(--raum-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--text-sm);
+}
+
+.raeume li {
+  display: flex;
+  align-items: center;
+  gap: var(--raum-2);
+}
+
+.farbfleck {
+  inline-size: 1rem;
+  aspect-ratio: 1;
+  border: 1px solid var(--farbe-rand-stark);
+  border-radius: var(--rundung-sm);
+}
+
+.werkzeuge {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--raum-2);
+}
+
+.werkzeug {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--raum-2);
+  padding: var(--raum-1) var(--raum-3) var(--raum-1) var(--raum-1);
+  border: 1px solid var(--farbe-rand);
+  border-radius: var(--rundung-voll);
+  background: var(--farbe-flaeche-erhoben);
+  font-size: var(--text-sm);
+}
+
+.werkzeug[aria-pressed="true"] {
+  border-color: var(--farbe-akzent);
+  background: var(--farbe-akzent-fuellung);
+  color: var(--farbe-akzent-schrift);
+}
+
+.werkzeug[data-nicht] {
+  text-decoration: line-through;
+  opacity: 0.5;
+}
+
+.regeln {
+  margin: 0;
+  padding-inline-start: var(--raum-5);
+  color: var(--farbe-text-gedaempft);
+  font-size: var(--text-sm);
+}
+
+.hinweise {
+  display: grid;
+  gap: var(--raum-2);
+  margin: 0;
+  padding-inline-start: var(--raum-5);
+}
+
+.hinweise li[data-ab] {
+  color: var(--farbe-text-leise);
+  text-decoration: line-through;
+}
+
+.anklage {
+  display: grid;
+  gap: var(--raum-3);
+  padding-block-start: var(--raum-3);
+  border-block-start: 1px solid var(--farbe-linie);
+}
+
+/* Auf dem Fernseher stehen Grundriss und Hinweise nebeneinander. */
+.tafel {
+  display: grid;
+  gap: var(--raum-6);
+  align-items: start;
+  font-size: var(--text-lg);
+}
+
+@media (width >= 60rem) {
+  .tafel {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .tafel > :first-child {
+    inline-size: min(100dvh - 14rem, 100%);
+    justify-self: end;
+  }
+}

@@ -1,0 +1,75 @@
+.brett {
+  gap: 2px;
+  padding: 2px;
+  border-radius: var(--rundung-md);
+  background: color-mix(in srgb, var(--ton-500) 60%, var(--farbe-grund));
+}
+
+.feld {
+  background: color-mix(in srgb, var(--reihe-3) 22%, var(--farbe-flaeche-gedaempft));
+  border-radius: 3px;
+}
+
+.feld[data-reihe] {
+  background: color-mix(in srgb, var(--reihe-3) 35%, var(--farbe-flaeche-gedaempft));
+}
+
+.feld[data-neu] {
+  box-shadow: inset 0 0 0 3px var(--reihe-4);
+}
+
+.feld[data-gewaehlt] {
+  box-shadow: inset 0 0 0 100vmax color-mix(in srgb, var(--reihe-4) 40%, transparent);
+}
+
+.feld[data-ziel]::after {
+  content: "";
+  position: absolute;
+  inline-size: 26%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--farbe-text) 60%, transparent);
+  pointer-events: none;
+}
+
+.figur {
+  display: grid;
+  place-items: center;
+  inline-size: 78%;
+  aspect-ratio: 1;
+  border-radius: var(--rundung-md);
+  color: var(--ton-50);
+  font-size: var(--text-xl);
+  font-weight: 700;
+  line-height: 1;
+}
+
+.figur[data-sitz="1"] {
+  background: var(--reihe-1);
+}
+
+.figur[data-sitz="2"] {
+  background: var(--reihe-2);
+}
+
+.figur[data-verdeckt] {
+  background-image: repeating-linear-gradient(
+    45deg,
+    color-mix(in srgb, var(--ton-50) 18%, transparent) 0 4px,
+    transparent 4px 9px
+  );
+}
+
+.figur[data-enttarnt] {
+  box-shadow: 0 0 0 2px var(--farbe-text);
+}
+
+.gefallen {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--raum-1) var(--raum-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--farbe-text-gedaempft);
+}
