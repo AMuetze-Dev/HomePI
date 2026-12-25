@@ -129,7 +129,33 @@ export interface HalmaSicht {
   zugzahl: number;
 }
 
-export type PartieSicht = SchiffeSicht | VierSicht | SchachSicht | HalmaSicht;
+// ------------------------------------------------------------------- Mühle
+
+export interface MuehleSicht {
+  spiel: "muehle";
+  /** [Spalte, Zeile] je Punkt im Raster 7 x 7, Zeile 0 oben. */
+  orte: [number, number][];
+  /** "a7" bis "g1". */
+  namen: string[];
+  /** Je Punkt: 0 frei, sonst der Platz. */
+  steine: number[];
+  dran: number | null;
+  /** Nur für den, der dran ist. */
+  aktion: "setzen" | "ziehen" | "schlagen" | null;
+  /** Beim Setzen die freien Punkte, beim Schlagen die nehmbaren Steine. */
+  ziele: number[];
+  zuege: { von: number; nach: number[] }[];
+  zu_setzen: number[];
+  auf_dem_brett: number[];
+  springen: boolean[];
+  muss_schlagen: boolean;
+  letzter: number[] | null;
+  geschlagen: number | null;
+  muehle: number[];
+}
+
+export type PartieSicht =
+  SchiffeSicht | VierSicht | SchachSicht | HalmaSicht | MuehleSicht;
 
 export interface Tischstand {
   code: string;

@@ -252,3 +252,30 @@ async def test_halma_ziele_nur_fuer_den_der_dran_ist_und_der_weg_auf_der_tafel(
             f"/spiele/tische/{code}/zug", json={"art": "zug", "von": 0, "nach": 1}
         )
         assert abgelehnt.status_code == 409
+
+
+async def test_muehle_setzen_muehle_schliessen_stein_nehmen(geraet: Geraete) -> None:
+    async with geraet() as a, geraet() as b:
+        code = (await a.post("/spiele/tische", json={"name": "Aaron"})).json()["code"]
+        await b.post(f"/spiele/tische/{code}/beitreten", json={"name": "Lisa"})
+        partie = (await a.post(f"/spiele/tische/{code}/spiel", json={"spiel": "muehle"})).json()
+        erster, zweiter = (a, b) if partie["partie"]["dran"] == partie["mein_sitz"] else (b, a)
+        assert (await stand(erster, code))["partie"]["aktion"] == "setzen"
+        assert (await stand(zweiter, code))["partie"]["aktion"] is None
+        # a7, d7, g7 sind die Punkte 0, 1, 2; der andere setzt unten.
+        for spieler, punkt in ((erster, 0), (zweiter, 6), (erster, 1), (zweiter, 4)):
+            await zug(spieler, code, art="setzen", nach=punkt)
+        muehle = await zug(erster, code, art="setzen", nach=2)
+        assert muehle["partie"]["muss_schlagen"] is True
+        assert muehle["partie"]["aktion"] == "schlagen"
+        assert sorted(muehle["partie"]["ziele"]) == [4, 6]
+        tafel = (await zweiter.get(f"/spiele/tische/{code}", params={"tafel": True})).json()
+        assert tafel["partie"]["muehle"] == [0, 1, 2]
+        assert tafel["partie"]["ziele"] == []
+        abgelehnt = await zweiter.post(
+            f"/spiele/tische/{code}/zug", json={"art": "setzen", "nach": 9}
+        )
+        assert abgelehnt.status_code == 409
+        nach = await zug(erster, code, art="schlagen", feld=6)
+        assert nach["partie"]["steine"][6] == 0
+        assert nach["partie"]["dran"] != nach["mein_sitz"]

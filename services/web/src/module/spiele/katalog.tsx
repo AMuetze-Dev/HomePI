@@ -3,6 +3,8 @@ import type { ComponentType } from "react";
 import type { PartieSicht, Zug } from "./api";
 import { HalmaSpieler } from "./halma/HalmaSpieler";
 import { HalmaTafel } from "./halma/HalmaTafel";
+import { MuehleSpieler } from "./muehle/MuehleSpieler";
+import { MuehleTafel } from "./muehle/MuehleTafel";
 import { SchachSpieler } from "./schach/SchachSpieler";
 import { SchachTafel } from "./schach/SchachTafel";
 import { SchiffeSpieler } from "./schiffe/SchiffeSpieler";
@@ -37,6 +39,7 @@ const ANSICHTEN: Record<PartieSicht["spiel"], Ansichten> = {
   vier: { Spieler: VierSpieler, Tafel: VierTafel },
   schach: { Spieler: SchachSpieler, Tafel: SchachTafel },
   halma: { Spieler: HalmaSpieler, Tafel: HalmaTafel },
+  muehle: { Spieler: MuehleSpieler, Tafel: MuehleTafel },
 };
 
 export function SpielerAnsicht(props: SpielerProps<PartieSicht>) {
