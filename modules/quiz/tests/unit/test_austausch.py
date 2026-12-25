@@ -282,6 +282,12 @@ class TestSchutz:
         with pytest.raises(austausch.ImportUngueltig, match="JSON"):
             austausch.lies_paket(b"{nicht json")
 
+    @pytest.mark.parametrize("roh", [b"\xff\xd8\xff a\rb;c\r\nd", b"\x00\x01\r\x02;\x00", _png()])
+    def test_ein_foto_ist_kein_quiz(self, roh: bytes) -> None:
+        """Die falsche Datei erwischt: eine Meldung, kein Serverfehler."""
+        with pytest.raises(austausch.ImportUngueltig, match="weder ein ZIP"):
+            austausch.lies_paket(roh)
+
     def test_ohne_fragenliste(self) -> None:
         with pytest.raises(austausch.ImportUngueltig, match="Fragen"):
             austausch.lies_paket(json.dumps({"title": "x"}).encode())

@@ -29,6 +29,22 @@ export function restSekunden(frist: string, versatz: number, jetzt = Date.now())
   return Number.isFinite(rest) ? Math.max(0, rest) : 0;
 }
 
+/** Wahr, sobald die Frist vorbei ist - nach der Uhr des Servers. */
+export function useAbgelaufen(frist: string | null, versatz: number): boolean {
+  const vorbei = () => frist !== null && restSekunden(frist, versatz) === 0;
+  const [um, setUm] = useState(vorbei);
+  useEffect(() => {
+    setUm(vorbei());
+    if (frist === null) return;
+    const rest = Date.parse(frist) - (Date.now() + versatz);
+    if (!(rest > 0)) return;
+    const uhr = window.setTimeout(() => setUm(true), rest + 20);
+    return () => window.clearTimeout(uhr);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [frist, versatz]);
+  return um;
+}
+
 /**
  * Der Stand einer Runde, live: Der Server meldet jede Änderung, und das
  * Gerät holt den Stand dann sofort - siehe `useLive`.

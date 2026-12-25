@@ -1,7 +1,7 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 
-import { meldung } from "../../api/client";
+import { istNetzfehler, meldung } from "../../api/client";
 import {
   Etikett,
   Feld,
@@ -12,15 +12,17 @@ import {
   Platzhalter,
   Tafel,
 } from "../../ui";
-import { codeAusEingabe, codeGrund, useRundenstand } from "./abruf";
+import { codeAusEingabe, codeGrund, useAbgelaufen, useRundenstand } from "./abruf";
 import {
   antworte,
   buzzere,
   rundenbildAdresse,
   trittBei,
+  type OeffentlicheFrage,
   type Rundenstand,
   rundenmediumAdresse,
   wechsleTeam,
+  type AntwortEingabe,
   type TeamPlatz,
 } from "./api";
 import { Countdown } from "./Countdown";
@@ -29,13 +31,16 @@ import {
   alsEingabe,
   entwurfAus,
   leererEntwurf,
+  merkbar,
   vollstaendig,
   type Entwurf,
 } from "./entwurf";
 import { Bilanz, Reaktionsleiste } from "./AbschlussTeile";
 import { Rangliste } from "./Rangliste";
 import { JokerHinweise, JokerKnopf } from "./JokerTeile";
+import { gemerkteRunde, merkeRunde, vergissRunde } from "./merken";
 import { Verbindung } from "./Verbindung";
+import { useWachhalten } from "./wachhalten";
 import stil from "./Quiz.module.css";
 
 /**
@@ -49,19 +54,24 @@ export function SpielerTafel() {
   const [suche, setSuche] = useSearchParams();
   const code = suche.get("code") ? codeAusEingabe(suche.get("code") ?? "") : null;
 
-  if (code === null) {
-    return (
-      <Tafel titel="Mitspielen">
-        <CodeFormular weiter={(neu) => setSuche({ code: neu })} />
-      </Tafel>
-    );
-  }
-  return <Runde code={code} zurueck={() => setSuche({})} />;
+  // Größere Schrift als im Rest der Anwendung: Hier spielt die ganze Familie.
+  return (
+    <div className={stil.leserlich}>
+      {code === null ? (
+        <Tafel titel="Mitspielen">
+          <CodeFormular weiter={(neu) => setSuche({ code: neu })} />
+        </Tafel>
+      ) : (
+        <Runde code={code} zurueck={() => setSuche({})} />
+      )}
+    </div>
+  );
 }
 
 function CodeFormular({ weiter }: { weiter: (code: string) => void }) {
   const [eingabe, setEingabe] = useState("");
   const code = codeAusEingabe(eingabe);
+  const [laufend] = useState(() => gemerkteRunde());
 
   function absenden(ereignis: FormEvent) {
     ereignis.preventDefault();
@@ -70,6 +80,14 @@ function CodeFormular({ weiter }: { weiter: (code: string) => void }) {
 
   return (
     <Karte>
+      {laufend && (
+        <div className={stil.laufend}>
+          <p>Du spielst gerade in der Runde {laufend} mit.</p>
+          <Knopf auspraegung="primaer" onClick={() => weiter(laufend)}>
+            Zurück ins Spiel
+          </Knopf>
+        </div>
+      )}
       <form className={stil.formular} onSubmit={absenden}>
         <p>
           Die Spielleitung zeigt einen Code aus sechs Zeichen - am Beamer oder als
@@ -82,6 +100,7 @@ function CodeFormular({ weiter }: { weiter: (code: string) => void }) {
           autoComplete="off"
           autoCapitalize="characters"
           maxLength={9}
+          hinweis={code.length > 0 ? codeGrund(code) : undefined}
           className={stil.codefeld}
         />
         <Knopf type="submit" disabled={code.length !== 6} grund={codeGrund(code)}>
@@ -98,6 +117,14 @@ function CodeFormular({ weiter }: { weiter: (code: string) => void }) {
 
 function Runde({ code, zurueck }: { code: string; zurueck: () => void }) {
   const { abruf, uebernehmen, getrennt } = useRundenstand(code);
+  const dabei = abruf.phase === "fertig" && abruf.stand.ich !== null;
+  const laeuft = dabei && abruf.stand.status !== "beendet";
+  const vorbei = abruf.phase === "fehler" ? abruf.unbekannt : dabei && !laeuft;
+  useEffect(() => {
+    if (laeuft) merkeRunde(code);
+    if (vorbei) vergissRunde(code);
+  }, [code, laeuft, vorbei]);
+  useWachhalten(laeuft);
 
   if (abruf.phase === "laedt") {
     return (
@@ -148,17 +175,28 @@ function Runde({ code, zurueck }: { code: string; zurueck: () => void }) {
     );
   }
 
+  const wer = (
+    <>
+      {stand.ich.name}
+      {stand.ich.team ? ` (${stand.ich.team})` : ""} · {stand.ich.punkte}{" "}
+      {stand.ich.punkte === 1 ? "Punkt" : "Punkte"} · Platz {stand.ich.rang}
+    </>
+  );
+  // Steht eine Frage da, gehört der Platz ihr: Auf einem kleinen Handy lag
+  // unter Titel und Frage sonst kein Antwortfeld mehr im Bild.
+  if (stand.status !== "beendet" && stand.frage && stand.frage.text !== null) {
+    return (
+      <section className={stil.spielflaeche}>
+        <h1 className="nur-vorlesen">{stand.titel}</h1>
+        <p className={stil.nebensache}>{wer}</p>
+        <Spiel stand={stand} versatz={versatz} uebernehmen={uebernehmen} />
+        <Verbindung getrennt={getrennt} />
+      </section>
+    );
+  }
+
   return (
-    <Tafel
-      titel={stand.titel}
-      beiwort={
-        <>
-          {stand.ich.name}
-          {stand.ich.team ? ` (${stand.ich.team})` : ""} · {stand.ich.punkte}{" "}
-          {stand.ich.punkte === 1 ? "Punkt" : "Punkte"} · Platz {stand.ich.rang}
-        </>
-      }
-    >
+    <Tafel titel={stand.titel} beiwort={wer}>
       <Spiel stand={stand} versatz={versatz} uebernehmen={uebernehmen} />
       <Verbindung getrennt={getrennt} />
     </Tafel>
@@ -322,12 +360,28 @@ function Spiel({
   const [fehler, setFehler] = useState("");
   const [sendet, setSendet] = useState(false);
   const schluessel = frage ? `${frage.nummer}:${frage.text ?? ""}` : "";
+  /** Seit der letzten Abgabe geändert - dann ist die Anzeige noch nicht abgegeben. */
+  const [beruehrt, setBeruehrt] = useState(false);
+  /** Was am Netz hängen blieb und nachgeschickt wird, sobald wieder ein Stand kommt. */
+  const offengeblieben = useRef<{ schluessel: string; eingabe: AntwortEingabe } | null>(
+    null,
+  );
+  const unterwegs = useRef<Promise<void>>(Promise.resolve());
+  /** Zählt jede Abgabe - ein älterer Entwurf darf sie nicht überschreiben. */
+  const fassung = useRef(0);
+  /** Zählt jede Änderung am Feld - auch die, während eine Abgabe läuft. */
+  const aenderung = useRef(0);
+  /** Ob die letzte Änderung schon als Entwurf beim Server liegt. */
+  const [gesichert, setGesichert] = useState(false);
 
   // Neue Frage, neuer Entwurf - aus der gespeicherten Antwort, falls es eine
   // gibt. Am Schlüssel und nicht an jedem Abruf, sonst überschriebe der
   // Takt das Tippen.
   useEffect(() => {
     setFehler("");
+    setBeruehrt(false);
+    offengeblieben.current = null;
+    fassung.current += 1;
     if (!frage || frage.text === null) {
       setEntwurf(null);
       return;
@@ -335,6 +389,10 @@ function Spiel({
     setEntwurf(ich?.antwort ? entwurfAus(frage, ich.antwort.wert) : leererEntwurf(frage));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [schluessel]);
+
+  // Eine Meldung gehört zu ihrer Phase: "Die Zeit ist abgelaufen" unter der
+  // Lösung hilft niemandem mehr.
+  useEffect(() => setFehler(""), [stand.phase]);
 
   async function handeln(aktion: () => Promise<Rundenstand>) {
     setFehler("");
@@ -347,6 +405,76 @@ function Spiel({
       setSendet(false);
     }
   }
+
+  async function abgeben(eingabe: AntwortEingabe) {
+    fassung.current += 1;
+    const abgeschickt = aenderung.current;
+    setFehler("");
+    setSendet(true);
+    // Erst den Entwurf ankommen lassen, der vielleicht noch unterwegs ist -
+    // käme er nach der Abgabe an, nähme er sie zurück.
+    await unterwegs.current;
+    try {
+      const neu = await antworte(stand.code, eingabe);
+      offengeblieben.current = null;
+      if (aenderung.current === abgeschickt) setBeruehrt(false);
+      uebernehmen(neu);
+    } catch (grund) {
+      if (istNetzfehler(grund)) offengeblieben.current = { schluessel, eingabe };
+      setFehler(istNetzfehler(grund) ? WIRD_NACHGESCHICKT : meldung(grund));
+    } finally {
+      setSendet(false);
+    }
+  }
+
+  // Getippt und nicht abgeschickt: Der Server merkt sich den Entwurf, und
+  // beim Auflösen zählt er. Sonst stünde da "nicht geantwortet", obwohl die
+  // richtige Antwort im Feld steht.
+  const nimmtAn = stand.phase === "offen" && frage?.typ !== "buzzer";
+  useEffect(() => {
+    if (!beruehrt || !nimmtAn || !frage || !entwurf || !merkbar(frage, entwurf)) return;
+    const meine = fassung.current;
+    const stelle = aenderung.current;
+    const uhr = window.setTimeout(
+      () => {
+        const eingabe = { ...alsEingabe(frage, entwurf), eingeloggt: false };
+        unterwegs.current = unterwegs.current.then(async () => {
+          if (fassung.current !== meine) return;
+          try {
+            const neu = await antworte(stand.code, eingabe);
+            if (fassung.current !== meine) return;
+            uebernehmen(neu);
+            if (aenderung.current === stelle) setGesichert(true);
+          } catch (grund) {
+            // Leise: Der Knopf ist noch da, und dessen Fehler werden gezeigt.
+            if (istNetzfehler(grund) && fassung.current === meine)
+              offengeblieben.current = { schluessel, eingabe };
+          }
+        });
+      },
+      frage.typ === "freitext" || frage.typ === "bild" || frage.typ === "zahl"
+        ? TIPPPAUSE
+        : ANTIPPPAUSE,
+    );
+    return () => window.clearTimeout(uhr);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [entwurf, beruehrt, nimmtAn, schluessel]);
+
+  // Ein frischer Stand heißt: Das Netz ist wieder da. Nur mit ihm steht auch
+  // fest, dass noch dieselbe Frage offen ist.
+  useEffect(() => {
+    const rest = offengeblieben.current;
+    if (!rest || rest.schluessel !== schluessel || !nimmtAn || sendet) return;
+    offengeblieben.current = null;
+    void abgeben(rest.eingabe);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [stand.jetzt]);
+
+  const meins = ich?.joker;
+  const zeitUm = useAbgelaufen(
+    stand.phase === "offen" ? (meins?.frist ?? stand.frist) : null,
+    versatz,
+  );
 
   if (stand.status === "beendet") {
     return (
@@ -389,11 +517,13 @@ function Spiel({
     );
   }
 
-  const meins = ich?.joker;
   // Nachspielzeit: nach dem Sperren noch kurz antworten duerfen.
   const nachspielzeit =
     meins?.nachspielzeit_bis != null && Date.parse(meins.nachspielzeit_bis) > Date.now();
-  const offen = stand.phase === "offen" || (stand.phase === "gesperrt" && nachspielzeit);
+  const offen =
+    nachspielzeit && (stand.phase === "offen" || stand.phase === "gesperrt")
+      ? true
+      : stand.phase === "offen" && !zeitUm;
   // Freilos und Abschreiben ersetzen die eigene Antwort - kein Feld anbieten.
   const ohneEingabe = Boolean(meins?.hilfe.freilos || meins?.hilfe.abschreiben);
   const bereich = meins?.hilfe.bereich;
@@ -405,7 +535,8 @@ function Spiel({
     stand.bild_sichtbar && frage.hat_bild
       ? rundenbildAdresse(stand.code, frage.nummer)
       : null;
-  const abgegeben = ich?.antwort?.eingeloggt ?? false;
+  const abgegeben = (ich?.antwort?.eingeloggt ?? false) && !beruehrt;
+  const gemerkt = ich?.antwort != null && !abgegeben;
   const sofort =
     (frage.typ === "auswahl" || frage.typ === "bildauswahl") && !frage.mehrfach;
 
@@ -419,11 +550,15 @@ function Spiel({
         </>
       )}
       {bild && frage.typ !== "hotspot" && (
-        <img src={bild} alt="Bild zur Frage" className={stil.bild} />
+        <img
+          src={bild}
+          alt="Bild zur Frage"
+          className={`${stil.bild} ${stil.bildUeberFeld}`}
+        />
       )}
 
       {stand.phase === "aufgeloest" ? (
-        <Ergebnis stand={stand} />
+        <Ergebnis stand={stand} bild={bild} />
       ) : frage.typ === "buzzer" ? (
         <Buzzer
           stand={stand}
@@ -437,7 +572,7 @@ function Spiel({
             className={stil.formular}
             onSubmit={(e) => {
               e.preventDefault();
-              void handeln(() => antworte(stand.code, alsEingabe(frage, entwurf)));
+              void abgeben(alsEingabe(frage, entwurf));
             }}
           >
             <Eingabe
@@ -445,11 +580,14 @@ function Spiel({
               ausgeblendet={meins?.hilfe.weg}
               entwurf={entwurf}
               aendern={(neu) => {
+                aenderung.current += 1;
+                setGesichert(false);
                 setEntwurf(neu);
                 // Eine Antwort, ein Tipp: Bei der Einfachauswahl ist das
                 // Antippen schon die Abgabe. Ein zweiter Tipp ändert sie.
-                if (sofort && offen && !sendet && vollstaendig(frage, neu))
-                  void handeln(() => antworte(stand.code, alsEingabe(frage, neu)));
+                if (!sofort) setBeruehrt(true);
+                else if (offen && !sendet && vollstaendig(frage, neu))
+                  void abgeben(alsEingabe(frage, neu));
               }}
               bildAdresse={bild}
               gesperrt={!offen}
@@ -461,6 +599,7 @@ function Spiel({
               {!sofort && (
                 <Knopf
                   type="submit"
+                  auspraegung={abgegeben ? "sekundaer" : "primaer"}
                   className={stil.abgabeknopf}
                   disabled={!offen || sendet || !vollstaendig(frage, entwurf)}
                 >
@@ -475,7 +614,17 @@ function Spiel({
                     : "Tippe deine Antwort an."}
                 </span>
               )}
-              {!offen && <Etikett ton="warnung">Eingabe gesperrt</Etikett>}
+              {offen && gemerkt && (gesichert || !beruehrt) && !sofort && (
+                <span className={stil.nebensache} role="status">
+                  Gemerkt - zählt auch so, wenn die Zeit um ist.
+                </span>
+              )}
+              {!offen && (
+                <span className={stil.gesperrt} role="status">
+                  <strong>{zeitUm ? "Die Zeit ist um." : "Eingabe gesperrt."}</strong>
+                  {ich?.antwort ? " Deine Antwort ist angekommen." : ""}
+                </span>
+              )}
             </div>
           </form>
         )
@@ -491,6 +640,14 @@ function Spiel({
   );
 }
 
+/** So lange nach der letzten Änderung geht der Entwurf hinaus: Wer schreibt,
+    macht Pausen, wer antippt, ist sofort fertig. */
+const TIPPPAUSE = 600;
+const ANTIPPPAUSE = 200;
+
+const WIRD_NACHGESCHICKT =
+  "Keine Verbindung. Deine Antwort wird automatisch gesendet, sobald das Netz wieder da ist.";
+
 export function FrageKopf({ stand, versatz }: { stand: Rundenstand; versatz: number }) {
   const { frage } = stand;
   if (!frage) return null;
@@ -500,7 +657,11 @@ export function FrageKopf({ stand, versatz }: { stand: Rundenstand; versatz: num
         <span>
           Frage {frage.nummer} von {frage.anzahl}
         </span>
-        {frage.kategorie && <Etikett>{frage.kategorie}</Etikett>}
+        {frage.kategorie && (
+          <span className={stil.kategorie}>
+            <Etikett>{frage.kategorie}</Etikett>
+          </span>
+        )}
         <Etikett ton="akzent">
           {frage.punkte} {frage.punkte === 1 ? "Punkt" : "Punkte"}
         </Etikett>
@@ -557,7 +718,7 @@ function Buzzer({
   );
 }
 
-function Ergebnis({ stand }: { stand: Rundenstand }) {
+function Ergebnis({ stand, bild }: { stand: Rundenstand; bild: string | null }) {
   const { frage, ich } = stand;
   const antwort = ich?.antwort;
   let urteil = <Hinweis>Du hast bei dieser Frage nicht geantwortet.</Hinweis>;
@@ -581,16 +742,122 @@ function Ergebnis({ stand }: { stand: Rundenstand }) {
       );
     }
   }
+  // Paare, Reihenfolge und Bild zeigen das Eigene schon in der Lösung.
+  const inLoesung = ["zuordnen", "sortieren", "hotspot"].includes(frage?.typ ?? "");
+  const eigene = antwort && !antwort.richtig && !inLoesung ? antwort.anzeige : "";
   return (
     <div className={stil.ergebnis}>
-      {frage?.loesung && (
+      {frage?.loesung && <Loesungszeile frage={frage} wert={antwort?.wert} bild={bild} />}
+      {urteil}
+      {eigene && (
         <p className={stil.loesung}>
-          <span className={stil.nebensache}>Lösung</span>
-          <strong>{frage.loesung.anzeige}</strong>
+          <span className={stil.nebensache}>Deine Antwort</span>
+          <span>{eigene}</span>
         </p>
       )}
-      {urteil}
       <Rangliste plaetze={stand.rangliste} hervorheben={ich?.name} />
     </div>
   );
+}
+
+/**
+ * Die Lösung so, dass man sie am Handy nachvollzieht: die Stelle im Bild,
+ * Paare und Reihenfolge Zeile für Zeile mit Haken an dem, was gestimmt hat.
+ */
+function Loesungszeile({
+  frage,
+  wert,
+  bild,
+}: {
+  frage: OeffentlicheFrage;
+  wert: Record<string, unknown> | undefined;
+  bild: string | null;
+}) {
+  const loesung = frage.loesung!;
+  if (frage.typ === "hotspot" && bild) {
+    const { x, y } = wert ?? {};
+    return (
+      <div className={stil.loesung}>
+        <span className={stil.nebensache}>
+          Lösung im Kreis{typeof x === "number" ? " - der Punkt ist deine Antwort" : ""}
+        </span>
+        <div className={`${stil.tafelbildrahmen} ${stil.mittig}`}>
+          <img src={bild} alt="Bild zur Frage" className={stil.bild} />
+          {loesung.ziele.map((ziel, index) => (
+            <span
+              key={index}
+              className={stil.zielkreis}
+              data-testid="zielkreis"
+              style={{
+                left: `${ziel.x}%`,
+                top: `${ziel.y}%`,
+                width: `${ziel.radius * 2}%`,
+              }}
+              aria-hidden="true"
+            />
+          ))}
+          {typeof x === "number" && typeof y === "number" && (
+            <span
+              className={stil.markierung}
+              style={{ left: `${x}%`, top: `${y}%` }}
+              aria-hidden="true"
+            />
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  const zeilen = loesungszeilen(frage, wert);
+  if (zeilen.length > 0) {
+    return (
+      <div className={stil.loesung}>
+        <span className={stil.nebensache}>Lösung</span>
+        <ol className={stil.loesungsliste} aria-label="Lösung">
+          {zeilen.map((zeile, index) => (
+            <li key={index}>
+              <strong>{zeile.text}</strong>
+              {zeile.stimmt !== null && (
+                <Etikett ton={zeile.stimmt ? "gut" : "neutral"}>
+                  {zeile.stimmt ? "richtig" : "daneben"}
+                </Etikett>
+              )}
+            </li>
+          ))}
+        </ol>
+      </div>
+    );
+  }
+  return (
+    <p className={stil.loesung}>
+      <span className={stil.nebensache}>Lösung</span>
+      <strong>{loesung.anzeige}</strong>
+    </p>
+  );
+}
+
+function loesungszeilen(
+  frage: OeffentlicheFrage,
+  wert: Record<string, unknown> | undefined,
+): { text: string; stimmt: boolean | null }[] {
+  const loesung = frage.loesung!;
+  if (frage.typ === "zuordnen") {
+    const meine = wert?.zuordnung as Record<string, string> | undefined;
+    return frage.links.map((links, i) => {
+      const kennung = loesung.zuordnung[String(i)];
+      const rechts = frage.rechts.find((r) => r.kennung === kennung)?.text ?? "?";
+      return {
+        text: `${links} → ${rechts}`,
+        stimmt: meine ? meine[String(i)] === kennung : null,
+      };
+    });
+  }
+  if (frage.typ === "sortieren") {
+    const meine = wert?.reihenfolge as string[] | undefined;
+    return loesung.reihenfolge.map((kennung, i) => ({
+      text: `${i + 1}. ${frage.elemente.find((e) => e.kennung === kennung)?.text ?? "?"}`,
+      stimmt: meine ? meine[i] === kennung : null,
+    }));
+  }
+  return [];
 }

@@ -324,6 +324,47 @@ class TestBewertung:
         )
         assert ergebnis == {"a": dienst.Bewertung(2, True), "b": dienst.Bewertung(0, False)}
 
+    @pytest.mark.parametrize(
+        ("loesung", "getippt"),
+        [
+            ("Blätter", "Blätter."),
+            ("Blätter", "„Blätter“ !"),
+            ("Blätter", "Blaetter"),
+            ("Weihnachts-Oratorium", "Weihnachts Oratorium"),
+            ("Weihnachtsoratorium", "weihnachtsoratorium,"),
+            ("Straße", "STRASSE"),
+        ],
+    )
+    def test_freitext_verzeiht_satzzeichen_und_umschrift(self, loesung: str, getippt: str) -> None:
+        """Handytastaturen setzen den Punkt von selbst - daran scheitert keine Antwort."""
+        daten = FreitextDaten(loesungen=[loesung])
+        assert dienst.bewerte(daten, 2, {"a": {"text": getippt}}, FRAGE_ID)["a"].richtig is True
+
+    @pytest.mark.parametrize(
+        ("loesung", "getippt"),
+        [("C++", "C"), ("!", "?"), ("Blätter", "Blatt"), ("3,5", "35"), ("AC/DC", "ACDC")],
+    )
+    def test_freitext_wirft_nichts_verschiedenes_zusammen(self, loesung: str, getippt: str) -> None:
+        daten = FreitextDaten(loesungen=[loesung])
+        assert dienst.bewerte(daten, 2, {"a": {"text": getippt}}, FRAGE_ID)["a"].richtig is False
+
+    def test_grosse_zahlen_ohne_exponent(self) -> None:
+        daten = SchaetzDaten(minimum=0, maximum=9_000_000, schritt=1, loesung=1_234_567)
+        assert dienst.loesung(daten, FRAGE_ID).anzeige == "1234567"
+
+    def test_zuordnung_als_entwurf_darf_luecken_haben(self) -> None:
+        daten = ZuordnenDaten(
+            paare=[{"links": "A", "rechts": "1"}, {"links": "B", "rechts": "2"}]  # type: ignore[list-item]
+        )
+        halb = {"0": dienst.rechtskennung(FRAGE_ID, 0)}
+        entwurf = dienst.pruefe_antwort(daten, AntwortEingabe(zuordnung=halb), FRAGE_ID)
+        assert entwurf == {"zuordnung": halb}
+        assert dienst.bewerte(daten, 2, {"a": entwurf}, FRAGE_ID)["a"].punkte == 1
+        with pytest.raises(dienst.AntwortUngueltig):
+            dienst.pruefe_antwort(daten, AntwortEingabe(zuordnung=halb, eingeloggt=True), FRAGE_ID)
+        with pytest.raises(dienst.AntwortUngueltig):
+            dienst.pruefe_antwort(daten, AntwortEingabe(zuordnung={}), FRAGE_ID)
+
     def test_bildfrage_ohne_loesung_bewertet_die_leitung(self) -> None:
         ergebnis = dienst.bewerte(BildDaten(), 2, {"a": {"text": "Turm"}}, FRAGE_ID)
         assert ergebnis == {"a": dienst.Bewertung(None, None)}
@@ -599,7 +640,9 @@ class TestZuordnen:
             dienst.pruefe_antwort(ZUORDNEN, AntwortEingabe(zuordnung={"0": "x"}), FRAGE_ID)
         unvollstaendig = dict(list(_richtige_zuordnung().items())[:2])
         with pytest.raises(dienst.AntwortUngueltig):
-            dienst.pruefe_antwort(ZUORDNEN, AntwortEingabe(zuordnung=unvollstaendig), FRAGE_ID)
+            dienst.pruefe_antwort(
+                ZUORDNEN, AntwortEingabe(zuordnung=unvollstaendig, eingeloggt=True), FRAGE_ID
+            )
 
     def test_doppelt_vergebenes_gegenstueck_ist_ungueltig(self) -> None:
         k = dienst.rechtskennung(FRAGE_ID, 0)

@@ -448,15 +448,33 @@ def pruefe_antwort_erlaubt(
 
 def _zahl(wert: float) -> str:
     """Deutsch, ohne ueberfluessige Nachkommastellen: 16, 2,5, 3,75."""
-    return f"{wert:g}".replace(".", ",")
+    if abs(wert) >= 1e15:
+        return f"{wert:g}".replace(".", ",")
+    # Nicht ":g" - das kuerzt auf sechs Stellen und macht aus 1234567 ein 1,23457e+06.
+    return f"{wert:.6f}".rstrip("0").rstrip(".").replace(".", ",")
 
 
 def _mit_einheit(wert: float, einheit: str) -> str:
     return f"{_zahl(wert)} {einheit}".strip()
 
 
+#: Was am Rand einer Antwort nichts bedeutet. Handytastaturen setzen den Punkt
+#: nach zwei Leerzeichen von selbst.
+_SATZZEICHEN = " .,;:!?…\"'`´„“”‚‘’«»‹›()"  # noqa: RUF001
+_UMSCHRIFT = str.maketrans({"ä": "ae", "ö": "oe", "ü": "ue"})
+
+
 def _vergleich(text: str) -> str:
-    return unicodedata.normalize("NFKC", " ".join(text.split())).casefold()
+    """Die Schreibweise, in der eine Antwort mit der Loesung verglichen wird.
+
+    Gross und klein, Satzzeichen am Rand, Bindestrich oder Leerzeichen,
+    Umlaut oder Umschrift: nichts davon macht eine Antwort falsch. Im Inneren
+    bleibt alles stehen - ``3,5`` ist nicht ``35``.
+    """
+    roh = unicodedata.normalize("NFKC", text).casefold().translate(_UMSCHRIFT)
+    verbunden = re.sub(r"(?<=\w)[-‐‑–](?=\w)", " ", roh)  # noqa: RUF001
+    glatt = " ".join(verbunden.split()).strip(_SATZZEICHEN)
+    return glatt or " ".join(roh.split())
 
 
 def elementkennung(frage_id: uuid.UUID, index: int) -> str:
@@ -528,7 +546,11 @@ def _pruefe_zuordnung(
     zuordnung = eingabe.zuordnung or {}
     erlaubt = {rechtskennung(frage_id, i) for i in range(len(daten.paare))}
     zeilen = {str(i) for i in range(len(daten.paare))}
-    if set(zuordnung) != zeilen or not set(zuordnung.values()) <= erlaubt:
+    # Ein Entwurf darf Luecken haben: Wer drei von fuenf Paaren hat, wenn die
+    # Zeit um ist, bekommt die drei - und nicht "nicht geantwortet".
+    belegt = set(zuordnung)
+    passt = belegt == zeilen if eingabe.eingeloggt else bool(belegt) and belegt <= zeilen
+    if not passt or not set(zuordnung.values()) <= erlaubt:
         raise AntwortUngueltig("Bitte ordne jedem Eintrag ein Gegenstück zu.")
     if len(set(zuordnung.values())) != len(zuordnung):
         raise AntwortUngueltig("Jedes Gegenstück passt nur einmal.")

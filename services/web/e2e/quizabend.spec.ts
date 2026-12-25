@@ -249,4 +249,86 @@ test.describe("Ein Abend mit allem", () => {
     ]);
     expect(breite[0]).toBeLessThanOrEqual(breite[1]!);
   });
+
+  test("wer tippt und nicht abschickt, bekommt seine Punkte trotzdem", async () => {
+    const antwort = await leitung.request.post(`${BASIS_URL}/api/quiz/starten/eigenes`, {
+      data: Buffer.from(JSON.stringify({ ...QUIZ, titel: "Vergesslich" })),
+      headers: { "Content-Type": "application/zip" },
+    });
+    expect(antwort.status()).toBe(201);
+    const { runde } = (await antwort.json()) as { runde: { id: string; code: string } };
+    await leitung.goto(`/modul/quiz/leiten?runde=${runde.id}`);
+    await ben.goto(`/modul/quiz/spielen?code=${runde.code}`);
+    await ben.getByLabel("Dein Name").fill("Oma");
+    await ben.getByRole("button", { name: "Mitspielen" }).click();
+    await expect(ben.getByText("Gleich geht es los")).toBeVisible();
+
+    // In der Kopfleiste verirrt: Der Weg zurück braucht keinen Code.
+    await ben.getByRole("link", { name: "Mitspielen" }).first().click();
+    await ben.getByRole("button", { name: "Zurück ins Spiel" }).click();
+
+    await leitung.getByRole("button", { name: /^Frage 1 wählen/ }).click();
+    await leitung.getByRole("button", { name: "Frage zeigen" }).click();
+    await ben.getByLabel("Deine Antwort").fill("paris.");
+    await expect(ben.getByText(/zählt auch so/)).toBeVisible();
+    await expect(leitung.getByText("0 / 1 Antworten")).toBeVisible();
+    await leitung.getByRole("button", { name: "Sofort auflösen" }).click();
+    await expect(ben.getByText("Richtig! +2")).toBeVisible();
+  });
+
+  test("die Tafel zeigt ein quadratisches Bild unverzerrt, der Lösungskreis sitzt", async () => {
+    // Ein Bild ohne das Seitenverhältnis der Bühne: Früher zog die Tafel es auf
+    // volle Breite, und der Kreis verdeckte ein Vielfaches seines Ziels.
+    const bild = await leitung.evaluate(() => {
+      const flaeche = document.createElement("canvas");
+      flaeche.width = flaeche.height = 900;
+      const stift = flaeche.getContext("2d")!;
+      stift.fillStyle = "steelblue";
+      stift.fillRect(0, 0, 900, 900);
+      return flaeche.toDataURL("image/png");
+    });
+    const antwort = await leitung.request.post(`${BASIS_URL}/api/quiz/starten/eigenes`, {
+      data: Buffer.from(
+        JSON.stringify({
+          title: "Bildprobe",
+          questions: [
+            {
+              type: "hotspot",
+              question: "Wo ist die Stelle?",
+              points: 1,
+              hotspotX: 30,
+              hotspotY: 70,
+              tolerance: 10,
+              imageData: bild,
+            },
+          ],
+        }),
+      ),
+      headers: { "Content-Type": "application/zip" },
+    });
+    expect(antwort.status()).toBe(201);
+    const { runde } = (await antwort.json()) as { runde: { id: string; code: string } };
+    await leitung.goto(`/modul/quiz/leiten?runde=${runde.id}`);
+    await tafel.goto(`/modul/quiz/tafel?code=${runde.code}`);
+    await leitung.getByRole("button", { name: /^Frage 1 wählen/ }).click();
+    await leitung.getByRole("button", { name: "Frage zeigen" }).click();
+
+    const img = tafel.getByRole("img", { name: "Bild zur Frage" });
+    await expect
+      .poll(() => img.evaluate((e: HTMLImageElement) => e.naturalWidth))
+      .toBe(900);
+    const mass = (await img.boundingBox())!;
+    expect(mass.width / mass.height).toBeCloseTo(1, 1);
+    expect(mass.height).toBeGreaterThan(200);
+
+    await leitung.getByRole("button", { name: "Auflösen" }).click();
+    const kreis = tafel.getByTestId("zielkreis");
+    await expect(kreis).toBeVisible();
+    const bildfeld = (await img.boundingBox())!;
+    const k = (await kreis.boundingBox())!;
+    expect((k.x + k.width / 2 - bildfeld.x) / bildfeld.width).toBeCloseTo(0.3, 1);
+    expect((k.y + k.height / 2 - bildfeld.y) / bildfeld.height).toBeCloseTo(0.7, 1);
+    expect(k.width / bildfeld.width).toBeCloseTo(0.2, 1);
+    expect(k.height / bildfeld.height).toBeCloseTo(0.2, 1);
+  });
 });

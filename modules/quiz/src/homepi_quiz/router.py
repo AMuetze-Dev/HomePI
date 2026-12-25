@@ -929,6 +929,7 @@ async def _rundenstand(
             if eintrag is not None:
                 antwort = EigeneAntwort(
                     wert=eintrag.wert,
+                    anzeige=dienst.anzeige(aktuell[1].daten, eintrag.wert, aktuell[1].id),
                     eingeloggt=eintrag.eingeloggt,
                     punkte=eintrag.punkte,
                     richtig=eintrag.richtig,

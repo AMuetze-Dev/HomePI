@@ -20,6 +20,7 @@ import { tonMoeglich, useTafelKlang, useTonSchalter } from "./klang";
 import { Symbol, SymbolKnopf } from "./Symbol";
 import { BlockEnde, Bloeckeansicht, Statistikansicht, TafelReiter } from "./TafelTeile";
 import { Verbindung } from "./Verbindung";
+import { useWachhalten } from "./wachhalten";
 import stil from "./Quiz.module.css";
 
 const BUCHSTABEN = "ABCDEFGH";
@@ -36,6 +37,8 @@ export function AnzeigeTafel() {
   const [suche, setSuche] = useSearchParams();
   const code = suche.get("code") ? codeAusEingabe(suche.get("code") ?? "") : null;
   const [eingabe, setEingabe] = useState("");
+  // Der Laptop am Beamer schläft sonst zwischen zwei Fragen ein.
+  useWachhalten(code !== null);
 
   if (code === null) {
     const absenden = (ereignis: FormEvent) => {
@@ -301,7 +304,7 @@ function Fragefeld({ stand, versatz }: { stand: Rundenstand; versatz: number }) 
       )}
 
       {stand.bild_sichtbar && frage.hat_bild && (
-        <div className={stil.hotspot}>
+        <div className={stil.tafelbildrahmen}>
           <img
             src={rundenbildAdresse(stand.code, frage.nummer)}
             alt="Bild zur Frage"
@@ -311,6 +314,7 @@ function Fragefeld({ stand, versatz }: { stand: Rundenstand; versatz: number }) 
             <span
               key={index}
               className={stil.zielkreis}
+              data-testid="zielkreis"
               style={{
                 left: `${ziel.x}%`,
                 top: `${ziel.y}%`,

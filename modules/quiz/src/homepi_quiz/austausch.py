@@ -121,7 +121,11 @@ def lies_paket(roh: bytes, titel: str | None = None, *, max_entpackt: int | None
         if daten.get("format") == FORMAT:
             return _lies_eigenes(daten, {})
         return _lies_battlenet(daten)
-    tabelle = _lies_csv(roh, titel) if roh.strip() else None
+    try:
+        tabelle = _lies_csv(roh, titel) if roh.strip() else None
+    except csv.Error:
+        # Ein Foto statt des Quiz erwischt: fuer den CSV-Leser Zeichensalat.
+        tabelle = None
     if tabelle is not None:
         return tabelle
     raise ImportUngueltig(

@@ -141,7 +141,9 @@ describe("Antwort-Entwurf", () => {
     });
     const aendern = vi.fn();
     const { rerender } = zeige(frage, aendern);
-    expect(screen.getByText("Mehrere Antworten sind richtig")).toBeInTheDocument();
+    expect(
+      screen.getByText("Wähle alle richtigen Antworten - es sind mehrere."),
+    ).toBeInTheDocument();
     await userEvent.click(screen.getByRole("checkbox", { name: "Blau" }));
     expect(aendern).toHaveBeenLastCalledWith(expect.objectContaining({ auswahl: [1] }));
     rerender(
@@ -160,7 +162,7 @@ describe("Antwort-Entwurf", () => {
   it("wählt bei Einfachauswahl genau eine", async () => {
     const aendern = vi.fn();
     zeige(oeffentlicheFrage({ typ: "auswahl", optionen: ["Rot", "Blau"] }), aendern);
-    expect(screen.getByText("Eine Antwort ist richtig")).toBeInTheDocument();
+    expect(screen.getByText("Wähle eine Antwort.")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("radio", { name: "Rot" }));
     expect(aendern).toHaveBeenLastCalledWith(expect.objectContaining({ auswahl: [0] }));
   });

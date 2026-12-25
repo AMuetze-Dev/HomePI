@@ -18,6 +18,21 @@ export interface Entwurf {
   zuordnung: Record<string, string>;
 }
 
+/**
+ * Eine Zahl so, wie sie jemand hinschreibt: "3,5", "1.800", "1 800",
+ * "24 Türchen". `Number` allein machte aus 1.800 eine 1,8 - und aus einer
+ * richtigen Antwort eine falsche, ohne dass es jemand merkt.
+ */
+export function leseZahl(text: string): number | null {
+  if (/^\d+e\d+$/i.test(text.trim())) return Number(text);
+  const treffer = /^([+-]?\d[\d.,\s]*)(?:[^\d]*)$/.exec(text.trim());
+  if (!treffer) return null;
+  let roh = treffer[1]!.replace(/\s/g, "").replace(/[.,]+$/, "");
+  if (/^[+-]?[1-9]\d{0,2}(\.\d{3})+(,\d+)?$/.test(roh)) roh = roh.replace(/\./g, "");
+  const zahl = Number(roh.replace(",", "."));
+  return Number.isFinite(zahl) ? zahl : null;
+}
+
 export function leererEntwurf(frage: OeffentlicheFrage): Entwurf {
   const mitte =
     frage.minimum !== null && frage.maximum !== null
@@ -42,7 +57,12 @@ export function entwurfAus(
   const leer = leererEntwurf(frage);
   return {
     text: typeof wert.text === "string" ? wert.text : leer.text,
-    zahl: typeof wert.zahl === "number" ? String(wert.zahl) : leer.zahl,
+    zahl:
+      typeof wert.zahl !== "number"
+        ? leer.zahl
+        : frage.typ === "zahl"
+          ? String(wert.zahl).replace(".", ",")
+          : String(wert.zahl),
     auswahl: Array.isArray(wert.auswahl) ? (wert.auswahl as number[]) : leer.auswahl,
     x: typeof wert.x === "number" ? wert.x : null,
     y: typeof wert.y === "number" ? wert.y : null,
@@ -60,6 +80,7 @@ export function entwurfAus(
 export function alsEingabe(frage: OeffentlicheFrage, entwurf: Entwurf): AntwortEingabe {
   switch (frage.typ) {
     case "zahl":
+      return { zahl: leseZahl(entwurf.zahl) ?? NaN, eingeloggt: true };
     case "schaetzung":
       return { zahl: Number(entwurf.zahl.replace(",", ".")), eingeloggt: true };
     case "auswahl":
@@ -82,10 +103,10 @@ export function alsEingabe(frage: OeffentlicheFrage, entwurf: Entwurf): AntwortE
 export function vollstaendig(frage: OeffentlicheFrage, entwurf: Entwurf): boolean {
   switch (frage.typ) {
     case "zahl":
+      return leseZahl(entwurf.zahl) !== null;
     case "schaetzung":
       return (
-        entwurf.zahl.trim() !== "" &&
-        Number.isFinite(Number(entwurf.zahl.replace(",", ".")))
+        entwurf.zahl !== "" && Number.isFinite(Number(entwurf.zahl.replace(",", ".")))
       );
     case "auswahl":
     case "bildauswahl":
@@ -99,4 +120,13 @@ export function vollstaendig(frage: OeffentlicheFrage, entwurf: Entwurf): boolea
     default:
       return entwurf.text.trim() !== "";
   }
+}
+
+/**
+ * Ob sich der Entwurf schon merken lässt, ohne dass jemand auf „Abgeben“
+ * tippt. Anders als beim Abgeben darf eine Zuordnung noch Lücken haben.
+ */
+export function merkbar(frage: OeffentlicheFrage, entwurf: Entwurf): boolean {
+  if (frage.typ === "zuordnen") return Object.keys(entwurf.zuordnung).length > 0;
+  return vollstaendig(frage, entwurf);
 }

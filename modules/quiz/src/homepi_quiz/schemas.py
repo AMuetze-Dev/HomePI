@@ -676,6 +676,8 @@ class Platz(BaseModel):
 
 class EigeneAntwort(BaseModel):
     wert: dict[str, object]
+    #: Die eigene Antwort als Text - fuer "Deine Antwort" nach dem Aufloesen.
+    anzeige: str = ""
     eingeloggt: bool
     punkte: int | None
     richtig: bool | None
