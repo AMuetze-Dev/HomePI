@@ -110,7 +110,26 @@ export interface SchachSicht {
   remis_angeboten: number | null;
 }
 
-export type PartieSicht = SchiffeSicht | VierSicht | SchachSicht;
+// ------------------------------------------------------------------- Halma
+
+export interface HalmaSicht {
+  spiel: "halma";
+  /** [Spalte 0-24, Zeile 0-16] je Loch; Spieler 1 sitzt unten. */
+  orte: [number, number][];
+  /** Je Loch: 0 frei, sonst der Platz. */
+  steine: number[];
+  /** Wessen Startlager ein Loch ist - das Ziel des anderen. */
+  lager: number[];
+  dran: number | null;
+  /** Der Weg des letzten Zugs: Start, Sprungpunkte, Ziel. */
+  letzter: number[] | null;
+  /** Nur für den, der dran ist: jeder bewegliche Stein mit seinen Zielen. */
+  zuege: { von: number; nach: number[] }[];
+  im_ziel: number[];
+  zugzahl: number;
+}
+
+export type PartieSicht = SchiffeSicht | VierSicht | SchachSicht | HalmaSicht;
 
 export interface Tischstand {
   code: string;

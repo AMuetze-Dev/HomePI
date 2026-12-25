@@ -30,6 +30,7 @@ src/homepi_spiele/
   regeln/schiffe.py    Schiffe versenken
   regeln/viergewinnt.py
   regeln/schach.py     vollständige Regeln, Perft-geprüft
+  regeln/halma.py      Sternhalma zu zweit, 121 Löcher, Sprungketten
   dienst.py            Tisch, Plätze, Partie, Bilanz - rein
   speicher.py          I/O, entscheidet nichts
   router.py            HTTP, Cookie, Weckkanal
@@ -37,7 +38,7 @@ src/homepi_spiele/
 services/web/src/module/spiele/
   Start / TischSeite / TafelSeite   der Rahmen, für alle Spiele gleich
   katalog.tsx                       je Spiel: Spieler- und Tafelansicht
-  schiffe/ vier/ schach/            die Ansichten der Spiele
+  schiffe/ vier/ schach/ halma/     die Ansichten der Spiele
 ```
 
 ## Die eine Regel: der Server ist die einzige Wahrheit

@@ -229,3 +229,26 @@ async def test_schach_narrenmatt_und_die_zuege_nur_fuer_den_der_dran_ist(geraet:
         ende = await zug(schwarz, code, art="zug", von="d8", nach="h4")
         assert ende["ergebnis"]["grund"] == "Schachmatt"
         assert ende["partie"]["notation"][-1] == "Dd8-h4#"
+
+
+async def test_halma_ziele_nur_fuer_den_der_dran_ist_und_der_weg_auf_der_tafel(
+    geraet: Geraete,
+) -> None:
+    async with geraet() as a, geraet() as b:
+        code = (await a.post("/spiele/tische", json={"name": "Aaron"})).json()["code"]
+        await b.post(f"/spiele/tische/{code}/beitreten", json={"name": "Lisa"})
+        partie = (await a.post(f"/spiele/tische/{code}/spiel", json={"spiel": "halma"})).json()
+        erster, zweiter = (a, b) if partie["partie"]["dran"] == partie["mein_sitz"] else (b, a)
+        sicht = (await stand(erster, code))["partie"]
+        assert sicht["zuege"]
+        assert (await stand(zweiter, code))["partie"]["zuege"] == []
+        bewegung = sicht["zuege"][0]
+        nach = await zug(erster, code, art="zug", von=bewegung["von"], nach=bewegung["nach"][0])
+        assert nach["partie"]["letzter"][0] == bewegung["von"]
+        tafel = (await zweiter.get(f"/spiele/tische/{code}", params={"tafel": True})).json()
+        assert tafel["partie"]["letzter"] == nach["partie"]["letzter"]
+        assert tafel["partie"]["zuege"] == []
+        abgelehnt = await erster.post(
+            f"/spiele/tische/{code}/zug", json={"art": "zug", "von": 0, "nach": 1}
+        )
+        assert abgelehnt.status_code == 409

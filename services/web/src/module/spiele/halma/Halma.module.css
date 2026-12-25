@@ -1,0 +1,146 @@
+.spiel {
+  display: grid;
+  gap: var(--raum-3);
+  max-inline-size: 30rem;
+}
+
+.leise {
+  margin: 0;
+  color: var(--farbe-text-leise);
+}
+
+.fehler {
+  margin: 0;
+  color: var(--signal-fehler);
+}
+
+/* 26 halbe Spalten, 17 Zeilen. Zeilen liegen enger als Spalten breit sind
+   (Sechseckraster: Abstand mal Wurzel 3 durch 2) - daher das Seitenmaß. */
+.brett {
+  display: grid;
+  grid-template-columns: repeat(26, minmax(0, 1fr));
+  grid-template-rows: repeat(17, minmax(0, 1fr));
+  aspect-ratio: 26 / 29.4;
+  inline-size: 100%;
+  padding: var(--raum-2);
+  border-radius: var(--rundung-lg);
+  background: color-mix(in srgb, var(--reihe-4) 18%, var(--farbe-flaeche-erhoben));
+}
+
+.loch {
+  display: grid;
+  place-items: center;
+  position: relative;
+  min-inline-size: 0;
+  min-block-size: 0;
+  padding: 0;
+  border-radius: 50%;
+}
+
+.loch:disabled {
+  cursor: default;
+}
+
+.stein {
+  inline-size: 72%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--farbe-grund);
+  box-shadow: inset 0 1px 2px color-mix(in srgb, var(--ton-900) 30%, transparent);
+}
+
+.loch[data-lager="1"] .stein {
+  background: color-mix(in srgb, var(--reihe-1) 22%, var(--farbe-grund));
+}
+
+.loch[data-lager="2"] .stein {
+  background: color-mix(in srgb, var(--reihe-2) 22%, var(--farbe-grund));
+}
+
+.loch[data-stein="1"] .stein {
+  background: var(--reihe-1);
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--ton-900) 35%, transparent);
+}
+
+.loch[data-stein="2"] .stein {
+  background: var(--reihe-2);
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--ton-900) 35%, transparent);
+}
+
+.loch[data-weg]::before {
+  content: "";
+  position: absolute;
+  inline-size: 92%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 2px solid var(--reihe-4);
+  pointer-events: none;
+}
+
+.loch[data-gewaehlt] .stein {
+  outline: 3px solid var(--farbe-text);
+  outline-offset: 1px;
+}
+
+.loch[data-ziel]::after {
+  content: "";
+  position: absolute;
+  inline-size: 38%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  /* Hell auf dunklem Loch, dunkel auf hellem - je nach Farbschema. */
+  background: color-mix(in srgb, var(--farbe-text) 70%, transparent);
+  pointer-events: none;
+}
+
+.tafel {
+  display: grid;
+  grid-template-columns: minmax(0, min((100dvh - 17rem) * 26 / 29.4, 48rem)) minmax(
+      12rem,
+      20rem
+    );
+  justify-content: center;
+  align-items: start;
+  gap: var(--raum-5);
+}
+
+.seite {
+  display: grid;
+  gap: var(--raum-3);
+}
+
+.stand {
+  display: grid;
+  gap: var(--raum-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--text-lg);
+}
+
+.stand li {
+  display: flex;
+  align-items: center;
+  gap: var(--raum-2);
+}
+
+.stand li::before {
+  content: "";
+  inline-size: 0.9em;
+  aspect-ratio: 1;
+  border-radius: 50%;
+}
+
+.stand li[data-sitz="1"]::before {
+  background: var(--reihe-1);
+}
+
+.stand li[data-sitz="2"]::before {
+  background: var(--reihe-2);
+}
+
+@media (width < 48rem) {
+  .tafel {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
