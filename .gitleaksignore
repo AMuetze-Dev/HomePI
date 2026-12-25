@@ -20,3 +20,10 @@ e57da4db3a002ed18de73943af53e0beaf8454c5:packages/homepi-core/src/homepi_core/te
 # zitierte die beanstandete Zeile. Behoben im Folgecommit, aber die Historie
 # behält sie.
 6fc0131b14c834bb44eb97bff496c48cbd957ab0:.gitleaksignore:generic-api-key:9
+
+# Der Bank-Test lädt eine Schlüsseldatei hoch und prüft, dass ihr Inhalt beim
+# Dienst ankommt. Die "Datei" besteht aus einer PEM-Kopfzeile und drei
+# Buchstaben, ein Schlüssel ist nicht darin. Angeschlagen hat gitleaks, weil
+# die Kopfzeile zehn Zeilen später noch einmal steht und die Regel alles
+# dazwischen - gewöhnlichen Testcode - für den Schlüssel hält.
+214782f830d3c453c1a1db259bcb508192b4c958:services/web/src/module/haushaltsbuch/Bank.test.tsx:private-key:98
