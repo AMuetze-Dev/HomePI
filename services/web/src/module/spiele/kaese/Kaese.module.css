@@ -1,0 +1,88 @@
+.feld {
+  display: grid;
+  /* Punkt, Kästchen, Punkt, … - die Striche liegen in den schmalen Spuren. */
+  grid-template-columns: repeat(5, minmax(0, 1fr) minmax(0, 5fr)) minmax(0, 1fr);
+  grid-template-rows: repeat(5, minmax(0, 1fr) minmax(0, 5fr)) minmax(0, 1fr);
+  inline-size: 100%;
+  aspect-ratio: 1;
+  padding: var(--raum-2);
+  border-radius: var(--rundung-lg);
+  background: var(--farbe-flaeche-erhoben);
+}
+
+.punkt {
+  place-self: center;
+  inline-size: 70%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--farbe-text);
+}
+
+.strich {
+  position: relative;
+  min-inline-size: 0;
+  min-block-size: 0;
+  padding: 0;
+  border-radius: 2px;
+}
+
+/* Die Striche sind dünn - antippen lässt sich ein breiterer Streifen. */
+.strich::before {
+  content: "";
+  position: absolute;
+  inset: -0.6rem 0;
+}
+
+.strich[data-richtung="v"]::before {
+  inset: 0 -0.6rem;
+}
+
+.strich::after {
+  content: "";
+  position: absolute;
+  inset: 25%;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--farbe-text-leise) 25%, transparent);
+}
+
+.strich:not(:disabled):hover::after {
+  background: var(--farbe-akzent);
+}
+
+.strich[data-sitz]::after {
+  inset: 10%;
+}
+
+.strich[data-sitz="1"]::after {
+  background: var(--reihe-1);
+}
+
+.strich[data-sitz="2"]::after {
+  background: var(--reihe-2);
+}
+
+.strich[data-neu]::after {
+  box-shadow: 0 0 0 2px var(--farbe-text);
+}
+
+.strich:disabled {
+  cursor: default;
+}
+
+.kaestchen {
+  display: grid;
+  place-items: center;
+  margin: 8%;
+  border-radius: var(--rundung-sm);
+  font-weight: 700;
+  font-size: var(--text-lg);
+  color: var(--ton-50);
+}
+
+.kaestchen[data-sitz="1"] {
+  background: color-mix(in srgb, var(--reihe-1) 80%, transparent);
+}
+
+.kaestchen[data-sitz="2"] {
+  background: color-mix(in srgb, var(--reihe-2) 80%, transparent);
+}

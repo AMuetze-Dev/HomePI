@@ -154,8 +154,89 @@ export interface MuehleSicht {
   muehle: number[];
 }
 
+// ------------------------------------------------------------------- Dame
+
+export interface DameStein {
+  feld: number;
+  sitz: number;
+  dame: boolean;
+}
+
+export interface DameSicht {
+  spiel: "dame";
+  steine: DameStein[];
+  dran: number | null;
+  /** Jeder erlaubte Weg, Feld für Feld - nur für den, der dran ist. */
+  zuege: number[][];
+  schlagzwang: boolean;
+  letzter: number[] | null;
+  geschlagen: number[];
+  anzahl: number[];
+}
+
+// ---------------------------------------------------------------- Reversi
+
+export interface ReversiSicht {
+  spiel: "reversi";
+  brett: number[];
+  dran: number | null;
+  ziele: number[];
+  letzter: number | null;
+  gedreht: number[];
+  ausgesetzt: number | null;
+  zaehler: number[];
+}
+
+// ----------------------------------------------------- Fünf in einer Reihe
+
+export interface FuenfSicht {
+  spiel: "fuenf";
+  groesse: number;
+  brett: number[];
+  dran: number | null;
+  letzter: number | null;
+  reihe: number[];
+}
+
+// ----------------------------------------------------------- Käsekästchen
+
+export interface KaeseSicht {
+  spiel: "kaese";
+  kaestchen_zahl: number;
+  /** `waagrecht[y][x]`: Strich von Punkt (x, y) nach (x + 1, y). */
+  waagrecht: number[][];
+  /** `senkrecht[y][x]`: Strich von Punkt (x, y) nach (x, y + 1). */
+  senkrecht: number[][];
+  kaestchen: number[][];
+  dran: number | null;
+  letzter: ["h" | "v", number, number] | null;
+  punkte: number[];
+}
+
+// ----------------------------------------------------------------- Kalaha
+
+export interface KalahaSicht {
+  spiel: "kalaha";
+  /** `mulden[p][i]`: Mulde i von Platz p + 1, von links aus seiner Sicht. */
+  mulden: number[][];
+  speicher: number[];
+  dran: number | null;
+  letzter: number[] | null;
+  nochmal: boolean;
+  gefangen: number;
+}
+
 export type PartieSicht =
-  SchiffeSicht | VierSicht | SchachSicht | HalmaSicht | MuehleSicht;
+  | SchiffeSicht
+  | VierSicht
+  | SchachSicht
+  | HalmaSicht
+  | MuehleSicht
+  | DameSicht
+  | ReversiSicht
+  | FuenfSicht
+  | KaeseSicht
+  | KalahaSicht;
 
 export interface Tischstand {
   code: string;

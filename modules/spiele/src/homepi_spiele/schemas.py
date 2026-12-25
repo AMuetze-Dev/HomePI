@@ -11,14 +11,29 @@ from typing import Annotated
 
 from pydantic import BaseModel, Field
 
+from .regeln.dame import DameSicht
+from .regeln.fuenf import FuenfSicht
 from .regeln.halma import HalmaSicht
+from .regeln.kaesekaestchen import KaeseSicht
+from .regeln.kalaha import KalahaSicht
 from .regeln.muehle import MuehleSicht
+from .regeln.reversi import ReversiSicht
 from .regeln.schach import SchachSicht
 from .regeln.schiffe import SchiffeSicht
 from .regeln.viergewinnt import VierSicht
 
 PartieSicht = Annotated[
-    SchiffeSicht | VierSicht | SchachSicht | HalmaSicht | MuehleSicht, Field(discriminator="spiel")
+    SchiffeSicht
+    | VierSicht
+    | SchachSicht
+    | HalmaSicht
+    | MuehleSicht
+    | DameSicht
+    | ReversiSicht
+    | FuenfSicht
+    | KaeseSicht
+    | KalahaSicht,
+    Field(discriminator="spiel"),
 ]
 
 

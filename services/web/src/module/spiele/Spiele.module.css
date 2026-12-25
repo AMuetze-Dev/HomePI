@@ -175,3 +175,19 @@
 .tafel {
   font-size: var(--lese-md);
 }
+
+.stand {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--raum-2) var(--raum-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.stand li {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--raum-2);
+}

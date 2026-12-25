@@ -32,6 +32,8 @@ src/homepi_spiele/
   regeln/schach.py     vollständige Regeln, Perft-geprüft
   regeln/halma.py      Sternhalma zu zweit, 121 Löcher, Sprungketten
   regeln/muehle.py     setzen, ziehen, springen, schlagen
+  regeln/dame.py       deutsche Regeln: Schlagzwang, fliegende Dame
+  regeln/reversi.py    / fuenf.py / kaesekaestchen.py / kalaha.py
   dienst.py            Tisch, Plätze, Partie, Bilanz - rein
   speicher.py          I/O, entscheidet nichts
   router.py            HTTP, Cookie, Weckkanal
@@ -40,7 +42,8 @@ services/web/src/module/spiele/
   Start / TischSeite / TafelSeite   der Rahmen, für alle Spiele gleich
   katalog.tsx                       je Spiel: Spieler- und Tafelansicht
   schiffe/ vier/ schach/           die Ansichten der Spiele
-  halma/ muehle/
+  halma/ muehle/ dame/ reversi/ fuenf/ kaese/ kalaha/
+  Feldbrett.tsx                     Brett aus gleichen Feldern, für Dame & Co.
 ```
 
 ## Die eine Regel: der Server ist die einzige Wahrheit

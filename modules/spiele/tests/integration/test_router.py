@@ -279,3 +279,28 @@ async def test_muehle_setzen_muehle_schliessen_stein_nehmen(geraet: Geraete) -> 
         nach = await zug(erster, code, art="schlagen", feld=6)
         assert nach["partie"]["steine"][6] == 0
         assert nach["partie"]["dran"] != nach["mein_sitz"]
+
+
+ERSTE_ZUEGE: dict[str, Callable[[dict[str, Any]], dict[str, Any]]] = {
+    "dame": lambda s: {"art": "zug", "weg": s["zuege"][0]},
+    "reversi": lambda s: {"art": "setzen", "feld": s["ziele"][0]},
+    "fuenf": lambda s: {"art": "setzen", "feld": 112},
+    "kaese": lambda s: {"art": "strich", "richtung": "h", "x": 0, "y": 0},
+    "kalaha": lambda s: {"art": "mulde", "mulde": 0},
+}
+
+
+@pytest.mark.parametrize("spiel", sorted(ERSTE_ZUEGE))
+async def test_die_brettspiele_im_wechsel(geraet: Geraete, spiel: str) -> None:
+    async with geraet() as a, geraet() as b:
+        code = (await a.post("/spiele/tische", json={"name": "Aaron"})).json()["code"]
+        await b.post(f"/spiele/tische/{code}/beitreten", json={"name": "Lisa"})
+        partie = (await a.post(f"/spiele/tische/{code}/spiel", json={"spiel": spiel})).json()
+        assert partie["partie"]["spiel"] == spiel
+        erster, zweiter = (a, b) if partie["partie"]["dran"] == partie["mein_sitz"] else (b, a)
+        sicht = (await stand(erster, code))["partie"]
+        nach = await zug(erster, code, **ERSTE_ZUEGE[spiel](sicht))
+        assert nach["partie"]["dran"] != nach["mein_sitz"]
+        abgelehnt = await erster.post(f"/spiele/tische/{code}/zug", json=ERSTE_ZUEGE[spiel](sicht))
+        assert abgelehnt.status_code == 409
+        assert (await stand(zweiter, code))["am_zug"] == [3 - nach["mein_sitz"]]

@@ -1,10 +1,20 @@
 import type { ComponentType } from "react";
 
 import type { PartieSicht, Zug } from "./api";
+import { DameSpieler } from "./dame/DameSpieler";
+import { DameTafel } from "./dame/DameTafel";
+import { FuenfSpieler } from "./fuenf/FuenfSpieler";
+import { FuenfTafel } from "./fuenf/FuenfTafel";
 import { HalmaSpieler } from "./halma/HalmaSpieler";
 import { HalmaTafel } from "./halma/HalmaTafel";
+import { KaeseSpieler } from "./kaese/KaeseSpieler";
+import { KaeseTafel } from "./kaese/KaeseTafel";
+import { KalahaSpieler } from "./kalaha/KalahaSpieler";
+import { KalahaTafel } from "./kalaha/KalahaTafel";
 import { MuehleSpieler } from "./muehle/MuehleSpieler";
 import { MuehleTafel } from "./muehle/MuehleTafel";
+import { ReversiSpieler } from "./reversi/ReversiSpieler";
+import { ReversiTafel } from "./reversi/ReversiTafel";
 import { SchachSpieler } from "./schach/SchachSpieler";
 import { SchachTafel } from "./schach/SchachTafel";
 import { SchiffeSpieler } from "./schiffe/SchiffeSpieler";
@@ -40,6 +50,11 @@ const ANSICHTEN: Record<PartieSicht["spiel"], Ansichten> = {
   schach: { Spieler: SchachSpieler, Tafel: SchachTafel },
   halma: { Spieler: HalmaSpieler, Tafel: HalmaTafel },
   muehle: { Spieler: MuehleSpieler, Tafel: MuehleTafel },
+  dame: { Spieler: DameSpieler, Tafel: DameTafel },
+  reversi: { Spieler: ReversiSpieler, Tafel: ReversiTafel },
+  fuenf: { Spieler: FuenfSpieler, Tafel: FuenfTafel },
+  kaese: { Spieler: KaeseSpieler, Tafel: KaeseTafel },
+  kalaha: { Spieler: KalahaSpieler, Tafel: KalahaTafel },
 };
 
 export function SpielerAnsicht(props: SpielerProps<PartieSicht>) {
