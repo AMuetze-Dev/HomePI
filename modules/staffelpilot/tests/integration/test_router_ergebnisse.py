@@ -162,4 +162,7 @@ class TestKartenstatistik:
 
         zeilen = (await client.get(f"/staffelpilot/statistik/karten?staffel_id={eine}")).json()
 
-        assert [z["mannschaft"] for z in zeilen] == ["A"]
+        # Wer gespielt hat, steht mit null Karten dabei - die fairste
+        # Mannschaft fehlte sonst. Gefragt ist hier nur: niemand aus der anderen.
+        assert [z["mannschaft"] for z in zeilen if z["spieler"]] == ["A"]
+        assert "B" not in {z["mannschaft"] for z in zeilen}

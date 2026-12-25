@@ -10,6 +10,8 @@ import type { Auftrag, AuftragZeile } from "./api";
 export function ergebnisSatz(z: AuftragZeile): string {
   if (z.meldung) return z.meldung;
   if (z.zustand === "angefordert") return "Wartet auf den Prüfdienst";
+  // Der Zustand steht daneben. „Keine Spielberichte" waere hier erfunden.
+  if (z.zustand === "abgebrochen") return "";
   if (z.art === "initialisierung") return "Mannschaften geholt";
   if (z.gepruefte === 0) return "Keine Spielberichte im Prüfzeitraum";
   return `${z.gepruefte} geprüft, ${z.befunde} Befunde`;

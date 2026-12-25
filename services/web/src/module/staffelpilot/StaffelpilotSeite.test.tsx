@@ -169,6 +169,7 @@ beforeEach(() => {
     offen: 0,
     spiele: 0,
     abgehakt: 0,
+    ohne_befund: 0,
     vorgaenge: 0,
     nach_schwere: [],
     nach_regel: [],

@@ -3,15 +3,15 @@ import { useState } from "react";
 import {
   Aufklappung,
   Auswahl,
-  Druckflaeche,
-  Etikett,
   Feld,
   Hinweis,
-  Karte,
   Knopf,
   Knopfzeile,
   Leerzustand,
+  Reihe,
+  Tabelle,
   Tafel,
+  Zelle,
   useAufklappung,
 } from "../../ui";
 import { type Altersklasse, type NeueStaffel, type Staffel } from "./api";
@@ -75,17 +75,21 @@ export function StaffelnTafel({
           Prüfdienst sie nicht.
         </Leerzustand>
       ) : (
-        <ul className={stil.liste} aria-label="Staffeln">
+        <Tabelle
+          beschriftung="Staffeln"
+          raster="minmax(0, 2fr) minmax(0, 1.5fr) 6rem 5rem 7rem"
+          spalten={["Staffel", "Spielklasse", "Alter", "Saison", "Zustand"]}
+          rechtsBuendig
+        >
           {staffeln.map((s) => (
-            <li key={s.id}>
-              <StaffelKarte
-                staffel={s}
-                onAendern={(daten) => onAendern(s.id, daten)}
-                onLoeschen={() => onLoeschen(s.id)}
-              />
-            </li>
+            <StaffelReihe
+              key={s.id}
+              staffel={s}
+              onAendern={(daten) => onAendern(s.id, daten)}
+              onLoeschen={() => onLoeschen(s.id)}
+            />
           ))}
-        </ul>
+        </Tabelle>
       )}
     </Tafel>
   );
@@ -102,7 +106,7 @@ function zahl(text: string): number {
   return Number.isFinite(wert) && wert >= 0 && wert <= 99 ? wert : 0;
 }
 
-function StaffelKarte({
+function StaffelReihe({
   staffel,
   onAendern,
   onLoeschen,
@@ -120,24 +124,11 @@ function StaffelKarte({
   const [fragtNach, setFragtNach] = useState(false);
 
   return (
-    <Karte className={stil.stapel}>
-      <Druckflaeche
-        className={stil.kopf}
-        onClick={() => setOffen(!offen)}
-        aria-expanded={offen}
-      >
-        <span className={stil.paarung}>{staffel.name}</span>
-        <span className={stil.zeile}>
-          <span className={stil.datum}>{staffel.spielklasse}</span>
-          <Etikett>{klassenWort(staffel.altersklasse)}</Etikett>
-          {staffel.saison && <Etikett mono>{staffel.saison}</Etikett>}
-          <Etikett ton={staffel.aktiv ? "gut" : "neutral"}>
-            {staffel.aktiv ? "aktiv" : "stillgelegt"}
-          </Etikett>
-        </span>
-      </Druckflaeche>
-
-      {offen && (
+    <Reihe
+      onKlick={() => setOffen(!offen)}
+      offen={offen}
+      leise={!staffel.aktiv}
+      ausklappung={
         <div className={stil.detail}>
           <form
             className={stil.formular}
@@ -229,8 +220,16 @@ function StaffelKarte({
           <h3 className={stil.formularTitel}>Mannschaften</h3>
           <MannschaftenListe staffelId={staffel.id} />
         </div>
-      )}
-    </Karte>
+      }
+    >
+      <Zelle>{staffel.name}</Zelle>
+      <Zelle leise>{staffel.spielklasse}</Zelle>
+      <Zelle leise>{klassenWort(staffel.altersklasse)}</Zelle>
+      <Zelle leise>{staffel.saison}</Zelle>
+      <Zelle rechts leise>
+        {staffel.aktiv ? "aktiv" : "stillgelegt"}
+      </Zelle>
+    </Reihe>
   );
 }
 

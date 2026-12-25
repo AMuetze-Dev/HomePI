@@ -8,15 +8,19 @@ import stil from "./Tabelle.module.css";
  *  Mal eine andere. */
 const Raster = createContext<string>("1fr");
 
+/** Ein Spaltenkopf. `rechts` steht über Zahlen - wie ihre `<Zelle rechts>`. */
+export type Spalte = string | { wort: string; rechts: true };
+
 interface TabelleProps {
   /** Benennt die Liste für Screenreader. */
   beschriftung: string;
   /** `grid-template-columns`, etwa "1.6fr 1fr 1fr .9fr .7fr". */
   raster: string;
   /** Die Spaltenköpfe. Leer lassen, wo die Werte für sich sprechen. */
-  spalten?: readonly string[];
+  spalten?: readonly Spalte[];
   /**
-   * Die letzte Spalte steht rechts — wie ihre `<Zelle rechts>`.
+   * Die letzte Spalte steht rechts — wie ihre `<Zelle rechts>`. Stehen
+   * mehrere rechts, sagt es jede selbst: `{ wort: "Gelb", rechts: true }`.
    *
    * Ausdrücklich und nicht geraten: Eine Tabelle, deren letzte Spalte links
    * ausgerichtet ist, bekam sonst einen Kopf, der rechts stand. Das sieht
@@ -66,9 +70,15 @@ export function Tabelle({
             style={{ gridTemplateColumns: raster }}
             aria-hidden="true"
           >
-            {spalten.map((wort) => (
-              <span key={wort}>{wort}</span>
-            ))}
+            {spalten.map((spalte) =>
+              typeof spalte === "string" ? (
+                <span key={spalte}>{spalte}</span>
+              ) : (
+                <span key={spalte.wort} className={stil.kopfRechts}>
+                  {spalte.wort}
+                </span>
+              ),
+            )}
           </div>
         )}
 
@@ -149,16 +159,21 @@ export function Reihe({
 }
 
 /**
- * Eine Zelle. `rechts` für die letzte Spalte, `leise` für alles, was nur
- * danebensteht — Staffel, Datum, Kennung.
+ * Eine Zelle. `rechts` für Zahlen und die letzte Spalte, `leise` für alles,
+ * was nur danebensteht — Staffel, Datum, Kennung.
+ *
+ * `einheit` macht eine nackte Zahl verständlich, sobald der Spaltenkopf fehlt:
+ * Am Telefon steht „25 Gelb" statt „25", und vorgelesen wird es immer so.
  */
 export function Zelle({
   rechts = false,
   leise = false,
+  einheit,
   children,
 }: {
   rechts?: boolean;
   leise?: boolean;
+  einheit?: string;
   children: ReactNode;
 }) {
   return (
@@ -172,6 +187,7 @@ export function Zelle({
         .join(" ")}
     >
       {children}
+      {einheit && <span className={stil.einheit}> {einheit}</span>}
     </span>
   );
 }

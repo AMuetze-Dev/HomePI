@@ -6,11 +6,16 @@ import {
   Etikett,
   Hinweis,
   Karte,
+  Kennzahl,
+  Kennzahlen,
   Knopf,
   Leerzustand,
   Platzhalter,
+  Reihe,
+  Tabelle,
   Tafel,
   Wahl,
+  Zelle,
 } from "../../ui";
 import {
   type Auftrag,
@@ -245,27 +250,31 @@ export function PrueflaufTafel({
             Was hier steht, sind die vergangenen Prüfläufe mit ihrem Ergebnis.
           </Leerzustand>
         ) : (
-          <ul className={stil.liste} aria-label="Bisherige Läufe">
+          <Tabelle
+            beschriftung="Bisherige Läufe"
+            raster="minmax(8rem, 1fr) minmax(0, 2fr) 7rem 8rem"
+            spalten={["Auftrag", "Ergebnis", "Angefordert", "Zustand"]}
+            rechtsBuendig
+          >
             {verlauf.map((z) => (
-              <li key={z.id}>
-                <Karte className={stil.stapel}>
-                  <div className={stil.zeile}>
-                    <span className={stil.paarung}>{ART_WORT[z.art]}</span>
-                    <Etikett ton={ZUSTAND_TON[z.zustand]}>
-                      {ZUSTAND_WORT[z.zustand]}
-                    </Etikett>
-                    <span className={stil.datum}>{alsZeit(z.angelegt)}</span>
-                  </div>
-                  <p className={stil.vorgangHinweis}>{ergebnisSatz(z)}</p>
-                  {/* Auch hier das Abbild. Vorher gab es die Vorschau nur,
-                    solange ein Lauf arbeitete -- und genau das Bild, das man
-                    sehen will, entsteht beim Scheitern: danach war es weg,
-                    und uebrig blieb das Protokoll. */}
-                  <Vorschau auftrag={z} />
-                </Karte>
-              </li>
+              <Reihe
+                key={z.id}
+                offen
+                // Auch hier das Abbild. Das Bild, das man sehen will, entsteht
+                // beim Scheitern - ohne das wäre es danach weg.
+                ausklappung={<Vorschau auftrag={z} />}
+              >
+                <Zelle>{ART_WORT[z.art]}</Zelle>
+                <Zelle leise>{ergebnisSatz(z)}</Zelle>
+                <Zelle leise>{alsZeit(z.angelegt)}</Zelle>
+                <Zelle rechts>
+                  <Etikett ton={ZUSTAND_TON[z.zustand]}>
+                    {ZUSTAND_WORT[z.zustand]}
+                  </Etikett>
+                </Zelle>
+              </Reihe>
             ))}
-          </ul>
+          </Tabelle>
         )}
       </Abschnitt>
     </Tafel>
@@ -489,30 +498,14 @@ function Uebertragungsstreifen({
         </p>
       )}
 
-      <ul className={stil.kennzahlen} aria-label="Übertragung">
-        {/* Drei Nullen nebeneinander waren drei Blickfaenge ohne Inhalt.
-            Was nichts zu tun gibt, tritt zurueck. */}
-        <li className={stil.kennzahl}>
-          <span className={stand.offen ? stil.zahl : stil.zahlLeer}>{stand.offen}</span>
-          <span className={stil.zahlName}>vorgemerkt</span>
-        </li>
-        <li className={stil.kennzahl}>
-          <span className={stand.fertig ? stil.zahl : stil.zahlLeer}>{stand.fertig}</span>
-          <span className={stil.zahlName}>eingetragen</span>
-        </li>
-        <li className={stil.kennzahl}>
-          <span className={stand.fehler ? stil.zahlWarnend : stil.zahlLeer}>
-            {stand.fehler}
-          </span>
-          <span className={stil.zahlName}>gescheitert</span>
-        </li>
+      <Kennzahlen beschriftung="Übertragung">
+        <Kennzahl wert={stand.offen} bezeichnung="vorgemerkt" />
+        <Kennzahl wert={stand.fertig} bezeichnung="eingetragen" />
+        <Kennzahl wert={stand.fehler} bezeichnung="gescheitert" />
         {stand.selbst > 0 && (
-          <li className={stil.kennzahl}>
-            <span className={stil.zahl}>{stand.selbst}</span>
-            <span className={stil.zahlName}>selbst geprüft</span>
-          </li>
+          <Kennzahl wert={stand.selbst} bezeichnung="selbst geprüft" />
         )}
-      </ul>
+      </Kennzahlen>
 
       {stand.fehlerhafte.length > 0 && (
         <GescheiterteUebertragungen
@@ -524,7 +517,7 @@ function Uebertragungsstreifen({
       <div className={stil.knoepfe}>
         <Knopf
           groesse="sm"
-          auspraegung={stand.pausiert ? "primaer" : "leise"}
+          auspraegung={stand.pausiert ? "sekundaer" : "leise"}
           onClick={() => onPause(!stand.pausiert)}
         >
           {stand.pausiert ? "Übertragung freigeben" : "Anhalten"}

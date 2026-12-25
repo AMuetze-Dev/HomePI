@@ -1,0 +1,174 @@
+/* Nur Tokens (docs/08-design.md). */
+
+.ansicht {
+  display: flex;
+  flex-direction: column;
+  gap: var(--raum-8);
+  container-type: inline-size;
+}
+
+/* Die Tabelle fuehrt, die Diagramme stehen daneben, sobald beide Platz haben.
+   Gemessen an der eigenen Breite: Wie viel die Huelle laesst, weiss das
+   Fenster nicht. */
+.zweispaltig {
+  display: grid;
+  gap: var(--raum-8);
+}
+
+.spalte {
+  display: flex;
+  flex-direction: column;
+  gap: var(--raum-8);
+  min-width: 0;
+}
+
+.raster {
+  display: grid;
+  gap: var(--raum-4);
+  align-items: start;
+}
+
+.filter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--raum-2);
+}
+
+/* Schmaler wird das Feld unlesbar - dann rutscht die Ansichtswahl darunter. */
+.staffelwahl {
+  min-width: 11rem;
+}
+
+.kartenspalte {
+  display: flex;
+  flex-direction: column;
+  gap: var(--raum-4);
+  min-width: 0;
+}
+
+@container (width >= 44rem) {
+  .raster {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@container (width >= 68rem) {
+  .zweispaltig {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 3fr);
+    align-items: start;
+  }
+}
+
+.karte {
+  display: flex;
+  flex-direction: column;
+  gap: var(--raum-4);
+  min-width: 0;
+}
+
+.kartenTitel {
+  margin: 0;
+  font-size: var(--text-md);
+  font-weight: var(--gewicht-halbfett);
+}
+
+.fussnote {
+  margin: 0;
+  font-size: var(--text-xs);
+  color: var(--farbe-text-gedaempft);
+}
+
+/* Eine Null ist keine Auskunft, die man sucht. */
+.null {
+  color: var(--farbe-text-leise);
+}
+
+.mehr {
+  display: flex;
+  justify-content: center;
+}
+
+.aufgeklappt {
+  padding: var(--raum-2) 0 var(--raum-5) var(--raum-5);
+  border-left: 2px solid color-mix(in srgb, var(--farbe-akzent) 45%, transparent);
+  margin: var(--raum-1) 0 var(--raum-2) var(--raum-2);
+}
+
+@media (width < 48rem) {
+  .aufgeklappt {
+    margin-left: 0;
+    padding-left: var(--raum-4);
+  }
+}
+
+/* ── Ein Befund in der Liste ─────────────────────────────────────────── */
+
+.befund {
+  display: flex;
+  flex-direction: column;
+  gap: var(--raum-1);
+  min-width: 0;
+}
+
+.befundTitel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--raum-2);
+}
+
+/* ── Rangliste: Name, Zahl, darunter der Balken ──────────────────────── */
+
+.rang {
+  display: flex;
+  flex-direction: column;
+  gap: var(--raum-3);
+}
+
+.rang > li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--raum-1) var(--raum-3);
+  font-size: var(--text-sm);
+}
+
+.rangName {
+  overflow-wrap: anywhere;
+}
+
+.rangZahl {
+  font-weight: var(--gewicht-halbfett);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.rangOffen {
+  font-weight: var(--gewicht-normal);
+  color: var(--farbe-text-gedaempft);
+}
+
+.bahn {
+  grid-column: 1 / -1;
+  height: var(--raum-1);
+  overflow: hidden;
+  border-radius: var(--rundung-voll);
+  background: var(--farbe-flaeche-gedaempft);
+}
+
+.balkenNeutral,
+.balkenFehler,
+.balkenWarnung {
+  display: block;
+  height: 100%;
+  border-radius: var(--rundung-voll);
+  background: var(--farbe-akzent);
+}
+
+.balkenFehler {
+  background: var(--signal-fehler);
+}
+
+.balkenWarnung {
+  background: var(--signal-warnung);
+}

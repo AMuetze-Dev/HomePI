@@ -275,6 +275,15 @@ describe("Der Verlauf", () => {
     expect(within(liste).getByText("DFBnet weg")).toBeInTheDocument();
     expect(within(liste).getByText("Gescheitert")).toBeInTheDocument();
   });
+
+  it("erfindet zu einem abgebrochenen Lauf kein Ergebnis", async () => {
+    mitStand(null, [auftrag({ zustand: "abgebrochen", gepruefte: 0, meldung: "" })]);
+    render(<PrueflaufTafel staffeln={[staffel()]} />);
+
+    const liste = await screen.findByRole("list", { name: "Bisherige Läufe" });
+    expect(within(liste).getByText("Abgebrochen")).toBeInTheDocument();
+    expect(within(liste).queryByText(/Keine Spielberichte/)).not.toBeInTheDocument();
+  });
 });
 
 describe("Die Übertragung", () => {

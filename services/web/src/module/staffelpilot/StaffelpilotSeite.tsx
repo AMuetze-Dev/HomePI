@@ -44,10 +44,10 @@ import { alsDatum } from "./datum";
 import { Einrichtung } from "./Einrichtung";
 import { EinsatzuebersichtMenue, EinsatzuebersichtStand } from "./Einsatzuebersicht";
 import { EinstellungenTafel } from "./EinstellungenTafel";
-import { ErgebnisseTafel } from "./ErgebnisseTafel";
 import { LeitfadenTafel } from "./LeitfadenTafel";
 import { PrueflaufTafel } from "./PrueflaufTafel";
 import { StaffelnTafel } from "./StaffelnTafel";
+import { StatistikTafel } from "./StatistikTafel";
 import { UebersichtTafel } from "./UebersichtTafel";
 import { useEinsatzuebersicht } from "./useEinsatzuebersicht";
 import { ZugangKarte } from "./ZugangKarte";
@@ -268,7 +268,7 @@ export function StaffelpilotSeite({ unterseite = "uebersicht" }: ModulProps) {
   }
 
   if (unterseite === "statistik" || unterseite === "ergebnisse") {
-    return <ErgebnisseTafel staffeln={staffeln} />;
+    return <StatistikTafel staffeln={staffeln} />;
   }
 
   if (unterseite === "prueflauf") {

@@ -1177,8 +1177,9 @@ class SpielerKartenAusgabe(BaseModel):
     gelb: int
     gelbrot: int
     rot: int
-    #: Die naechste Gelbe sperrt (4, 9, 14 ...). Pokal und Meisterschaft
-    #: zusammen gezaehlt -- getrennt rechnet die Regel im Pruefdienst.
+    #: Verwarnungen in der Meisterschaft seit der letzten Sperre (§ 58 SpO).
+    verwarnungen: int
+    #: Die naechste Gelbe sperrt.
     vorwarnung: bool
 
 
@@ -1189,7 +1190,80 @@ class MannschaftKartenAusgabe(BaseModel):
     gelb: int
     gelbrot: int
     rot: int
+    #: Gespielte Spiele dieser Mannschaft -- ausgefallene zaehlen nicht.
+    spiele: int
+    #: Gelb 1, Gelb-Rot 3, Rot 5. Weniger ist fairer.
+    fairness: int
     spieler: list[SpielerKartenAusgabe]
+
+
+class KartenzahlAusgabe(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    gelb: int
+    gelbrot: int
+    rot: int
+
+
+class PartieAusgabe(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    datum: dt.date
+    heim: str
+    gast: str
+    ergebnis: str
+
+
+class MonatAusgabe(KartenzahlAusgabe):
+    #: "2026-09"
+    monat: str
+    spiele: int
+    mit_ergebnis: int
+    tore: int
+
+
+class SpielabschnittAusgabe(KartenzahlAusgabe):
+    wort: str
+
+
+class MannschaftToreAusgabe(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    mannschaft: str
+    spiele: int
+    tore: int
+    gegentore: int
+
+
+class StaffelZahlenAusgabe(KartenzahlAusgabe):
+    staffel: str
+    spiele: int
+    mit_ergebnis: int
+    tore: int
+    befunde: int
+
+
+class SaisonAusgabe(KartenzahlAusgabe):
+    """Die gespielten Spiele in Zahlen.
+
+    `mit_ergebnis` steht neben `spiele`, weil die beiden auseinanderfallen
+    koennen: ein abgebrochenes Spiel hat Karten, aber kein Ergebnis. Tore je
+    Spiel rechnen mit dem einen, Karten je Spiel mit dem anderen.
+    """
+
+    spiele: int
+    mit_ergebnis: int
+    tore: int
+    heimsiege: int
+    remis: int
+    auswaertssiege: int
+    ohne_karte: int
+    torreichstes: PartieAusgabe | None
+    hoechster_sieg: PartieAusgabe | None
+    monate: list[MonatAusgabe]
+    abschnitte: list[SpielabschnittAusgabe]
+    mannschaften: list[MannschaftToreAusgabe]
+    staffeln: list[StaffelZahlenAusgabe]
 
 
 class Auswertung(BaseModel):
@@ -1203,6 +1277,8 @@ class Auswertung(BaseModel):
     offen: int
     spiele: int
     abgehakt: int
+    #: Spiele, bei denen kein Befund auffiel.
+    ohne_befund: int
     vorgaenge: int
     nach_schwere: list[Posten]
     nach_regel: list[Posten]

@@ -1,9 +1,20 @@
 import { useCallback, useEffect, useState } from "react";
 
-import { Etikett, Hinweis, Karte, Klappkopf, Knopf, Platzhalter } from "../../ui";
+import {
+  Etikett,
+  Hinweis,
+  Karte,
+  Klappkopf,
+  Platzhalter,
+  Reihe,
+  Segmentwahl,
+  Tabelle,
+  Zelle,
+} from "../../ui";
 import { type BefundZeile, type Schwere, ladeAlleBefunde } from "./api";
 import { alsDatum } from "./datum";
 import stil from "./StaffelpilotSeite.module.css";
+import eigen from "./Statistik.module.css";
 import { meldung } from "../../api/client";
 
 const TON: Record<Schwere, "fehler" | "warnung" | "neutral"> = {
@@ -23,6 +34,11 @@ const ENTSCHEIDUNG_WORT = {
   kenntnis: "zur Kenntnis",
   verworfen: "verworfen",
 } as const;
+
+const AUSWAHL = [
+  { wert: "alle", wort: "Alle" },
+  { wert: "offen", wort: "Nur offene" },
+] as const;
 
 /**
  * Jeder Befund einzeln, über alle Spiele hinweg.
@@ -66,15 +82,13 @@ export function BefundeListe({ staffelId }: { staffelId?: string | undefined }) 
 
       {offen && (
         <div className={stil.detail}>
-          <div className={stil.filterZeile}>
-            <Knopf
-              groesse="sm"
-              auspraegung={nurOffen ? "primaer" : "leise"}
-              aria-pressed={nurOffen}
-              onClick={() => setNurOffen(!nurOffen)}
-            >
-              Nur offene
-            </Knopf>
+          <div>
+            <Segmentwahl
+              beschriftung="Befunde einschränken"
+              optionen={AUSWAHL}
+              wert={nurOffen ? "offen" : "alle"}
+              beiWahl={(wahl) => setNurOffen(wahl === "offen")}
+            />
           </div>
 
           {fehler && (
@@ -94,30 +108,43 @@ export function BefundeListe({ staffelId }: { staffelId?: string | undefined }) 
                 : "Keine Befunde."}
             </p>
           ) : (
-            <ul className={stil.liste} aria-label="Befunde">
+            <Tabelle
+              beschriftung="Befunde"
+              raster="minmax(0, 3fr) minmax(0, 3fr) 6rem minmax(7rem, 1fr)"
+              spalten={["Befund", "Spiel", "Datum", "Stand"]}
+              rechtsBuendig
+            >
               {zeilen.map((z) => (
-                <li key={z.id}>
-                  <Karte blank>
-                    <div className={stil.zeile}>
-                      <Etikett ton={TON[z.schwere]}>{SCHWERE_WORT[z.schwere]}</Etikett>
-                      <span className={stil.paarung}>{z.titel}</span>
-                    </div>
-                    <p className={stil.befundWer}>
-                      {z.heim} – {z.gast} · {alsDatum(z.datum)}
-                      {z.person && ` · ${z.person}`}
-                    </p>
-                    <div className={stil.zeile}>
-                      <Etikett ton={z.entscheidung === "offen" ? "warnung" : "gut"}>
-                        {ENTSCHEIDUNG_WORT[z.entscheidung]}
-                      </Etikett>
-                      {z.vorgang_id !== null && <Etikett>Vorgang</Etikett>}
-                      <Etikett mono>{z.regel}</Etikett>
-                    </div>
-                    {z.grund && <p className={stil.vorgangHinweis}>{z.grund}</p>}
-                  </Karte>
-                </li>
+                <Reihe key={z.id} leise={z.entscheidung !== "offen"}>
+                  <Zelle>
+                    <span className={eigen.befund}>
+                      <span className={eigen.befundTitel}>
+                        {z.titel}
+                        {z.schwere !== "hinweis" && (
+                          <Etikett ton={TON[z.schwere]}>
+                            {SCHWERE_WORT[z.schwere]}
+                          </Etikett>
+                        )}
+                      </span>
+                      {z.person && <span className={stil.befundWer}>{z.person}</span>}
+                      {z.grund && <span className={stil.befundWer}>{z.grund}</span>}
+                    </span>
+                  </Zelle>
+                  <Zelle leise>
+                    {z.heim} – {z.gast}
+                  </Zelle>
+                  <Zelle leise>{alsDatum(z.datum)}</Zelle>
+                  <Zelle rechts>
+                    {z.vorgang_id !== null && <Etikett>Vorgang</Etikett>}
+                    {z.entscheidung === "offen" ? (
+                      <Etikett ton="warnung">offen</Etikett>
+                    ) : (
+                      <span>{ENTSCHEIDUNG_WORT[z.entscheidung]}</span>
+                    )}
+                  </Zelle>
+                </Reihe>
               ))}
-            </ul>
+            </Tabelle>
           )}
         </div>
       )}

@@ -134,6 +134,8 @@ class TestSichtbarkeit:
         assert set(zusammen.values()) == {0}
         ergebnisse = (await verwalterin.get("/staffelpilot/ergebnisse")).json()
         assert [ergebnisse[k] for k in ("befunde", "spiele", "vorgaenge")] == [0, 0, 0]
+        assert (await verwalterin.get("/staffelpilot/statistik/saison")).json()["spiele"] == 0
+        assert (await verwalterin.get("/staffelpilot/statistik/karten")).json() == []
         assert (await verwalterin.get("/staffelpilot/einrichtung")).json()["staffeln"] == 0
         stand = (await verwalterin.get("/staffelpilot/uebertragungen")).json()
         assert stand["offen"] == 0
