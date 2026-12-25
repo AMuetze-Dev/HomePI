@@ -91,7 +91,26 @@ export interface VierSicht {
   gewinnreihe: number[][];
 }
 
-export type PartieSicht = SchiffeSicht | VierSicht;
+// ------------------------------------------------------------------ Schach
+
+export interface SchachSicht {
+  spiel: "schach";
+  /** 64 Felder, a1 zuerst: "wK", "bP" oder leer. */
+  felder: string[];
+  /** Der Platz, der Weiß spielt. */
+  weiss: number;
+  dran: number | null;
+  schach: boolean;
+  /** Der letzte Zug als zwei Feldnamen, etwa ["e2", "e4"]. */
+  letzter: string[] | null;
+  /** Nur für den, der dran ist: von welchem Feld wohin es geht. */
+  zuege: Record<string, string[]>;
+  geschlagen: string[];
+  notation: string[];
+  remis_angeboten: number | null;
+}
+
+export type PartieSicht = SchiffeSicht | VierSicht | SchachSicht;
 
 export interface Tischstand {
   code: string;

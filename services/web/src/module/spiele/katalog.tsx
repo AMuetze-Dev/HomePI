@@ -1,6 +1,8 @@
 import type { ComponentType } from "react";
 
 import type { PartieSicht, Zug } from "./api";
+import { SchachSpieler } from "./schach/SchachSpieler";
+import { SchachTafel } from "./schach/SchachTafel";
 import { SchiffeSpieler } from "./schiffe/SchiffeSpieler";
 import { SchiffeTafel } from "./schiffe/SchiffeTafel";
 import { VierSpieler } from "./vier/VierSpieler";
@@ -31,6 +33,7 @@ interface Ansichten {
 const ANSICHTEN: Record<PartieSicht["spiel"], Ansichten> = {
   schiffe: { Spieler: SchiffeSpieler, Tafel: SchiffeTafel },
   vier: { Spieler: VierSpieler, Tafel: VierTafel },
+  schach: { Spieler: SchachSpieler, Tafel: SchachTafel },
 };
 
 export function SpielerAnsicht(props: SpielerProps<PartieSicht>) {

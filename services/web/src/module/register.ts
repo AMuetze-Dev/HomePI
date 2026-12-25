@@ -1,4 +1,3 @@
-import { lazy } from "react";
 import { modulAusPfad, nachladbar } from "./nachladbar";
 import type { Breite, ModulOberflaeche, Unterseite } from "./typen";
 
@@ -43,8 +42,8 @@ const VorkochenSeite = nachladbar(() =>
   import("./vorkochen/VorkochenSeite").then((m) => m.VorkochenSeite),
 );
 
-const SpieleSeite = lazy(() =>
-  import("./spiele/SpieleSeite").then((m) => ({ default: m.SpieleSeite })),
+const SpieleSeite = nachladbar(() =>
+  import("./spiele/SpieleSeite").then((m) => m.SpieleSeite),
 );
 
 /**

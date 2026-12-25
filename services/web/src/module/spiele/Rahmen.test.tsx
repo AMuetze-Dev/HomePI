@@ -57,7 +57,7 @@ describe("Start", () => {
     await userEvent.click(screen.getByRole("button", { name: "Tisch aufmachen" }));
 
     expect(lege).toHaveBeenCalledWith("Aaron");
-    expect(screen.getByLabelText("Adresse")).toHaveTextContent(
+    expect(await screen.findByLabelText("Adresse")).toHaveTextContent(
       "/modul/spiele/tisch?code=ABC23",
     );
   });
@@ -173,6 +173,63 @@ describe("Am Tisch", () => {
     expect(gib).toHaveBeenCalledWith("ABC23");
   });
 
+  it("verlässt den Tisch nach Rückfrage", async () => {
+    vi.spyOn(api, "ladeTisch").mockResolvedValue(tisch());
+    const geh = vi
+      .spyOn(api, "verlasseTisch")
+      .mockResolvedValue(tisch({ mein_sitz: null }));
+    zeige("/modul/spiele/tisch?code=ABC23", "tisch");
+
+    await userEvent.click(await screen.findByRole("button", { name: "Tisch verlassen" }));
+    const dialog = await screen.findByRole("alertdialog", { name: "Tisch verlassen?" });
+    expect(dialog).toHaveTextContent("Dein Platz wird frei.");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Verlassen" }));
+    expect(geh).toHaveBeenCalledWith("ABC23");
+  });
+
+  it("zeigt eine abgelehnte Spielwahl wörtlich", async () => {
+    vi.spyOn(api, "ladeTisch").mockResolvedValue(tisch());
+    vi.spyOn(api, "waehleSpiel").mockRejectedValue(
+      new ApiError("Es läuft schon eine Partie.", 409),
+    );
+    zeige("/modul/spiele/tisch?code=ABC23", "tisch");
+
+    await userEvent.click(
+      await screen.findByRole("button", { name: /Schiffe versenken/ }),
+    );
+    expect(await screen.findByText("Es läuft schon eine Partie.")).toBeInTheDocument();
+  });
+
+  it("ein unbekannter Tisch führt zurück zum Aufmachen", async () => {
+    vi.spyOn(api, "ladeTisch").mockRejectedValue(new ApiError("Tisch unbekannt", 404));
+    zeige("/modul/spiele/tisch?code=ZZZZZ", "tisch");
+
+    expect(
+      await screen.findByText("Diesen Tisch gibt es nicht (mehr)"),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "Neuen Tisch aufmachen" }),
+    ).toBeInTheDocument();
+  });
+
+  it("ohne Code geht es zum Start", async () => {
+    zeige("/modul/spiele/tisch", "tisch");
+    expect(await screen.findByLabelText("Adresse")).toHaveTextContent(
+      "/modul/spiele/start",
+    );
+  });
+
+  it("an einem vollen Tisch lässt sich ein Platz übernehmen", async () => {
+    vi.spyOn(api, "ladeTisch").mockResolvedValue(tisch({ mein_sitz: null }));
+    const setze = vi.spyOn(api, "setzeDich").mockResolvedValue(tisch({ mein_sitz: 2 }));
+    zeige("/modul/spiele/tisch?code=ABC23", "tisch");
+
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Als Lisa weiterspielen" }),
+    );
+    expect(setze).toHaveBeenCalledWith("ABC23", "", 2);
+  });
+
   it("ohne Platz am Tisch geht es zum Platznehmen", async () => {
     vi.spyOn(api, "ladeTisch").mockResolvedValue(tisch({ mein_sitz: null }));
     zeige("/modul/spiele/tisch?code=ABC23", "tisch");
@@ -196,6 +253,41 @@ describe("Tafel", () => {
     expect(screen.getByLabelText("Adresse")).toHaveTextContent(
       "/modul/spiele/tafel?code=ABC23",
     );
+  });
+
+  it("zeigt einen vorhandenen Tisch über seinen Code", async () => {
+    vi.spyOn(api, "ladeTisch").mockResolvedValue(tisch({ mein_sitz: null }));
+    zeige("/modul/spiele/tafel", "tafel");
+
+    await userEvent.type(await screen.findByLabelText("Code"), "abc-23");
+    await userEvent.click(screen.getByRole("button", { name: "Zeigen" }));
+    expect(screen.getByLabelText("Adresse")).toHaveTextContent(
+      "/modul/spiele/tafel?code=ABC23",
+    );
+  });
+
+  it("zeigt am leeren Tisch den Code zum Beitreten", async () => {
+    vi.spyOn(api, "ladeTisch").mockResolvedValue(
+      tisch({
+        mein_sitz: null,
+        sitze: [
+          { nummer: 1, name: null, verbunden: false },
+          { nummer: 2, name: null, verbunden: false },
+        ],
+      }),
+    );
+    zeige("/modul/spiele/tafel?code=ABC23", "tafel");
+
+    expect((await screen.findAllByText("ABC23")).length).toBeGreaterThan(0);
+  });
+
+  it("ein unbekannter Tisch auf der Tafel", async () => {
+    vi.spyOn(api, "ladeTisch").mockRejectedValue(new ApiError("Tisch unbekannt", 404));
+    zeige("/modul/spiele/tafel?code=ZZZZZ", "tafel");
+
+    expect(
+      await screen.findByText("Diesen Tisch gibt es nicht (mehr)"),
+    ).toBeInTheDocument();
   });
 
   it("zeigt Namen, Bilanz und wer dran ist", async () => {

@@ -3,7 +3,7 @@
   gap: var(--raum-8);
 }
 
-@media (min-width: 48rem) {
+@media (width >= 48rem) {
   .startraster {
     grid-template-columns: 1fr 1fr;
   }
@@ -57,7 +57,7 @@
   align-items: center;
 }
 
-@media (min-width: 48rem) {
+@media (width >= 48rem) {
   .einladung {
     grid-template-columns: 1fr auto;
   }

@@ -24,11 +24,12 @@ from homepi_core import ServiceError
 from pydantic import BaseModel
 
 from .regeln import Ergebnis, Regelverstoss, Spiel, gegner
+from .regeln.schach import SCHACH
 from .regeln.schiffe import SCHIFFE
 from .regeln.viergewinnt import VIER
 
 #: Alle Spiele, in der Reihenfolge der Auswahl.
-SPIELE: dict[str, Spiel[Any]] = {s.kennung: s for s in (SCHIFFE, VIER)}
+SPIELE: dict[str, Spiel[Any]] = {s.kennung: s for s in (SCHIFFE, VIER, SCHACH)}
 
 CODEALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
 CODELAENGE = 5

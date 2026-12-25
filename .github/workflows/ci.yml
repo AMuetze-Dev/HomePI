@@ -303,8 +303,9 @@ jobs:
         # "quiz" und "quizabend" dem Quiz. Jede Reise ist ein eigener Name:
         # make e2e filtert auf "<spec>.spec.ts", "quiz" zieht also nicht
         # "quizabend" mit in dieselbe Umgebung.
+        # "spieleabend": zwei Handys und die Tafel an einem Tisch der Spiele.
         # "gestaltung" misst jede Seite: Kontrast, Zielgroesse, 375 px, Fokus.
-        spec: [weg, einrichtung, staffelpilot, quiz, quizabend, gestaltung]
+        spec: [weg, einrichtung, staffelpilot, quiz, quizabend, spieleabend, gestaltung]
     steps:
       - uses: actions/checkout@v4
 

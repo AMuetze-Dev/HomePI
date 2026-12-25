@@ -1,192 +1,80 @@
-# Artefakt „spiele" — Auftrag für den Agenten
+# Artefakt „spiele" — Orientierung für Agenten
 
-Dieses Verzeichnis ist ein **lauffähiges, leeres Artefakt**. Verdrahtung,
-Tests und Deploy stehen bereits. Du füllst die Fachlichkeit ein.
+Brettspiele zu zweit für einen Abend: jeder spielt am eigenen Handy, der
+Fernseher zeigt als **Tafel** das ganze Feld. Ohne Konto - wer den Code des
+Tisches kennt, setzt sich dazu.
 
-Lies zuerst [`../../docs/06-artefakte.md`](../../docs/06-artefakte.md) — dort
-steht, warum ein Artefakt ein Modul im Gateway ist und kein eigener Container.
+Die Grundlagen jedes Artefakts (Anmeldung im Gateway, Fehlerformat,
+DB-Sitzung, Tests in fünf Ebenen) stehen in
+[`../../docs/09-artefakt-bauen.md`](../../docs/09-artefakt-bauen.md) und
+[`../../docs/12-testen.md`](../../docs/12-testen.md). Hier steht nur, was
+dieses Artefakt eigen macht.
 
 ---
 
-## 1. Was bereits funktioniert
-
-Nicht neu bauen, nicht umbauen:
+## Begriffe
 
 | | |
 |---|---|
-| Anmeldung | Entry Point `homepi.module` in `pyproject.toml` → Gateway findet das Modul beim Start |
-| Routing | Router hängt unter `/spiele`; Traefik leitet `api.<domain>/spiele` dorthin. **`GET /spiele/` muss antworten** - daran erkennt der Rauchtest, dass das Modul wirklich eingehängt ist |
-| Kachel | Startseite liest `GET /module` und zeigt „Spiele" — ohne Frontend-Änderung |
-| Zugriff | `zugang=Zugang.GESCHUETZT` in `__init__.py`: nur mit Recht `spiele`. Die Prüfung hängt am ganzen Router |
-| Health | `/health` und `/info` kommen aus `homepi-core` |
-| Fehlerformat | Jeder Fehler wird RFC 9457 `problem+json`. Eigene Fehler erben von `ServiceError` |
-| Logging | JSON in Produktion, Text lokal, `X-Request-ID` in jeder Zeile |
-| DB-Sitzung | `DbSitzung` aus `homepi_core.deps` — eine Transaktion je Anfrage. Committet **vor** der Antwort; nie selbst committen |
-| Testen | fünf Ebenen, Testdatenbank, bekannte Fallen: `docs/12-testen.md` |
-| Tabellen | erben von `homepi_core.Base`; das Gateway legt sie beim Start an |
+| **Tisch** | zwei Plätze, ein Code aus fünf Zeichen (`spiele_tische`). Lebt drei Tage nach dem letzten Zug |
+| **Platz** | 1 oder 2. Das Gerät beweist ihn mit einem Cookie `homepi_spiele_<CODE>`; in der Datenbank steht nur dessen Hash |
+| **Tafel** | jedes Gerät ohne Platz - oder eines mit `?tafel=true`. Sieht nur, was beide sehen dürfen |
+| **Partie** | ein Spiel an einem Tisch, als JSON in `spiele_tische.partie`. Beendete Partien landen in `spiele_partien` für die Bilanz |
+| **Weckkanal** | SSE `GET /tische/{code}/ereignisse` sagt nur „es gibt Neues"; jedes Gerät holt dann **seine** Sicht (aus `homepi_core.kanal`) |
 
-**Du schreibst nie selbst:** FastAPI-App, CORS, Middleware, Health-Endpunkt,
-Datenbank-Engine, Logging-Konfiguration, Dockerfile, Compose-Fragment.
-
----
-
-## 2. Dateien und ihre Rolle
+## Wo was liegt
 
 ```
-modules/spiele/
-  src/homepi_spiele/
-    __init__.py    Anmeldung: modul = Modul(id=..., titel=..., router=...)
-    schemas.py     Pydantic: was rein- und rausgeht
-    modelle.py     SQLAlchemy: Tabellen (löschen, wenn kein DB-Bedarf)
-    dienst.py      REINE Fachlogik - keine DB, kein await, keine Fixtures
-    speicher.py    DB-Zugriff - kein einziges if
-    router.py      HTTP: übersetzt Anfrage ↔ Fachlichkeit, sonst nichts
-  tests/
-    unit/          läuft immer, ohne DB, Millisekunden
-    integration/   Marker `integration`, braucht Postgres
+src/homepi_spiele/
+  regeln/__init__.py   Spiel[Z]: neu, ziehen, am_zug, ergebnis, sicht
+  regeln/schiffe.py    Schiffe versenken
+  regeln/viergewinnt.py
+  regeln/schach.py     vollständige Regeln, Perft-geprüft
+  dienst.py            Tisch, Plätze, Partie, Bilanz - rein
+  speicher.py          I/O, entscheidet nichts
+  router.py            HTTP, Cookie, Weckkanal
 
 services/web/src/module/spiele/
-  api.ts                 typisierter Zugriff auf das Backend
-  SpieleSeite.tsx    die Oberfläche
-  SpieleSeite.module.css
+  Start / TischSeite / TafelSeite   der Rahmen, für alle Spiele gleich
+  katalog.tsx                       je Spiel: Spieler- und Tafelansicht
+  schiffe/ vier/ schach/            die Ansichten der Spiele
 ```
 
-### Die Trennung ist nicht verhandelbar
+## Die eine Regel: der Server ist die einzige Wahrheit
 
-`dienst.py` enthält die Entscheidungen und ist rein. `speicher.py` macht I/O
-und entscheidet nichts. `router.py` übersetzt.
+Verdecktes bleibt auf dem Server. `sicht(zustand, sitz)` entscheidet, was ein
+Platz sieht - die Schiffe des Gegners, die möglichen Züge, alles. Was das
+Handy nicht sehen darf, steht nicht in seiner Antwort; ein Blick in die
+Entwicklerwerkzeuge verrät nichts. Ein Test dafür gehört zu jedem Spiel mit
+verdeckter Information (`test_die_tafel_vom_eigenen_handy_zeigt_keine_eigenen_schiffe`).
 
-Der Grund ist messbar: Unit-Tests laufen dadurch in Millisekunden, und nur
-deshalb benutzt man die rot-grün-Schleife wirklich. Sobald eine
-Fallunterscheidung in `speicher.py` oder `router.py` rutscht, braucht ihr Test
-eine Datenbank — und ab da wird nicht mehr getestet, sondern geklickt.
+## Ein neues Spiel
 
----
+1. `tests/unit/test_<spiel>.py` schreiben und scheitern sehen.
+2. `regeln/<spiel>.py`: Zustand als Pydantic-Modell, `Spiel[Zustand]`
+   ableiten, Sicht-Modell mit `spiel: Literal["<kennung>"]`.
+3. In `dienst.SPIELE` und in `schemas.PartieSicht` eintragen.
+4. Ein Integrationstest in `tests/integration/test_router.py`.
+5. Oberfläche: Typ in `api.ts`, `<spiel>/` mit Spieler- und Tafelansicht,
+   Eintrag in `katalog.tsx`. Bedienbare Felder sagen, was sie sind
+   („e2: weißer Bauer", „C4: Treffer").
 
-## 3. Ablauf
+Der Rahmen (Tisch, Platz, Spielwahl, Ergebnis, Revanche, Aufgeben, Bilanz)
+kommt dann von selbst.
 
-### 3.1 Vertrag zuerst
-
-Schreibe `schemas.py`. Was geht rein, was kommt raus, welche Werte sind
-zulässig. Pydantic-Validierung wird automatisch zu `422` mit Feldnamen.
-
-### 3.2 Fachlogik testgetrieben
-
-1. Test in `tests/unit/test_dienst.py` schreiben und **scheitern sehen**
-2. einfachste Änderung in `dienst.py`, die ihn grün macht
-3. aufräumen, Tests bleiben unverändert
-
-```bash
-make dev N=spiele              # Gateway lädt nur dieses Artefakt
-cd modules/spiele && uv run ptw . --now
-```
-
-Für die Oberfläche in einem zweiten Fenster:
-
-```bash
-make tdd-web N=spiele
-```
-
-### 3.3 Persistenz
-
-Tabellen in `modelle.py` (erben von `Base`), Zugriff in `speicher.py`.
-Integrationstests gegen die Datenbank `test`:
-
-```bash
-make dev                       # Umgebung läuft
-cd modules/spiele
-DATABASE_URL='postgresql+asyncpg://app:app@127.0.0.1:15432/test' uv run pytest -m ''
-```
-
-### 3.4 Endpunkte
-
-`router.py`. Regeln:
-
-- `summary=` bei jedem Endpunkt — die generische Ansicht im Frontend zeigt ihn
-- feste Pfade **vor** parametrisierte, sonst liest FastAPI `/zusammenfassung`
-  als UUID und antwortet `422`
-- Fehler über eigene `ServiceError`-Klassen, nie `HTTPException`
-- Rückgabetypen annotieren, sonst fehlt das OpenAPI-Schema
-
-### 3.5 Oberfläche
-
-`api.ts` erweitern, dann die Seite. Zugriff über Rollen und sichtbaren Text,
-nie über CSS-Klassen. Nur Tokens aus `src/styles/tokens.css` — kein fester
-Farbwert, keine feste Pixelzahl. Bausteine aus `src/ui`:
-`Knopf`, `Karte`, `Feld`, `Etikett`, `Hinweis`, `Leerzustand`, `Platzhalter`.
-
-Details: [`../../docs/08-design.md`](../../docs/08-design.md).
-
----
-
-## 4. Abnahmekriterien
-
-Fertig ist das Artefakt, wenn **alles** davon zutrifft:
-
-```bash
-# Backend
-cd modules/spiele
-uv run ruff format --check . && uv run ruff check . && uv run mypy
-DATABASE_URL='postgresql+asyncpg://app:app@127.0.0.1:15432/test' uv run pytest -m ''
-
-# Frontend
-cd services/web
-npx prettier --check src && npx eslint . && npm run typecheck && npm run test:coverage
-
-# Zusammenspiel
-make dev && make smoke
-```
-
-Kürzer, solange du nur an diesem Artefakt arbeitest:
+## Prüfen
 
 ```bash
 make test-modul N=spiele
+make e2e E2E_SPECS=spieleabend     # zwei Handys und die Tafel
 ```
 
-| Kriterium | Schwelle |
-|---|---|
-| Coverage Backend | ≥ 85 % |
-| Coverage Frontend | ≥ 85 % Zeilen, ≥ 80 % Zweige |
-| `mypy --strict` | keine Fehler |
-| `GET /module` | `spiele` mit `status: "bereit"` (angemeldet) |
-| `GET /spiele/` ohne Cookie | 401 — nicht 200 |
-| Rauchtests | grün |
+## Ausrollen
 
-Zusätzlich, was kein Werkzeug prüft:
+Zwei neue Tabellen: `spiele_tische`, `spiele_partien`. Sie müssen **vor** dem
+Ausrollen angelegt sein (`homepi schema anlegen`), sonst fehlt die API ein bis
+zwei Minuten.
 
-- [ ] Jeder Ladezustand hat einen Platzhalter, keinen Layoutsprung
-- [ ] Der Erstzustand erklärt, was als Nächstes zu tun ist
-- [ ] Fehlermeldungen des Backends erreichen den Benutzer wörtlich, nicht als
-      „Fehler 409"
-- [ ] Ein fehlgeschlagenes Formular behält seine Eingabe
-- [ ] Bei 375 px Breite ist alles erreichbar, ohne horizontal zu scrollen
-- [ ] Der `zugang` ist bewusst gesetzt. `GESCHUETZT` ist die Voreinstellung und
-      meistens richtig; `OEFFENTLICH` macht das Artefakt für **jeden** sichtbar
-
----
-
-## 5. Ausrollen
-
-```bash
-git commit && git push          # CI prüft
-homepi deploy -s spiele    # Pipeline baut arm64, Pi zieht
-```
-
-Die Kachel erscheint danach von selbst — bei allen, die ein Recht dafür haben:
-
-```bash
-homepi benutzer recht <name> spiele nutzer
-```
-
----
-
-## 6. Häufige Fehler
-
-| Symptom | Ursache |
-|---|---|
-| Kachel fehlt | Entry Point in `pyproject.toml` falsch, oder Modul nicht als Abhängigkeit im Gateway |
-| `status: "fehler"` im Manifest | Import wirft. Grund steht in der Kachel und im Log |
-| `422` statt Treffer | parametrisierte Route steht vor der festen |
-| `RuntimeError: keine DATABASE_URL` | Unit-Test benutzt `DbSitzung`; das gehört in `tests/integration/` |
-| Leere Tabelle nach Neustart | `DB_SCHEMA_ANLEGEN=false`. Lokal `true`, in Produktion braucht es eine Migration |
-| Endpunkt fehlt in generischer Ansicht | `summary=` oder Rückgabetyp fehlt |
+Zugang ist `OEFFENTLICH`: die Kachel sieht jeder, ein Recht braucht es nicht.
+Damit fremde Geräte die Datenbank nicht füllen, gibt es höchstens 50 offene
+Tische.

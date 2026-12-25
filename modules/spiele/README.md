@@ -18,7 +18,7 @@ uv run ptw . --now        # Unit-Tests im Watch-Modus
 Integrationstests brauchen die laufende Datenbank:
 
 ```bash
-DATABASE_URL='postgresql+asyncpg://app:app@127.0.0.1:15432/test' uv run pytest -m ''
+HOMEPI_TEST_DATABASE_URL='postgresql+asyncpg://app:app@127.0.0.1:15432/test' uv run pytest -m ''
 ```
 
 ## Ausrollen
@@ -27,4 +27,6 @@ DATABASE_URL='postgresql+asyncpg://app:app@127.0.0.1:15432/test' uv run pytest -
 homepi deploy -s spiele
 ```
 
-Danach erscheint die Kachel auf der Startseite - ohne Frontend-Aenderung.
+Vorher die Tabellen `spiele_tische` und `spiele_partien` anlegen
+(`homepi schema anlegen`). Die Kachel sieht danach jeder - das Artefakt ist
+oeffentlich, gespielt wird ohne Konto.

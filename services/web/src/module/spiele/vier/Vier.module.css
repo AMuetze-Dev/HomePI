@@ -43,6 +43,8 @@
 
 .einwurf {
   display: grid;
+  /* Vorgabe; die Breite des Bretts setzt die Komponente inline. */
+  --spalten: 7;
   grid-template-columns: repeat(var(--spalten), minmax(0, 1fr));
   gap: 2px;
   padding-inline: var(--raum-2);
