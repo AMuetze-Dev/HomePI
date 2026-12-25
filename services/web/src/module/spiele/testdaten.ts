@@ -5,6 +5,9 @@ export const SPIELE: SpielInfo[] = [
     kennung: "schiffe",
     titel: "Schiffe versenken",
     beschreibung: "Flotte verdeckt aufstellen, abwechselnd schießen.",
+    ziel: "Die ganze Flotte des anderen versenken.",
+    ablauf: ["Beide stellen gleichzeitig auf.", "Wer trifft, darf noch einmal."],
+    gemeinsam: false,
   },
 ];
 
@@ -51,6 +54,7 @@ export function tisch(rest: Partial<Tischstand> = {}): Tischstand {
     ],
     mein_sitz: 1,
     spiel: null,
+    gemeinsam: false,
     partie_nummer: 0,
     partie: null,
     am_zug: [],

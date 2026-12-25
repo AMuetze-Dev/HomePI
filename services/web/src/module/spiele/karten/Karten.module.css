@@ -1,0 +1,155 @@
+/* Spielkarten: hell, mit Rang links oben und der Farbe groß in der Mitte.
+   Rot für Herz und Karo, sonst fast schwarz - auch im dunklen Thema, denn
+   eine Karte ist ein Stück Papier. */
+.karte {
+  --breite: 3.25rem;
+  position: relative;
+  display: grid;
+  place-items: center;
+  inline-size: var(--breite);
+  aspect-ratio: 5 / 7;
+  padding: 0;
+  border: 1px solid var(--ton-300);
+  border-radius: calc(var(--breite) * 0.12);
+  background: var(--ton-50);
+  box-shadow: 0 1px 3px color-mix(in srgb, var(--ton-950) 30%, transparent);
+  color: var(--ton-950);
+  line-height: 1;
+  transition: transform 120ms ease;
+}
+
+.karte[data-groesse="sm"] {
+  --breite: 2.5rem;
+}
+
+.karte[data-groesse="lg"] {
+  --breite: 4.5rem;
+}
+
+.karte[data-rot] {
+  color: var(--spielkarte-rot);
+}
+
+.karte[data-joker] {
+  color: var(--reihe-5);
+}
+
+.rang {
+  position: absolute;
+  inset-block-start: 6%;
+  inset-inline-start: 10%;
+  font-size: calc(var(--breite) * 0.3);
+  font-weight: var(--gewicht-fett);
+}
+
+.symbol {
+  margin-block-start: 22%;
+  font-size: calc(var(--breite) * 0.5);
+}
+
+.karte[data-verdeckt],
+.ruecken {
+  border-color: var(--ton-700);
+  background: repeating-linear-gradient(
+    45deg,
+    color-mix(in srgb, var(--reihe-1) 80%, var(--ton-900)) 0 4px,
+    color-mix(in srgb, var(--reihe-1) 60%, var(--ton-900)) 4px 8px
+  );
+}
+
+button.karte:not(:disabled):hover {
+  transform: translateY(-3px);
+}
+
+button.karte:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.karte[data-gewaehlt] {
+  outline: 3px solid var(--reihe-3);
+  outline-offset: 1px;
+  transform: translateY(-6px);
+}
+
+.hand {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--raum-2);
+  padding-block-start: var(--raum-2);
+}
+
+.verdeckt {
+  display: flex;
+  align-items: center;
+}
+
+.ruecken {
+  inline-size: 1.6rem;
+  aspect-ratio: 5 / 7;
+  border: 1px solid var(--ton-700);
+  border-radius: 0.25rem;
+}
+
+.ruecken + .ruecken {
+  margin-inline-start: -1.1rem;
+}
+
+.ruecken[data-groesse="md"] {
+  inline-size: 2.4rem;
+}
+
+.zahl {
+  margin-inline-start: var(--raum-3);
+  color: var(--farbe-text-gedaempft);
+}
+
+/* Der Tisch zwischen den Händen: Stapel, Ablage, Stich. */
+.tisch {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--raum-4);
+}
+
+.platz {
+  display: grid;
+  justify-items: center;
+  gap: var(--raum-1);
+  color: var(--farbe-text-gedaempft);
+  font-size: var(--text-sm);
+}
+
+.zeile {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--raum-2);
+}
+
+/* Auf dem Fernseher: alles größer und in der Mitte - gelesen wird vom Sofa. */
+.fernseher {
+  display: grid;
+  gap: var(--raum-4);
+  justify-items: center;
+  font-size: var(--text-xl);
+}
+
+.fernseher .karte {
+  --breite: 5rem;
+}
+
+.fernseher .karte[data-groesse="sm"] {
+  --breite: 4rem;
+}
+
+.fernseher .karte[data-groesse="lg"] {
+  --breite: 7rem;
+}
+
+.fernseher .ruecken {
+  inline-size: 2.4rem;
+}
+
+.fernseher .ruecken[data-groesse="md"] {
+  inline-size: 3.2rem;
+}

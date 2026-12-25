@@ -1,0 +1,265 @@
+.uhr {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--raum-4);
+  padding: var(--raum-2) var(--raum-4);
+  border-radius: var(--rundung-lg);
+  background: var(--draht-schwarz);
+  color: var(--ton-50);
+}
+
+.zeit {
+  font-size: var(--text-3xl);
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+
+.zeit[data-knapp] {
+  color: var(--draht-rot);
+}
+
+.fehler {
+  display: flex;
+  gap: var(--raum-2);
+  font-size: var(--text-xl);
+  color: var(--ton-500);
+}
+
+.fehler [data-an] {
+  color: var(--draht-rot);
+}
+
+.status,
+.regeln {
+  margin: 0;
+  padding-inline-start: var(--raum-5);
+}
+
+.status {
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--raum-2) var(--raum-4);
+}
+
+.status [data-geloest] {
+  color: var(--signal-gut);
+}
+
+.geraet,
+.handbuch {
+  display: grid;
+  gap: var(--raum-3);
+}
+
+.serie {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.serie strong {
+  letter-spacing: 0.15em;
+}
+
+.modul,
+.kapitel {
+  display: grid;
+  gap: var(--raum-2);
+  padding: var(--raum-3);
+  border: 1px solid var(--farbe-rand);
+  border-radius: var(--rundung-lg);
+  background: var(--farbe-flaeche-erhoben);
+}
+
+.kapitel p {
+  margin: 0;
+  color: var(--farbe-text-gedaempft);
+}
+
+.modul[data-geloest] {
+  border-color: var(--signal-gut);
+}
+
+.titel {
+  margin: 0;
+  font-size: var(--text-lg);
+}
+
+.unter {
+  margin: var(--raum-2) 0 var(--raum-1);
+  font-size: var(--text-md);
+}
+
+.draehte {
+  display: grid;
+  gap: var(--raum-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.draht {
+  display: flex;
+  align-items: center;
+  inline-size: 100%;
+  min-block-size: 2.75rem;
+  padding: 0 var(--raum-3);
+  border-radius: var(--rundung-md);
+  /* Das Gehäuse bleibt hell, auch im Dunkeln - sonst verschwindet der schwarze Draht. */
+  background: var(--ton-300);
+}
+
+.ader {
+  flex: 1;
+  block-size: 0.75rem;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--draht-schwarz) 35%, transparent);
+  background: var(--farbe);
+}
+
+.draht[data-durch] .ader {
+  background: linear-gradient(
+    to right,
+    var(--farbe) 46%,
+    transparent 46% 54%,
+    var(--farbe) 54%
+  );
+  border-color: transparent;
+}
+
+[data-farbe="rot"] {
+  --farbe: var(--draht-rot);
+}
+
+[data-farbe="blau"] {
+  --farbe: var(--draht-blau);
+}
+
+[data-farbe="gelb"] {
+  --farbe: var(--draht-gelb);
+}
+
+[data-farbe="weiß"] {
+  --farbe: var(--draht-weiss);
+}
+
+[data-farbe="schwarz"] {
+  --farbe: var(--draht-schwarz);
+}
+
+[data-farbe="grün"] {
+  --farbe: var(--draht-gruen);
+}
+
+.wort {
+  margin: 0;
+  font-size: var(--text-2xl);
+  font-weight: 700;
+  letter-spacing: 0.15em;
+  text-align: center;
+}
+
+.ziffern {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: var(--raum-2);
+}
+
+.ziffer,
+.schalter {
+  display: grid;
+  place-items: center;
+  min-block-size: 2.75rem;
+  border: 1px solid var(--farbe-rand);
+  border-radius: var(--rundung-md);
+  background: var(--farbe-flaeche);
+  font-size: var(--text-lg);
+  font-weight: 700;
+}
+
+.lampe {
+  display: flex;
+  align-items: center;
+  gap: var(--raum-2);
+  margin: 0;
+}
+
+.licht {
+  inline-size: 1.5rem;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--farbe);
+  box-shadow: 0 0 0.75rem var(--farbe);
+}
+
+.schalterreihe {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: var(--raum-2);
+}
+
+.schalter[aria-pressed="true"] {
+  background: var(--farbe-akzent-fuellung);
+  border-color: var(--farbe-akzent);
+}
+
+.tabelle {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr));
+  gap: var(--raum-1) var(--raum-3);
+  margin: 0;
+}
+
+.tabelle > div {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--raum-2);
+  padding-block: var(--raum-1);
+  border-block-end: 1px solid var(--farbe-rand);
+}
+
+.tabelle dt {
+  font-weight: 700;
+}
+
+.tabelle dd {
+  margin: 0;
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+
+.breit {
+  grid-template-columns: 1fr;
+}
+
+.muster {
+  display: grid;
+  white-space: nowrap;
+}
+
+.loesung ul {
+  margin: var(--raum-2) 0 0;
+  padding-inline-start: var(--raum-5);
+}
+
+.tafel {
+  display: grid;
+  gap: var(--raum-6);
+  justify-items: center;
+  font-size: var(--text-2xl);
+}
+
+.tafel .uhr {
+  min-inline-size: 36rem;
+  padding: var(--raum-4) var(--raum-8);
+}
+
+.tafel .zeit {
+  font-size: calc(var(--text-4xl) * 2);
+}
+
+.tafel .fehler {
+  font-size: var(--text-4xl);
+}

@@ -30,6 +30,7 @@ import {
 import { SpielerAnsicht } from "./katalog";
 import stil from "./Spiele.module.css";
 import { spielTitel, useSpiele } from "./spielinfo";
+import { Anleitung } from "./Anleitung";
 import { ErgebnisBanner, Sitze, Spielwahl } from "./Teile";
 import { bilanzSatz, namenVon, tischAdresse, useTisch } from "./useTisch";
 
@@ -175,13 +176,22 @@ export function TischSeite() {
   }
 
   async function aufgeben() {
-    const ja = await bestaetige({
-      titel: "Partie aufgeben?",
-      text: "Der andere gewinnt diese Partie.",
-      ja: "Aufgeben",
-      nein: "Weiterspielen",
-      gefaehrlich: true,
-    });
+    const ja = await bestaetige(
+      stand.gemeinsam
+        ? {
+            titel: "Lösung aufdecken?",
+            text: "Die Runde endet, und ihr seht beide die Lösung.",
+            ja: "Aufdecken",
+            nein: "Weiterknobeln",
+          }
+        : {
+            titel: "Partie aufgeben?",
+            text: "Der andere gewinnt diese Partie.",
+            ja: "Aufgeben",
+            nein: "Weiterspielen",
+            gefaehrlich: true,
+          },
+    );
     if (ja) await los(() => gibAuf(stand.code));
   }
 
@@ -202,7 +212,15 @@ export function TischSeite() {
   const titel = stand.partie ? spielTitel(spiele, stand.spiel) : "Spieltisch";
 
   return (
-    <Tafel titel={titel} beiwort={bilanzSatz(stand) ?? `Tisch ${stand.code}`}>
+    <Tafel
+      titel={titel}
+      beiwort={bilanzSatz(stand) ?? `Tisch ${stand.code}`}
+      aktionen={
+        stand.partie && (
+          <Anleitung spiel={spiele?.find((s) => s.kennung === stand.spiel)} />
+        )
+      }
+    >
       <Sitze stand={stand} />
       {getrennt && (
         <Hinweis ton="warnung">
@@ -243,7 +261,7 @@ export function TischSeite() {
       {laeuft && (
         <Knopfzeile>
           <Knopf auspraegung="leise" groesse="sm" onClick={() => void aufgeben()}>
-            Aufgeben
+            {stand.gemeinsam ? "Lösung aufdecken" : "Aufgeben"}
           </Knopf>
         </Knopfzeile>
       )}

@@ -1,0 +1,87 @@
+.raster {
+  display: grid;
+  gap: var(--raum-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  justify-content: start;
+}
+
+.zeile {
+  display: grid;
+  grid-template-columns: repeat(5, 2.75rem);
+  gap: var(--raum-1);
+}
+
+.raster[data-klein] .zeile {
+  grid-template-columns: repeat(5, 1.75rem);
+}
+
+.buchstabe {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  border: 2px solid var(--farbe-rand);
+  border-radius: var(--rundung-sm);
+  font-size: var(--text-lg);
+  font-weight: 700;
+  color: var(--farbe-text);
+}
+
+.raster[data-klein] .buchstabe {
+  font-size: var(--text-sm);
+}
+
+.buchstabe[data-wertung] {
+  border-color: transparent;
+  color: var(--ton-50);
+}
+
+.buchstabe[data-wertung="richtig"] {
+  background: var(--signal-gut);
+}
+
+.buchstabe[data-wertung="anderswo"] {
+  background: var(--signal-warnung);
+}
+
+.buchstabe[data-wertung="nicht"] {
+  background: var(--ton-500);
+}
+
+.eingabe {
+  display: grid;
+  gap: var(--raum-2);
+}
+
+.feld input {
+  text-transform: uppercase;
+  letter-spacing: 0.2em;
+  font-size: var(--text-lg);
+}
+
+.ueberschrift {
+  margin: 0;
+  font-size: var(--text-md);
+}
+
+.tafel {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--raum-8);
+}
+
+.spalte {
+  display: grid;
+  gap: var(--raum-3);
+  justify-items: center;
+}
+
+.tafel .zeile {
+  grid-template-columns: repeat(5, 4rem);
+}
+
+.tafel .buchstabe {
+  font-size: var(--text-2xl);
+}

@@ -160,7 +160,21 @@
 }
 
 .spieltitel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--raum-2);
   font-weight: var(--gewicht-halbfett);
+}
+
+/* Gemeinsame Rätsel: kein Gegner, kein Sieger. */
+.zusammen {
+  padding: 0 var(--raum-2);
+  border-radius: var(--rundung-voll);
+  background: var(--farbe-akzent-fuellung);
+  color: var(--farbe-akzent-schrift);
+  font-size: var(--text-xs);
+  font-weight: var(--gewicht-mittel);
 }
 
 .schrank {
@@ -174,4 +188,53 @@
 /* Der Fernseher wird aus drei Metern gelesen. */
 .tafel {
   font-size: var(--lese-md);
+}
+
+.stand {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--raum-2) var(--raum-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.stand li {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--raum-2);
+}
+
+/* Das i in der Ecke einer Spielkarte - daneben, nicht darin: ein Knopf in
+   einem Knopf ginge nicht. */
+.spieleintrag {
+  position: relative;
+}
+
+.spieleintrag > .spielkarte {
+  padding-inline-end: var(--raum-12);
+}
+
+.info {
+  position: absolute;
+  inset-block-start: var(--raum-2);
+  inset-inline-end: var(--raum-2);
+}
+
+.anleitung {
+  display: grid;
+  gap: var(--raum-3);
+}
+
+.ziel {
+  margin: 0;
+  font-weight: var(--gewicht-halbfett);
+}
+
+.ablauf {
+  display: grid;
+  gap: var(--raum-2);
+  margin: 0;
+  padding-inline-start: var(--raum-5);
 }

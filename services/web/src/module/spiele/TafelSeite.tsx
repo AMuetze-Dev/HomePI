@@ -20,6 +20,7 @@ import { legeTischAn } from "./api";
 import { TafelAnsicht } from "./katalog";
 import stil from "./Spiele.module.css";
 import { spielTitel, useSpiele } from "./spielinfo";
+import { Anleitung } from "./Anleitung";
 import { ErgebnisBanner, Sitze } from "./Teile";
 import { Laden } from "./TischSeite";
 import { bilanzSatz, codeAusEingabe, namenVon, tischAdresse, useTisch } from "./useTisch";
@@ -128,6 +129,11 @@ export function TafelSeite() {
       <Tafel
         titel={stand.partie ? spielTitel(spiele, stand.spiel) : "Spieltisch"}
         beiwort={bilanz ?? undefined}
+        aktionen={
+          stand.partie && (
+            <Anleitung spiel={spiele?.find((s) => s.kennung === stand.spiel)} />
+          )
+        }
       >
         <Sitze stand={stand} />
         {getrennt && (

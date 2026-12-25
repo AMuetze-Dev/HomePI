@@ -132,12 +132,40 @@ describe("Am Tisch", () => {
     zeige("/modul/spiele/tisch?code=ABC23", "tisch");
 
     await userEvent.click(
-      await screen.findByRole("button", { name: /Schiffe versenken/ }),
+      await screen.findByRole("button", { name: /^Schiffe versenken/ }),
     );
     expect(waehle).toHaveBeenCalledWith("ABC23", "schiffe");
     expect(
       await screen.findByRole("button", { name: "Zufällig aufstellen" }),
     ).toBeInTheDocument();
+  });
+
+  it("erklärt jedes Spiel hinter dem i - vor der Wahl", async () => {
+    vi.spyOn(api, "ladeTisch").mockResolvedValue(tisch());
+    const waehle = vi.spyOn(api, "waehleSpiel");
+    zeige("/modul/spiele/tisch?code=ABC23", "tisch");
+
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Spielanleitung: Schiffe versenken" }),
+    );
+    const dialog = screen.getByRole("dialog", { name: "Schiffe versenken" });
+    expect(
+      within(dialog).getByText("Die ganze Flotte des anderen versenken."),
+    ).toBeVisible();
+    expect(within(dialog).getByText("Wer trifft, darf noch einmal.")).toBeVisible();
+    expect(waehle).not.toHaveBeenCalled();
+  });
+
+  it("erklärt das laufende Spiel auch mittendrin", async () => {
+    vi.spyOn(api, "ladeTisch").mockResolvedValue(
+      tisch({ spiel: "schiffe", partie_nummer: 1, partie: schiffe(), am_zug: [1, 2] }),
+    );
+    zeige("/modul/spiele/tisch?code=ABC23", "tisch");
+
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Spielanleitung: Schiffe versenken" }),
+    );
+    expect(screen.getByRole("dialog", { name: "Schiffe versenken" })).toBeVisible();
   });
 
   it("zeigt das Ergebnis aus eigener Sicht und bietet Revanche", async () => {
@@ -146,7 +174,12 @@ describe("Am Tisch", () => {
         spiel: "schiffe",
         partie_nummer: 1,
         partie: schiffe({ phase: "ende", bereit: [true, true] }),
-        ergebnis: { gewinner: 2, grund: "Ganze Flotte versenkt" },
+        ergebnis: {
+          gewinner: 2,
+          grund: "Ganze Flotte versenkt",
+          gemeinsam: false,
+          geschafft: false,
+        },
         bilanz: { siege: [0, 1], remis: 0, partien: 1 },
       }),
     );
@@ -195,7 +228,7 @@ describe("Am Tisch", () => {
     zeige("/modul/spiele/tisch?code=ABC23", "tisch");
 
     await userEvent.click(
-      await screen.findByRole("button", { name: /Schiffe versenken/ }),
+      await screen.findByRole("button", { name: /^Schiffe versenken/ }),
     );
     expect(await screen.findByText("Es läuft schon eine Partie.")).toBeInTheDocument();
   });
@@ -307,5 +340,9 @@ describe("Tafel", () => {
     expect(screen.getByText("Lisa ist dran")).toBeInTheDocument();
     // Auch vom Handy eines Spielers aus: die Tafel fragt nach der Tafelsicht.
     expect(api.ladeTisch).toHaveBeenCalledWith("ABC23", { tafel: true });
+    await userEvent.click(
+      screen.getByRole("button", { name: "Spielanleitung: Schiffe versenken" }),
+    );
+    expect(screen.getByRole("dialog", { name: "Schiffe versenken" })).toBeVisible();
   });
 });

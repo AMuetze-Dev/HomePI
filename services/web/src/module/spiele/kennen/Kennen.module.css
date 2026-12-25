@@ -1,0 +1,78 @@
+.zaehler {
+  margin: 0;
+  color: var(--farbe-text-gedaempft);
+  font-size: var(--text-sm);
+}
+
+.frage {
+  margin: 0;
+  font-size: var(--text-xl);
+}
+
+.wahl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
+  gap: var(--raum-2);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.legende {
+  margin-block-end: var(--raum-2);
+  padding: 0;
+  font-weight: 600;
+}
+
+.option {
+  min-block-size: 3rem;
+  padding: var(--raum-2) var(--raum-3);
+  border: 1px solid var(--farbe-rand);
+  border-radius: var(--rundung-lg);
+  background: var(--farbe-flaeche-erhoben);
+  text-align: center;
+}
+
+.option[aria-pressed="true"] {
+  border-color: var(--farbe-akzent);
+  background: var(--farbe-akzent-fuellung);
+  font-weight: 600;
+}
+
+.aufgedeckt {
+  display: grid;
+  gap: var(--raum-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.antwort {
+  display: grid;
+  gap: var(--raum-1);
+}
+
+.antwort [data-richtig="true"] {
+  color: var(--signal-gut);
+}
+
+.antwort [data-richtig="false"] {
+  color: var(--farbe-text-gedaempft);
+}
+
+.punkte {
+  margin: 0;
+  font-weight: 600;
+}
+
+.tafel {
+  display: grid;
+  gap: var(--raum-4);
+  justify-items: center;
+  text-align: center;
+  font-size: var(--text-xl);
+}
+
+.tafel .frage {
+  font-size: var(--text-3xl);
+}

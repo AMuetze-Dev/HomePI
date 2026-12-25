@@ -1,0 +1,22 @@
+.brett {
+  display: grid;
+  /* Vorgabe; die Breite des Bretts setzt die Komponente inline. */
+  --spalten: 8;
+  grid-template-columns: repeat(var(--spalten), minmax(0, 1fr));
+  inline-size: 100%;
+  aspect-ratio: 1;
+}
+
+.feld {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  min-inline-size: 0;
+  min-block-size: 0;
+  padding: 0;
+}
+
+.feld:disabled {
+  cursor: default;
+}

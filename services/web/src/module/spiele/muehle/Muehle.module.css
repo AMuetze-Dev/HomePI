@@ -1,0 +1,175 @@
+.spiel {
+  display: grid;
+  gap: var(--raum-3);
+  max-inline-size: 30rem;
+}
+
+.auftrag {
+  margin: 0;
+  font-weight: 600;
+}
+
+.fehler {
+  margin: 0;
+  color: var(--signal-fehler);
+}
+
+.brett {
+  position: relative;
+  aspect-ratio: 1;
+  inline-size: 100%;
+  padding: var(--raum-2);
+  border-radius: var(--rundung-lg);
+  background: color-mix(in srgb, var(--reihe-4) 18%, var(--farbe-flaeche-erhoben));
+}
+
+/* Zeichnung und Punkte liegen im selben Feld - die Linien treffen die Mitten
+   der 7 x 7 Zellen, weil die Zeichnung von -0.5 bis 6.5 reicht. */
+.linien,
+.punkte {
+  position: absolute;
+  inset: var(--raum-2);
+}
+
+.linien {
+  inline-size: calc(100% - 2 * var(--raum-2));
+  block-size: calc(100% - 2 * var(--raum-2));
+  fill: none;
+  stroke: var(--farbe-text-leise);
+  stroke-width: 0.05;
+}
+
+.punkte {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  grid-template-rows: repeat(7, minmax(0, 1fr));
+}
+
+.punkt {
+  display: grid;
+  place-items: center;
+  position: relative;
+  min-inline-size: 0;
+  min-block-size: 0;
+  padding: 0;
+  border-radius: 50%;
+}
+
+.punkt:disabled {
+  cursor: default;
+}
+
+.stein {
+  inline-size: 28%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--farbe-text-leise);
+}
+
+.punkt[data-stein] .stein {
+  inline-size: 70%;
+  box-shadow: 0 1px 3px color-mix(in srgb, var(--ton-900) 40%, transparent);
+}
+
+.punkt[data-stein="1"] .stein {
+  background: var(--reihe-1);
+}
+
+.punkt[data-stein="2"] .stein {
+  background: var(--reihe-2);
+}
+
+.punkt[data-neu]::before,
+.punkt[data-muehle]::before,
+.punkt[data-geschlagen]::before {
+  content: "";
+  position: absolute;
+  inline-size: 86%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 2px solid var(--reihe-4);
+  pointer-events: none;
+}
+
+.punkt[data-muehle]::before {
+  border-width: 3px;
+  border-color: var(--farbe-text);
+}
+
+.punkt[data-geschlagen]::before {
+  border-style: dashed;
+  border-color: var(--farbe-text-leise);
+}
+
+.punkt[data-gewaehlt] .stein {
+  outline: 3px solid var(--farbe-text);
+  outline-offset: 2px;
+}
+
+.punkt[data-ziel]::after {
+  content: "";
+  position: absolute;
+  inline-size: 36%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--farbe-text) 55%, transparent);
+  pointer-events: none;
+}
+
+.punkt[data-stein][data-ziel]::after {
+  inline-size: 94%;
+  background: none;
+  border: 3px dashed var(--farbe-text);
+}
+
+.stand {
+  display: grid;
+  gap: var(--raum-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.stand li {
+  display: flex;
+  align-items: center;
+  gap: var(--raum-2);
+}
+
+.stand li::before {
+  content: "";
+  inline-size: 0.9em;
+  aspect-ratio: 1;
+  border-radius: 50%;
+}
+
+.stand li[data-sitz="1"]::before {
+  background: var(--reihe-1);
+}
+
+.stand li[data-sitz="2"]::before {
+  background: var(--reihe-2);
+}
+
+.tafel {
+  display: grid;
+  grid-template-columns: minmax(0, min(100dvh - 17rem, 44rem)) minmax(12rem, 20rem);
+  justify-content: center;
+  align-items: start;
+  gap: var(--raum-5);
+}
+
+.tafel .stand {
+  font-size: var(--text-lg);
+}
+
+.seite {
+  display: grid;
+  gap: var(--raum-3);
+}
+
+@media (width < 48rem) {
+  .tafel {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

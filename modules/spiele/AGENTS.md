@@ -30,6 +30,23 @@ src/homepi_spiele/
   regeln/schiffe.py    Schiffe versenken
   regeln/viergewinnt.py
   regeln/schach.py     vollständige Regeln, Perft-geprüft
+  regeln/halma.py      Sternhalma zu zweit, 121 Löcher, Sprungketten
+  regeln/muehle.py     setzen, ziehen, springen, schlagen
+  regeln/dame.py       deutsche Regeln: Schlagzwang, fliegende Dame
+  regeln/reversi.py    / fuenf.py / kaesekaestchen.py / kalaha.py
+  regeln/codeknacker.py beide raten gleichzeitig den Code des anderen
+  regeln/nebel.py      verdeckte Figuren, Kampf deckt auf
+  regeln/backgammon.py der Server würfelt; Höchstwurf-Regel
+  regeln/sudoku.py     gemeinsam - Erzeuger mit eindeutiger Lösung
+  regeln/tatort.py     gemeinsam - Detektivrätsel, Fall samt Hinweisen erzeugt
+  regeln/kreuzwort.py  gemeinsam - Gitter aus fester Wortliste, Hinweise geteilt
+  regeln/wuerfelpoker.py Würfel und Block, drei Würfe je Zug
+  regeln/hex.py / go.py  Hex 9x9 mit Tauschregel; Go 9x9, Ko, Flächenwertung
+  regeln/karten.py     Blatt, Mischen, Sortieren - für alle Kartenspiele
+  regeln/maumau.py / schwimmen.py / sechsundsechzig.py / romme.py
+  regeln/wortduell.py  jedes Wort aus fünf Buchstaben - keine Wortliste
+  regeln/kennen.py     "Wer kennt wen besser?" - Fragen stehen in FRAGEN
+  regeln/entschaerfen.py gemeinsam, gegen die Uhr - Gerät und Handbuch getrennt
   dienst.py            Tisch, Plätze, Partie, Bilanz - rein
   speicher.py          I/O, entscheidet nichts
   router.py            HTTP, Cookie, Weckkanal
@@ -37,7 +54,13 @@ src/homepi_spiele/
 services/web/src/module/spiele/
   Start / TischSeite / TafelSeite   der Rahmen, für alle Spiele gleich
   katalog.tsx                       je Spiel: Spieler- und Tafelansicht
-  schiffe/ vier/ schach/            die Ansichten der Spiele
+  schiffe/ vier/ schach/           die Ansichten der Spiele
+  halma/ muehle/ dame/ reversi/ fuenf/ kaese/ kalaha/
+  code/ nebel/ backgammon/ sudoku/ tatort/ kreuz/
+  poker/ hex/ go/ maumau/ schwimmen/ sechs/ romme/ wort/ kennen/ bombe/
+  karten/                           Karte, Hand, verdeckte Hand - für alle Kartenspiele
+  Anleitung.tsx                     das "i": Ziel und Ablauf, vor und während der Partie
+  Feldbrett.tsx                     Brett aus gleichen Feldern, für Dame & Co.
 ```
 
 ## Die eine Regel: der Server ist die einzige Wahrheit
@@ -52,7 +75,10 @@ verdeckter Information (`test_die_tafel_vom_eigenen_handy_zeigt_keine_eigenen_sc
 
 1. `tests/unit/test_<spiel>.py` schreiben und scheitern sehen.
 2. `regeln/<spiel>.py`: Zustand als Pydantic-Modell, `Spiel[Zustand]`
-   ableiten, Sicht-Modell mit `spiel: Literal["<kennung>"]`.
+   ableiten, Sicht-Modell mit `spiel: Literal["<kennung>"]`. **Pflicht:**
+   `ziel` (ein Satz) und `ablauf` (Schritte) - daraus wird das „i" mit der
+   Spielanleitung; manche Spiele kennt am Tisch niemand.
+   `test_jedes_spiel_hat_eine_anleitung` fällt sonst.
 3. In `dienst.SPIELE` und in `schemas.PartieSicht` eintragen.
 4. Ein Integrationstest in `tests/integration/test_router.py`.
 5. Oberfläche: Typ in `api.ts`, `<spiel>/` mit Spieler- und Tafelansicht,
@@ -61,6 +87,17 @@ verdeckter Information (`test_die_tafel_vom_eigenen_handy_zeigt_keine_eigenen_sc
 
 Der Rahmen (Tisch, Platz, Spielwahl, Ergebnis, Revanche, Aufgeben, Bilanz)
 kommt dann von selbst.
+
+**Gemeinsam statt gegeneinander:** `gemeinsam = True` setzen, `am_zug` gibt
+beide Plätze zurück, `ergebnis` meldet `gemeinsam=True` und `geschafft`.
+Aufgeben heißt dann Auflösen: der Dienst ruft `aufloesen(zustand)`, danach
+zeigt die Sicht die Lösung. Gemeinsame Partien zählen nicht in der Bilanz.
+
+**Gegen die Uhr:** `zeitgebunden = True` setzen. Der Dienst gibt dann jedem
+Zug `jetzt` mit - die Zeit des Servers; was der Browser schickt, wird
+ersetzt. Die Regeln bleiben rein und prüfen Fristen an diesem Wert. Läuft
+die Zeit ab, ohne dass jemand zieht, schickt die Oberfläche einen eigenen
+Zug (bei Entschärfen `zeit`), den der Server nur nach Ablauf annimmt.
 
 ## Prüfen
 

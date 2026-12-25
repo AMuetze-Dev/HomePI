@@ -24,12 +24,65 @@ from homepi_core import ServiceError
 from pydantic import BaseModel
 
 from .regeln import Ergebnis, Regelverstoss, Spiel, gegner
+from .regeln.backgammon import BACKGAMMON
+from .regeln.codeknacker import CODE
+from .regeln.dame import DAME
+from .regeln.entschaerfen import ENTSCHAERFEN
+from .regeln.fuenf import FUENF
+from .regeln.go import GO
+from .regeln.halma import HALMA
+from .regeln.hex import HEX
+from .regeln.kaesekaestchen import KAESE
+from .regeln.kalaha import KALAHA
+from .regeln.kennen import KENNEN
+from .regeln.kreuzwort import KREUZWORT
+from .regeln.maumau import MAUMAU
+from .regeln.muehle import MUEHLE
+from .regeln.nebel import NEBEL
+from .regeln.reversi import REVERSI
+from .regeln.romme import ROMME
 from .regeln.schach import SCHACH
 from .regeln.schiffe import SCHIFFE
+from .regeln.schwimmen import SCHWIMMEN
+from .regeln.sechsundsechzig import SECHSUNDSECHZIG
+from .regeln.sudoku import SUDOKU
+from .regeln.tatort import TATORT
 from .regeln.viergewinnt import VIER
+from .regeln.wortduell import WORTDUELL
+from .regeln.wuerfelpoker import WUERFELPOKER
 
 #: Alle Spiele, in der Reihenfolge der Auswahl.
-SPIELE: dict[str, Spiel[Any]] = {s.kennung: s for s in (SCHIFFE, VIER, SCHACH)}
+SPIELE: dict[str, Spiel[Any]] = {
+    s.kennung: s
+    for s in (
+        SCHIFFE,
+        VIER,
+        SCHACH,
+        HALMA,
+        MUEHLE,
+        DAME,
+        REVERSI,
+        FUENF,
+        KAESE,
+        KALAHA,
+        CODE,
+        NEBEL,
+        BACKGAMMON,
+        TATORT,
+        SUDOKU,
+        KREUZWORT,
+        WUERFELPOKER,
+        HEX,
+        GO,
+        MAUMAU,
+        SCHWIMMEN,
+        SECHSUNDSECHZIG,
+        ROMME,
+        WORTDUELL,
+        KENNEN,
+        ENTSCHAERFEN,
+    )
+}
 
 CODEALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
 CODELAENGE = 5
@@ -152,9 +205,13 @@ def _spiel(kennung: str) -> Spiel[Any]:
 
 
 def ergebnis(partie: Partie) -> Ergebnis | None:
-    if partie.aufgegeben is not None:
-        return Ergebnis(gewinner=gegner(partie.aufgegeben), grund="Der andere hat aufgegeben")
     spiel = _spiel(partie.spiel)
+    if partie.aufgegeben is not None:
+        if spiel.gemeinsam:
+            # Das Spiel weiss am besten, was zum Aufloesen zu sagen ist.
+            eigenes = spiel.ergebnis(spiel.laden(partie.zustand))
+            return eigenes or Ergebnis(gewinner=None, grund="Aufgelöst", gemeinsam=True)
+        return Ergebnis(gewinner=gegner(partie.aufgegeben), grund="Der andere hat aufgegeben")
     return spiel.ergebnis(spiel.laden(partie.zustand))
 
 
@@ -185,22 +242,42 @@ def neue_partie(
     )
 
 
-def ziehen(partie: Partie, sitz: int, zug: Mapping[str, Any], zufall: random.Random) -> Partie:
+def ziehen(
+    partie: Partie,
+    sitz: int,
+    zug: Mapping[str, Any],
+    zufall: random.Random,
+    jetzt: dt.datetime | None = None,
+) -> Partie:
     if ergebnis(partie) is not None:
         raise Regelverstoss("Die Partie ist vorbei.")
     spiel = _spiel(partie.spiel)
+    if spiel.zeitgebunden:
+        # Die Zeit kommt vom Server, nie aus dem Browser.
+        zug = {**zug, "jetzt": jetzt.isoformat() if jetzt else None}
     neu = spiel.ziehen(spiel.laden(partie.zustand), sitz, zug, zufall)
     return partie.model_copy(update={"zustand": neu.model_dump(mode="json")})
 
 
 def aufgeben(partie: Partie, sitz: int) -> Partie:
+    """Gegeneinander gewinnt damit der andere. Gemeinsam heisst es: Wir
+    loesen auf - das Spiel deckt seine Loesung auf."""
     if ergebnis(partie) is not None:
         raise Regelverstoss("Die Partie ist schon vorbei.")
-    return partie.model_copy(update={"aufgegeben": sitz})
+    spiel = _spiel(partie.spiel)
+    zustand = partie.zustand
+    if spiel.gemeinsam:
+        zustand = spiel.aufloesen(spiel.laden(zustand)).model_dump(mode="json")
+    return partie.model_copy(update={"aufgegeben": sitz, "zustand": zustand})
+
+
+def gemeinsam(kennung: str) -> bool:
+    return _spiel(kennung).gemeinsam
 
 
 def abzurechnen(partie: Partie) -> bool:
-    return not partie.abgerechnet and ergebnis(partie) is not None
+    """Gemeinsame Partien zaehlen nicht in der Bilanz - es gibt keinen Sieger."""
+    return not partie.abgerechnet and not gemeinsam(partie.spiel) and ergebnis(partie) is not None
 
 
 def abgerechnet(partie: Partie) -> Partie:

@@ -1,0 +1,153 @@
+.brett {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr)) minmax(0, 0.8fr) repeat(
+      6,
+      minmax(0, 1fr)
+    );
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+  row-gap: 12%;
+  inline-size: 100%;
+  aspect-ratio: 13 / 12;
+  padding: var(--raum-2) var(--raum-1);
+  border-radius: var(--rundung-lg);
+  background: color-mix(in srgb, var(--reihe-4) 25%, var(--ton-800));
+}
+
+.zunge {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  min-inline-size: 0;
+  min-block-size: 0;
+  padding: 0;
+  color: var(--ton-50);
+}
+
+.zunge[data-unten] {
+  flex-direction: column-reverse;
+}
+
+/* Die Spitze zeigt zur Mitte - abwechselnd hell und dunkel. */
+.zunge::before {
+  content: "";
+  position: absolute;
+  inset: 0 6%;
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+  background: color-mix(in srgb, var(--reihe-2) 45%, var(--ton-700));
+  z-index: 0;
+}
+
+.zunge[data-unten]::before {
+  clip-path: polygon(0 100%, 100% 100%, 50% 0);
+}
+
+.zunge[data-hell]::before {
+  background: color-mix(in srgb, var(--reihe-4) 30%, var(--ton-300));
+}
+
+.zunge:disabled {
+  cursor: default;
+}
+
+.zunge[data-gewaehlt] {
+  outline: 3px solid var(--reihe-3);
+  outline-offset: -1px;
+  border-radius: var(--rundung-sm);
+}
+
+.zunge[data-gewaehlt]::before {
+  background: var(--reihe-3);
+}
+
+.zunge[data-ziel]::after {
+  content: "";
+  position: absolute;
+  inset-inline: 30%;
+  aspect-ratio: 1;
+  inset-block-start: 40%;
+  border-radius: 50%;
+  border: 2px solid var(--ton-50);
+  z-index: 2;
+}
+
+.zunge[data-neu]::before {
+  outline: 2px solid var(--reihe-4);
+}
+
+.stein {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  inline-size: 86%;
+  aspect-ratio: 1;
+  flex-shrink: 0;
+  border-radius: 50%;
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--ton-950) 60%, transparent);
+  font-size: var(--text-xs);
+  font-weight: 700;
+}
+
+.stein[data-sitz="1"] {
+  background: var(--reihe-1);
+}
+
+.stein[data-sitz="2"] {
+  background: var(--reihe-2);
+}
+
+.bar {
+  grid-column: 7;
+  grid-row: 1 / span 2;
+  display: grid;
+  grid-template-rows: 1fr 1fr;
+  align-items: center;
+  justify-items: center;
+  border-radius: var(--rundung-sm);
+  background: color-mix(in srgb, var(--ton-900) 50%, transparent);
+}
+
+.barplatz {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  inline-size: 100%;
+  min-inline-size: 0;
+  padding: 0;
+}
+
+.barplatz[data-gewaehlt] {
+  outline: 2px solid var(--reihe-3);
+}
+
+.wurf {
+  display: inline-flex;
+  gap: var(--raum-2);
+}
+
+.wuerfel {
+  display: grid;
+  place-items: center;
+  inline-size: 2.25rem;
+  aspect-ratio: 1;
+  border-radius: var(--rundung-md);
+  background: var(--ton-50);
+  color: var(--ton-950);
+  font-size: var(--text-lg);
+  font-weight: 700;
+  box-shadow: 0 1px 3px color-mix(in srgb, var(--ton-950) 40%, transparent);
+}
+
+.wuerfel[data-gesetzt] {
+  opacity: 0.35;
+}
+
+.kopf {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--raum-3);
+}
