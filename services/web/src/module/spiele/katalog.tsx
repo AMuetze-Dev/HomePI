@@ -1,6 +1,10 @@
 import type { ComponentType } from "react";
 
 import type { PartieSicht, Zug } from "./api";
+import { BackgammonSpieler } from "./backgammon/BackgammonSpieler";
+import { BackgammonTafel } from "./backgammon/BackgammonTafel";
+import { CodeSpieler } from "./code/CodeSpieler";
+import { CodeTafel } from "./code/CodeTafel";
 import { DameSpieler } from "./dame/DameSpieler";
 import { DameTafel } from "./dame/DameTafel";
 import { FuenfSpieler } from "./fuenf/FuenfSpieler";
@@ -13,6 +17,8 @@ import { KalahaSpieler } from "./kalaha/KalahaSpieler";
 import { KalahaTafel } from "./kalaha/KalahaTafel";
 import { MuehleSpieler } from "./muehle/MuehleSpieler";
 import { MuehleTafel } from "./muehle/MuehleTafel";
+import { NebelSpieler } from "./nebel/NebelSpieler";
+import { NebelTafel } from "./nebel/NebelTafel";
 import { ReversiSpieler } from "./reversi/ReversiSpieler";
 import { ReversiTafel } from "./reversi/ReversiTafel";
 import { SchachSpieler } from "./schach/SchachSpieler";
@@ -55,6 +61,9 @@ const ANSICHTEN: Record<PartieSicht["spiel"], Ansichten> = {
   fuenf: { Spieler: FuenfSpieler, Tafel: FuenfTafel },
   kaese: { Spieler: KaeseSpieler, Tafel: KaeseTafel },
   kalaha: { Spieler: KalahaSpieler, Tafel: KalahaTafel },
+  code: { Spieler: CodeSpieler, Tafel: CodeTafel },
+  nebel: { Spieler: NebelSpieler, Tafel: NebelTafel },
+  backgammon: { Spieler: BackgammonSpieler, Tafel: BackgammonTafel },
 };
 
 export function SpielerAnsicht(props: SpielerProps<PartieSicht>) {

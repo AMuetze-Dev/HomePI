@@ -226,6 +226,77 @@ export interface KalahaSicht {
   gefangen: number;
 }
 
+// ------------------------------------------------------------ Codeknacker
+
+export interface Versuch {
+  code: number[];
+  schwarz: number;
+  weiss: number;
+}
+
+export interface CodeSicht {
+  spiel: "code";
+  farben: number;
+  laenge: number;
+  phase: "verstecken" | "raten" | "ende";
+  eigener_code: number[] | null;
+  /** Je Platz der Code - nur der eigene, am Ende beide. */
+  codes: (number[] | null)[];
+  versteckt: boolean[];
+  /** `versuche[p]`: was Platz p + 1 auf den Code des anderen geraten hat. */
+  versuche: Versuch[][];
+  grenze: number;
+  am_zug: number[];
+}
+
+// ---------------------------------------------------------- Nebelschlacht
+
+export interface NebelFigur {
+  feld: number;
+  sitz: number;
+  /** `null`: verdeckt. 0 ist die Krone. */
+  staerke: number | null;
+  enttarnt: boolean;
+}
+
+export interface NebelSicht {
+  spiel: "nebel";
+  breite: number;
+  hoehe: number;
+  phase: "aufstellen" | "gefecht" | "ende";
+  figuren: NebelFigur[];
+  bereit: boolean[];
+  dran: number | null;
+  zuege: { von: number; nach: number[] }[];
+  reihen: number[];
+  letzter: number[] | null;
+  kampf: {
+    angreifer: number;
+    verteidiger: number;
+    sitz: number;
+    ausgang: "angreifer" | "verteidiger" | "beide" | "krone";
+  } | null;
+  gefallen: number[][];
+}
+
+// ------------------------------------------------------------- Backgammon
+
+export type BackgammonOrt = number | "bar" | "aus";
+
+export interface BackgammonSicht {
+  spiel: "backgammon";
+  /** Positiv: Steine von Platz 1, negativ: von Platz 2. Index 0 ist Zunge 1 von Platz 1. */
+  brett: number[];
+  bar: number[];
+  ab: number[];
+  dran: number | null;
+  wurf: number[];
+  wuerfel: number[];
+  zuege: { von: number | "bar"; nach: (number | "aus")[] }[];
+  letzte: BackgammonOrt[][];
+  verfallen: number[];
+}
+
 export type PartieSicht =
   | SchiffeSicht
   | VierSicht
@@ -236,7 +307,10 @@ export type PartieSicht =
   | ReversiSicht
   | FuenfSicht
   | KaeseSicht
-  | KalahaSicht;
+  | KalahaSicht
+  | CodeSicht
+  | NebelSicht
+  | BackgammonSicht;
 
 export interface Tischstand {
   code: string;

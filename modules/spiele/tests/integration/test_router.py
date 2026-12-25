@@ -33,8 +33,8 @@ async def stand(c: AsyncClient, code: str) -> dict[str, Any]:
     return antwort.json()  # type: ignore[no-any-return]
 
 
-async def zug(c: AsyncClient, code: str, **daten: object) -> dict[str, Any]:
-    antwort = await c.post(f"/spiele/tische/{code}/zug", json=daten)
+async def zug(c: AsyncClient, tisch: str, /, **daten: object) -> dict[str, Any]:
+    antwort = await c.post(f"/spiele/tische/{tisch}/zug", json=daten)
     assert antwort.status_code == 200, antwort.text
     return antwort.json()  # type: ignore[no-any-return]
 
@@ -304,3 +304,52 @@ async def test_die_brettspiele_im_wechsel(geraet: Geraete, spiel: str) -> None:
         abgelehnt = await erster.post(f"/spiele/tische/{code}/zug", json=ERSTE_ZUEGE[spiel](sicht))
         assert abgelehnt.status_code == 409
         assert (await stand(zweiter, code))["am_zug"] == [3 - nach["mein_sitz"]]
+
+
+async def test_codeknacker_der_code_bleibt_verdeckt_bis_zum_ende(geraet: Geraete) -> None:
+    async with geraet() as a, geraet() as b:
+        code = (await a.post("/spiele/tische", json={"name": "Aaron"})).json()["code"]
+        await b.post(f"/spiele/tische/{code}/beitreten", json={"name": "Lisa"})
+        partie = (await a.post(f"/spiele/tische/{code}/spiel", json={"spiel": "code"})).json()
+        assert partie["am_zug"] == [1, 2]
+        await zug(a, code, art="verstecken", code=[0, 1, 2, 3])
+        nach = await zug(b, code, art="verstecken", code=[5, 5, 4, 4])
+        assert nach["partie"]["eigener_code"] == [5, 5, 4, 4]
+        assert nach["partie"]["codes"][0] is None
+        tafel = (await a.get(f"/spiele/tische/{code}", params={"tafel": True})).json()
+        assert tafel["partie"]["codes"] == [None, None]
+        geraten = await zug(a, code, art="raten", code=[5, 5, 4, 4])
+        assert geraten["partie"]["versuche"][0][0]["schwarz"] == 4
+        await zug(b, code, art="raten", code=[0, 0, 0, 0])
+        ende = await stand(b, code)
+        assert ende["ergebnis"]["gewinner"] == 1
+        assert ende["partie"]["codes"] == [[0, 1, 2, 3], [5, 5, 4, 4]]
+
+
+async def test_nebelschlacht_fremde_figuren_sind_verdeckt(geraet: Geraete) -> None:
+    async with geraet() as a, geraet() as b:
+        code = (await a.post("/spiele/tische", json={"name": "Aaron"})).json()["code"]
+        await b.post(f"/spiele/tische/{code}/beitreten", json={"name": "Lisa"})
+        await a.post(f"/spiele/tische/{code}/spiel", json={"spiel": "nebel"})
+        sicht = (await stand(a, code))["partie"]
+        sitz = (await stand(a, code))["mein_sitz"]
+        assert all(f["staerke"] is not None for f in sicht["figuren"] if f["sitz"] == sitz)
+        assert all(f["staerke"] is None for f in sicht["figuren"] if f["sitz"] != sitz)
+        tafel = (await a.get(f"/spiele/tische/{code}", params={"tafel": True})).json()
+        assert all(f["staerke"] is None for f in tafel["partie"]["figuren"])
+        await zug(a, code, art="bereit")
+        nach = await zug(b, code, art="bereit")
+        assert nach["partie"]["phase"] == "gefecht"
+
+
+async def test_backgammon_der_server_wuerfelt(geraet: Geraete) -> None:
+    async with geraet() as a, geraet() as b:
+        code = (await a.post("/spiele/tische", json={"name": "Aaron"})).json()["code"]
+        await b.post(f"/spiele/tische/{code}/beitreten", json={"name": "Lisa"})
+        partie = (await a.post(f"/spiele/tische/{code}/spiel", json={"spiel": "backgammon"})).json()
+        erster = a if partie["partie"]["dran"] == partie["mein_sitz"] else b
+        sicht = (await stand(erster, code))["partie"]
+        assert len(sicht["wurf"]) == 2
+        schritt = sicht["zuege"][0]
+        nach = await zug(erster, code, art="zug", von=schritt["von"], nach=schritt["nach"][0])
+        assert nach["partie"]["letzte"] == [[schritt["von"], schritt["nach"][0]]]

@@ -11,12 +11,15 @@ from typing import Annotated
 
 from pydantic import BaseModel, Field
 
+from .regeln.backgammon import BackgammonSicht
+from .regeln.codeknacker import CodeSicht
 from .regeln.dame import DameSicht
 from .regeln.fuenf import FuenfSicht
 from .regeln.halma import HalmaSicht
 from .regeln.kaesekaestchen import KaeseSicht
 from .regeln.kalaha import KalahaSicht
 from .regeln.muehle import MuehleSicht
+from .regeln.nebel import NebelSicht
 from .regeln.reversi import ReversiSicht
 from .regeln.schach import SchachSicht
 from .regeln.schiffe import SchiffeSicht
@@ -32,7 +35,10 @@ PartieSicht = Annotated[
     | ReversiSicht
     | FuenfSicht
     | KaeseSicht
-    | KalahaSicht,
+    | KalahaSicht
+    | CodeSicht
+    | NebelSicht
+    | BackgammonSicht,
     Field(discriminator="spiel"),
 ]
 
