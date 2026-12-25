@@ -46,6 +46,22 @@ function stand(
   });
 }
 
+/**
+ * Ein Server, der behält, was man ihm schickt.
+ *
+ * Die Seite fragt alle anderthalb Sekunden nach dem Stand. Vergisst die
+ * Attrappe die Antwort, nimmt der nächste Abruf "Gemerkt" wieder weg - und
+ * fallen beide unter Last zusammen, stand es nie da.
+ */
+function server(vorher: Rundenstand, nachher: Rundenstand) {
+  const laden = vi.spyOn(api, "ladeRundenstand").mockResolvedValue(vorher);
+  const antworte = vi.spyOn(api, "antworte").mockImplementation(() => {
+    laden.mockResolvedValue(nachher);
+    return Promise.resolve(nachher);
+  });
+  return { laden, antworte };
+}
+
 beforeEach(() => {
   window.localStorage.clear();
   vi.spyOn(client, "fetchOeffentlicheUrl").mockResolvedValue(null);
@@ -58,10 +74,10 @@ afterEach(() => {
 
 describe("Getippt, aber nicht abgeschickt", () => {
   it("merkt sich der Server als Entwurf", async () => {
-    vi.spyOn(api, "ladeRundenstand").mockResolvedValue(stand({ typ: "freitext" }));
-    const antworte = vi
-      .spyOn(api, "antworte")
-      .mockResolvedValue(stand({ typ: "freitext" }, { wert: { text: "Paris" } }));
+    const { antworte } = server(
+      stand({ typ: "freitext" }),
+      stand({ typ: "freitext" }, { wert: { text: "Paris" } }),
+    );
     handy();
 
     await userEvent.type(await screen.findByLabelText("Deine Antwort"), "Paris");
@@ -76,7 +92,9 @@ describe("Getippt, aber nicht abgeschickt", () => {
   });
 
   it("nimmt eine Abgabe nicht mit einem späten Entwurf zurück", async () => {
-    vi.spyOn(api, "ladeRundenstand").mockResolvedValue(stand({ typ: "freitext" }));
+    const laden = vi
+      .spyOn(api, "ladeRundenstand")
+      .mockResolvedValue(stand({ typ: "freitext" }));
     let fertig: (s: Rundenstand) => void = () => undefined;
     const antworte = vi
       .spyOn(api, "antworte")
@@ -85,17 +103,17 @@ describe("Getippt, aber nicht abgeschickt", () => {
     await userEvent.type(await screen.findByLabelText("Deine Antwort"), "Paris");
     await userEvent.click(screen.getByRole("button", { name: "Antwort abgeben" }));
     await new Promise((weiter) => window.setTimeout(weiter, 900));
-    act(() =>
-      fertig(stand({ typ: "freitext" }, { wert: { text: "Paris" }, eingeloggt: true })),
-    );
+    const da = stand({ typ: "freitext" }, { wert: { text: "Paris" }, eingeloggt: true });
+    laden.mockResolvedValue(da);
+    act(() => fertig(da));
     expect(await screen.findByText("Abgegeben")).toBeInTheDocument();
     expect(antworte).toHaveBeenCalledTimes(1);
     expect(antworte).toHaveBeenCalledWith("ABC234", { text: "Paris", eingeloggt: true });
   });
 
   it("nennt nur gemerkt, was wirklich beim Server liegt", async () => {
-    vi.spyOn(api, "ladeRundenstand").mockResolvedValue(stand({ typ: "freitext" }));
-    vi.spyOn(api, "antworte").mockResolvedValue(
+    server(
+      stand({ typ: "freitext" }),
       stand({ typ: "freitext" }, { wert: { text: "Pa" }, eingeloggt: false }),
     );
     handy();
@@ -219,7 +237,10 @@ describe("Kein Netz beim Abgeben", () => {
 
     const da = stand({ typ: "freitext" }, { wert: { text: "Rom" }, eingeloggt: true });
     antworte.mockClear();
-    antworte.mockResolvedValue(da);
+    antworte.mockImplementation(() => {
+      laden.mockResolvedValue(da);
+      return Promise.resolve(da);
+    });
     laden.mockResolvedValue(
       stand({ typ: "freitext" }, null, { jetzt: "2026-11-28T20:00:05Z" }),
     );

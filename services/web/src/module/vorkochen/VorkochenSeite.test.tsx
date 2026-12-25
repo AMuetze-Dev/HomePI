@@ -154,6 +154,133 @@ describe("Woche", () => {
     expect(await screen.findByText(/Nächster Versuch um 14:05 Uhr/)).toBeInTheDocument();
   });
 
+  it("tauscht ein einzelnes Rezept und zeigt gleich die neue Woche", async () => {
+    vi.spyOn(api, "ladeStand").mockResolvedValue(stand());
+    const neu = plan();
+    neu.gerichte[0]!.name = "Chili";
+    const tausche = vi.spyOn(api, "tausche").mockResolvedValue(neu);
+    zeige();
+
+    const gerichte = await screen.findByRole("region", {
+      name: "Gerichte für Geniesserin",
+    });
+    await userEvent.click(within(gerichte).getByRole("button", { name: "Tauschen" }));
+    expect(tausche).toHaveBeenLastCalledWith("p1", "r1");
+    expect(await within(gerichte).findByText("Chili")).toBeInTheDocument();
+
+    const boxen = screen.getByRole("region", { name: "Boxen für Kochender" });
+    await userEvent.click(within(boxen).getAllByRole("button", { name: "Tauschen" })[1]!);
+    expect(tausche).toHaveBeenLastCalledWith("p1", "b1");
+  });
+
+  it("behält die Woche, wenn es keine andere Zusammenstellung gibt", async () => {
+    vi.spyOn(api, "ladeStand").mockResolvedValue(stand());
+    const wuerfle = vi
+      .spyOn(api, "wuerfle")
+      .mockRejectedValue(new ApiError("Es gibt keine andere Zusammenstellung", 409));
+    zeige();
+
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Andere Zusammenstellung" }),
+    );
+    expect(wuerfle).toHaveBeenCalledWith("p1");
+    expect(
+      await screen.findByText("Es gibt keine andere Zusammenstellung"),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Linsen-Dal")).toBeInTheDocument();
+  });
+
+  it("setzt Vorrat erst auf die Liste, wenn man ihn anhakt", async () => {
+    vi.spyOn(api, "ladeStand").mockResolvedValue(stand());
+    const liste = vi.spyOn(api, "aufDieListe").mockResolvedValue({});
+    vi.spyOn(api, "setzePlanStatus").mockResolvedValue(plan({ status: "einkauf" }));
+    zeige();
+
+    await userEvent.click(await screen.findByText(/Einkauf ansehen/));
+    await userEvent.click(screen.getByRole("checkbox", { name: /Salz/ }));
+    await userEvent.click(screen.getByRole("checkbox", { name: /Hähnchenbrust/ }));
+    await userEvent.click(
+      screen.getByRole("button", { name: "Auf die Einkaufsliste (2)" }),
+    );
+    await waitFor(() =>
+      expect(liste.mock.calls).toEqual([
+        ["Basmatireis 500 g", 2],
+        ["Salz 20 g", 1],
+      ]),
+    );
+  });
+
+  it("nimmt den Einkauf zurück", async () => {
+    vi.spyOn(api, "ladeStand").mockResolvedValue(
+      stand({ plan: plan({ status: "einkauf" }) }),
+    );
+    const status = vi.spyOn(api, "setzePlanStatus").mockResolvedValue(plan());
+    zeige();
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Einkauf zurücknehmen" }),
+    );
+    expect(status).toHaveBeenCalledWith("p1", "entwurf");
+  });
+
+  it("bestellt Ideen und behält den Wunsch, wenn es nicht klappt", async () => {
+    vi.spyOn(api, "ladeStand").mockResolvedValue(stand());
+    const bestelle = vi
+      .spyOn(api, "bestelle")
+      .mockRejectedValueOnce(new ApiError("Keine Verbindung", 503))
+      .mockResolvedValue({} as api.Auftrag);
+    zeige();
+
+    await userEvent.click(await screen.findByRole("button", { name: "Ideen bestellen" }));
+    await userEvent.click(screen.getByRole("radio", { name: "Soße" }));
+    await userEvent.type(screen.getByLabelText("Wunsch"), "scharf");
+    const senden = screen.getByRole("button", { name: "Zwei Ideen bestellen" });
+    await userEvent.click(senden);
+    expect(await screen.findByText("Keine Verbindung")).toBeInTheDocument();
+    expect(screen.getByLabelText("Wunsch")).toHaveValue("scharf");
+
+    await userEvent.click(senden);
+    await waitFor(() => expect(senden).not.toBeInTheDocument());
+    expect(bestelle).toHaveBeenLastCalledWith([{ art: "sosse", anzahl: 2 }], "scharf");
+  });
+
+  it("versucht einen gescheiterten Auftrag nochmal", async () => {
+    vi.spyOn(api, "ladeStand").mockResolvedValue(
+      stand({
+        auftraege: [
+          {
+            id: "a1",
+            wuensche: [{ art: "sosse", anzahl: 2 }],
+            freitext: "scharf",
+            zustand: "gescheitert",
+            fehler: "Gemini hat nicht geantwortet",
+            selbst: false,
+            ergebnis: 0,
+            angelegt: "2026-12-17T10:00:00Z",
+          },
+        ],
+      }),
+    );
+    const nochmal = vi.spyOn(api, "nochmal").mockResolvedValue({} as api.Auftrag);
+    zeige();
+    expect(await screen.findByText("Gemini hat nicht geantwortet")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Nochmal" }));
+    expect(nochmal).toHaveBeenCalledWith("a1");
+  });
+
+  it.each([
+    ["Kenne ich", "bewaehrt"],
+    ["Weg", "verworfen"],
+    ["Doch nicht", "neu"],
+  ])("Probe: „%s“ setzt den Status", async (knopf, erwartet) => {
+    vi.spyOn(api, "ladeStand").mockResolvedValue(
+      stand({ proben: [rezept({ status: "probe" })] }),
+    );
+    const status = vi.spyOn(api, "setzeStatus").mockResolvedValue(rezept());
+    zeige();
+    await userEvent.click(await screen.findByRole("button", { name: knopf }));
+    expect(status).toHaveBeenCalledWith("r1", erwartet);
+  });
+
   it("zeigt Lesern keine Handlungen", async () => {
     vi.spyOn(api, "ladeStand").mockResolvedValue(stand({ ideen: [rezept()] }));
     zeige("woche", LESER);
@@ -310,6 +437,61 @@ describe("Adressen aus dem QR-Code", () => {
     expect(loeschen).not.toHaveBeenCalled();
     await userEvent.click(within(rueckfrage).getByRole("button", { name: "Löschen" }));
     expect(loeschen).toHaveBeenCalledWith("r1");
+  });
+
+  it("ändert ein Rezept und behält Zutaten und Gerät", async () => {
+    vi.spyOn(api, "ladeRezept").mockResolvedValue(rezept());
+    vi.spyOn(api, "ladeEinstellungen").mockRejectedValue(new Error("egal"));
+    const aendere = vi.spyOn(api, "aendereRezept").mockResolvedValue(rezept());
+    zeige("rezepte", NUTZER, "r1");
+
+    await userEvent.click(await screen.findByRole("button", { name: "Ändern" }));
+    const formular = screen.getByRole("form", { name: "Rezept" });
+    const portionen = within(formular).getByLabelText("Portionen");
+    await userEvent.clear(portionen);
+    await userEvent.type(portionen, "6");
+    await userEvent.click(within(formular).getByRole("button", { name: "Speichern" }));
+
+    await waitFor(() => expect(formular).not.toBeInTheDocument());
+    expect(aendere).toHaveBeenCalledWith(
+      "r1",
+      expect.objectContaining({
+        name: "Linsen-Dal",
+        portionen: 6,
+        zutaten: [{ name: "Linsen", gramm: 500 }],
+        schritte: [expect.objectContaining({ text: "Kochen.", geraet: "herd" })],
+      }),
+    );
+  });
+
+  it("druckt so viele Etiketten, wie eingetragen sind", async () => {
+    vi.spyOn(api, "ladeRezept").mockResolvedValue(rezept());
+    vi.spyOn(api, "ladeEinstellungen").mockResolvedValue({
+      drucker: "192.168.0.9",
+    } as api.Einstellungen);
+    const drucke = vi
+      .spyOn(api, "druckeRezept")
+      .mockResolvedValue({ etiketten: 7, blaetter: 1 });
+    zeige("rezepte", NUTZER, "r1");
+
+    await userEvent.type(await screen.findByLabelText("Wie viele"), "7");
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Etiketten drucken" }),
+    );
+    expect(drucke).toHaveBeenCalledWith("r1", 7);
+  });
+
+  it.each([
+    ["Kenne ich", "bewaehrt"],
+    ["Probieren", "probe"],
+    ["Weg", "verworfen"],
+  ])("Rezept: „%s“ setzt den Status", async (knopf, erwartet) => {
+    vi.spyOn(api, "ladeRezept").mockResolvedValue(rezept());
+    vi.spyOn(api, "ladeEinstellungen").mockRejectedValue(new Error("egal"));
+    const status = vi.spyOn(api, "setzeStatus").mockResolvedValue(rezept());
+    zeige("rezepte", NUTZER, "r1");
+    await userEvent.click(await screen.findByRole("button", { name: knopf }));
+    expect(status).toHaveBeenCalledWith("r1", erwartet);
   });
 
   it("führt aus der Liste zur Adresse des Rezepts", async () => {
