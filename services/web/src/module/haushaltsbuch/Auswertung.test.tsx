@@ -415,7 +415,7 @@ describe("Vorschläge", () => {
     vi.spyOn(api, "ladeVorschlaege").mockResolvedValue([]);
     zeige(<HaushaltsbuchSeite unterseite="ueberblick" />);
 
-    expect(await screen.findByText(/steht schon im Plan/)).toBeInTheDocument();
+    expect(await screen.findByText(/Neue Vorschläge kommen/)).toBeInTheDocument();
   });
 
   it("weist in der einfachen Ansicht darauf hin und führt nach Detailliert", async () => {

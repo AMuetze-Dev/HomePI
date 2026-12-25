@@ -8,6 +8,7 @@
  */
 
 import { ApiError } from "./client";
+import { KEINE_ANTWORT, LESEFRIST_MS, mitFrist } from "./frist";
 import { schnittstelle } from "./schnittstelle";
 
 const AUTH = schnittstelle("/auth");
@@ -65,17 +66,19 @@ export function aenderePasswort(altes: string, neues: string): Promise<void> {
  * nicht wie "nicht angemeldet" aussehen.
  */
 export async function holeIch(signal?: AbortSignal): Promise<Benutzer | null> {
-  const antwort = await fetch(AUTH.adresse("/ich"), {
-    signal: signal ?? null,
-    credentials: "include",
-    headers: { Accept: "application/json" },
-  });
+  return mitFrist(LESEFRIST_MS, KEINE_ANTWORT, signal, async (frist) => {
+    const antwort = await fetch(AUTH.adresse("/ich"), {
+      signal: frist,
+      credentials: "include",
+      headers: { Accept: "application/json" },
+    });
 
-  if (antwort.status === 401) return null;
-  if (!antwort.ok) {
-    throw new ApiError(`Unerwartete Antwort ${antwort.status}`, antwort.status);
-  }
-  return (await antwort.json()) as Benutzer;
+    if (antwort.status === 401) return null;
+    if (!antwort.ok) {
+      throw new ApiError(`Unerwartete Antwort ${antwort.status}`, antwort.status);
+    }
+    return (await antwort.json()) as Benutzer;
+  });
 }
 
 /** Wie die Oberfläche für ein Konto aussieht - auf jedem Gerät dieselbe. */

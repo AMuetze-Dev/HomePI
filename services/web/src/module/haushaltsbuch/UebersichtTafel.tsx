@@ -20,23 +20,17 @@ export function UebersichtTafel({ daten }: Props) {
     return (
       <Leerzustand titel="Noch kein Posten erfasst">
         {nurLesen ? (
-          <>
-            Hier ist noch nichts eingetragen. Das übernimmt, wer das Haushaltsbuch
-            verwaltet - sobald Posten da sind, steht hier, wer wie viel einzahlt.
-          </>
+          <>Noch nichts eingetragen. Das übernimmt, wer das Haushaltsbuch verwaltet.</>
         ) : eingerichtet ? (
           <>
-            Personen und Konten stehen. Trag jetzt ein, was jeden Monat kommt und geht -
-            diese Seite rechnet daraus aus, wer wie viel einzahlt.
+            Trag jetzt ein, was jeden Monat kommt und geht.
             <p className={stil.leerknopf}>
               <WeiterZu bereich="posten">Ersten Posten eintragen →</WeiterZu>
             </p>
           </>
         ) : (
           <>
-            Zuerst kommen die Personen und Konten, dort mit einem Griff auch die üblichen
-            Kategorien. Danach trägst du ein, was jeden Monat kommt und geht - und diese
-            Seite rechnet aus, wer wie viel einzahlt.
+            Zuerst Personen und Konten, dann was jeden Monat kommt und geht.
             <p className={stil.leerknopf}>
               <WeiterZu bereich="stammdaten">Konten & Personen einrichten →</WeiterZu>
             </p>

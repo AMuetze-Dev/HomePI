@@ -41,7 +41,7 @@ describe("App", () => {
     // "Uebersicht": Wer seinen eigenen Pi aufruft, braucht keine Ueberschrift,
     // die ihm sagt, dass er auf der Uebersicht ist.
     expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent(
-      /Gut(en|e) \w+, Prüfer\./,
+      /^Gut(en|e) \w+, Prüfer$/,
     );
   });
 
@@ -66,11 +66,18 @@ describe("App", () => {
     expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent("Geräte");
   });
 
-  it("führt einen unbekannten Pfad zur Startseite statt ins Leere", async () => {
+  it("sagt bei einem unbekannten Pfad, dass es ihn nicht gibt, und führt zurück", async () => {
+    // Vorher stand stillschweigend die Startseite da - wer einen alten Link
+    // aufrief, hielt die Startseite für das Ziel und suchte darauf.
     zeige("/voellig/woanders");
 
     expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent(
-      /Gut(en|e) \w+, Prüfer\./,
+      "Seite nicht gefunden",
+    );
+    expect(screen.getByText("/voellig/woanders")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Zur Startseite" })).toHaveAttribute(
+      "href",
+      "/",
     );
   });
 });

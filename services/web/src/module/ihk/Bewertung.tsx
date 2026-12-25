@@ -1,6 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { Etikett, Karte, Knopf } from "../../ui";
+import {
+  Beschriftet,
+  Chip,
+  Eingabe,
+  Etikett,
+  Karte,
+  Klappkopf,
+  Knopf,
+  Mehrzeiler,
+} from "../../ui";
 import {
   AbgleichKarte,
   AbgleichKopf,
@@ -134,9 +143,8 @@ export function Bemerkung({
   }, [entwurf, onSpeichern]);
 
   return (
-    <textarea
+    <Mehrzeiler
       ref={feld}
-      className={stil.textfeld}
       aria-label={beschriftung}
       onFocus={() => zitat?.setzeZiel(einfuegen)}
       placeholder={beschriftung}
@@ -205,21 +213,15 @@ function SektionKarte({
     <Karte>
       <section aria-labelledby={`k-${id}`} className={stil.sektion}>
         <h3 id={`k-${id}`} className={stil.sektionstitel}>
-          <button
-            type="button"
-            className={stil.sektionskopf}
-            aria-expanded={offen}
+          <Klappkopf
+            buendig
+            offen={offen}
             aria-controls={`inhalt-${id}`}
             onClick={onUmschalten}
           >
-            <span>
-              <span className={stil.pfeil} aria-hidden="true">
-                {offen ? "▾" : "▸"}{" "}
-              </span>
-              {titel}
-            </span>
+            <span>{titel}</span>
             <span className={stil.sektionssumme}>{summe}</span>
-          </button>
+          </Klappkopf>
         </h3>
         {offen && (
           <div id={`inhalt-${id}`} className={stil.sektion}>
@@ -265,15 +267,14 @@ function Punktwahl({
         className={stil.punkte}
       >
         {optionen(knoten).map((o) => (
-          <button
+          <Chip
             key={o}
-            type="button"
             className={stil.punkt}
-            aria-pressed={wert === o}
+            gewaehlt={wert === o}
             onClick={() => onWahl(wert === o ? null : o)}
           >
             {o}
-          </button>
+          </Chip>
         ))}
       </div>
       {abgleich}
@@ -434,10 +435,13 @@ function SektionsPunkte({
 
   return (
     <div className={stil.zeilenformular}>
-      <label className={stil.auswahlgruppe}>
-        <span className={stil.beschriftung}>Punkte (0 bis {sektion.max})</span>
-        <input
-          className={stil.zahlfeld}
+      <Beschriftet
+        text={<>Punkte (0 bis {sektion.max})</>}
+        className={stil.auswahlgruppe}
+      >
+        <Eingabe
+          breite="zahl"
+          groesse="sm"
           type="number"
           inputMode="numeric"
           min={0}
@@ -447,7 +451,7 @@ function SektionsPunkte({
           onBlur={uebernehmen}
           onKeyDown={(e) => e.key === "Enter" && uebernehmen()}
         />
-      </label>
+      </Beschriftet>
       <Knopf
         groesse="sm"
         disabled={vorschlag === null}
@@ -512,17 +516,16 @@ export function PraesiFormular({ katalog, pruefling: p, aendern, sicht }: Props)
                   {katalog.skala.map((stufe) => {
                     const gewaehlt = b.praesi_skala[k.id] === stufe;
                     return (
-                      <button
+                      <Chip
                         key={stufe}
-                        type="button"
                         className={stil.punkt}
-                        aria-pressed={gewaehlt}
+                        gewaehlt={gewaehlt}
                         onClick={() =>
                           setze({ praesi_skala: { [k.id]: gewaehlt ? null : stufe } })
                         }
                       >
                         {prozent(stufe)}
-                      </button>
+                      </Chip>
                     );
                   })}
                 </div>

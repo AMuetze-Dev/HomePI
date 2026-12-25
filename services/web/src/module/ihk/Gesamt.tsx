@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 
-import { Etikett, Karte, Knopf } from "../../ui";
+import { Beschriftet, Eingabe, Etikett, Karte, Knopf, Wahl } from "../../ui";
 import * as api from "./api";
 import stil from "./IhkSeite.module.css";
 import type { Aendern } from "./PrueflingTafel";
@@ -116,10 +116,10 @@ export function GesamtFormular({
   }
 
   const zahlfeld = (name: Feldname, beschriftung: string) => (
-    <label key={name} className={stil.zahlzeile}>
-      <span>{beschriftung}</span>
-      <input
-        className={stil.zahlfeld}
+    <Beschriftet text={<>{beschriftung}</>} key={name} className={stil.zahlzeile}>
+      <Eingabe
+        breite="zahl"
+        groesse="sm"
         type="number"
         inputMode="numeric"
         min={0}
@@ -127,7 +127,7 @@ export function GesamtFormular({
         value={felder[name]}
         onChange={(e) => setFelder({ ...felder, [name]: e.target.value })}
       />
-    </label>
+    </Beschriftet>
   );
 
   const { doku, praesentation, gesamt_ohne_mep, gesamt_mit_mep } = p.auswertung;
@@ -147,10 +147,11 @@ export function GesamtFormular({
 
           <h3 className={stil.sektionstitel}>Mündliche Ergänzungsprüfung</h3>
           <div className={stil.zeilenformular}>
-            <label className={stil.auswahlgruppe}>
-              <span className={stil.beschriftung}>Bereich der Ergänzungsprüfung</span>
-              <select
-                className={stil.auswahl}
+            <Beschriftet
+              text="Bereich der Ergänzungsprüfung"
+              className={stil.auswahlgruppe}
+            >
+              <Wahl
                 value={mepBereich}
                 onChange={(e) => setMepBereich(e.target.value as api.MepBereich | "")}
               >
@@ -160,12 +161,12 @@ export function GesamtFormular({
                     {b.label}
                   </option>
                 ))}
-              </select>
-            </label>
-            <label className={stil.auswahlgruppe}>
-              <span className={stil.beschriftung}>Punkte mündlich</span>
-              <input
-                className={stil.zahlfeld}
+              </Wahl>
+            </Beschriftet>
+            <Beschriftet text="Punkte mündlich" className={stil.auswahlgruppe}>
+              <Eingabe
+                breite="zahl"
+                groesse="sm"
                 type="number"
                 inputMode="numeric"
                 min={0}
@@ -174,14 +175,19 @@ export function GesamtFormular({
                 value={mepPunkte}
                 onChange={(e) => setMepPunkte(e.target.value)}
               />
-            </label>
+            </Beschriftet>
           </div>
           <p className={stil.leise}>
             Schriftlich zählt doppelt, mündlich einfach: (2 × schriftlich + mündlich) / 3.
           </p>
           <div className={stil.knopfreihe}>
-            <Knopf type="submit" auspraegung="primaer" disabled={laeuft}>
-              {laeuft ? "Wird gespeichert …" : "Teilnoten speichern"}
+            <Knopf
+              arbeitet={laeuft}
+              arbeitsText="Wird gespeichert …"
+              type="submit"
+              auspraegung="primaer"
+            >
+              Teilnoten speichern
             </Knopf>
           </div>
         </form>

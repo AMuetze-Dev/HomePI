@@ -21,10 +21,32 @@
   margin-left: var(--raum-2);
   overflow-x: auto;
   scrollbar-width: none;
+  /* Der aktive Bereich wird ins Bild gerollt - ohne diesen Abstand bis
+     genau an die Kante, also unter den Verlauf, der ihn halb ausblendet. */
+  scroll-padding-inline: var(--raum-8);
 }
 
 .leiste::-webkit-scrollbar {
   display: none;
+}
+
+/* Wo noch etwas verborgen ist, läuft die Leiste aus. */
+.leiste[data-mehr-rechts] {
+  mask-image: linear-gradient(to right, black calc(100% - var(--raum-8)), transparent);
+}
+
+.leiste[data-mehr-links] {
+  mask-image: linear-gradient(to left, black calc(100% - var(--raum-8)), transparent);
+}
+
+.leiste[data-mehr-links][data-mehr-rechts] {
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    black var(--raum-8),
+    black calc(100% - var(--raum-8)),
+    transparent
+  );
 }
 
 .bereich,
@@ -32,34 +54,40 @@
   flex: 0 0 auto;
   display: inline-flex;
   align-items: center;
-  min-height: 1.75rem;
+  min-height: 2rem;
   padding: 0 var(--raum-3);
-  border-radius: var(--rundung-md);
+  border-radius: var(--rundung-voll);
   font-size: var(--text-sm);
+  font-weight: var(--gewicht-mittel);
   white-space: nowrap;
-  color: var(--farbe-text-leise);
-  box-shadow: inset 0 0 0 1px transparent;
-  /* Ein Bereichswechsel ist die haeufigste Bewegung im Artefakt. Was man
-     hundertmal am Tag tut, darf nicht animiert sein - es fuehlt sich sonst
-     zaeh an. Nur die Farbe blendet, die Markierung springt. */
-  transition: color var(--dauer-schnell) var(--verlauf);
+  color: var(--farbe-text-gedaempft);
+  /* Ein Bereichswechsel ist die haeufigste Bewegung im Artefakt - nur die
+     Farbe blendet, die Markierung springt. */
+  transition:
+    color var(--dauer-schnell) var(--verlauf),
+    background var(--dauer-schnell) var(--verlauf);
 }
 
 .bereich:hover {
   color: var(--farbe-text);
+  background: var(--farbe-flaeche-gedaempft);
 }
 
-/* Aktiv traegt Akzentschrift UND Akzentrand. Waere nur die Farbe anders,
-   bliebe der Unterschied bei jeder zweiten Sehschwaeche unsichtbar. */
+/* Aktiv traegt Akzentschrift UND eine Akzentlinie unten. Waere nur die
+   Farbe anders, bliebe der Unterschied bei jeder zweiten Sehschwaeche
+   unsichtbar. Eine Linie und kein Rahmen: Der Rahmen sah aus wie der
+   Fokusring, und mit der Tastatur war nicht zu sagen, wo man stand und
+   wohin man ging. */
 .bereichAktiv {
   color: var(--farbe-akzent-schrift);
-  box-shadow: inset 0 0 0 1px var(--farbe-akzent);
+  background: var(--farbe-akzent-fuellung);
+  font-weight: var(--gewicht-halbfett);
 }
 
 .bereich:focus-visible,
 .bereichAktiv:focus-visible {
-  outline: 2px solid var(--farbe-fokus);
-  outline-offset: -2px;
+  outline: var(--fokus-ring);
+  outline-offset: 0;
 }
 
 /* Mit dem Finger braucht das Ziel 44 px. Die Kopfleiste ist 48 px hoch -

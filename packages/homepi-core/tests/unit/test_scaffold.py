@@ -216,29 +216,43 @@ class TestModul:
             encoding="utf-8"
         )
 
-        assert 'import { MesswerteSeite } from "./messwerte/MesswerteSeite";' in inhalt
+        # Verzögert geladen wie alle anderen: sonst wüchse mit jedem Artefakt
+        # das Bündel, das schon die Startseite holt.
+        assert 'import { lazy } from "react";' in inhalt
+        assert "const MesswerteSeite = lazy(() =>" in inhalt
+        assert 'import("./messwerte/MesswerteSeite")' in inhalt
+        assert "import { MesswerteSeite }" not in inhalt
         assert '{ id: "messwerte", Komponente: MesswerteSeite },' in inhalt
+        assert inhalt.index("const MesswerteSeite") < inhalt.index("OBERFLAECHEN")
         # Der Eintrag muss INNERHALB der Liste stehen
         assert inhalt.index("OBERFLAECHEN") < inhalt.index('id: "messwerte"')
         assert inhalt.index('id: "messwerte"') < inhalt.index("];")
 
-    def test_import_landet_hinter_den_vorhandenen(self, repo: Path) -> None:
-        # An den Dateianfang geschoben stuende der neue Import vor allen
-        # anderen - die Reihenfolge zerfiele mit jedem Artefakt weiter.
+    def test_lazy_landet_hinter_den_vorhandenen_und_vor_dem_kommentar(self, repo: Path) -> None:
+        # Hinter die vorhandenen, nicht an den Anfang - und nicht zwischen den
+        # Kommentar und die Liste, die er erklärt.
         register = repo / "services" / "web" / "src" / "module" / "register.ts"
         register.write_text(
-            'import { AlphaSeite } from "./alpha/AlphaSeite";\n'
+            'import { lazy } from "react";\n'
+            "\n"
             'import type { ModulOberflaeche } from "./typen";\n'
-            "\nexport const OBERFLAECHEN: readonly ModulOberflaeche[] = [\n];\n",
+            "\n"
+            "const AlphaSeite = lazy(() =>\n"
+            '  import("./alpha/AlphaSeite").then((m) => ({ default: m.AlphaSeite })),\n'
+            ");\n"
+            "\n"
+            "/**\n * Eigene Oberflächen.\n */\n"
+            "export const OBERFLAECHEN: readonly ModulOberflaeche[] = [\n];\n",
             encoding="utf-8",
         )
 
         scaffold.ausfuehren(_args("messwerte"))
 
-        zeilen = register.read_text(encoding="utf-8").splitlines()
-        neuer = zeilen.index('import { MesswerteSeite } from "./messwerte/MesswerteSeite";')
-        assert neuer > zeilen.index('import { AlphaSeite } from "./alpha/AlphaSeite";')
-        assert neuer > zeilen.index('import type { ModulOberflaeche } from "./typen";')
+        inhalt = register.read_text(encoding="utf-8")
+        assert inhalt.count('import { lazy } from "react";') == 1
+        neuer = inhalt.index("const MesswerteSeite = lazy(")
+        assert neuer > inhalt.index("const AlphaSeite = lazy(")
+        assert neuer < inhalt.index("/**\n * Eigene Oberflächen.")
 
     def test_zweiter_aufruf_traegt_nicht_doppelt_ein(self, repo: Path) -> None:
         scaffold.ausfuehren(_args("messwerte"))

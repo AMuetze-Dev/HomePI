@@ -56,7 +56,8 @@ function kontrast(a: string, b: string): number {
   return ((hell ?? 0) + 0.05) / ((dunkel ?? 0) + 0.05);
 }
 
-const GRUNDLAGE = block(":root");
+// Was eine Grundfarbe ändert, steht für Nocturne in einem eigenen Block.
+const GRUNDLAGE = { ...block(":root"), ...block('[data-grund="nocturne"]') };
 const GRUENDE = ["nocturne", "schiefer", "glut", "moos", "bernstein"];
 
 function werteFuer(grund: string): Record<string, string> {
@@ -89,4 +90,139 @@ describe.each(GRUENDE)("Schrift auf dem Grund „%s“", (grund) => {
       }
     },
   );
+});
+
+describe.each(GRUENDE)("Akzent auf dem Grund „%s“", (grund) => {
+  const werte = werteFuer(grund);
+
+  it("die Schrift auf dem gefüllten Primärknopf erreicht 4,5:1", () => {
+    // Die Primäraktion ist eine gefüllte Fläche im Akzent - ihre Beschriftung
+    // muss darauf so gut lesbar sein wie Text auf dem Grund.
+    const [flaecheHell, flaecheDunkel] = rolle("farbe-aktion", werte);
+    const [schriftHell, schriftDunkel] = rolle("farbe-aktion-schrift", werte);
+    expect(kontrast(schriftHell, flaecheHell)).toBeGreaterThanOrEqual(4.5);
+    expect(kontrast(schriftDunkel, flaecheDunkel)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it("Akzent als Schrift erreicht auf jeder Fläche 4,5:1", () => {
+    const [hell, dunkel] = rolle("farbe-akzent-schrift", werte);
+    for (const flaeche of [werte["ton-100"], werte["ton-50"], werte["ton-200"]]) {
+      expect(kontrast(hell, flaeche ?? "")).toBeGreaterThanOrEqual(4.5);
+    }
+    for (const flaeche of [
+      werte["ton-950"],
+      werte["dunkel-flaeche"],
+      werte["dunkel-flaeche-erhoben"],
+    ]) {
+      expect(kontrast(dunkel, flaeche ?? "")).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+});
+
+describe.each(GRUENDE)("Spielknöpfe auf dem Grund „%s“", (grund) => {
+  const werte = werteFuer(grund);
+
+  // Ein Spielknopf in „gut", „fehler" oder „warnung" ist eine gefüllte
+  // Fläche in der Signalfarbe; die Schrift darauf ist die Farbe des Grunds.
+  it.each(["signal-gut", "signal-fehler", "signal-warnung"])(
+    "die Schrift auf %s erreicht 4,5:1",
+    (signal) => {
+      const [flaecheHell, flaecheDunkel] = rolle(signal, werte);
+      const [schriftHell, schriftDunkel] = rolle("farbe-grund", werte);
+      expect(kontrast(schriftHell, flaecheHell)).toBeGreaterThanOrEqual(4.5);
+      expect(kontrast(schriftDunkel, flaecheDunkel)).toBeGreaterThanOrEqual(4.5);
+    },
+  );
+});
+
+describe.each(GRUENDE)("Etiketten auf dem Grund „%s“", (grund) => {
+  const werte = werteFuer(grund);
+
+  // Ein getöntes Etikett - „bestätigt", „Verwalter", „prüfen" - schreibt die
+  // Signalfarbe auf ihre eigene, blasse Fläche. Das ist die kleinste Schrift
+  // der Oberfläche (12 px), also gilt 4,5:1 ohne Ausnahme.
+  it.each(["signal-gut", "signal-fehler", "signal-warnung"])(
+    "%s als Schrift auf seiner Fläche erreicht 4,5:1",
+    (signal) => {
+      const [schriftHell, schriftDunkel] = rolle(signal, werte);
+      const [flaecheHell, flaecheDunkel] = rolle(`${signal}-flaeche`, werte);
+      expect(kontrast(schriftHell, flaecheHell)).toBeGreaterThanOrEqual(4.5);
+      expect(kontrast(schriftDunkel, flaecheDunkel)).toBeGreaterThanOrEqual(4.5);
+    },
+  );
+});
+
+describe.each(GRUENDE)("Bedienelemente auf dem Grund „%s“", (grund) => {
+  const werte = werteFuer(grund);
+  const flaechen = {
+    hell: [werte["ton-100"], werte["ton-50"], werte["ton-200"]],
+    dunkel: [werte["ton-950"], werte["dunkel-flaeche"], werte["dunkel-flaeche-erhoben"]],
+  };
+
+  // WCAG 1.4.11: Was ein Bedienelement erkennbar macht - der Fokusring
+  // (--farbe-fokus ist der Akzent), der Rand eines leeren Kästchens -,
+  // braucht 3:1 gegen seine Umgebung. --farbe-rand-stark ist dafür zu blass;
+  // sie trennt Flächen und darf das.
+  it.each(["farbe-akzent", "farbe-rand-bedien"])(
+    "%s erreicht auf jeder Fläche 3:1",
+    (name) => {
+      const [hell, dunkel] = rolle(name, werte);
+      for (const flaeche of flaechen.hell) {
+        expect(kontrast(hell, flaeche ?? "")).toBeGreaterThanOrEqual(3);
+      }
+      for (const flaeche of flaechen.dunkel) {
+        expect(kontrast(dunkel, flaeche ?? "")).toBeGreaterThanOrEqual(3);
+      }
+    },
+  );
+});
+
+describe("Die Grundfarbe ist ein Farbschema", () => {
+  // Nach dem Umbau änderte die Wahl nur noch einen kaum sichtbaren Stich
+  // des Hintergrunds; Akzent und Primäraktion blieben immer Indigo. Wer in
+  // den Einstellungen „Moos" wählt, soll aber Moos sehen.
+  const akzente = GRUENDE.map((grund) => werteFuer(grund)["akzent-600"]);
+
+  it("gibt jeder Grundfarbe einen eigenen Akzent", () => {
+    expect(new Set(akzente).size).toBe(GRUENDE.length);
+  });
+
+  it("färbt die Primäraktion mit dem Akzent", () => {
+    const aktionen = GRUENDE.map((grund) =>
+      rolle("farbe-aktion", werteFuer(grund)).join(),
+    );
+    expect(new Set(aktionen).size).toBe(GRUENDE.length);
+  });
+
+  it.each(["glut", "moos", "bernstein"])(
+    "tönt die dunklen Flächen von „%s“ erkennbar",
+    (grund) => {
+      const werte = werteFuer(grund);
+      for (const name of ["ton-950", "dunkel-flaeche", "dunkel-flaeche-erhoben"]) {
+        const hex = werte[name] ?? "#000000";
+        const kanaele = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+        expect(Math.max(...kanaele) - Math.min(...kanaele), name).toBeGreaterThanOrEqual(
+          12,
+        );
+      }
+    },
+  );
+});
+
+describe("Der Farbtupfen für Nocturne", () => {
+  // Jeder Tupfen trägt `data-grund` selbst und rechnet mit dessen Werten.
+  // Nocturne stand nur an `:root` - sein Tupfen erbte deshalb die Farben
+  // der gerade gewählten Grundfarbe und sah aus wie sie.
+  it("trägt Grund und Akzent von Nocturne am eigenen Attribut", () => {
+    const eigen = block('[data-grund="nocturne"]');
+    for (const name of [
+      "ton-100",
+      "ton-950",
+      "dunkel-flaeche",
+      "akzent-600",
+      "akzent-500",
+    ]) {
+      expect(eigen[name], name).toBeDefined();
+    }
+  });
 });

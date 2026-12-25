@@ -108,9 +108,8 @@ export function FigurenTafel({
 
       {figuren.length === 0 ? (
         <Leerzustand titel="Noch keine Figur">
-          Legt eine Figur mit Tag aufs Gerät, dann erscheint sie hier oben zum Anlegen.
-          Ohne Gerät geht es auch: „Figur anlegen“ und die UID abtippen, die eine NFC-App
-          am Handy anzeigt.
+          Legt eine Figur aufs Gerät, dann erscheint sie hier. Ohne Gerät: „Figur anlegen“
+          und die UID aus einer NFC-App abtippen.
         </Leerzustand>
       ) : (
         <Tabelle
@@ -296,9 +295,8 @@ export function Figurformular({
 
         {was === "abend" && (
           <p className={stil.nebensache}>
-            Diese Figur spielt die Geschichte, die ihr für heute Abend aussucht – auf der
-            Startseite des Kinderzimmers. In jedem Spiel; wird sie weggenommen, hält die
-            Geschichte an, zurückgelegt geht es weiter.
+            Spielt die Geschichte für heute Abend. Wegnehmen hält sie an, zurücklegen
+            spielt weiter.
           </p>
         )}
         {was === "ritual" && (

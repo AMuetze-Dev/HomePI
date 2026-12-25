@@ -1,0 +1,47 @@
+.leer {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--raum-2);
+  padding: var(--raum-12) var(--raum-6);
+  text-align: center;
+  border-radius: var(--rundung-lg);
+  background: var(--farbe-flaeche-gedaempft);
+}
+
+.titel {
+  font-family: var(--schrift-titel);
+  font-size: var(--text-lg);
+  font-weight: var(--gewicht-halbfett);
+  letter-spacing: var(--laufweite-eng);
+  color: var(--farbe-text);
+}
+
+.text {
+  max-width: 34ch;
+  font-size: var(--text-sm);
+  color: var(--farbe-text-gedaempft);
+  line-height: var(--zeile-weit);
+}
+
+.aktion {
+  margin-top: var(--raum-2);
+}
+
+.leer[data-kompakt="true"] {
+  align-items: flex-start;
+  gap: var(--raum-1);
+  padding: var(--raum-4) 0;
+  text-align: left;
+  border: 0;
+  background: none;
+}
+
+.leer[data-kompakt="true"] .titel {
+  font-size: var(--text-md);
+  font-weight: var(--gewicht-mittel);
+}
+
+.leer[data-kompakt="true"] .text {
+  max-width: 60ch;
+}

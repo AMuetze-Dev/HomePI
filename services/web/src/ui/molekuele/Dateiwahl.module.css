@@ -1,0 +1,16 @@
+/* Nur Tokens (docs/08-design.md). Der Knopf ist der Dateiknopf. */
+
+.zeile {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--raum-2) var(--raum-3);
+  min-width: 0;
+}
+
+.name {
+  min-width: 0;
+  font-size: var(--text-sm);
+  color: var(--farbe-text-gedaempft);
+  overflow-wrap: anywhere;
+}

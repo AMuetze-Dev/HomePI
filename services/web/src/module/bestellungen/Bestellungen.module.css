@@ -45,59 +45,31 @@
 /* ── Tasten ─────────────────────────────────────────────────────────── */
 
 .taste {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--raum-2);
   min-width: var(--raum-16);
   min-height: var(--raum-16);
   padding: var(--raum-2) var(--raum-5);
-  border: 2px solid var(--farbe-rand-stark);
-  border-radius: var(--rundung-lg);
-  background: var(--farbe-flaeche-erhoben);
-  color: var(--farbe-text);
   font-size: var(--text-2xl);
-  font-weight: var(--gewicht-mittel);
   line-height: 1.2;
   text-align: center;
   text-decoration: none;
-  cursor: pointer;
   user-select: none;
-  touch-action: manipulation;
-  -webkit-tap-highlight-color: transparent;
 }
 
-.taste:active {
-  background: var(--farbe-flaeche-gedaempft);
-}
-
-.taste:focus-visible {
-  outline: 4px solid var(--farbe-fokus);
-  outline-offset: 2px;
-}
-
-.taste[data-art="haupt"] {
-  border-color: var(--farbe-akzent);
-  border-width: 3px;
-  background: color-mix(in srgb, var(--farbe-akzent) 16%, var(--farbe-flaeche-erhoben));
-  color: var(--farbe-akzent-schrift);
+/* Der Verweis (TasteVerweis) ist kein Spielknopf und bekommt dessen
+   neutrale Fläche hier. */
+a.taste {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--rundung-lg);
+  background: var(--farbe-eingabe);
+  color: var(--farbe-text);
   font-weight: var(--gewicht-halbfett);
 }
 
-.taste[data-art="haupt"]:active {
-  background: color-mix(in srgb, var(--farbe-akzent) 30%, var(--farbe-flaeche-erhoben));
-}
-
-.taste[data-art="gefahr"] {
-  border-color: var(--signal-fehler);
-  color: var(--signal-fehler);
-}
-
-.taste:disabled {
-  border-color: var(--farbe-rand);
-  background: var(--farbe-flaeche-gedaempft);
-  color: var(--farbe-text-leise);
-  cursor: default;
+a.taste:focus-visible {
+  outline: var(--fokus-ring-gross);
+  outline-offset: 2px;
 }
 
 /* Wohin die Einführung zeigt. */
@@ -107,6 +79,13 @@
   outline: 6px solid var(--signal-gut);
   outline-offset: 3px;
   animation: pochen 1.2s ease-in-out infinite alternate;
+}
+
+/* Der Fokus muss sich vom Hinweis abheben: sonst sieht die Taste mit und
+   ohne Tastaturfokus gleich aus (WCAG 2.4.7). */
+.taste[data-ziel]:focus-visible {
+  outline: var(--fokus-ring-gross);
+  outline-offset: 3px;
 }
 
 @keyframes pochen {
@@ -185,7 +164,7 @@
 }
 
 .kachel strong {
-  font-size: 1.75rem;
+  font-size: var(--text-gross-1);
   font-weight: var(--gewicht-mittel);
 }
 
@@ -255,7 +234,7 @@
   width: var(--raum-20);
   height: var(--raum-20);
   padding: 0;
-  font-size: 2.5rem;
+  font-size: var(--text-gross-3);
   line-height: 1;
   touch-action: none;
 }
@@ -264,7 +243,7 @@
   width: 6.5rem;
   height: var(--raum-20);
   padding: 0;
-  font-size: 2.25rem;
+  font-size: var(--text-gross-2);
   font-weight: var(--gewicht-halbfett);
 }
 
@@ -273,7 +252,13 @@
   font-weight: var(--gewicht-normal);
 }
 
-@media (width >= 68rem) {
+/* Zwei Spalten, sobald die Liste selbst 64 rem breit ist - gemessen an
+   der Fläche, nicht am Fenster. */
+.produktflaeche {
+  container: produkte / inline-size;
+}
+
+@container produkte (width >= 64rem) {
   .produkte[data-spalten="zwei"] {
     grid-template-columns: 1fr 1fr;
   }
@@ -383,7 +368,7 @@
 }
 
 .fenstertitel {
-  font-size: 1.75rem;
+  font-size: var(--text-gross-1);
   overflow-wrap: anywhere;
 }
 
@@ -408,7 +393,7 @@
   min-height: 4rem;
   border: 2px solid var(--farbe-rand);
   border-radius: var(--rundung-lg);
-  font-size: 2.75rem;
+  font-size: var(--text-gross-4);
   font-weight: var(--gewicht-halbfett);
   text-align: center;
 }
@@ -421,7 +406,7 @@
 
 .ziffern .taste {
   min-height: 4.5rem;
-  font-size: 2.25rem;
+  font-size: var(--text-gross-2);
 }
 
 /* Tablet im Querformat: Zum Scrollen soll hier nichts sein. */
@@ -467,19 +452,10 @@
 }
 
 .eingabe {
-  width: 100%;
   min-height: 4.5rem;
   padding: var(--raum-3) var(--raum-5);
-  border: 2px solid var(--farbe-rand-stark);
   border-radius: var(--rundung-lg);
-  background: var(--farbe-flaeche);
-  color: var(--farbe-text);
   font-size: var(--text-2xl);
-}
-
-.eingabe:focus-visible {
-  outline: 4px solid var(--farbe-fokus);
-  outline-offset: 1px;
 }
 
 .vorschlaege {
@@ -513,7 +489,7 @@
 .angabezeile dd {
   flex: 1 1 12rem;
   min-width: 0;
-  font-size: 1.75rem;
+  font-size: var(--text-gross-1);
   font-weight: var(--gewicht-mittel);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -532,34 +508,11 @@
 
 /* ── Einlesen ───────────────────────────────────────────────────────── */
 
-.dateiwahl {
-  position: relative;
-}
-
-/* Unsichtbar, aber erreichbar: der Knopf daneben ist sein <label>. */
-.versteckt {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  opacity: 0;
-}
-
-.versteckt:focus-visible + label {
-  outline: 4px solid var(--farbe-fokus);
-  outline-offset: 2px;
-}
-
 .haken {
   display: grid;
   place-items: center;
   width: var(--raum-16);
   height: var(--raum-16);
-  cursor: pointer;
-}
-
-.haken input {
-  width: 2.5rem;
-  height: 2.5rem;
 }
 
 .vorschau {

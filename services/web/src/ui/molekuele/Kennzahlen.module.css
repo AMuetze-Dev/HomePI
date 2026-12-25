@@ -1,0 +1,41 @@
+/* Nur Tokens (docs/08-design.md). */
+
+.kennzahlen {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+  gap: var(--raum-6) var(--raum-8);
+}
+
+.kennzahl {
+  display: flex;
+  flex-direction: column;
+  gap: var(--raum-1);
+  min-width: 0;
+}
+
+.wert {
+  font-size: var(--text-3xl);
+  font-weight: var(--gewicht-mittel);
+  line-height: var(--zeile-eng);
+  letter-spacing: var(--laufweite-eng);
+  color: var(--farbe-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.bezeichnung {
+  font-size: var(--text-xs);
+  letter-spacing: var(--laufweite-weit);
+  text-transform: uppercase;
+  color: var(--farbe-text-leise);
+}
+
+.zusatz {
+  font-size: var(--text-sm);
+  color: var(--farbe-text-gedaempft);
+}
+
+@media (width < 34rem) {
+  .wert {
+    font-size: var(--text-2xl);
+  }
+}

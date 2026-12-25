@@ -101,61 +101,6 @@
   gap: var(--raum-2);
 }
 
-.auswahl {
-  display: flex;
-  flex-direction: column;
-  gap: var(--raum-2);
-  min-width: 0;
-  font-size: var(--text-sm);
-  font-weight: var(--gewicht-mittel);
-  color: var(--farbe-text-gedaempft);
-}
-
-.auswahl select,
-.textfeld textarea {
-  width: 100%;
-  padding: var(--raum-2) var(--raum-3);
-  border: 1px solid var(--farbe-rand-stark);
-  border-radius: var(--rundung-md);
-  background: var(--farbe-flaeche);
-  color: var(--farbe-text);
-  font: inherit;
-  font-size: var(--text-md);
-  font-weight: var(--gewicht-normal);
-  transition: border-color var(--dauer-schnell) var(--verlauf);
-}
-
-.auswahl select {
-  height: 2.25rem;
-  padding-block: 0;
-}
-
-.textfeld {
-  display: flex;
-  flex-direction: column;
-  gap: var(--raum-2);
-  font-size: var(--text-sm);
-  font-weight: var(--gewicht-mittel);
-  color: var(--farbe-text-gedaempft);
-}
-
-.textfeld textarea {
-  min-height: 6rem;
-  resize: vertical;
-  line-height: var(--zeile-normal);
-}
-
-.auswahl select:hover,
-.textfeld textarea:hover {
-  border-color: var(--farbe-text-leise);
-}
-
-.auswahl select:focus-visible,
-.textfeld textarea:focus-visible {
-  outline: 2px solid var(--farbe-fokus);
-  outline-offset: 2px;
-}
-
 /* Schieberegler mit der Zahl daneben: Eine Grenze, die man nicht ablesen
    kann, stellt niemand bewusst ein. */
 .regler {
@@ -168,14 +113,9 @@
 
 .reglerzeile {
   display: flex;
+  min-width: 0;
   align-items: center;
   gap: var(--raum-3);
-}
-
-.reglerzeile input {
-  flex: 1;
-  min-width: 0;
-  accent-color: var(--farbe-akzent);
 }
 
 .reglerzeile output {
@@ -217,23 +157,6 @@
   color: var(--farbe-text);
 }
 
-.farbfeld {
-  display: flex;
-  flex-direction: column;
-  gap: var(--raum-2);
-  font-size: var(--text-sm);
-  color: var(--farbe-text-gedaempft);
-}
-
-.farbfeld input {
-  width: 2.75rem;
-  height: 2.25rem;
-  padding: var(--raum-1);
-  border: 1px solid var(--farbe-rand-stark);
-  border-radius: var(--rundung-md);
-  background: var(--farbe-flaeche);
-}
-
 /* Die Farbe des Knopfs als Tupfen in der Liste. Der Wert kommt aus den
    Daten des Geräts, nicht aus der Palette - deshalb inline gesetzt. */
 .tupfen {
@@ -246,7 +169,7 @@
   vertical-align: middle;
 }
 
-@media (max-width: 30rem) {
+@media (width < 34rem) {
   .knopfzeile {
     grid-template-columns: auto minmax(0, 1fr);
   }
@@ -306,18 +229,6 @@
 .ausklappung audio {
   width: 100%;
   max-width: 24rem;
-}
-
-.dateiwahl {
-  font-size: var(--text-sm);
-  color: var(--farbe-text-gedaempft);
-}
-
-.dateiwahl input {
-  display: block;
-  max-width: 100%;
-  margin-top: var(--raum-2);
-  font: inherit;
 }
 
 /* ------------------------------------------------------------- Tagebuch */
@@ -394,7 +305,7 @@
 }
 
 .schrittwort:focus-visible {
-  outline: 2px solid var(--farbe-fokus);
+  outline: var(--fokus-ring);
   outline-offset: 2px;
   border-radius: var(--rundung-sm);
 }
@@ -438,6 +349,10 @@
   gap: var(--raum-2) var(--raum-3);
 }
 
+.wegStart {
+  justify-self: start;
+}
+
 .weiter {
   justify-self: start;
   font-size: var(--text-md);
@@ -450,7 +365,7 @@
 }
 
 .weiter:focus-visible {
-  outline: 2px solid var(--farbe-fokus);
+  outline: var(--fokus-ring);
   outline-offset: 2px;
   border-radius: var(--rundung-sm);
 }
@@ -598,7 +513,7 @@
 }
 
 .bericht summary:focus-visible {
-  outline: 2px solid var(--farbe-fokus);
+  outline: var(--fokus-ring);
   outline-offset: 2px;
   border-radius: var(--rundung-sm);
 }
@@ -674,7 +589,7 @@
   align-items: end;
 }
 
-@media (min-width: 40rem) {
+@media (width >= 40rem) {
   .abendwahl {
     grid-template-columns: minmax(0, 1fr) auto;
   }

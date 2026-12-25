@@ -1,0 +1,27 @@
+/* Nur Tokens (docs/08-design.md). */
+
+.formular {
+  display: flex;
+  flex-direction: column;
+  gap: var(--raum-4);
+  max-width: var(--breite-text);
+}
+
+.kopf {
+  display: flex;
+  flex-direction: column;
+  gap: var(--raum-2);
+}
+
+.titel {
+  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: var(--gewicht-halbfett);
+  letter-spacing: var(--laufweite-eng);
+}
+
+.beschreibung {
+  margin: 0;
+  color: var(--farbe-text-gedaempft);
+  line-height: var(--zeile-weit);
+}

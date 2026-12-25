@@ -19,8 +19,10 @@ import { JokerEinsaetze } from "./JokerTeile";
 import { tonMoeglich, useTafelKlang, useTonSchalter } from "./klang";
 import { Symbol, SymbolKnopf } from "./Symbol";
 import { BlockEnde, Bloeckeansicht, Statistikansicht, TafelReiter } from "./TafelTeile";
+import { Stufenbild } from "./Stufenbild";
 import { Verbindung } from "./Verbindung";
 import { useWachhalten } from "./wachhalten";
+import { useEntsperrt, useVorrat, useVorratKontext, VorratKontext } from "./vorrat";
 import stil from "./Quiz.module.css";
 
 const BUCHSTABEN = "ABCDEFGH";
@@ -47,11 +49,14 @@ export function AnzeigeTafel() {
     };
     return (
       <Tafel titel="Anzeigetafel">
-        <Karte>
+        {/* Die Tafel selbst ist bildschirmbreit, der Einstieg nicht: Ein
+            sechsstelliges Codefeld über 1.800 px war eine Zeile, die man
+            suchen musste. */}
+        <Karte className={stil.einstieg}>
           <form className={stil.formular} onSubmit={absenden}>
             <p>
-              Für den Beamer: Frage, Countdown und Rangliste einer Runde - groß und ohne
-              Bedienelemente. Die Leitung öffnet sie über das Bildschirm-Symbol.
+              Frage, Countdown und Rangliste für den Beamer – geöffnet über das
+              Bildschirm-Symbol beim Leiten.
             </p>
             <Feld
               beschriftung="Rundencode"
@@ -62,6 +67,7 @@ export function AnzeigeTafel() {
             />
             <Knopf
               type="submit"
+              auspraegung="primaer"
               disabled={codeAusEingabe(eingabe).length !== 6}
               grund={codeGrund(codeAusEingabe(eingabe))}
             >
@@ -116,6 +122,10 @@ function useVollbild() {
 function Anzeige({ code }: { code: string }) {
   const { schwebende, dazu } = useSchwebende();
   const { abruf, getrennt } = useRundenstand(code, { beiReaktion: dazu, tafel: true });
+  const vorrat = useVorrat(
+    code,
+    abruf.phase === "fertig" && abruf.stand.phase === "offen",
+  );
   // Die Leitung bestimmt, was die Tafel zeigt. Wer sie auf dem eigenen Gerät
   // hat, schaltet dort um - bis die Leitung wieder umschaltet.
   const vorgabe = abruf.phase === "fertig" ? (abruf.stand.tafel ?? "live") : "live";
@@ -154,69 +164,71 @@ function Anzeige({ code }: { code: string }) {
   const lobby = !stand.frage && stand.status !== "beendet";
 
   return (
-    <div
-      className={stil.buehnenbild}
-      ref={vollbild.flaeche}
-      data-vollbild={vollbild.aktiv}
-    >
-      <Verbindung getrennt={getrennt} />
-      {stand.reaktionen_an !== false && <Reaktionsflaeche schwebende={schwebende} />}
-      <header className={stil.tafelkopf}>
-        <h1 className={stil.tafeltitel}>{stand.titel}</h1>
-        <span className={stil.tafelcode}>
-          <span className={stil.kapitaelchen}>Code</span> {stand.code}
-        </span>
-        {tonMoeglich() && (
-          <SymbolKnopf
-            symbol={ton.an ? "ton" : "tonAus"}
-            name={ton.an ? "Ton ausschalten" : "Ton einschalten"}
-            aria-pressed={ton.an}
-            className={stil.vollbildknopf}
-            onClick={ton.umschalten}
-          />
-        )}
-        <TafelReiter ansicht={ansicht} waehlen={setLokal} />
-        {vollbild.moeglich && (
-          <SymbolKnopf
-            symbol={vollbild.aktiv ? "vollbildAus" : "vollbild"}
-            name={vollbild.aktiv ? "Vollbild beenden" : "Vollbild"}
-            className={stil.vollbildknopf}
-            onClick={vollbild.umschalten}
-          />
-        )}
-      </header>
+    <VorratKontext.Provider value={vorrat}>
+      <div
+        className={stil.buehnenbild}
+        ref={vollbild.flaeche}
+        data-vollbild={vollbild.aktiv}
+      >
+        <Verbindung getrennt={getrennt} />
+        {stand.reaktionen_an !== false && <Reaktionsflaeche schwebende={schwebende} />}
+        <header className={stil.tafelkopf}>
+          <h1 className={stil.tafeltitel}>{stand.titel}</h1>
+          <span className={stil.tafelcode}>
+            <span className={stil.kapitaelchen}>Code</span> {stand.code}
+          </span>
+          {tonMoeglich() && (
+            <SymbolKnopf
+              symbol={ton.an ? "ton" : "tonAus"}
+              name={ton.an ? "Ton ausschalten" : "Ton einschalten"}
+              aria-pressed={ton.an}
+              className={stil.vollbildknopf}
+              onClick={ton.umschalten}
+            />
+          )}
+          <TafelReiter ansicht={ansicht} waehlen={setLokal} />
+          {vollbild.moeglich && (
+            <SymbolKnopf
+              symbol={vollbild.aktiv ? "vollbildAus" : "vollbild"}
+              name={vollbild.aktiv ? "Vollbild beenden" : "Vollbild"}
+              className={stil.vollbildknopf}
+              onClick={vollbild.umschalten}
+            />
+          )}
+        </header>
 
-      {ansicht === "bloecke" ? (
-        <Bloeckeansicht bloecke={stand.bloecke ?? []} />
-      ) : ansicht === "statistik" ? (
-        stand.statistik ? (
-          <Statistikansicht s={stand.statistik} />
+        {ansicht === "bloecke" ? (
+          <Bloeckeansicht bloecke={stand.bloecke ?? []} />
+        ) : ansicht === "statistik" ? (
+          stand.statistik ? (
+            <Statistikansicht s={stand.statistik} />
+          ) : (
+            <div className={stil.gleich}>
+              <p className={stil.gleichText}>Noch keine Statistik.</p>
+            </div>
+          )
+        ) : stand.status === "beendet" ? (
+          <Siegerehrung stand={stand} />
+        ) : lobby ? (
+          <Lobby stand={stand} adresse={adresse} />
         ) : (
-          <div className={stil.gleich}>
-            <p className={stil.gleichText}>Noch keine Statistik.</p>
+          <div className={stil.tafelraster}>
+            <section className={stil.tafelhaupt} aria-label="Aktuelle Frage">
+              <Fragefeld stand={stand} versatz={versatz} />
+            </section>
+            <aside className={stil.tafelseite}>
+              {stand.teams.length > 0 && <TeamRangliste teams={stand.teams} />}
+              <Bestenliste plaetze={stand.rangliste} />
+              {stand.beitritt_offen && (
+                <div className={stil.tafelqr}>
+                  <QrKarte url={adresse} />
+                </div>
+              )}
+            </aside>
           </div>
-        )
-      ) : stand.status === "beendet" ? (
-        <Siegerehrung stand={stand} />
-      ) : lobby ? (
-        <Lobby stand={stand} adresse={adresse} />
-      ) : (
-        <div className={stil.tafelraster}>
-          <section className={stil.tafelhaupt} aria-label="Aktuelle Frage">
-            <Fragefeld stand={stand} versatz={versatz} />
-          </section>
-          <aside className={stil.tafelseite}>
-            {stand.teams.length > 0 && <TeamRangliste teams={stand.teams} />}
-            <Bestenliste plaetze={stand.rangliste} />
-            {stand.beitritt_offen && (
-              <div className={stil.tafelqr}>
-                <QrKarte url={adresse} />
-              </div>
-            )}
-          </aside>
-        </div>
-      )}
-    </div>
+        )}
+      </div>
+    </VorratKontext.Provider>
   );
 }
 
@@ -265,6 +277,14 @@ function Lobby({ stand, adresse }: { stand: Rundenstand; adresse: string | null 
 
 function Fragefeld({ stand, versatz }: { stand: Rundenstand; versatz: number }) {
   const frage = stand.frage!;
+  const entsperrt = useEntsperrt(
+    useVorratKontext(),
+    frage.text === null ? null : frage.nummer,
+    stand.schluessel,
+  );
+  /** Klein (aus dem Vorrat oder übers Netz), solange die scharfe lädt. */
+  const klein = (teil: string, netz: string) =>
+    entsperrt.bereit ? (entsperrt.urls[teil] ?? netz) : null;
   if (frage.text === null) {
     return (
       <div className={stil.gleich}>
@@ -305,8 +325,9 @@ function Fragefeld({ stand, versatz }: { stand: Rundenstand; versatz: number }) 
 
       {stand.bild_sichtbar && frage.hat_bild && (
         <div className={stil.tafelbildrahmen}>
-          <img
-            src={rundenbildAdresse(stand.code, frage.nummer)}
+          <Stufenbild
+            klein={klein("bild", rundenbildAdresse(stand.code, frage.nummer, "klein"))}
+            gross={rundenbildAdresse(stand.code, frage.nummer)}
             alt="Bild zur Frage"
             className={stil.tafelbild}
           />
@@ -360,8 +381,17 @@ function Fragefeld({ stand, versatz }: { stand: Rundenstand; versatz: number }) 
               <span className={stil.optionsbuchstabe} aria-hidden="true">
                 {BUCHSTABEN[index]}
               </span>
-              <img
-                src={rundenmediumAdresse(stand.code, `option-${index}`, frage.nummer)}
+              <Stufenbild
+                klein={klein(
+                  `option-${index}`,
+                  rundenmediumAdresse(
+                    stand.code,
+                    `option-${index}`,
+                    frage.nummer,
+                    "klein",
+                  ),
+                )}
+                gross={rundenmediumAdresse(stand.code, `option-${index}`, frage.nummer)}
                 alt={text || `Bild ${index + 1}`}
                 className={stil.optionsbild}
               />
@@ -423,7 +453,11 @@ function Fragefeld({ stand, versatz }: { stand: Rundenstand; versatz: number }) 
           </p>
         ) : frage.typ === "buzzer" ? (
           <p className={stil.tafelbuzzer} role="status">
-            {stand.buzzer ? `${stand.buzzer} ist dran!` : "Wer weiß es? Buzzer drücken!"}
+            {stand.buzzer
+              ? `${stand.buzzer} ist dran!`
+              : stand.buzzer_wertet
+                ? "Gedrückt! Wer war zuerst …"
+                : "Wer weiß es? Buzzer drücken!"}
           </p>
         ) : (
           <Fortschritt

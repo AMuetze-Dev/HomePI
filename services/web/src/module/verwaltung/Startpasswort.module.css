@@ -54,7 +54,7 @@
   }
 }
 
-@media (min-width: 40rem) {
+@media (width >= 40rem) {
   .zeile {
     flex-direction: row;
     align-items: center;

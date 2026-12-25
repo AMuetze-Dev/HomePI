@@ -1,0 +1,10 @@
+.karte {
+  background: var(--farbe-flaeche-erhoben);
+  border: 0;
+  border-radius: var(--rundung-lg);
+  box-shadow: var(--schatten-sm);
+}
+
+.innen {
+  padding: var(--raum-5);
+}

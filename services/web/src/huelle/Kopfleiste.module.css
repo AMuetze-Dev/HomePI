@@ -11,8 +11,8 @@
   height: var(--hoehe-kopf);
   flex: 0 0 auto;
   padding-inline: var(--raum-rand);
-  background: color-mix(in srgb, var(--farbe-grund) 86%, transparent);
-  backdrop-filter: saturate(140%) blur(14px);
+  background: var(--farbe-glas);
+  backdrop-filter: var(--glas-filter);
   /* Eine Linie statt eines Randes: Sie endet nicht hart an der Ecke,
      sondern blendet aus wie jede andere Trennung in diesem Entwurf. */
   box-shadow: 0 1px 0 var(--farbe-linie);
@@ -37,9 +37,8 @@
 
 .menuewort {
   display: none;
-  font-size: var(--text-xs);
-  letter-spacing: var(--laufweite-marke);
-  text-transform: uppercase;
+  font-size: var(--text-sm);
+  font-weight: var(--gewicht-mittel);
   color: var(--farbe-text-gedaempft);
   transition: color var(--dauer-schnell) var(--verlauf);
 }
@@ -57,15 +56,15 @@
 }
 
 .zeichenknopf:focus-visible {
-  outline: 2px solid var(--farbe-fokus);
+  outline: var(--fokus-ring);
   outline-offset: -4px;
 }
 
 .wortmarke {
-  font-size: var(--text-xs);
-  letter-spacing: var(--laufweite-marke);
-  text-transform: uppercase;
-  color: var(--farbe-text-leise);
+  font-size: var(--text-md);
+  font-weight: var(--gewicht-halbfett);
+  letter-spacing: var(--laufweite-eng);
+  color: var(--farbe-text);
 }
 
 /* ── Brotkrume ──────────────────────────────────────────────────────── */
@@ -77,8 +76,10 @@
   align-items: center;
   flex: 0 0 auto;
   min-width: 0;
-  max-width: 14rem;
-  font-size: var(--text-sm);
+  max-width: 16rem;
+  font-size: var(--text-md);
+  font-weight: var(--gewicht-halbfett);
+  letter-spacing: var(--laufweite-eng);
 }
 
 .glied {
@@ -116,19 +117,6 @@
   align-items: center;
   gap: var(--raum-4);
   margin-left: auto;
-}
-
-.datum {
-  font-size: var(--text-xs);
-  color: var(--farbe-text-leise);
-}
-
-/* Auf einem Telefon ist das Datum das erste, was weichen darf: Es steht
-   ohnehin in der Statuszeile des Geraets darueber. */
-@media (width < 40rem) {
-  .datum {
-    display: none;
-  }
 }
 
 /* Unter 40 rem darf die Kopfleiste zweizeilig werden - fuer die Bereiche

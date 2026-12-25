@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 
-import { Etikett, Karte, Knopf } from "../../ui";
+import { Beschriftet, Eingabe, Etikett, Karte, Knopf, Wahl } from "../../ui";
 import type * as api from "./api";
 import stil from "./IhkSeite.module.css";
 import { note, punkte } from "./zeit";
@@ -63,7 +63,8 @@ function Punktauswahl({
   }
 
   return (
-    <select
+    <Wahl
+      groesse="sm"
       className={stil.abgleichfeld}
       aria-label={beschriftung}
       value={entwurf}
@@ -75,7 +76,7 @@ function Punktauswahl({
           {o}
         </option>
       ))}
-    </select>
+    </Wahl>
   );
 }
 
@@ -170,10 +171,10 @@ function Punktzahl({
   }
 
   return (
-    <label className={stil.auswahlgruppe}>
-      <span className={stil.beschriftung}>{wort}</span>
-      <input
-        className={stil.zahlfeld}
+    <Beschriftet text={<>{wort}</>} className={stil.auswahlgruppe}>
+      <Eingabe
+        breite="zahl"
+        groesse="sm"
         type="number"
         inputMode="numeric"
         aria-label={beschriftung}
@@ -185,7 +186,7 @@ function Punktzahl({
         onBlur={uebernehmen}
         onKeyDown={(e) => e.key === "Enter" && uebernehmen()}
       />
-    </label>
+    </Beschriftet>
   );
 }
 

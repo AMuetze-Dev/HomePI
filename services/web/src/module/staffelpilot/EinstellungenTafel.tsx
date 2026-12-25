@@ -1,7 +1,17 @@
 import { type ReactNode, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
-import { Feld, Hinweis, Karte, Knopf, Platzhalter, Tafel } from "../../ui";
+import {
+  Beschriftet,
+  Feld,
+  Hinweis,
+  Kaestchen,
+  Karte,
+  Knopf,
+  Mehrzeiler,
+  Platzhalter,
+  Tafel,
+} from "../../ui";
 import {
   type Beispieldatenstand,
   type Einstellungen,
@@ -127,42 +137,39 @@ export function EinstellungenTafel({ zusatz }: { zusatz?: ReactNode } = {}) {
             />
           </div>
 
-          <label className={stil.schalter}>
-            <input
-              type="checkbox"
-              className={stil.schalterKasten}
-              checked={werte.browser_sichtbar}
-              onChange={(e) => aendern("browser_sichtbar", e.target.checked)}
-            />
+          <Kaestchen
+            className={stil.schalter}
+            checked={werte.browser_sichtbar}
+            onChange={(e) => aendern("browser_sichtbar", e.target.checked)}
+          >
             <span className={stil.schalterText}>
               <span>Beim Prüfen zusehen</span>
               <span className={stil.wahlName}>
-                Der Prüflauf schickt Abbilder der Seite, die er gerade vor sich hat; sie
-                stehen im Prüflauf als Vorschaufenster. Beim Scheitern bleibt das letzte
-                stehen — daran sieht man, woran es lag. Kostet pro Abbild rund 85 KiB.
+                Der Prüflauf zeigt die Seite, die er gerade liest, als Vorschaufenster;
+                beim Scheitern bleibt die letzte stehen. Rund 85 KiB je Abbild.
               </span>
             </span>
-          </label>
+          </Kaestchen>
 
           <Beispieldaten
             an={werte.beispieldaten}
             onSchalten={(an) => aendern("beispieldaten", an)}
           />
 
-          <label className={stil.textfeldEtikett}>
-            Folgesatz unter jeder Mahnung
-            <textarea
-              className={stil.satzfeld}
+          <Beschriftet
+            text="Folgesatz unter jeder Mahnung"
+            className={stil.textfeldEtikett}
+          >
+            <Mehrzeiler
               rows={3}
               value={werte.folgesatz}
               placeholder={werte.vorgabe_folgesatz}
               onChange={(e) => aendern("folgesatz", e.target.value)}
             />
-          </label>
+          </Beschriftet>
           <p className={stil.vorgangHinweis}>
-            Er macht aus der Mahnung eine Mahnung — ein späterer Antrag ans Sportgericht
-            beruft sich auf ihn. Leer lassen heißt: der mitgelieferte Satz gilt, und eine
-            spätere Korrektur daran kommt an.
+            Auf ihn beruft sich ein späterer Antrag ans Sportgericht. Leer heißt: der
+            mitgelieferte Satz gilt.
           </p>
 
           {fehler && (
@@ -172,8 +179,13 @@ export function EinstellungenTafel({ zusatz }: { zusatz?: ReactNode } = {}) {
           )}
           {gespeichert && !fehler && <Hinweis ton="neutral">Gespeichert.</Hinweis>}
 
-          <Knopf type="submit" disabled={laeuft}>
-            {laeuft ? "Speichert …" : "Speichern"}
+          <Knopf
+            arbeitet={laeuft}
+            arbeitsText="Speichert …"
+            type="submit"
+            auspraegung="primaer"
+          >
+            Speichern
           </Knopf>
         </form>
       </Karte>
@@ -217,13 +229,17 @@ function Einrichtungsweg() {
     <Karte>
       <h2 className={stil.formularTitel}>Einrichtung</h2>
       <p className={stil.vorgangHinweis}>
-        Zugang eintragen, prüfen, Staffeln holen — in dieser Reihenfolge und mit
-        Erklärung. Das ist derselbe Weg wie beim ersten Start; nützlich bei einem neuen
-        DFBnet-Zugang oder zum Saisonwechsel.
+        Derselbe Weg wie beim ersten Start – für einen neuen DFBnet-Zugang oder den
+        Saisonwechsel.
       </p>
       <div className={stil.knoepfe}>
-        <Knopf groesse="sm" onClick={nochEinmal} disabled={laeuft}>
-          {laeuft ? "Einen Moment …" : "Einrichtung noch einmal durchlaufen"}
+        <Knopf
+          arbeitet={laeuft}
+          arbeitsText="Einen Moment …"
+          groesse="sm"
+          onClick={nochEinmal}
+        >
+          Einrichtung noch einmal durchlaufen
         </Knopf>
       </div>
       {fehler && (
@@ -284,23 +300,19 @@ function Beispieldaten({
 
   return (
     <>
-      <label className={stil.schalter}>
-        <input
-          type="checkbox"
-          className={stil.schalterKasten}
-          checked={an}
-          onChange={(e) => onSchalten(e.target.checked)}
-        />
+      <Kaestchen
+        className={stil.schalter}
+        checked={an}
+        onChange={(e) => onSchalten(e.target.checked)}
+      >
         <span className={stil.schalterText}>
           <span>Beispieldaten annehmen</span>
           <span className={stil.wahlName}>
-            Der Prüfdienst kann zu jeder Staffel Spiele erfinden, statt DFBnet zu lesen —
-            zum Durchklicken. Ausgeschaltet weist das Programm einen solchen Lauf ganz ab,
-            statt die erfundenen Spiele zwischen die echten zu lassen. Aus dieser Liste
-            entstehen Mahnungen.
+            Erfundene Spiele zum Durchklicken. Ausgeschaltet wird ein solcher Lauf
+            abgewiesen – aus dieser Liste entstehen Mahnungen.
           </span>
         </span>
-      </label>
+      </Kaestchen>
 
       {stand !== null && stand.anzahl > 0 && (
         <Hinweis ton="warnung">
@@ -308,8 +320,14 @@ function Beispieldaten({
           {stand.anzahl === 1 ? "Spiel" : "Spiele"}. Echte Spiele bleiben beim Entfernen
           stehen.
           <div className={stil.knoepfe}>
-            <Knopf groesse="sm" onClick={() => void aufraeumen()} disabled={laeuft}>
-              {laeuft ? "Entfernt …" : "Beispieldaten entfernen"}
+            <Knopf
+              arbeitet={laeuft}
+              arbeitsText="Entfernt …"
+              groesse="sm"
+              onClick={() => void aufraeumen()}
+              disabled={laeuft}
+            >
+              Beispieldaten entfernen
             </Knopf>
           </div>
         </Hinweis>

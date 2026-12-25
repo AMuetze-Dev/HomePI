@@ -1,0 +1,60 @@
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--raum-1);
+  min-height: 2rem;
+  padding-inline: var(--raum-3);
+  border: 0;
+  border-radius: var(--rundung-voll);
+  background: var(--farbe-eingabe);
+  color: var(--farbe-text);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: var(--gewicht-mittel);
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color var(--dauer-schnell) var(--verlauf),
+    color var(--dauer-schnell) var(--verlauf),
+    transform var(--dauer-schnell) var(--verlauf-feder);
+}
+
+.chip:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--farbe-text) 12%, transparent);
+}
+
+.chip:active:not(:disabled) {
+  transform: scale(0.95);
+  transition-duration: var(--dauer-sofort);
+}
+
+.chip[aria-pressed="true"] {
+  background: var(--farbe-aktion);
+  color: var(--farbe-aktion-schrift);
+}
+
+.chip[aria-pressed="true"]:hover:not(:disabled) {
+  background: var(--farbe-aktion-hover);
+}
+
+.chip:focus-visible {
+  outline: var(--fokus-ring);
+  outline-offset: 2px;
+}
+
+.chip:disabled {
+  color: var(--farbe-text-leise);
+  cursor: not-allowed;
+}
+
+.zeichen {
+  width: 0.875rem;
+  height: 0.875rem;
+  margin-inline-end: calc(var(--raum-1) * -1);
+}
+
+@media (pointer: coarse) {
+  .chip {
+    min-height: 2.75rem;
+  }
+}

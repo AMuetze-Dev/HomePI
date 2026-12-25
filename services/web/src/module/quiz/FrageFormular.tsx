@@ -1,12 +1,16 @@
-import {
-  useId,
-  useState,
-  type FormEvent,
-  type MouseEvent,
-  type TextareaHTMLAttributes,
-} from "react";
+import { useState, type FormEvent, type MouseEvent } from "react";
 
-import { Feld, Hinweis, Knopf } from "../../ui";
+import {
+  Beschriftet,
+  Druckflaeche,
+  Eingabe,
+  Feld,
+  Hinweis,
+  Kaestchen,
+  Knopf,
+  Textfeld,
+  Wahl,
+} from "../../ui";
 import type {
   BildOption,
   FrageDaten,
@@ -55,9 +59,8 @@ export function FrageFormular({
 
   return (
     <form className={stil.formular} onSubmit={(e) => void absenden(e)}>
-      <label className={stil.auswahl}>
-        <span>Fragetyp</span>
-        <select
+      <Beschriftet text="Fragetyp" className={stil.auswahl}>
+        <Wahl
           value={d.typ}
           onChange={(e) => setzeDaten(vorlage(e.target.value as Fragetyp))}
         >
@@ -66,8 +69,8 @@ export function FrageFormular({
               {TYPWORT[typ]}
             </option>
           ))}
-        </select>
-      </label>
+        </Wahl>
+      </Beschriftet>
       <Textfeld
         beschriftung="Frage"
         value={frage.text}
@@ -110,7 +113,7 @@ export function FrageFormular({
       <TypFelder daten={d} setzen={setzeDaten} bildAdresse={bildAdresse} />
 
       <div className={stil.knopfzeile}>
-        <Knopf type="submit" disabled={sendet}>
+        <Knopf type="submit" auspraegung="primaer" disabled={sendet}>
           {knopf}
         </Knopf>
         <Knopf type="button" auspraegung="leise" onClick={abbrechen}>
@@ -259,14 +262,16 @@ function Paare({ paare, setzen }: { paare: Paar[]; setzen: (p: Paar[]) => void }
       </legend>
       {paare.map((paar, index) => (
         <div key={index} className={stil.paarzeile}>
-          <input
+          <Eingabe
+            groesse="sm"
             value={paar.links}
             maxLength={200}
             onChange={(e) => aendern(index, { links: e.target.value })}
             aria-label={`Paar ${index + 1} links`}
           />
           <span aria-hidden="true">→</span>
-          <input
+          <Eingabe
+            groesse="sm"
             value={paar.rechts}
             maxLength={200}
             onChange={(e) => aendern(index, { rechts: e.target.value })}
@@ -316,14 +321,13 @@ function Bildoptionen({
       </legend>
       {optionen.map((option, index) => (
         <div key={index} className={stil.optionzeile}>
-          <input
-            type="checkbox"
+          <Kaestchen
             checked={option.richtig}
             onChange={(e) => aendern(index, { richtig: e.target.checked })}
             aria-label={`Bild ${index + 1} ist richtig`}
           />
-          <input
-            className={stil.optiontext}
+          <Eingabe
+            groesse="sm"
             value={option.text}
             maxLength={80}
             placeholder={`Bild ${index + 1}`}
@@ -354,34 +358,6 @@ function Bildoptionen({
         </Knopf>
       </div>
     </fieldset>
-  );
-}
-
-/** Mehrzeiliges Feld. Der Hinweis steht neben der Beschriftung, nicht in
- *  ihr - sonst läse ein Screenreader beides als Namen des Feldes. */
-function Textfeld({
-  beschriftung,
-  hinweis,
-  ...rest
-}: {
-  beschriftung: string;
-  hinweis?: string;
-} & TextareaHTMLAttributes<HTMLTextAreaElement>) {
-  const id = useId();
-  return (
-    <div className={stil.textfeld}>
-      <label htmlFor={id}>{beschriftung}</label>
-      <textarea
-        id={id}
-        aria-describedby={hinweis ? `${id}-hinweis` : undefined}
-        {...rest}
-      />
-      {hinweis && (
-        <span id={`${id}-hinweis`} className={stil.nebensache}>
-          {hinweis}
-        </span>
-      )}
-    </div>
   );
 }
 
@@ -425,14 +401,13 @@ function Optionen({
       </legend>
       {optionen.map((option, index) => (
         <div key={index} className={stil.optionzeile}>
-          <input
-            type="checkbox"
+          <Kaestchen
             checked={option.richtig}
             onChange={(e) => aendern(index, { richtig: e.target.checked })}
             aria-label={`Antwort ${index + 1} ist richtig`}
           />
-          <input
-            className={stil.optiontext}
+          <Eingabe
+            groesse="sm"
             value={option.text}
             maxLength={200}
             onChange={(e) => aendern(index, { text: e.target.value })}
@@ -487,8 +462,7 @@ function Ziele({
   return (
     <div className={stil.formular}>
       {bildAdresse ? (
-        <button
-          type="button"
+        <Druckflaeche
           className={stil.hotspotFlaeche}
           onClick={tippen}
           aria-label="Richtige Stelle setzen"
@@ -506,7 +480,7 @@ function Ziele({
               aria-hidden="true"
             />
           ))}
-        </button>
+        </Druckflaeche>
       ) : (
         <Hinweis>
           Speichere die Frage und lade ein Bild hoch. Danach tippst du hier die richtige

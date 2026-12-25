@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { Navigate, useParams } from "react-router-dom";
 
 import { Anmeldeformular } from "../anmeldung/Anmeldeformular";
@@ -6,9 +7,9 @@ import { GenerischeAnsicht } from "../module/GenerischeAnsicht";
 import { breiteFuer, ersteUnterseite, oberflaecheFuer } from "../module/register";
 import { useModule } from "../module/useModule";
 import {
-  Etikett,
   Hinweis,
   Inhaltsbreite,
+  KnopfWeg,
   Leerzustand,
   Platzhalter,
   Seitenkopf,
@@ -52,10 +53,7 @@ export function ModulSeite() {
     if (anmeldung === "abgemeldet") {
       return (
         <Inhaltsbreite breite="text">
-          <Anmeldeformular
-            titel="Anmeldung nötig"
-            beschreibung="Dieser Bereich ist nicht öffentlich. Melde dich an, um zu sehen, ob er für dich freigeschaltet ist."
-          />
+          <Anmeldeformular titel="Anmeldung nötig" beschreibung="Nicht öffentlich." />
         </Inhaltsbreite>
       );
     }
@@ -87,16 +85,33 @@ export function ModulSeite() {
     return <Navigate to={`/modul/${modul.id}/${erste}`} replace />;
   }
 
-  // Eine erfundene Adresse fuehrt nicht ins Leere, sondern an den Anfang.
-  if (unterseite && bereiche.length > 0 && !bereiche.some((b) => b.id === unterseite)) {
-    return <Navigate to={`/modul/${modul.id}/${erste}`} replace />;
+  // Eine erfundene oder veraltete Adresse sagt, dass es sie nicht gibt.
+  // Vorher ging es stillschweigend zum ersten Bereich - ein alter Link sah
+  // dann aus wie ein Fehler in der Anwendung.
+  const ersterBereich = bereiche[0];
+  if (unterseite && ersterBereich && !bereiche.some((b) => b.id === unterseite)) {
+    return (
+      <Inhaltsbreite breite="normal">
+        <Seitenkopf titel="Bereich nicht gefunden" />
+        <Leerzustand
+          titel={`${modul.titel} hat keinen Bereich „${unterseite}“`}
+          aktion={
+            <KnopfWeg to={`/modul/${modul.id}/${ersterBereich.id}`} auspraegung="primaer">
+              {`Zu „${ersterBereich.wort}“`}
+            </KnopfWeg>
+          }
+        >
+          Vielleicht ein alter Link. Die Bereiche stehen oben in der Leiste.
+        </Leerzustand>
+      </Inhaltsbreite>
+    );
   }
 
   // Die Überschrift ist der BEREICH, nicht das Artefakt: Das Artefakt steht
   // schon in der Kopfleiste darüber („StaffelPilot / Spielprüfung"), und
   // zweimal dasselbe Wort untereinander sagt beim zweiten Mal nichts mehr.
-  // Dasselbe gilt für die Beschreibung des Artefakts - sie gehört an den
-  // Anfang, nicht über jeden seiner neun Bereiche.
+  // Beschreibung und Version stehen nirgends über dem Inhalt: Wer das
+  // Artefakt geöffnet hat, weiß, wofür es da ist.
   const offenerBereich = bereiche.find((b) => b.id === unterseite);
 
   return (
@@ -106,11 +121,7 @@ export function ModulSeite() {
           Fläche. Hier noch eine Überschrift daraufzusetzen hieße, dasselbe
           Wort zweimal untereinander zu schreiben. */}
       {!(offenerBereich?.eigenerTitel ?? eigene?.eigenerTitel) && (
-        <Seitenkopf
-          titel={offenerBereich?.wort ?? modul.titel}
-          beschreibung={offenerBereich ? undefined : modul.beschreibung || undefined}
-          neben={offenerBereich ? undefined : <Etikett mono>v{modul.version}</Etikett>}
-        />
+        <Seitenkopf titel={offenerBereich?.wort ?? modul.titel} />
       )}
 
       {/* Bewusst OHNE key auf den Bereich: Ein wechselnder key montierte die
@@ -119,11 +130,22 @@ export function ModulSeite() {
           früher gar keine Unterseiten gab. */}
       <div className={stil.inhalt}>
         {eigene ? (
-          <eigene.Komponente
-            modul={modul}
-            unterseite={unterseite}
-            pfad={pfad || undefined}
-          />
+          // Die Oberfläche kommt als eigenes Stück nach (register.ts). Der
+          // Platzhalter hält die Höhe, damit nichts springt, wenn sie da ist.
+          <Suspense
+            fallback={
+              <div role="status" aria-label="Wird geladen" className={stil.laden}>
+                <Platzhalter breite="60%" hoehe="1.5rem" />
+                <Platzhalter breite="100%" hoehe="12rem" />
+              </div>
+            }
+          >
+            <eigene.Komponente
+              modul={modul}
+              unterseite={unterseite}
+              pfad={pfad || undefined}
+            />
+          </Suspense>
         ) : (
           <GenerischeAnsicht modul={modul} />
         )}

@@ -198,12 +198,15 @@ describe("Fragensammlung", () => {
   });
 
   it("entfernt eine Frage nach Rückfrage", async () => {
-    vi.spyOn(window, "confirm").mockReturnValue(true);
     vi.spyOn(api, "entferneFrage").mockResolvedValue();
     zeige("?fragen");
     await userEvent.click(
       await screen.findByRole("button", { name: "„Was ist ACID?“ entfernen" }),
     );
+    const rueckfrage = screen.getByRole("alertdialog", { name: "Frage entfernen?" });
+    expect(rueckfrage).toHaveTextContent("„Was ist ACID?“");
+    expect(api.entferneFrage).not.toHaveBeenCalled();
+    await userEvent.click(within(rueckfrage).getByRole("button", { name: "Entfernen" }));
     expect(api.entferneFrage).toHaveBeenCalledWith("q1");
     expect(screen.queryByText("Was ist ACID?")).not.toBeInTheDocument();
   });

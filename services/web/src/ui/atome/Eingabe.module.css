@@ -1,0 +1,116 @@
+/* Die eine Kante aller Felder. Feld, Auswahl, Textfeld, Suchfeld und jedes
+   nackte Feld in einer Tabellenzeile sehen dadurch gleich aus - vorher
+   brachte jedes Artefakt seine eigene Höhe, Rundung und Fokusfarbe mit. */
+.eingabe {
+  height: 2.625rem;
+  padding-inline: var(--raum-4);
+  background-color: var(--farbe-eingabe);
+  border: 1px solid transparent;
+  border-radius: var(--rundung-md);
+  color: var(--farbe-text);
+  font: inherit;
+  font-size: var(--text-eingabe);
+  min-width: 0;
+  transition:
+    border-color var(--dauer-schnell) var(--verlauf),
+    background var(--dauer-schnell) var(--verlauf),
+    box-shadow var(--dauer-schnell) var(--verlauf);
+}
+
+.voll {
+  width: 100%;
+}
+
+.zahl {
+  width: 5.5rem;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.inhalt {
+  width: auto;
+}
+
+.klein {
+  height: 2.25rem;
+  padding-inline: var(--raum-3);
+}
+
+/* Die Farbwahl des Systems: ein Tupfen in derselben Kante. */
+.eingabe[type="color"] {
+  width: 3rem;
+  padding: var(--raum-1);
+  cursor: pointer;
+}
+
+.eingabe::placeholder {
+  color: var(--farbe-text-leise);
+}
+
+.eingabe:hover:not(:disabled) {
+  border-color: var(--farbe-rand);
+}
+
+/* Der Fokusring liegt hier als Schatten an, nicht als outline: so folgt er
+   exakt der Rundung des Feldes. */
+.eingabe:focus-visible {
+  outline: none;
+  background-color: var(--farbe-flaeche-erhoben);
+  border-color: var(--farbe-fokus);
+  box-shadow: var(--fokus-schatten);
+}
+
+/* Nur zum Nachsehen: Ein Feld, in dem man tippen kann und dessen Eingabe
+   beim Verlassen verfaellt, ist ein Versprechen, das niemand haelt. Deshalb
+   sieht es anders aus als eines, in das etwas gehoert - markieren und
+   kopieren bleibt moeglich, denn genau dafuer steht es da. */
+.eingabe:read-only:not(select) {
+  background-color: transparent;
+  border-color: var(--farbe-rand);
+  color: var(--farbe-text-gedaempft);
+  cursor: default;
+}
+
+.eingabe:disabled {
+  background-color: var(--farbe-flaeche-gedaempft);
+  color: var(--farbe-text-leise);
+  cursor: not-allowed;
+}
+
+.eingabe[aria-invalid="true"] {
+  border-color: var(--signal-fehler);
+}
+
+/* Mehrzeilig: dieselbe Kante, aber die Höhe kommt aus den Zeilen. */
+.mehrzeilig {
+  height: auto;
+  min-height: 5rem;
+  padding-block: var(--raum-2);
+  line-height: var(--zeile-normal);
+  resize: vertical;
+}
+
+/* Eigener Pfeil statt des Betriebssystems: Der native Pfeil sitzt auf jedem
+   System anders und bringt im Dunkeln eine eigene Hintergrundfarbe mit.
+   Zwei Verlaeufe zeichnen ein Winkelzeichen in Textfarbe. */
+.auswahl {
+  appearance: none;
+  padding-right: var(--raum-10);
+  background-image:
+    linear-gradient(45deg, transparent 50%, var(--farbe-text-leise) 50%),
+    linear-gradient(135deg, var(--farbe-text-leise) 50%, transparent 50%);
+  background-position:
+    calc(100% - 1.25rem) 55%,
+    calc(100% - 0.9375rem) 55%;
+  background-size: 0.3125rem 0.3125rem;
+  background-repeat: no-repeat;
+  cursor: pointer;
+}
+
+/* Am Finger 44 px wie die Knöpfe: Sonst steht ein 36 px hohes Feld neben
+   einem 44 px hohen Knopf, und die Zeile wackelt. */
+@media (pointer: coarse) {
+  .eingabe:not(.mehrzeilig) {
+    height: 2.875rem;
+  }
+}

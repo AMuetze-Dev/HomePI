@@ -35,7 +35,9 @@ hat die falsche Datei geöffnet.
 
 ## Befehle ohne `make`
 
-`make` ist auf Windows nicht vorinstalliert. Fehlt es, benutze die rechte
+`make` ist auf Windows nicht vorinstalliert. Nachholen mit
+`winget install ezwinports.make`, danach eine neue Shell öffnen; unter Git
+Bash läuft das Makefile dann wie unter Linux. Fehlt es, benutze die rechte
 Spalte — sie tut genau dasselbe.
 
 | statt                      | nimm                                                                     |

@@ -16,6 +16,8 @@
 
 .zurueck {
   align-self: flex-start;
+  /* Eine Zeile Text allein ist 20 px hoch - zu wenig, um sie sicher zu treffen. */
+  padding-block: var(--raum-1);
   color: var(--farbe-text-gedaempft);
   font-size: var(--text-sm);
   text-decoration: none;
@@ -98,49 +100,29 @@
   align-items: stretch;
 }
 
-.aufklapper {
+.tagklapp {
   flex: 1;
   min-width: 0;
+  border-radius: 0;
+}
+
+.aufklapper {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
+  flex: 1 1 auto;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--raum-1) var(--raum-3);
   align-items: baseline;
-  padding: var(--raum-3) var(--raum-4);
-  background: none;
-  border: none;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-  transition: background-color var(--dauer-schnell) var(--verlauf);
 }
 
-.aufklapper:hover {
-  background: var(--farbe-flaeche-gedaempft);
-}
-
-.aufklapper:focus-visible,
 .bearbeiten:focus-visible {
-  outline: none;
-  box-shadow: inset 0 0 0 2px var(--farbe-fokus);
-}
-
-.aufklapper > :nth-child(n + 3) {
-  grid-column: 2;
+  outline: var(--fokus-ring);
+  outline-offset: calc(-1 * var(--fokus-breite));
 }
 
 @media (width >= 48rem) {
   .aufklapper {
-    grid-template-columns: auto minmax(8rem, auto) minmax(0, 1fr) auto;
+    grid-template-columns: minmax(8rem, auto) minmax(0, 1fr) auto;
   }
-
-  .aufklapper > :nth-child(n + 3) {
-    grid-column: auto;
-  }
-}
-
-.pfeil {
-  color: var(--farbe-text-leise);
 }
 
 .bearbeiten {
@@ -257,48 +239,6 @@
   min-width: 0;
 }
 
-.auswahl,
-.zahlfeld,
-.textfeld {
-  background: var(--farbe-flaeche);
-  border: 1px solid var(--farbe-rand-stark);
-  border-radius: var(--rundung-md);
-  color: var(--farbe-text);
-  font: inherit;
-  font-size: var(--text-md);
-}
-
-.auswahl,
-.zahlfeld {
-  height: 2.25rem;
-  padding-inline: var(--raum-3);
-}
-
-.zahlfeld {
-  width: 6rem;
-  font-variant-numeric: tabular-nums;
-}
-
-.textfeld {
-  width: 100%;
-  padding: var(--raum-2) var(--raum-3);
-  resize: vertical;
-  line-height: var(--zeile-normal);
-}
-
-.auswahl:focus-visible,
-.zahlfeld:focus-visible,
-.textfeld:focus-visible {
-  outline: none;
-  border-color: var(--farbe-fokus);
-  box-shadow: 0 0 0 3px var(--farbe-auswahl);
-}
-
-.zahlfeld:disabled {
-  background: var(--farbe-flaeche-gedaempft);
-  color: var(--farbe-text-leise);
-}
-
 .zeilenformular {
   display: flex;
   flex-wrap: wrap;
@@ -308,6 +248,8 @@
 
 .zahlzeile {
   display: flex;
+  /* Fach links, Punkte rechts - auch als Beschriftet, das sonst stapelt. */
+  flex-direction: row;
   align-items: center;
   justify-content: space-between;
   gap: var(--raum-3);
@@ -318,37 +260,6 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--raum-2);
-}
-
-/* Sieht aus wie <Knopf auspraegung="sekundaer">, ist aber ein Label um ein
-   Dateifeld: Nur so öffnet ein Antippen die Dateiauswahl ohne Skript. */
-.dateiknopf {
-  display: inline-flex;
-  align-items: center;
-  height: 2.25rem;
-  padding-inline: var(--raum-4);
-  border: 1px solid var(--farbe-rand-stark);
-  border-radius: var(--rundung-md);
-  background: var(--farbe-flaeche-erhoben);
-  color: var(--farbe-text);
-  font-size: var(--text-md);
-  font-weight: var(--gewicht-mittel);
-  cursor: pointer;
-}
-
-.dateiknopf:hover {
-  border-color: var(--farbe-text-leise);
-}
-
-.dateiknopf:focus-within {
-  border-color: var(--farbe-fokus);
-  box-shadow: 0 0 0 3px var(--farbe-auswahl);
-}
-
-@media (pointer: coarse) {
-  .dateiknopf {
-    min-height: 2.75rem;
-  }
 }
 
 /* ── Prüfling ───────────────────────────────────────────────────────────── */
@@ -372,7 +283,7 @@
   align-items: start;
 }
 
-@media (width >= 72rem) {
+@media (width >= 60rem) {
   .arbeitsflaeche {
     grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
   }
@@ -443,27 +354,6 @@
   gap: var(--raum-3);
 }
 
-.sektionskopf {
-  display: flex;
-  width: 100%;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--raum-3);
-  padding: 0;
-  background: none;
-  border: none;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-
-.sektionskopf:focus-visible {
-  outline: none;
-  border-radius: var(--rundung-sm);
-  box-shadow: 0 0 0 3px var(--farbe-auswahl);
-}
-
 .summeaktion {
   margin-left: auto;
 }
@@ -475,6 +365,7 @@
 
 .sektionssumme {
   flex: none;
+  margin-left: auto;
   color: var(--farbe-text-gedaempft);
   font-variant-numeric: tabular-nums;
 }
@@ -535,43 +426,9 @@
 }
 
 .punkt {
+  justify-content: center;
   min-width: 2.25rem;
-  height: 2.25rem;
-  padding-inline: var(--raum-2);
-  border: 1px solid var(--farbe-rand-stark);
-  border-radius: var(--rundung-md);
-  background: var(--farbe-flaeche);
-  color: var(--farbe-text);
-  font: inherit;
-  font-size: var(--text-md);
   font-variant-numeric: tabular-nums;
-  cursor: pointer;
-  transition:
-    background-color var(--dauer-schnell) var(--verlauf),
-    border-color var(--dauer-schnell) var(--verlauf);
-}
-
-.punkt:hover {
-  border-color: var(--farbe-text-leise);
-}
-
-.punkt[aria-pressed="true"] {
-  background: var(--farbe-akzent-fuellung);
-  border-color: var(--farbe-akzent);
-  color: var(--farbe-akzent-schrift);
-  font-weight: var(--gewicht-halbfett);
-}
-
-.punkt:focus-visible {
-  outline: none;
-  box-shadow: 0 0 0 3px var(--farbe-auswahl);
-}
-
-@media (pointer: coarse) {
-  .punkt {
-    min-width: 2.75rem;
-    height: 2.75rem;
-  }
 }
 
 /* ── Abgleich mit dem anderen Prüfer ────────────────────────────────────── */
@@ -603,21 +460,8 @@
 }
 
 .abgleichfeld {
-  height: 2.25rem;
   padding-inline: var(--raum-2);
-  background: var(--farbe-flaeche);
-  border: 1px solid var(--farbe-rand-stark);
-  border-radius: var(--rundung-md);
-  color: var(--farbe-text);
-  font: inherit;
-  font-size: var(--text-md);
   font-variant-numeric: tabular-nums;
-}
-
-.abgleichfeld:focus-visible {
-  outline: none;
-  border-color: var(--farbe-fokus);
-  box-shadow: 0 0 0 3px var(--farbe-auswahl);
 }
 
 @media (pointer: coarse) {
@@ -812,7 +656,7 @@
   align-items: start;
 }
 
-@media (width >= 56rem) {
+@media (width >= 48rem) {
   .rechnerspalten {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   }
@@ -892,26 +736,7 @@
   position: absolute;
   top: var(--raum-2);
   right: var(--raum-2);
-  padding: var(--raum-1) var(--raum-2);
-  border: 1px solid var(--farbe-rand-stark);
-  border-radius: var(--rundung-md);
-  background: var(--farbe-flaeche-erhoben);
-  color: var(--farbe-akzent-schrift);
-  font-size: var(--text-sm);
-  font-weight: var(--gewicht-mittel);
   box-shadow: var(--schatten-sm);
-  cursor: pointer;
-}
-
-.seitenmarke:disabled {
-  color: var(--farbe-text-leise);
-  cursor: not-allowed;
-  opacity: 0.7;
-}
-
-.seitenmarke:focus-visible {
-  outline: none;
-  box-shadow: 0 0 0 3px var(--farbe-auswahl);
 }
 
 @media (pointer: coarse) {
@@ -948,28 +773,6 @@
   max-width: 100%;
 }
 
-.entfernen {
-  flex: none;
-  width: 2.25rem;
-  height: 2.25rem;
-  border: none;
-  border-radius: var(--rundung-md);
-  background: none;
-  color: var(--farbe-text-leise);
-  font: inherit;
-  cursor: pointer;
-}
-
-.entfernen:hover {
-  color: var(--signal-fehler);
-  background: var(--farbe-flaeche-gedaempft);
-}
-
-.entfernen:focus-visible {
-  outline: none;
-  box-shadow: 0 0 0 3px var(--farbe-auswahl);
-}
-
 .fragenzeile {
   display: flex;
   flex-wrap: wrap;
@@ -980,26 +783,6 @@
 .eingabezeile {
   flex: 1 1 12rem;
   min-width: 0;
-  height: 2.25rem;
-  padding-inline: var(--raum-3);
-  background: var(--farbe-flaeche);
-  border: 1px solid var(--farbe-rand-stark);
-  border-radius: var(--rundung-md);
-  color: var(--farbe-text);
-  font: inherit;
-  font-size: var(--text-md);
-}
-
-/* Allein in einer Spalte darf das Feld nicht in die Höhe wachsen. */
-.suchfeld {
-  flex: none;
-  width: 100%;
-}
-
-.eingabezeile:focus-visible {
-  outline: none;
-  border-color: var(--farbe-fokus);
-  box-shadow: 0 0 0 3px var(--farbe-auswahl);
 }
 
 .ziehen {
@@ -1008,11 +791,6 @@
   gap: var(--raum-3);
   padding-top: var(--raum-3);
   border-top: 1px solid var(--farbe-rand);
-}
-
-.ziehen .auswahl {
-  flex: 1 1 10rem;
-  min-width: 0;
 }
 
 .gezogen {

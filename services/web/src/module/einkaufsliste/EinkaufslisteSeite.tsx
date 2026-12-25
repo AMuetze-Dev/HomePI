@@ -6,6 +6,7 @@ import {
   Etikett,
   Feld,
   Hinweis,
+  Kaestchen,
   Knopf,
   Leerzustand,
   Platzhalter,
@@ -333,17 +334,16 @@ function Liste({
         {eintraege.map((eintrag) => (
           <li key={eintrag.id} className={stil.eintrag}>
             <div className={stil.zeile}>
-              <label className={stil.abhaken}>
-                <input
-                  type="checkbox"
-                  checked={eintrag.erledigt}
-                  disabled={!darfSchreiben}
-                  onChange={(e) => onAbhaken(eintrag, e.target.checked)}
-                />
+              <Kaestchen
+                className={stil.abhaken}
+                checked={eintrag.erledigt}
+                disabled={!darfSchreiben}
+                onChange={(e) => onAbhaken(eintrag, e.target.checked)}
+              >
                 <span className={eintrag.erledigt ? stil.erledigt : undefined}>
                   {eintrag.text}
                 </span>
-              </label>
+              </Kaestchen>
               {eintrag.anzahl > 1 && (
                 <span className={stil.menge}>{eintrag.anzahl}×</span>
               )}
@@ -435,13 +435,15 @@ function AlexaZeile({
       </span>
       {darfSchreiben && (
         <Knopf
+          arbeitet={gleichtAb}
+          arbeitsText="Wird abgeglichen …"
           auspraegung="sekundaer"
           groesse="sm"
           onClick={onAbgleichen}
           disabled={gleichtAb || offline}
           grund={offline ? "Offline" : undefined}
         >
-          {gleichtAb ? "Wird abgeglichen …" : "Alexa abgleichen"}
+          Alexa abgleichen
         </Knopf>
       )}
     </div>
@@ -523,11 +525,13 @@ function Empfehlungen({
         aktion={
           darfSchreiben ? (
             <Knopf
+              arbeitet={ruftAb}
+              arbeitsText="Wird abgerufen …"
               auspraegung="sekundaer"
               onClick={onAbrufen}
               disabled={ruftAb || offline}
             >
-              {ruftAb ? "Wird abgerufen …" : "Jetzt abrufen"}
+              Jetzt abrufen
             </Knopf>
           ) : undefined
         }
@@ -741,13 +745,15 @@ function Abrufe({
       {darfSchreiben && (
         <div className={stil.fuss}>
           <Knopf
+            arbeitet={ruftAb}
+            arbeitsText="Wird abgerufen …"
             auspraegung="sekundaer"
             groesse="sm"
             onClick={onAbrufen}
             disabled={ruftAb || offline}
             grund={offline ? "Offline" : undefined}
           >
-            {ruftAb ? "Wird abgerufen …" : "Neu abrufen"}
+            Neu abrufen
           </Knopf>
         </div>
       )}
@@ -827,8 +833,8 @@ function MeldungenSeite() {
       }
     >
       <p className={stil.erklaerung}>
-        „Passt nicht“ an einem Treffer landet hier. Bis ein Verwalter bestätigt, zählt die
-        Zuordnung weiter; danach fällt das Produkt für diesen Begriff dauerhaft weg.
+        „Passt nicht“ landet hier. Bestätigt ein Verwalter, fällt das Produkt für diesen
+        Begriff weg.
       </p>
       <Segmentwahl
         beschriftung="Welche Meldungen"
@@ -975,8 +981,14 @@ function BegriffFormular({
         onChange={(e) => setAus(e.target.value)}
       />
       <div className={stil.formknoepfe}>
-        <Knopf type="submit" auspraegung="primaer" disabled={!name.trim() || laeuft}>
-          {laeuft ? "Wird gespeichert …" : "Speichern"}
+        <Knopf
+          arbeitet={laeuft}
+          arbeitsText="Wird gespeichert …"
+          type="submit"
+          auspraegung="primaer"
+          disabled={!name.trim() || laeuft}
+        >
+          Speichern
         </Knopf>
         {onEntfernen && (
           <Knopf type="button" auspraegung="sekundaer" onClick={onEntfernen}>
@@ -1025,9 +1037,8 @@ function BegriffeSeite() {
       }
     >
       <p className={stil.erklaerung}>
-        Ein Eintrag wie „Milch“ findet jedes Angebot, dessen Name auf Milch endet oder
-        einen Unterbegriff enthält - „Vollmilch“ ja, „Milchschokolade“ nein. Ausschlüsse
-        fangen ab, was nur so aussieht. Was nicht hier steht, wird als Freitext gesucht.
+        „Milch“ findet „Vollmilch“, nicht „Milchschokolade“. Ausschlüsse fangen den Rest
+        ab; alles andere wird als Freitext gesucht.
       </p>
       {aktionsfehler && (
         <Hinweis ton="fehler" dringend>

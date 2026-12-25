@@ -19,7 +19,7 @@
 }
 
 .konto:focus-visible {
-  outline: 2px solid var(--farbe-fokus);
+  outline: var(--fokus-ring);
   outline-offset: -6px;
 }
 
@@ -42,7 +42,7 @@
 }
 
 .leise:focus-visible {
-  outline: 2px solid var(--farbe-fokus);
+  outline: var(--fokus-ring);
   outline-offset: 2px;
   border-radius: var(--rundung-sm);
 }
@@ -58,7 +58,7 @@
 }
 
 .anmelden:focus-visible {
-  outline: 2px solid var(--farbe-fokus);
+  outline: var(--fokus-ring);
   outline-offset: 2px;
   border-radius: var(--rundung-sm);
 }
@@ -130,6 +130,6 @@
 }
 
 .eintrag:focus-visible {
-  outline: 2px solid var(--farbe-fokus);
+  outline: var(--fokus-ring);
   outline-offset: -2px;
 }

@@ -147,7 +147,7 @@ Wechsel. Genau dort war der Fehler, den kein Komponententest sehen konnte.
 Sie brauchen eine eigene Umgebung mit eigener Datenbank:
 
 ```bash
-make e2e                        # alle Reisen: weg, einrichtung, staffelpilot
+make e2e                        # alle Reisen, auch gestaltung
 make e2e E2E_SPECS=staffelpilot # nur eine
 ```
 
@@ -177,6 +177,14 @@ Zwei Folgen davon, die man wissen muss:
 In der CI ist jede Reise ein eigener Job (`e2e`, Matrix über `E2E_SPECS`):
 eigener Runner, eigene Umgebung, eigenes Ergebnis. Ein roter Weg eines
 Artefakts erscheint damit als dieses Artefakt und nimmt die anderen nicht mit.
+
+**`gestaltung.spec.ts` misst, wie die Seiten aussehen** - das, was jsdom
+nicht rechnen kann. Sie richtet ein Konto mit Recht auf jedem Artefakt ein,
+sammelt jede Seite aus der Startseite und den Bereichsleisten und prüft sie
+hell und dunkel, bei 375 und 1440 px: Kontrast nach WCAG 1.4.3 gegen den
+tatsächlich zusammengesetzten Grund, Ziele ab 24 × 24 px, kein seitliches
+Scrollen, ein sichtbarer Tastaturfokus. Ein neues Artefakt ist damit ohne
+Änderung mitgeprüft; der Fund nennt Seite, Element und Messwert.
 
 Ein neues Artefakt gehört **nicht** automatisch in `weg.spec.ts`. Dort steht
 der Weg durch die Anwendung, nicht jede Ansicht. Nimm es auf, wenn es den Weg

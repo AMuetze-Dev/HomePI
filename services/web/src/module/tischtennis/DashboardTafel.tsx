@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import {
   Abschnitt,
+  Beschriftet,
   Etikett,
   Hinweis,
   Karte,
@@ -9,6 +10,7 @@ import {
   Leerzustand,
   Platzhalter,
   Tafel,
+  Wahl,
 } from "../../ui";
 import { ladeDashboard, type Dashboard, type Spiel } from "./api";
 import {
@@ -225,10 +227,10 @@ export function DashboardTafel({ turnierId }: { turnierId?: string | undefined }
                         {spiel.heim ?? spiel.heim_herkunft} gegen{" "}
                         {spiel.gast ?? spiel.gast_herkunft}
                         {istGeweckt(spiel, glocken) && (
-                          <span aria-label="Glocke an" title="Glocke an">
+                          <>
                             {" "}
-                            🔔
-                          </span>
+                            <Etikett ton="akzent">Glocke an</Etikett>
+                          </>
                         )}
                       </span>
                       <span className={stil.nebensache}>
@@ -261,9 +263,8 @@ export function DashboardTafel({ turnierId }: { turnierId?: string | undefined }
         </summary>
         <div className={stil.klappeninhalt}>
           <p className={stil.nebensache}>
-            Tippe deinen Namen an. Sobald das Spiel vor deinem beginnt, meldet sich dieses
-            Gerät – mit Ton und, wenn du es erlaubst, als Benachrichtigung. Das gilt nur
-            hier und nur, solange diese Seite geöffnet ist.
+            Tippe deinen Namen an. Kurz vor deinem Spiel meldet sich dieses Gerät, solange
+            die Seite offen ist.
           </p>
           <ul className={stil.glocken}>
             {daten.teilnehmer.map((wer) => (
@@ -274,7 +275,7 @@ export function DashboardTafel({ turnierId }: { turnierId?: string | undefined }
                   aria-pressed={glocken.includes(wer.id)}
                   onClick={() => void glockeUmschalten(wer.id)}
                 >
-                  {glocken.includes(wer.id) ? `🔔 ${wer.name}` : wer.name}
+                  {wer.name}
                 </Knopf>
               </li>
             ))}
@@ -380,9 +381,8 @@ function DeinSpiel({
   return (
     <Abschnitt titel="Dein Spiel" id="dein-spiel">
       <div className={stil.deinSpiel}>
-        <label className={stil.ichWahl}>
-          <span className={stil.nebensache}>Ich bin</span>
-          <select
+        <Beschriftet text="Ich bin" className={stil.ichWahl}>
+          <Wahl
             value={ich ?? ""}
             onChange={(e) => onIch(e.target.value === "" ? null : e.target.value)}
           >
@@ -392,8 +392,8 @@ function DeinSpiel({
                 {wer.name}
               </option>
             ))}
-          </select>
-        </label>
+          </Wahl>
+        </Beschriftet>
 
         {mein !== null && (
           <p className={stil.deinSpielText} aria-live="polite">
@@ -424,7 +424,7 @@ function DeinSpiel({
             aria-pressed={glocke}
             onClick={onGlocke}
           >
-            {glocke ? "🔔 Glocke an" : "Glocke"}
+            {glocke ? "Glocke an" : "Glocke"}
           </Knopf>
         )}
       </div>

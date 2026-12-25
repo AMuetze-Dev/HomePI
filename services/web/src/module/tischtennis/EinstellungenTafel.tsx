@@ -1,6 +1,14 @@
-import { useId, useState } from "react";
+import { useState } from "react";
 
-import { Feld, Hinweis, Karte, Knopf } from "../../ui";
+import {
+  Auswahl as UiAuswahl,
+  Feld,
+  Hinweis,
+  Kaestchen,
+  Karte,
+  Knopf,
+  useBestaetigung,
+} from "../../ui";
 import type { Einstellungen, Modus, Turnier } from "./api";
 import stil from "./TischtennisSeite.module.css";
 import { dauer } from "./zeit";
@@ -71,6 +79,7 @@ export function EinstellungenTafel({
   const [name, setName] = useState("");
   const [werte, setWerte] = useState<Einstellungen>(turnier ?? VORGABE);
   const [laeuft, setLaeuft] = useState(false);
+  const [bestaetige, bestaetigung] = useBestaetigung();
 
   const planung = turnier === null || turnier.zustand === "planung";
   const modus = MODI.find((eintrag) => eintrag.wert === werte.modus) ?? GRUPPEN_KO;
@@ -96,6 +105,7 @@ export function EinstellungenTafel({
 
   return (
     <>
+      {bestaetigung}
       <Karte>
         <h2 className={stil.kartentitel}>
           {turnier === null ? "Turnier anlegen" : "Einstellungen"}
@@ -205,13 +215,12 @@ export function EinstellungenTafel({
           )}
 
           {werte.modus !== "schweizer" && (
-            <label className={stil.schalter}>
-              <input
-                type="checkbox"
-                checked={werte.doppel_ko}
-                disabled={!planung}
-                onChange={(e) => setze("doppel_ko", e.target.checked)}
-              />
+            <Kaestchen
+              className={stil.schalter}
+              checked={werte.doppel_ko}
+              disabled={!planung}
+              onChange={(e) => setze("doppel_ko", e.target.checked)}
+            >
               <span>
                 <span className={stil.schalterwort}>Zweite Chance im KO</span>
                 <span className={stil.nebensache}>
@@ -219,7 +228,7 @@ export function EinstellungenTafel({
                   zweite Niederlage ist das Aus. Fast doppelt so viele Spiele.
                 </span>
               </span>
-            </label>
+            </Kaestchen>
           )}
 
           {spieleGeschaetzt !== null && (
@@ -258,7 +267,19 @@ export function EinstellungenTafel({
             <Knopf auspraegung="sekundaer" onClick={onBeenden}>
               Beenden
             </Knopf>
-            <Knopf auspraegung="leise" onClick={onLoeschen}>
+            <Knopf
+              auspraegung="leise"
+              onClick={() => {
+                void bestaetige({
+                  titel: `„${turnier.name}“ löschen?`,
+                  text: "Teilnehmer, Spiele und Ergebnisse gehen verloren. Das lässt sich nicht rückgängig machen.",
+                  ja: "Turnier löschen",
+                  gefaehrlich: true,
+                }).then((ja) => {
+                  if (ja) onLoeschen();
+                });
+              }}
+            >
               Löschen
             </Knopf>
           </div>
@@ -302,13 +323,7 @@ function schaetzung(
   return { spiele, minuten: durchgaenge * werte.minuten_pro_spiel };
 }
 
-/**
- * Ein Auswahlfeld im Stil von `Feld`.
- *
- * Die Bausteine in src/ui haben keines - und eines dort zu ergänzen, wäre
- * eine Änderung am Designsystem für ein einzelnes Artefakt. Bleibt es hier,
- * bis ein zweites Artefakt es braucht.
- */
+/** Die Auswahl aus src/ui, mit Optionen als Liste statt als Kinder. */
 function Auswahl({
   beschriftung,
   hinweis,
@@ -324,24 +339,19 @@ function Auswahl({
   disabled?: boolean;
   onChange: (wert: string) => void;
 }) {
-  const kennung = useId();
-
   return (
-    <div className={stil.auswahl}>
-      <label htmlFor={kennung}>{beschriftung}</label>
-      <select
-        id={kennung}
-        value={value}
-        disabled={disabled}
-        onChange={(ereignis) => onChange(ereignis.target.value)}
-      >
-        {optionen.map((eintrag) => (
-          <option key={eintrag.wert} value={eintrag.wert}>
-            {eintrag.wort}
-          </option>
-        ))}
-      </select>
-      {hinweis && <p className={stil.nebensache}>{hinweis}</p>}
-    </div>
+    <UiAuswahl
+      beschriftung={beschriftung}
+      hinweis={hinweis}
+      value={value}
+      disabled={disabled}
+      onChange={(ereignis) => onChange(ereignis.target.value)}
+    >
+      {optionen.map((eintrag) => (
+        <option key={eintrag.wert} value={eintrag.wert}>
+          {eintrag.wort}
+        </option>
+      ))}
+    </UiAuswahl>
   );
 }

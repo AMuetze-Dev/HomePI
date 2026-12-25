@@ -1,0 +1,122 @@
+.knopf {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--raum-2);
+  white-space: nowrap;
+  border: 1px solid transparent;
+  border-radius: var(--rundung-voll);
+  font-size: var(--text-md);
+  font-weight: var(--gewicht-halbfett);
+  letter-spacing: var(--laufweite-eng);
+  transition:
+    background-color var(--dauer-schnell) var(--verlauf),
+    border-color var(--dauer-schnell) var(--verlauf),
+    color var(--dauer-schnell) var(--verlauf),
+    transform var(--dauer-schnell) var(--verlauf-feder);
+}
+
+/* Der Druckpunkt: ein Hauch Verkleinerung beim Klick. Mehr wuerde spielerisch
+   wirken, ganz ohne fehlt die Rueckmeldung. */
+.knopf:active:not(:disabled) {
+  transform: scale(0.97);
+  transition-duration: var(--dauer-sofort);
+}
+
+/* Deaktiviert heisst gedaempft, nicht durchscheinend: blosse Transparenz
+   macht aus einem dunklen Primaerknopf einen schweren grauen Block, der
+   mehr Aufmerksamkeit zieht als der aktive daneben. */
+.knopf:disabled {
+  background: var(--farbe-flaeche-gedaempft);
+  border-color: transparent;
+  color: var(--farbe-text-leise);
+  cursor: not-allowed;
+}
+
+/* --- Groessen --- */
+.md {
+  height: 2.375rem;
+  padding-inline: var(--raum-5);
+}
+
+.sm {
+  height: 2rem;
+  padding-inline: var(--raum-4);
+  font-size: var(--text-sm);
+}
+
+/* Mit dem Finger sind 30 px ein Glücksspiel - darunter verfehlt man den
+   Nachbarn. 44 px ist die Untergrenze, die Apple und das W3C (WCAG 2.5.5)
+   nennen. Nur bei grobem Zeiger: mit der Maus wären die Knöpfe klobig, und
+   die dichte Zeile einer Tabelle zerfiele. */
+@media (pointer: coarse) {
+  .md,
+  .sm {
+    min-height: 2.75rem;
+  }
+}
+
+/* --- Auspraegungen ---
+
+   Die Primaeraktion ist eine gefuellte Flaeche im Akzent: Es gibt je
+   Flaeche genau eine, und man soll sie finden, ohne zu suchen. Die zweite
+   Stufe ist getoent statt umrandet - ein Rand um jeden Knopf ist das, was
+   eine Oberflaeche nach Formular aussehen laesst. */
+.primaer {
+  background: var(--farbe-aktion);
+  color: var(--farbe-aktion-schrift);
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--farbe-aktion) 40%, transparent);
+}
+
+.primaer:hover:not(:disabled) {
+  background: var(--farbe-aktion-hover);
+}
+
+.sekundaer {
+  background: var(--farbe-eingabe);
+  color: var(--farbe-text);
+}
+
+.sekundaer:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--farbe-text) 12%, transparent);
+}
+
+.leise {
+  background: transparent;
+  color: var(--farbe-akzent-schrift);
+}
+
+.leise:hover:not(:disabled) {
+  background: var(--farbe-akzent-spur);
+}
+
+/* Ein Zeichen im Knopf wird etwas kleiner als die Schrift daneben. */
+.knopf > svg {
+  width: 1.125em;
+  height: 1.125em;
+  margin-inline-start: calc(var(--raum-1) * -1);
+}
+
+/* Um einen Knopf mit Grund (siehe Knopf.tsx). Die Hülle nimmt den Platz
+   im Layout ein, der Knopf füllt sie aus - so steht er gesperrt wie frei
+   an derselben Stelle und in derselben Breite. */
+.huelle {
+  display: inline-flex;
+}
+
+.fuellend {
+  flex: 1 1 auto;
+}
+
+/* --- Arbeitend: zwei Beschriftungen in einer Zelle, siehe Knopf.tsx --- */
+.wechsel {
+  display: inline-grid;
+}
+
+.wechsel > * {
+  grid-area: 1 / 1;
+}
+
+.ruhend {
+  visibility: hidden;
+}

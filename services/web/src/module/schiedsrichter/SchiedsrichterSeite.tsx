@@ -1,15 +1,17 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import {
+  Druckflaeche,
   Etikett,
-  Feld,
   Hinweis,
   Karte,
   Knopf,
   Leerzustand,
   Platzhalter,
   Statuspunkt,
+  useBestaetigung,
 } from "../../ui";
+import { DfbnetZugang } from "../gemeinsam/DfbnetZugang";
 import {
   holeSpiele,
   ladeAuftrag,
@@ -45,6 +47,7 @@ function offen(auftrag: Auftrag | null): auftrag is Auftrag {
 const VERALTET_MS = 6 * 60 * 60 * 1000;
 
 export function SchiedsrichterSeite() {
+  const [bestaetige, bestaetigung] = useBestaetigung();
   const [zustand, setZustand] = useState<Zustand>({ phase: "laedt" });
   const [gewaehlt, setGewaehlt] = useState<Spiel | null>(null);
   const [aktionsfehler, setAktionsfehler] = useState("");
@@ -127,7 +130,13 @@ export function SchiedsrichterSeite() {
   }
 
   async function abmelden() {
-    if (!window.confirm("DFBnet-Zugang und die geholten Spiele hier löschen?")) return;
+    const ja = await bestaetige({
+      titel: "DFBnet-Zugang löschen?",
+      text: "Die geholten Spiele verschwinden hier ebenfalls.",
+      ja: "Zugang löschen",
+      gefaehrlich: true,
+    });
+    if (!ja) return;
     try {
       await loescheZugang();
       await laden();
@@ -175,6 +184,7 @@ export function SchiedsrichterSeite() {
 
   return (
     <div className={stil.stapel}>
+      {bestaetigung}
       {aktionsfehler && (
         <Hinweis ton="fehler" dringend>
           {aktionsfehler}
@@ -215,77 +225,21 @@ function Zugang({
   onAbbrechen?: (() => void) | undefined;
 }) {
   const aendern = Boolean(onAbbrechen);
-  const [benutzer, setBenutzer] = useState(kennung);
-  const [passwort, setPasswort] = useState("");
-  const [fehler, setFehler] = useState("");
-  const [sendet, setSendet] = useState(false);
-
-  async function absenden(e: FormEvent) {
-    e.preventDefault();
-    setFehler("");
-    setSendet(true);
-    try {
-      onGespeichert(await setzeZugang(benutzer, passwort));
-    } catch (f) {
-      setFehler(meldung(f));
-    } finally {
-      setSendet(false);
-    }
-  }
-
   return (
-    <Karte>
-      <form className={stil.zugang} onSubmit={(e) => void absenden(e)}>
-        <div>
-          <h2 className={stil.titel}>
-            {aendern ? "DFBnet-Zugang ändern" : "DFBnet verbinden"}
-          </h2>
-          <p className={stil.leise}>
-            {aendern
-              ? "Das gespeicherte Passwort wird nicht angezeigt. Trag das aktuelle ein - danach holt HomePI die Spiele neu und prüft damit gleich die Anmeldung. Die Liste bleibt erhalten."
-              : "Mit deiner Schiri-Kennung holt HomePI deine Ansetzungen aus „Eigene Daten“ - samt Gespann, Anschriften und Spielort. Es wird nur gelesen, nie etwas eingetragen. Das Passwort liegt verschlüsselt auf dem Pi."}
-          </p>
-        </div>
-        {fehler && (
-          <Hinweis ton="fehler" dringend>
-            {fehler}
-          </Hinweis>
-        )}
-        <Feld
-          beschriftung="Benutzerkennung"
-          autoComplete="username"
-          value={benutzer}
-          onChange={(e) => setBenutzer(e.target.value)}
-          required
-        />
-        <Feld
-          beschriftung="Passwort"
-          type="password"
-          autoComplete="current-password"
-          value={passwort}
-          onChange={(e) => setPasswort(e.target.value)}
-          required
-        />
-        <div className={stil.knoepfe}>
-          <Knopf
-            type="submit"
-            auspraegung="primaer"
-            disabled={sendet || !benutzer || !passwort}
-          >
-            {sendet
-              ? "Wird gespeichert …"
-              : aendern
-                ? "Speichern und Spiele holen"
-                : "Verbinden und Spiele holen"}
-          </Knopf>
-          {onAbbrechen && (
-            <Knopf auspraegung="leise" onClick={onAbbrechen} disabled={sendet}>
-              Abbrechen
-            </Knopf>
-          )}
-        </div>
-      </form>
-    </Karte>
+    <DfbnetZugang
+      titel={aendern ? "DFBnet-Zugang ändern" : "DFBnet verbinden"}
+      beschreibung={
+        aendern
+          ? "Das gespeicherte Passwort wird nicht angezeigt. Trag das aktuelle ein - danach holt HomePI die Spiele neu und prüft damit gleich die Anmeldung. Die Liste bleibt erhalten."
+          : "Holt deine Ansetzungen aus „Eigene Daten“. Nur lesen - das Passwort liegt verschlüsselt auf dem Pi."
+      }
+      kennung={kennung}
+      knopf={aendern ? "Speichern und Spiele holen" : "Verbinden und Spiele holen"}
+      onSenden={async (benutzer, passwort) =>
+        onGespeichert(await setzeZugang(benutzer, passwort))
+      }
+      onAbbrechen={onAbbrechen}
+    />
   );
 }
 
@@ -340,8 +294,8 @@ function Abrufleiste({
               ? `Stand DFBnet: ${wannGeholt(ueberblick.spiele_geholt)}`
               : "Noch nicht aus DFBnet geholt"}
         </p>
-        <Knopf groesse="sm" onClick={onAbrufen} disabled={laeuft}>
-          {laeuft ? "Läuft …" : "Neu holen"}
+        <Knopf arbeitet={laeuft} arbeitsText="Läuft …" groesse="sm" onClick={onAbrufen}>
+          Neu holen
         </Knopf>
       </div>
 
@@ -419,8 +373,7 @@ function Spielliste({
         const vorbei = spiel.datum < heute;
         return (
           <li key={spiel.id}>
-            <button
-              type="button"
+            <Druckflaeche
               className={vorbei ? `${stil.spiel} ${stil.vorbei}` : stil.spiel}
               onClick={() => onWahl(spiel)}
               aria-label={`Quittung für ${spiel.heim} gegen ${spiel.gast} am ${datumDeutsch(spiel.datum)}`}
@@ -443,7 +396,7 @@ function Spielliste({
                   {spiel.gespann.map((p) => `${p.rolle} ${p.name}`).join(" · ")}
                 </span>
               </span>
-            </button>
+            </Druckflaeche>
           </li>
         );
       })}

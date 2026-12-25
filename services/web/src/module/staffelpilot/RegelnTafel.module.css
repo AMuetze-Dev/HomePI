@@ -26,47 +26,13 @@
 }
 
 .kopf {
-  display: flex;
   flex: 1 1 auto;
-  align-items: baseline;
-  gap: var(--raum-3);
   min-width: 0;
-  /* 44 px Trefferflaeche: die Zeile ist dicht, das Ziel darf es nicht sein. */
-  min-height: 2.75rem;
-  padding: var(--raum-3) var(--raum-2);
-  border: 0;
-  border-radius: var(--rundung-md);
-  font: inherit;
-  font-size: var(--text-md);
-  text-align: left;
-  color: var(--farbe-text);
-  background: none;
-  cursor: pointer;
-  transition: background var(--dauer-schnell) var(--verlauf);
-}
-
-.kopf:hover {
-  background: linear-gradient(to right, var(--farbe-akzent-spur), transparent 70%);
-}
-
-.kopf:focus-visible {
-  outline: 2px solid var(--farbe-fokus);
-  outline-offset: -2px;
 }
 
 /* Aus tritt zurueck, verschwindet aber nicht. */
 .aus {
   color: var(--farbe-text-leise);
-}
-
-.pfeil {
-  flex: 0 0 auto;
-  color: var(--farbe-text-leise);
-  transition: transform var(--dauer-schnell) var(--verlauf);
-}
-
-.kopf[aria-expanded="true"] .pfeil {
-  transform: rotate(90deg);
 }
 
 .namen {

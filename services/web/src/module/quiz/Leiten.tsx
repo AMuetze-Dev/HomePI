@@ -4,7 +4,18 @@ import { useSearchParams } from "react-router-dom";
 import { meldung } from "../../api/client";
 import { useAnmeldung } from "../../anmeldung/kontext";
 import { QrKarte } from "../../seiten/QrKarte";
-import { Feld, Hinweis, Knopf, Leerzustand, Platzhalter, Tafel } from "../../ui";
+import {
+  Dateiknopf,
+  Druckflaeche,
+  Feld,
+  Hinweis,
+  Kaestchen,
+  Knopf,
+  Leerzustand,
+  Platzhalter,
+  Spielknopf,
+  Tafel,
+} from "../../ui";
 import { leitungsAdresse, useBasisAdresse } from "./adresse";
 import {
   ladeMeineRunden,
@@ -20,7 +31,6 @@ import {
 } from "./api";
 import { CodeTeilen } from "./CodeTeilen";
 import { Dashboard } from "./Dashboard";
-import { Symbol } from "./Symbol";
 import stil from "./Quiz.module.css";
 
 /**
@@ -224,22 +234,18 @@ function Start({
 
   const gross = liste.phase === "fertig" && liste.kataloge.length === 0;
   const hochladen = (
-    <label className={stil.hochladeknopf} data-gross={gross || undefined}>
-      <Symbol name="hochladen" />
-      <span>{gross ? "Eigenes Quiz hochladen" : "Eigenes Quiz"}</span>
-      <input
-        type="file"
-        accept=".zip,.json,.csv,application/zip,application/json,text/csv"
-        aria-label="Eigenes Quiz hochladen und starten"
-        disabled={sendet}
-        onChange={(e) => {
-          const datei = e.target.files?.[0];
-          // Sonst löst dieselbe Datei nach einem Fehler kein Ereignis mehr aus.
-          e.target.value = "";
-          if (datei) void los(() => starteEigenes(datei));
-        }}
-      />
-    </label>
+    <Dateiknopf
+      auspraegung={gross ? "primaer" : "sekundaer"}
+      className={gross ? stil.hochladeGross : undefined}
+      accept=".zip,.json,.csv,application/zip,application/json,text/csv"
+      aria-label="Eigenes Quiz hochladen und starten"
+      disabled={sendet}
+      onDateien={([datei]) => {
+        if (datei) void los(() => starteEigenes(datei));
+      }}
+    >
+      {gross ? "Eigenes Quiz hochladen" : "Eigenes Quiz"}
+    </Dateiknopf>
   );
 
   // Die Runden dieses Geraets zuerst, dann die des Kontos - jede einmal.
@@ -259,7 +265,7 @@ function Start({
       <div className={stil.startgitter}>
         <section className={stil.startkarte} aria-labelledby="neu">
           <h2 id="neu" className={stil.startTitel}>
-            <Symbol name="start" /> Neue Runde
+            Neue Runde
           </h2>
           {liste.phase === "laedt" && (
             <div role="status" aria-label="Kataloge werden geladen">
@@ -275,44 +281,38 @@ function Start({
             (liste.kataloge.length === 0 ? (
               <>
                 <Leerzustand titel="Noch kein Quiz freigegeben">
-                  Starte mit deinem eigenen Quiz - einem gespeicherten Battle.Net-Quiz
-                  (ZIP oder JSON), einem hier gesicherten ZIP oder einer Tabelle (CSV).
+                  Battle.Net-Quiz (ZIP, JSON), hier gesichertes ZIP oder Tabelle (CSV).
                 </Leerzustand>
               </>
             ) : (
               <fieldset className={stil.katalogwahl}>
                 <legend className={stil.nebensache}>Quiz wählen</legend>
                 {liste.kataloge.map((k) => (
-                  <label
+                  <Kaestchen
                     key={k.id}
                     className={stil.katalogkachel}
-                    data-gewaehlt={gewaehlt === k.id}
+                    art="punkt"
+                    name="katalog"
+                    checked={gewaehlt === k.id}
+                    onChange={() => setGewaehlt(k.id)}
                   >
-                    <input
-                      type="radio"
-                      name="katalog"
-                      checked={gewaehlt === k.id}
-                      onChange={() => setGewaehlt(k.id)}
-                    />
                     <span className={stil.katalogtitel}>{k.titel}</span>
                     <span className={stil.nebensache}>
                       {k.anzahl_fragen} Fragen
                       {k.beschreibung ? ` · ${k.beschreibung}` : ""}
                     </span>
-                  </label>
+                  </Kaestchen>
                 ))}
               </fieldset>
             ))}
           <div className={stil.steuerzeile}>
             {liste.phase === "fertig" && liste.kataloge.length > 0 && (
-              <button
-                type="button"
-                className={stil.hauptknopf}
+              <Spielknopf
                 disabled={!gewaehlt || sendet}
                 onClick={() => void los(() => starteRunde(gewaehlt))}
               >
-                <Symbol name="start" gefuellt /> Runde starten
-              </button>
+                Runde starten
+              </Spielknopf>
             )}
             {hochladen}
           </div>
@@ -324,7 +324,7 @@ function Start({
 
         <section className={stil.startkarte} aria-labelledby="zurueck">
           <h2 id="zurueck" className={stil.startTitel}>
-            <Symbol name="schluessel" /> Zurück in deine Runde
+            Zurück in deine Runde
           </h2>
           <form className={stil.formular} onSubmit={(e) => void uebernehmen(e)}>
             <Feld
@@ -352,8 +352,7 @@ function Start({
               <ul className={stil.liste} aria-labelledby="meine">
                 {runden.map((r) => (
                   <li key={r.id}>
-                    <button
-                      type="button"
+                    <Druckflaeche
                       className={stil.zeilenknopf}
                       onClick={() => oeffnen(r.id)}
                     >
@@ -364,7 +363,7 @@ function Start({
                           ? "beendet"
                           : `${r.anzahl_spieler} Spieler`}
                       </span>
-                    </button>
+                    </Druckflaeche>
                   </li>
                 ))}
               </ul>

@@ -177,6 +177,7 @@ describe("CSV-Import", () => {
       hinweise: ["Zeile 4: nicht übernommen (die Lösung ist keine Zahl)."],
     });
     zeige("/modul/quiz/kataloge");
+    await userEvent.click(await screen.findByRole("button", { name: "Katalog anlegen" }));
 
     expect(
       await screen.findByRole("link", { name: "Vorlage für Tabellen (CSV)" }),

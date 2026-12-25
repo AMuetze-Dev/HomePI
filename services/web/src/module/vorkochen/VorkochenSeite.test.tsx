@@ -298,6 +298,20 @@ describe("Adressen aus dem QR-Code", () => {
     );
   });
 
+  it("löscht ein Rezept erst nach Rückfrage", async () => {
+    vi.spyOn(api, "ladeRezept").mockResolvedValue(rezept());
+    vi.spyOn(api, "ladeEinstellungen").mockRejectedValue(new Error("egal"));
+    vi.spyOn(api, "ladeRezepte").mockResolvedValue([]);
+    const loeschen = vi.spyOn(api, "loescheRezept").mockResolvedValue(undefined);
+    zeige("rezepte", NUTZER, "r1");
+
+    await userEvent.click(await screen.findByRole("button", { name: "Löschen" }));
+    const rueckfrage = screen.getByRole("alertdialog", { name: "„Linsen-Dal“ löschen?" });
+    expect(loeschen).not.toHaveBeenCalled();
+    await userEvent.click(within(rueckfrage).getByRole("button", { name: "Löschen" }));
+    expect(loeschen).toHaveBeenCalledWith("r1");
+  });
+
   it("führt aus der Liste zur Adresse des Rezepts", async () => {
     vi.spyOn(api, "ladeRezepte").mockResolvedValue([rezept({ status: "bewaehrt" })]);
     zeige("rezepte");

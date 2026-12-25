@@ -1,0 +1,43 @@
+/* Ein App-Symbol, getoent in der Grundfarbe: eine ruhige Flaeche aus dem
+   blassen Ende des Akzents, das Symbol aus dem tiefen (im Dunkeln
+   umgekehrt). Alle Zeichen tragen dieselbe Farbe - unterscheiden tut sie
+   das Symbol. Die Werte stehen in tokens.css (--zeichen-*). */
+.zeichen {
+  --groesse: 2.75rem;
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: var(--groesse);
+  height: var(--groesse);
+  /* Die Rundung waechst mit: ein Viertel der Kante, wie bei einem App-Symbol. */
+  border-radius: calc(var(--groesse) * 0.27);
+  background: linear-gradient(
+    150deg,
+    var(--zeichen-flaeche-oben),
+    var(--zeichen-flaeche-unten)
+  );
+  color: var(--zeichen-symbol);
+  box-shadow: var(--zeichen-relief);
+}
+
+.zeichen[data-groesse="sm"] {
+  --groesse: 1.75rem;
+}
+
+.zeichen[data-groesse="lg"] {
+  --groesse: 4rem;
+}
+
+.symbol {
+  width: 56%;
+  height: 56%;
+}
+
+.kuerzel {
+  font-family: var(--schrift-titel);
+  font-size: calc(var(--groesse) * 0.42);
+  font-weight: var(--gewicht-halbfett);
+  letter-spacing: var(--laufweite-eng);
+  line-height: 1;
+}

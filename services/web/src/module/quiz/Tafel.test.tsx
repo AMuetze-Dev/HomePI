@@ -111,3 +111,28 @@ describe("Anzeigetafel - Verbindung", () => {
     expect(api.leitungsEreignisAdresse("r1")).toBe("/quiz/leitung/r1/ereignisse");
   });
 });
+
+describe("Anzeigetafel - schlechtes Netz", () => {
+  it("zeigt das Bild erst klein und lädt die scharfe Fassung dahinter", async () => {
+    vi.spyOn(api, "ladeRundenstand").mockResolvedValue(
+      rundenstand({
+        frage: oeffentlicheFrage({ typ: "bild", hat_bild: true }),
+        bild_sichtbar: true,
+      }),
+    );
+    tafel();
+    const bild = await screen.findByRole("img", { name: "Bild zur Frage" });
+    expect(bild.getAttribute("src")).toContain("groesse=klein");
+  });
+
+  it("sagt, dass gedrückt wurde, solange ausgewertet wird", async () => {
+    vi.spyOn(api, "ladeRundenstand").mockResolvedValue(
+      rundenstand({
+        frage: oeffentlicheFrage({ typ: "buzzer", optionen: [] }),
+        buzzer_wertet: true,
+      }),
+    );
+    tafel();
+    expect(await screen.findByText("Gedrückt! Wer war zuerst …")).toBeInTheDocument();
+  });
+});

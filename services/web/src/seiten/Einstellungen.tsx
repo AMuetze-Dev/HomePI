@@ -95,7 +95,7 @@ export function Einstellungen() {
 
         <Zeile
           wort="Grundfarbe"
-          erklaerung="Der Stich des Hintergrunds. Der Akzent bleibt, wie er ist."
+          erklaerung="Färbt Knöpfe, Auswahl, App-Zeichen und Hintergrund."
         >
           <Farbwahl
             beschriftung="Grundfarbe"
@@ -313,8 +313,14 @@ function Passwortzeile() {
       )}
 
       <div className={stil.knoepfe}>
-        <Knopf type="submit" auspraegung="primaer" disabled={laeuft || !vollstaendig}>
-          {laeuft ? "Einen Moment …" : "Passwort setzen"}
+        <Knopf
+          arbeitet={laeuft}
+          arbeitsText="Einen Moment …"
+          type="submit"
+          auspraegung="primaer"
+          disabled={laeuft || !vollstaendig}
+        >
+          Passwort setzen
         </Knopf>
         <Knopf auspraegung="leise" onClick={schliessen}>
           Abbrechen

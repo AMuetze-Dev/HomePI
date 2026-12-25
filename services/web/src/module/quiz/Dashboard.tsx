@@ -9,7 +9,22 @@ import {
 
 import { meldung } from "../../api/client";
 import { QrKarte } from "../../seiten/QrKarte";
-import { Etikett, Feld, Hinweis, Knopf, Platzhalter } from "../../ui";
+import {
+  Beschriftet,
+  Chip,
+  Dialog,
+  Druckflaeche,
+  Eingabe,
+  Etikett,
+  Feld,
+  Hinweis,
+  Kaestchen,
+  Knopf,
+  Platzhalter,
+  Spielknopf,
+  Wahl,
+  Zeichenknopf,
+} from "../../ui";
 import { beitrittsAdresse, leitungsAdresse, useBasisAdresse } from "./adresse";
 import {
   bewerteAntwort,
@@ -44,7 +59,6 @@ import {
 } from "./api";
 import { CodeTeilen } from "./CodeTeilen";
 import { Countdown } from "./Countdown";
-import { Dialog } from "./Dialog";
 import {
   bildProblem,
   naechsteHandlung,
@@ -213,10 +227,12 @@ export function Dashboard({ id, zurueck }: { id: string; zurueck: () => void }) 
     return (
       <div className={stil.dashboard} role="status" aria-label="Runde wird geladen">
         <Platzhalter hoehe="3rem" />
-        <div className={stil.dashboardRaster}>
-          <Platzhalter hoehe="100%" />
-          <Platzhalter hoehe="100%" />
-          <Platzhalter hoehe="100%" />
+        <div className={stil.rasterflaeche}>
+          <div className={stil.dashboardRaster}>
+            <Platzhalter hoehe="100%" />
+            <Platzhalter hoehe="100%" />
+            <Platzhalter hoehe="100%" />
+          </div>
         </div>
       </div>
     );
@@ -406,188 +422,189 @@ export function Dashboard({ id, zurueck }: { id: string; zurueck: () => void }) 
         </Hinweis>
       )}
 
-      <div className={stil.dashboardRaster}>
-        {/* ---------------------------------------------------- Fragen */}
-        <section className={stil.spalte} aria-label="Fragen">
-          <h2 className={stil.spaltenKopf}>
-            Fragen{" "}
-            <span className={stil.nebensache}>
-              {s.beantwortet.length}/{s.fragen.length}
-            </span>
-          </h2>
-          <ol className={stil.fragenleiste}>
-            {s.fragen.map((f, i) => {
-              const aktuell = f.id === frage?.id;
-              const gespielt = s.beantwortet.includes(f.id);
-              const problem = bildProblem(f);
-              return (
-                <li key={f.id}>
-                  <button
-                    type="button"
-                    className={stil.fragenknopf}
-                    aria-current={aktuell ? "true" : undefined}
-                    data-gespielt={gespielt || undefined}
-                    data-problem={problem ? true : undefined}
-                    disabled={beendet || aktuell}
-                    onClick={() => tu({ art: "frage", frage_id: f.id })}
-                    aria-label={`Frage ${i + 1} wählen: ${f.text}${problem ? " - Bild fehlt" : ""}`}
-                    title={problem ?? undefined}
-                  >
-                    <span className={stil.fragennummer}>
-                      {gespielt ? <Symbol name="haken" /> : i + 1}
-                    </span>
-                    <span className={stil.fragenzeile}>
-                      <span className={stil.fragenkurz}>{f.text}</span>
-                      <span className={stil.nebensache}>
-                        {TYPWORT[f.daten.typ]}
-                        {f.gespielt && !gespielt && (
-                          <span className={stil.gespielt}>
-                            {" "}
-                            · gespielt am {kurzdatum(f.gespielt)}
-                          </span>
-                        )}
-                        {problem && (
-                          <span className={stil.fragenwarnung}>
-                            {" "}
-                            <Symbol name="warnung" /> Bild fehlt
-                          </span>
-                        )}
-                      </span>
-                    </span>
-                  </button>
-                </li>
-              );
-            })}
-          </ol>
-        </section>
-
-        {/* ---------------------------------------------------- Bühne */}
-        <section className={stil.buehne} aria-label="Aktuelle Frage">
-          {s.block_ende && (
-            <BlockEndeLeitung
-              block={s.block_ende}
-              pool={[...s.joker, ...(s.joker_verdienen ?? [])]}
-              schenken={(joker, spieler) =>
-                void handeln(() => schenkeJoker(id, joker, spieler))
-              }
-            />
-          )}
-          {frage ? (
-            <Buehne
-              s={s}
-              frage={frage}
-              index={index}
-              versatz={stand.versatz}
-              haupt={haupt}
-              siegerehrung={
-                s.phase === "aufgeloest" && !naechste && !beendet
-                  ? () => {
-                      setLoeschenFragen(false);
-                      setFenster("ende");
-                    }
-                  : null
-              }
-              timer={timer}
-              setTimer={setTimer}
-              zeit={eingabe ?? String(vorschlag)}
-              setZeit={zeitAendern}
-              beendet={beendet}
-              tu={tu}
-              rundeId={id}
-              bewerten={(antwort, punkte) =>
-                void handeln(() => bewerteAntwort(id, antwort.id, punkte))
-              }
-            />
-          ) : (
-            <div className={stil.buehneLeer}>
-              {!beendet && (
-                <>
-                  <p className={stil.kapitaelchen}>Mitspielen mit dem Code</p>
-                  <p className={stil.buehnenCode}>{runde.code}</p>
-                </>
-              )}
-              <p className={stil.buehneHinweis}>
-                {beendet
-                  ? "Die Runde ist beendet. Die Auswertung steht oben rechts."
-                  : "Die Spieler treten gerade bei. Wähle links eine Frage - sie bleibt verdeckt, bis du sie zeigst."}
-              </p>
-              {!beendet && s.fragen[0] && (
-                <button
-                  type="button"
-                  className={stil.hauptknopf}
-                  onClick={() => tu({ art: "frage", frage_id: s.fragen[0]!.id })}
-                >
-                  <Symbol name="start" gefuellt /> Mit Frage 1 beginnen
-                </button>
-              )}
-            </div>
-          )}
-        </section>
-
-        {/* ---------------------------------------------------- Spieler */}
-        <section className={stil.spalte} aria-label="Spieler">
-          <h2 className={stil.spaltenKopf}>
-            Spieler{" "}
-            <span className={stil.nebensache}>
-              {s.spieler.filter((x) => x.verbunden).length} verbunden
-            </span>
-          </h2>
-          {s.teams.length > 0 && (
-            <ol className={stil.teamstand} aria-label="Teams">
-              {s.teams.map((t) => (
-                <li key={t.id}>
-                  <span>{t.name}</span>
-                  <strong>{t.punkte}</strong>
-                </li>
-              ))}
-            </ol>
-          )}
-          {s.spieler.length === 0 ? (
-            <p className={stil.nebensache}>
-              Noch niemand da. Zeig den QR-Code <Symbol name="qr" /> oder den Code{" "}
-              {runde.code}.
-            </p>
-          ) : (
-            <ol className={stil.spielerleiste}>
-              {s.spieler.map((wer) => {
-                const weg = wer.verbunden
-                  ? ""
-                  : offlineSeit(wer.zuletzt_gesehen, s.jetzt);
+      <div className={stil.rasterflaeche}>
+        <div className={stil.dashboardRaster}>
+          {/* ---------------------------------------------------- Fragen */}
+          <section className={stil.spalte} aria-label="Fragen">
+            <h2 className={stil.spaltenKopf}>
+              Fragen{" "}
+              <span className={stil.nebensache}>
+                {s.beantwortet.length}/{s.fragen.length}
+              </span>
+            </h2>
+            <ol className={stil.fragenleiste}>
+              {s.fragen.map((f, i) => {
+                const aktuell = f.id === frage?.id;
+                const gespielt = s.beantwortet.includes(f.id);
+                const problem = bildProblem(f);
                 return (
-                  <li key={wer.id}>
-                    <button
-                      type="button"
-                      className={stil.spielerknopf}
-                      onClick={() => setFenster({ spieler: wer })}
-                      aria-label={`${wer.name}${weg ? `, offline ${weg}` : ""}, Platz ${wer.rang}, ${wer.punkte} Punkte - Aktionen`}
+                  <li key={f.id}>
+                    <Druckflaeche
+                      className={stil.fragenknopf}
+                      aria-current={aktuell ? "true" : undefined}
+                      data-gespielt={gespielt || undefined}
+                      data-problem={problem ? true : undefined}
+                      disabled={beendet || aktuell}
+                      onClick={() => tu({ art: "frage", frage_id: f.id })}
+                      aria-label={`Frage ${i + 1} wählen: ${f.text}${problem ? " - Bild fehlt" : ""}`}
+                      title={problem ?? undefined}
                     >
-                      <span className={stil.rang}>{wer.rang}</span>
-                      <span className={stil.verbindung} data-verbunden={wer.verbunden} />
-                      <span className={stil.platzname}>
-                        {wer.name}
-                        {wer.team_id && (
-                          <span className={stil.nebensache}>
-                            {" "}
-                            · {s.teams.find((t) => t.id === wer.team_id)?.name}
-                          </span>
-                        )}
-                        {weg && <span className={stil.offline}>{weg}</span>}
+                      <span className={stil.fragennummer}>
+                        {gespielt ? <Symbol name="haken" /> : i + 1}
                       </span>
-                      <span className={stil.platzpunkte}>{wer.punkte}</span>
-                    </button>
+                      <span className={stil.fragenzeile}>
+                        <span className={stil.fragenkurz}>{f.text}</span>
+                        <span className={stil.nebensache}>
+                          {TYPWORT[f.daten.typ]}
+                          {f.gespielt && !gespielt && (
+                            <span className={stil.gespielt}>
+                              {" "}
+                              · gespielt am {kurzdatum(f.gespielt)}
+                            </span>
+                          )}
+                          {problem && (
+                            <span className={stil.fragenwarnung}>
+                              {" "}
+                              <Symbol name="warnung" /> Bild fehlt
+                            </span>
+                          )}
+                        </span>
+                      </span>
+                    </Druckflaeche>
                   </li>
                 );
               })}
             </ol>
-          )}
-        </section>
+          </section>
+
+          {/* ---------------------------------------------------- Bühne */}
+          <section className={stil.buehne} aria-label="Aktuelle Frage">
+            {s.block_ende && (
+              <BlockEndeLeitung
+                block={s.block_ende}
+                pool={[...s.joker, ...(s.joker_verdienen ?? [])]}
+                schenken={(joker, spieler) =>
+                  void handeln(() => schenkeJoker(id, joker, spieler))
+                }
+              />
+            )}
+            {frage ? (
+              <Buehne
+                s={s}
+                frage={frage}
+                index={index}
+                versatz={stand.versatz}
+                haupt={haupt}
+                siegerehrung={
+                  s.phase === "aufgeloest" && !naechste && !beendet
+                    ? () => {
+                        setLoeschenFragen(false);
+                        setFenster("ende");
+                      }
+                    : null
+                }
+                timer={timer}
+                setTimer={setTimer}
+                zeit={eingabe ?? String(vorschlag)}
+                setZeit={zeitAendern}
+                beendet={beendet}
+                tu={tu}
+                rundeId={id}
+                bewerten={(antwort, punkte) =>
+                  void handeln(() => bewerteAntwort(id, antwort.id, punkte))
+                }
+              />
+            ) : (
+              <div className={stil.buehneLeer}>
+                {!beendet && (
+                  <>
+                    <p className={stil.kapitaelchen}>Mitspielen mit dem Code</p>
+                    <p className={stil.buehnenCode}>{runde.code}</p>
+                  </>
+                )}
+                <p className={stil.buehneHinweis}>
+                  {beendet
+                    ? "Die Runde ist beendet. Die Auswertung steht oben rechts."
+                    : "Die Spieler treten gerade bei. Wähle links eine Frage - sie bleibt verdeckt, bis du sie zeigst."}
+                </p>
+                {!beendet && s.fragen[0] && (
+                  <Spielknopf
+                    onClick={() => tu({ art: "frage", frage_id: s.fragen[0]!.id })}
+                  >
+                    <Symbol name="start" gefuellt /> Mit Frage 1 beginnen
+                  </Spielknopf>
+                )}
+              </div>
+            )}
+          </section>
+
+          {/* ---------------------------------------------------- Spieler */}
+          <section className={stil.spalte} aria-label="Spieler">
+            <h2 className={stil.spaltenKopf}>
+              Spieler{" "}
+              <span className={stil.nebensache}>
+                {s.spieler.filter((x) => x.verbunden).length} verbunden
+              </span>
+            </h2>
+            {s.teams.length > 0 && (
+              <ol className={stil.teamstand} aria-label="Teams">
+                {s.teams.map((t) => (
+                  <li key={t.id}>
+                    <span>{t.name}</span>
+                    <strong>{t.punkte}</strong>
+                  </li>
+                ))}
+              </ol>
+            )}
+            {s.spieler.length === 0 ? (
+              <p className={stil.nebensache}>
+                Noch niemand da. Zeig den QR-Code <Symbol name="qr" /> oder den Code{" "}
+                {runde.code}.
+              </p>
+            ) : (
+              <ol className={stil.spielerleiste}>
+                {s.spieler.map((wer) => {
+                  const weg = wer.verbunden
+                    ? ""
+                    : offlineSeit(wer.zuletzt_gesehen, s.jetzt);
+                  return (
+                    <li key={wer.id}>
+                      <Druckflaeche
+                        className={stil.spielerknopf}
+                        onClick={() => setFenster({ spieler: wer })}
+                        aria-label={`${wer.name}${weg ? `, offline ${weg}` : ""}, Platz ${wer.rang}, ${wer.punkte} Punkte - Aktionen`}
+                      >
+                        <span className={stil.rang}>{wer.rang}</span>
+                        <span
+                          className={stil.verbindung}
+                          data-verbunden={wer.verbunden}
+                        />
+                        <span className={stil.platzname}>
+                          {wer.name}
+                          {wer.team_id && (
+                            <span className={stil.nebensache}>
+                              {" "}
+                              · {s.teams.find((t) => t.id === wer.team_id)?.name}
+                            </span>
+                          )}
+                          {weg && <span className={stil.offline}>{weg}</span>}
+                        </span>
+                        <span className={stil.platzpunkte}>{wer.punkte}</span>
+                      </Druckflaeche>
+                    </li>
+                  );
+                })}
+              </ol>
+            )}
+          </section>
+        </div>
       </div>
 
       {/* ---------------------------------------------------- Dialoge */}
       <Dialog
         titel="Mitspielen"
         offen={fenster === "qr"}
-        schliessen={() => setFenster(null)}
+        onSchliessen={() => setFenster(null)}
       >
         <div className={stil.dialogMitte}>
           <QrKarte url={basis === null ? null : beitrittsAdresse(basis, runde.code)} />
@@ -603,7 +620,7 @@ export function Dashboard({ id, zurueck }: { id: string; zurueck: () => void }) 
       <Dialog
         titel="Teams"
         offen={fenster === "teams"}
-        schliessen={() => setFenster(null)}
+        onSchliessen={() => setFenster(null)}
         breit
       >
         <TeamDialog
@@ -619,7 +636,7 @@ export function Dashboard({ id, zurueck }: { id: string; zurueck: () => void }) 
       <Dialog
         titel="Auswertung"
         offen={fenster === "auswertung"}
-        schliessen={() => setFenster(null)}
+        onSchliessen={() => setFenster(null)}
         breit
       >
         <Auswertung rundeId={id} beendet={beendet} />
@@ -628,7 +645,7 @@ export function Dashboard({ id, zurueck }: { id: string; zurueck: () => void }) 
       <Dialog
         titel="Moderatorcode"
         offen={fenster === "code"}
-        schliessen={() => {
+        onSchliessen={() => {
           setFenster(null);
           setCode(null);
         }}
@@ -670,7 +687,7 @@ export function Dashboard({ id, zurueck }: { id: string; zurueck: () => void }) 
       <Dialog
         titel="Was zeigt die Tafel?"
         offen={fenster === "tafelansicht"}
-        schliessen={() => setFenster(null)}
+        onSchliessen={() => setFenster(null)}
       >
         <TafelWahl
           ansicht={s.tafel ?? "live"}
@@ -681,7 +698,7 @@ export function Dashboard({ id, zurueck }: { id: string; zurueck: () => void }) 
       <Dialog
         titel="Joker der Runde"
         offen={fenster === "joker"}
-        schliessen={() => setFenster(null)}
+        onSchliessen={() => setFenster(null)}
         breit
       >
         <JokerWahl
@@ -700,7 +717,7 @@ export function Dashboard({ id, zurueck }: { id: string; zurueck: () => void }) 
       <Dialog
         titel="Tastenkürzel"
         offen={fenster === "tasten"}
-        schliessen={() => setFenster(null)}
+        onSchliessen={() => setFenster(null)}
       >
         <dl className={stil.tastenliste}>
           {TASTEN.map(([taste, wirkung]) => (
@@ -721,7 +738,7 @@ export function Dashboard({ id, zurueck }: { id: string; zurueck: () => void }) 
       <Dialog
         titel="Runde"
         offen={fenster === "ende"}
-        schliessen={() => setFenster(null)}
+        onSchliessen={() => setFenster(null)}
       >
         <div className={stil.formular}>
           {!beendet && (
@@ -769,7 +786,7 @@ export function Dashboard({ id, zurueck }: { id: string; zurueck: () => void }) 
       <Dialog
         titel={typeof fenster === "object" && fenster ? fenster.spieler.name : ""}
         offen={typeof fenster === "object" && fenster !== null}
-        schliessen={() => {
+        onSchliessen={() => {
           setFenster(null);
           setWiederkehr(null);
         }}
@@ -887,9 +904,7 @@ function Buehne({
 
       <div className={stil.steuerzeile}>
         {haupt && (
-          <button
-            type="button"
-            className={stil.hauptknopf}
+          <Spielknopf
             // Der zweite Klick eines Doppelklicks gälte schon der nächsten
             // Handlung: Frage gezeigt und sofort wieder gesperrt.
             onClick={(e) => {
@@ -899,26 +914,27 @@ function Buehne({
           >
             <Symbol name={haupt.symbol} gefuellt={haupt.symbol === "start"} />
             {haupt.wort}
-          </button>
+          </Spielknopf>
         )}
         {siegerehrung && (
-          <button type="button" className={stil.hauptknopf} onClick={siegerehrung}>
+          <Spielknopf onClick={siegerehrung}>
             <Symbol name="weiter" /> Zur Siegerehrung
-          </button>
+          </Spielknopf>
         )}
         {!beendet && s.phase === "bereit" && !problem && (
           <div className={stil.zeitwahl}>
-            <label className={stil.zeitschalter}>
-              <input
-                type="checkbox"
-                checked={timer}
-                onChange={(e) => setTimer(e.target.checked)}
-              />
+            <Kaestchen
+              className={stil.zeitschalter}
+              checked={timer}
+              onChange={(e) => setTimer(e.target.checked)}
+            >
               Mit Timer
-            </label>
-            <label className={stil.zeitfeld}>
-              <input
+            </Kaestchen>
+            <span className={stil.zeitfeld}>
+              <Eingabe
                 type="number"
+                breite="zahl"
+                groesse="sm"
                 min={5}
                 max={600}
                 step={5}
@@ -929,7 +945,7 @@ function Buehne({
                 onChange={(e) => setZeit(e.target.value)}
               />
               <span aria-hidden="true">s</span>
-            </label>
+            </span>
           </div>
         )}
         {haupt?.aktion.art === "sperren" && (
@@ -996,12 +1012,16 @@ function BuzzerReihe({
   darf: boolean;
   tu: (aktion: Aktion) => void;
 }) {
-  const dran = s.buzzer.find((b) => b.urteil === "wartet");
+  // Solange ein späterer Druck noch vorbeiziehen kann, ist niemand dran.
+  const wertet = s.buzzer_wertet ?? false;
+  const dran = wertet ? undefined : s.buzzer.find((b) => b.urteil === "wartet");
   return (
     <div className={stil.buzzerpult}>
       <p className={stil.buzzerDran} role="status">
         {s.phase === "aufgeloest" ? (
           "Aufgelöst."
+        ) : wertet ? (
+          "Gedrückt - wird ausgewertet …"
         ) : dran ? (
           <>
             <strong>{dran.spieler}</strong> ist dran - war die Antwort richtig?
@@ -1014,24 +1034,20 @@ function BuzzerReihe({
       </p>
       {darf && (
         <div className={stil.steuerzeile}>
-          <button
-            type="button"
-            className={stil.hauptknopf}
-            data-ton="gut"
+          <Spielknopf
+            ton="gut"
             disabled={!dran}
             onClick={() => tu({ art: "buzzer", richtig: true })}
           >
             <Symbol name="haken" /> Richtig
-          </button>
-          <button
-            type="button"
-            className={stil.hauptknopf}
-            data-ton="fehler"
+          </Spielknopf>
+          <Spielknopf
+            ton="fehler"
             disabled={!dran}
             onClick={() => tu({ art: "buzzer", richtig: false })}
           >
             <Symbol name="kreuz" /> Falsch - nächster
-          </button>
+          </Spielknopf>
           <SymbolKnopf
             symbol="zurueck"
             name="Buzzer freigeben"
@@ -1040,11 +1056,18 @@ function BuzzerReihe({
         </div>
       )}
       {s.buzzer.length > 0 && (
-        <ol className={stil.buzzerliste}>
+        <ol className={stil.buzzerliste} aria-label="Buzzer-Reihenfolge">
           {s.buzzer.map((b) => (
             <li key={b.spieler_id} data-urteil={b.urteil}>
               <span className={stil.rang}>{b.position}</span>
               <span className={stil.platzname}>{b.spieler}</span>
+              {b.reaktion_ms != null && (
+                <span className={stil.nebensache}>
+                  {sekunden(b.reaktion_ms)}
+                  {(b.ausgleich_ms ?? 0) >= SPUERBARER_AUSGLEICH &&
+                    ` · Netz +${sekunden(b.ausgleich_ms ?? 0)}`}
+                </span>
+              )}
               <span className={stil.nebensache}>{b.urteil}</span>
             </li>
           ))}
@@ -1052,6 +1075,16 @@ function BuzzerReihe({
       )}
     </div>
   );
+}
+
+/** Ab so viel Ausgleich lohnt der Hinweis: Hier hat das Netz mitgespielt. */
+const SPUERBARER_AUSGLEICH = 200;
+
+function sekunden(ms: number): string {
+  return `${(ms / 1000).toLocaleString("de-DE", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })} s`;
 }
 
 function Antworten({
@@ -1168,15 +1201,14 @@ function AntwortKarte({
         (vonHand || aendern ? (
           <PunkteFeld antwort={antwort} bewerten={bewerten} />
         ) : (
-          <button
-            type="button"
+          <Chip
             className={stil.punkteChip}
             aria-label={`Punkte für ${antwort.spieler} ändern`}
             title="Punkte ändern"
             onClick={() => setAendern(true)}
           >
             {antwort.punkte ?? 0} P.
-          </button>
+          </Chip>
         ))}
     </li>
   );
@@ -1199,9 +1231,14 @@ function PunkteFeld({
         if (wert.trim() !== "") bewerten(antwort, Number(wert));
       }}
     >
-      <label className={stil.punkteLabel}>
-        <span className="nur-vorlesen">Punkte für {antwort.spieler}</span>
-        <input
+      <Beschriftet
+        text={<>Punkte für {antwort.spieler}</>}
+        verborgen
+        className={stil.punkteLabel}
+      >
+        <Eingabe
+          breite="zahl"
+          groesse="sm"
           className={stil.punkteEingabe}
           type="number"
           inputMode="numeric"
@@ -1209,15 +1246,12 @@ function PunkteFeld({
           onChange={(e) => setWert(e.target.value)}
           data-offen={antwort.richtig === null}
         />
-      </label>
-      <button
+      </Beschriftet>
+      <Zeichenknopf
         type="submit"
-        className={stil.symbolknopf}
-        aria-label={`Punkte für ${antwort.spieler} speichern`}
-        title="Speichern"
-      >
-        <Symbol name="haken" />
-      </button>
+        zeichen="haken"
+        beschriftung={`Punkte für ${antwort.spieler} speichern`}
+      />
     </form>
   );
 }
@@ -1312,8 +1346,8 @@ function TeamDialog({
     <div className={stil.teamdialog}>
       <div className={stil.formular}>
         <p className={stil.nebensache}>
-          Ohne Teams spielt jeder für sich. Mit Teams wählen neue Spieler beim Beitritt
-          eines, die Punkte der Mitglieder zählen zusammen, und je Team gilt ein Buzzer.
+          Ohne Teams spielt jeder für sich. Mit Teams zählen die Punkte zusammen, je Team
+          gilt ein Buzzer.
         </p>
         {darf && (
           <form className={stil.eroeffnen} onSubmit={(e) => void absenden(e)}>
@@ -1353,9 +1387,12 @@ function TeamDialog({
           {spieler.map((wer) => (
             <li key={wer.id} className={stil.listenzeile}>
               <span className={stil.zeilentext}>{wer.name}</span>
-              <label className={stil.auswahl}>
-                <span className="nur-vorlesen">Team von {wer.name}</span>
-                <select
+              <Beschriftet
+                text={<>Team von {wer.name}</>}
+                verborgen
+                className={stil.auswahl}
+              >
+                <Wahl
                   value={wer.team_id ?? ""}
                   onChange={(e) => zuordnen(wer, e.target.value || null)}
                 >
@@ -1365,8 +1402,8 @@ function TeamDialog({
                       {t.name}
                     </option>
                   ))}
-                </select>
-              </label>
+                </Wahl>
+              </Beschriftet>
             </li>
           ))}
         </ul>

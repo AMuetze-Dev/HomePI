@@ -1,7 +1,7 @@
 import { useEffect, useId, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 
-import { Etikett, Hinweis, Knopf } from "../../ui";
+import { Chip, Eingabe, Etikett, Hinweis, Knopf, KnopfWeg, Wahl } from "../../ui";
 import * as api from "./api";
 import stil from "./IhkSeite.module.css";
 import { meldung, themenAus } from "./zeit";
@@ -45,27 +45,25 @@ export function FragenListe({
                   {skala.map((stufe) => {
                     const gewaehlt = f.wert === stufe;
                     return (
-                      <button
+                      <Chip
                         key={stufe}
-                        type="button"
                         className={stil.punkt}
-                        aria-pressed={gewaehlt}
+                        gewaehlt={gewaehlt}
                         onClick={() => bewerte(f.id, gewaehlt ? null : stufe)}
                       >
                         {prozent(stufe)}
-                      </button>
+                      </Chip>
                     );
                   })}
                 </div>
-                <button
-                  type="button"
-                  className={stil.entfernen}
+                <Knopf
+                  groesse="sm"
+                  auspraegung="leise"
                   aria-label={`„${f.text}“ entfernen`}
-                  title="Frage entfernen"
                   onClick={() => onAendern(fragen.filter((g) => g.id !== f.id))}
                 >
-                  ✕
-                </button>
+                  Entfernen
+                </Knopf>
               </div>
             </li>
           ))}
@@ -96,7 +94,8 @@ function EigeneFrage({ onStellen }: { onStellen: (text: string) => void }) {
 
   return (
     <form onSubmit={absenden} className={stil.fragenzeile}>
-      <input
+      <Eingabe
+        groesse="sm"
         className={stil.eingabezeile}
         aria-label="Eigene Frage"
         placeholder="Eigene Frage …"
@@ -173,9 +172,8 @@ function Ziehen({
           <label htmlFor={themaId} className={stil.unsichtbar}>
             Thema
           </label>
-          <select
+          <Wahl
             id={themaId}
-            className={stil.auswahl}
             value={thema}
             onChange={(e) => {
               setThema(e.target.value);
@@ -188,13 +186,13 @@ function Ziehen({
                 {t}
               </option>
             ))}
-          </select>
+          </Wahl>
           <Knopf groesse="sm" disabled={laeuft} onClick={() => void ziehe(verworfen)}>
             Frage ziehen
           </Knopf>
-          <Link to="?fragen" className={stil.verweis}>
+          <KnopfWeg to="?fragen" auspraegung="leise" groesse="sm">
             Sammlung
-          </Link>
+          </KnopfWeg>
         </div>
       )}
       {fehler && (

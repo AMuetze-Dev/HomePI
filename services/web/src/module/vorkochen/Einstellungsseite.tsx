@@ -6,6 +6,7 @@ import {
   Abschnitt,
   Feld,
   Hinweis,
+  Kaestchen,
   Knopf,
   Platzhalter,
   Schalter,
@@ -241,20 +242,19 @@ export function Einstellungsseite() {
             {(Object.keys(GERAETNAME) as Geraet[])
               .filter((g) => g !== "hand")
               .map((g) => (
-                <label key={g} className={stil.wahl}>
-                  <input
-                    type="checkbox"
-                    checked={werte.geraete.includes(g)}
-                    onChange={(e) =>
-                      aendere({
-                        geraete: e.target.checked
-                          ? [...werte.geraete, g]
-                          : werte.geraete.filter((x) => x !== g),
-                      })
-                    }
-                  />
+                <Kaestchen
+                  key={g}
+                  checked={werte.geraete.includes(g)}
+                  onChange={(e) =>
+                    aendere({
+                      geraete: e.target.checked
+                        ? [...werte.geraete, g]
+                        : werte.geraete.filter((x) => x !== g),
+                    })
+                  }
+                >
                   {GERAETNAME[g]}
-                </label>
+                </Kaestchen>
               ))}
           </fieldset>
         </Abschnitt>
@@ -275,11 +275,9 @@ export function Einstellungsseite() {
             beiWechsel={(an) => aendere({ ideen_selbst: an })}
           />
           <p className={stil.fussnote}>
-            Gemini nutzt den Gratis-Schlüssel aus der Verwaltung („Schlüssel &amp;
-            Dienste“) - ein eigener für das Vorkochen oder der der Gute-Nacht-Geschichten.
-            Gefragt werden nur Ziele und Zutaten, keine Namen. Nährwerte:
-            Bundeslebensmittelschlüssel (BLS) 4.0, Max Rubner-Institut; Markenprodukte:
-            Open Food Facts.
+            Gemini nutzt den Schlüssel aus der Verwaltung. Gefragt werden nur Ziele und
+            Zutaten, keine Namen. Nährwerte: Bundeslebensmittelschlüssel (BLS) 4.0, Max
+            Rubner-Institut; Markenprodukte: Open Food Facts.
           </p>
         </Abschnitt>
 
@@ -297,9 +295,8 @@ export function Einstellungsseite() {
             <Druckerprobe adresse={werte.drucker.trim()} />
           )}
           <p className={stil.fussnote}>
-            Der Pi schickt die Etiketten per IPP direkt an den Drucker - das können fast
-            alle Netzwerkdrucker, die AirPrint oder Mopria kennen. Gedruckt wird auf
-            normales A4, 24 Etiketten je Blatt.
+            Gedruckt wird per IPP auf jedem AirPrint- oder Mopria-Drucker, 24 Etiketten je
+            A4-Blatt.
           </p>
         </Abschnitt>
 
@@ -351,13 +348,14 @@ function Druckerprobe({ adresse }: { adresse: string }) {
     <div className={stil.stapel}>
       <div className={stil.handlung}>
         <Knopf
+          arbeitet={ergebnis.art === "fragt"}
+          arbeitsText="Frage den Drucker …"
           groesse="sm"
           auspraegung="sekundaer"
           type="button"
-          disabled={ergebnis.art === "fragt"}
           onClick={() => void frage()}
         >
-          {ergebnis.art === "fragt" ? "Frage den Drucker …" : "Drucker prüfen"}
+          Drucker prüfen
         </Knopf>
       </div>
       {ergebnis.art === "ok" &&

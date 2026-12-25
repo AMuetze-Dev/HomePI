@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
@@ -144,6 +144,11 @@ describe("Einstellungen", () => {
 
     await userEvent.click(screen.getByRole("button", { name: "Beenden" }));
     await userEvent.click(screen.getByRole("button", { name: "Löschen" }));
+    await userEvent.click(
+      within(screen.getByRole("alertdialog")).getByRole("button", {
+        name: "Turnier löschen",
+      }),
+    );
 
     expect(onBeenden).toHaveBeenCalled();
     expect(onLoeschen).toHaveBeenCalled();

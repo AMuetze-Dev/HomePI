@@ -72,8 +72,8 @@ export function Zutatenseite() {
         </Hinweis>
       )}
       <p className={stil.leise}>
-        Mit Packungsgröße und Preis rechnet die Woche ihre Kosten und kauft ganze
-        Packungen. Die Nährwerte sind geschätzt, bis ihr sie bestätigt.
+        Mit Packungsgröße und Preis rechnet die Woche Kosten und ganze Packungen.
+        Nährwerte gelten als geschätzt, bis ihr sie bestätigt.
       </p>
       <Feld
         beschriftung="Suchen"
@@ -205,7 +205,7 @@ function ZutatZeile({
                 beiWechsel={setVorrat}
               />
               <div className={stil.handlung}>
-                <Knopf auspraegung="sekundaer" type="submit">
+                <Knopf type="submit" auspraegung="primaer">
                   Speichern
                 </Knopf>
                 {lm && !zutat.geprueft && (

@@ -853,10 +853,15 @@ describe("Stammdaten", () => {
     zeige(<HaushaltsbuchSeite unterseite="stammdaten" />);
 
     const abschnitt = within(await screen.findByRole("region", { name: "Personen" }));
+    // Kein Formular, solange niemand anlegen will - nur der Knopf dazu.
+    expect(abschnitt.queryByLabelText("Name")).not.toBeInTheDocument();
+    await userEvent.click(abschnitt.getByRole("button", { name: "Neue Person" }));
     await userEvent.type(abschnitt.getByLabelText("Name"), "Neu");
     await userEvent.click(abschnitt.getByRole("button", { name: "Person anlegen" }));
 
     expect(api.legePersonAn).toHaveBeenCalledWith({ name: "Neu" });
+    expect(abschnitt.queryByLabelText("Name")).not.toBeInTheDocument();
+    await userEvent.click(abschnitt.getByRole("button", { name: "Neue Person" }));
     expect(abschnitt.getByLabelText("Name")).toHaveValue("");
   });
 
@@ -890,6 +895,7 @@ describe("Stammdaten", () => {
     zeige(<HaushaltsbuchSeite unterseite="stammdaten" />);
 
     const abschnitt = within(await screen.findByRole("region", { name: "Konten" }));
+    await userEvent.click(abschnitt.getByRole("button", { name: "Neues Konto" }));
     await userEvent.type(abschnitt.getByLabelText("Name"), "CON1");
     await userEvent.selectOptions(abschnitt.getByLabelText("Art"), "verbrauch");
     await userEvent.selectOptions(abschnitt.getByLabelText("Inhaber"), AARON);
@@ -907,6 +913,7 @@ describe("Stammdaten", () => {
     zeige(<HaushaltsbuchSeite unterseite="stammdaten" />);
 
     const abschnitt = within(await screen.findByRole("region", { name: "Kategorien" }));
+    await userEvent.click(abschnitt.getByRole("button", { name: "Neue Kategorie" }));
     await userEvent.type(abschnitt.getByLabelText("Name"), "Investments");
     await userEvent.click(abschnitt.getByLabelText(/Zählt als Sparen/));
     await userEvent.click(abschnitt.getByRole("button", { name: "Kategorie anlegen" }));
@@ -1187,9 +1194,7 @@ describe("Wer nur benutzt", () => {
     alsNutzer(<HaushaltsbuchSeite unterseite="stammdaten" />);
 
     expect(await screen.findByText("Aaron")).toBeInTheDocument();
-    expect(
-      screen.queryByRole("button", { name: /Person anlegen/ }),
-    ).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Neue Person/ })).not.toBeInTheDocument();
     expect(
       screen.queryByRole("button", { name: /Aaron ändern/ }),
     ).not.toBeInTheDocument();

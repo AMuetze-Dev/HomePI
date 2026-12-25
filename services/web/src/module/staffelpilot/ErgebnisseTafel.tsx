@@ -1,6 +1,14 @@
 import { useCallback, useEffect, useState } from "react";
 
-import { Hinweis, Karte, Leerzustand, Platzhalter, Tafel } from "../../ui";
+import {
+  Beschriftet,
+  Hinweis,
+  Karte,
+  Leerzustand,
+  Platzhalter,
+  Tafel,
+  Wahl,
+} from "../../ui";
 import { type Auswertung, type Posten, type Staffel, ladeErgebnisse } from "./api";
 import { BefundeListe } from "./BefundeTafel";
 import { KartenStatistik } from "./KartenStatistik";
@@ -86,10 +94,9 @@ export function ErgebnisseTafel({ staffeln }: { staffeln: Staffel[] }) {
     <Tafel titel="Statistik">
       {staffeln.length > 1 && (
         <Karte className={stil.stapel}>
-          <label className={stil.wahl}>
-            <span className={stil.wahlName}>Staffel</span>
-            <select
-              className={stil.auswahl}
+          <Beschriftet text="Staffel" className={stil.wahl}>
+            <Wahl
+              groesse="sm"
               value={staffelId}
               onChange={(e) => setStaffelId(e.target.value)}
             >
@@ -99,31 +106,35 @@ export function ErgebnisseTafel({ staffeln }: { staffeln: Staffel[] }) {
                   {s.name}
                 </option>
               ))}
-            </select>
-          </label>
+            </Wahl>
+          </Beschriftet>
         </Karte>
       )}
 
-      <ul className={stil.kennzahlen} aria-label="Bilanz">
-        <li className={stil.kennzahl}>
-          <span className={stil.zahl}>{werte.spiele}</span>
-          <span className={stil.zahlName}>Spiele</span>
-        </li>
-        <li className={stil.kennzahl}>
-          <span className={stil.zahl}>{werte.abgehakt}</span>
-          <span className={stil.zahlName}>abgehakt</span>
-        </li>
-        <li className={stil.kennzahl}>
-          <span className={stil.zahl}>{werte.befunde}</span>
-          <span className={stil.zahlName}>Befunde</span>
-        </li>
-        <li className={stil.kennzahl}>
-          <span className={werte.offen > 0 ? stil.zahlWarnend : stil.zahl}>
-            {werte.offen}
-          </span>
-          <span className={stil.zahlName}>noch offen</span>
-        </li>
-      </ul>
+      {/* Erst wenn es etwas zu zählen gibt: Vier Nullen über dem
+          Leerzustand sahen aus wie ein Ergebnis. */}
+      {(werte.spiele > 0 || werte.befunde > 0) && (
+        <ul className={stil.kennzahlen} aria-label="Bilanz">
+          <li className={stil.kennzahl}>
+            <span className={stil.zahl}>{werte.spiele}</span>
+            <span className={stil.zahlName}>Spiele</span>
+          </li>
+          <li className={stil.kennzahl}>
+            <span className={stil.zahl}>{werte.abgehakt}</span>
+            <span className={stil.zahlName}>abgehakt</span>
+          </li>
+          <li className={stil.kennzahl}>
+            <span className={stil.zahl}>{werte.befunde}</span>
+            <span className={stil.zahlName}>Befunde</span>
+          </li>
+          <li className={stil.kennzahl}>
+            <span className={werte.offen > 0 ? stil.zahlWarnend : stil.zahl}>
+              {werte.offen}
+            </span>
+            <span className={stil.zahlName}>noch offen</span>
+          </li>
+        </ul>
+      )}
 
       {/* Vor den Befunden: Karten gibt es auch in einer Saison ohne einen
           einzigen Befund, und nach ihnen fragt ein Verein zuerst. */}
@@ -131,8 +142,7 @@ export function ErgebnisseTafel({ staffeln }: { staffeln: Staffel[] }) {
 
       {werte.befunde === 0 ? (
         <Leerzustand titel="Noch nichts ausgewertet">
-          Sobald ein Prüflauf Befunde einspielt, steht hier, wie oft was vorgekommen ist —
-          nach Schwere, Regel, Mannschaft und Monat.
+          Sobald ein Prüflauf Befunde einspielt, steht hier, was wie oft vorkam.
         </Leerzustand>
       ) : (
         <>

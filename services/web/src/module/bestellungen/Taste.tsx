@@ -6,10 +6,17 @@ import {
   type ButtonHTMLAttributes,
 } from "react";
 
+import { Spielknopf, type Spielton } from "../../ui";
 import stil from "./Bestellungen.module.css";
 import { EinweisungKontext, istGesperrt, SPERRE } from "./tippen";
 
 type Art = "normal" | "haupt" | "gefahr";
+
+const TON: Record<Art, Spielton> = {
+  normal: "neutral",
+  haupt: "aktion",
+  gefahr: "fehler",
+};
 
 interface Props extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, "onClick"> {
   /** Woran die Einführung den Knopf erkennt. */
@@ -31,6 +38,7 @@ export function Taste({
   type = "button",
   className,
   onClick,
+  children,
   ...rest
 }: Props) {
   const einweisung = useContext(EinweisungKontext);
@@ -58,27 +66,22 @@ export function Taste({
   }
 
   return (
-    <button
+    <Spielknopf
       ref={ref}
       type={type}
+      ton={TON[art]}
+      groesse="md"
       className={[stil.taste, className].filter(Boolean).join(" ")}
-      data-art={art}
       data-ziel={istZiel || undefined}
       onClick={tippen}
       {...rest}
-    />
+    >
+      {children}
+    </Spielknopf>
   );
 }
 
 /** Ein Verweis, der aussieht wie eine Taste. */
 export function TasteVerweis(props: AnchorHTMLAttributes<HTMLAnchorElement>) {
-  return (
-    <a
-      className={stil.taste}
-      data-art="normal"
-      target="_blank"
-      rel="noreferrer"
-      {...props}
-    />
-  );
+  return <a className={stil.taste} target="_blank" rel="noreferrer" {...props} />;
 }

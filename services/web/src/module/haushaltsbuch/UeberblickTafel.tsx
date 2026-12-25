@@ -235,8 +235,7 @@ function Monatsflaeche({
             </Verwaltend>
           }
         >
-          Lies einen Kontoauszug ein - als CSV aus dem Onlinebanking oder als camt.053.
-          Dann steht hier, wie viel vom Monat schon ausgegeben ist und was noch kommt.
+          Lies einen Kontoauszug ein, dann steht hier, was vom Monat schon ausgegeben ist.
         </Leerzustand>
       )}
 

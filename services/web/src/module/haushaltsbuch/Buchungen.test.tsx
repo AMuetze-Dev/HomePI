@@ -357,7 +357,11 @@ describe("Buchungen", () => {
     zeige(<HaushaltsbuchSeite unterseite="buchungen" />);
 
     const datei = new File(["Datum;Betrag\n"], "auszug.csv", { type: "text/csv" });
-    await userEvent.upload(await screen.findByLabelText("Kontoauszug"), datei);
+    // Das Formular steht nicht dauernd offen - einmal im Monat, auf Knopfdruck.
+    const oeffnen = await screen.findByRole("button", { name: "Kontoauszug einlesen" });
+    expect(oeffnen).toHaveAttribute("aria-expanded", "false");
+    await userEvent.click(oeffnen);
+    await userEvent.upload(screen.getByLabelText("Kontoauszug"), datei);
     await userEvent.click(screen.getByRole("button", { name: "Einlesen" }));
 
     expect(api.liesAuszugEin).toHaveBeenCalledWith({
@@ -381,13 +385,30 @@ describe("Buchungen", () => {
     zeige(<HaushaltsbuchSeite unterseite="buchungen" />);
 
     const datei = new File(["x"], "auszug.csv", { type: "text/csv" });
-    await userEvent.upload(await screen.findByLabelText("Kontoauszug"), datei);
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Kontoauszug einlesen" }),
+    );
+    await userEvent.upload(screen.getByLabelText("Kontoauszug"), datei);
     await userEvent.click(screen.getByRole("button", { name: "Einlesen" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Die Datei nennt keine IBAN",
     );
     expect(screen.getByRole("button", { name: "Einlesen" })).toBeEnabled();
+    expect(screen.getByText("auszug.csv")).toBeInTheDocument();
+  });
+
+  it("stellt das Tägliche vor die Einrichtung", async () => {
+    // Zuordnen ist, was man jede Woche tut; Bank und Auszug richtet man
+    // einmal ein. Vorher stand beides oben und die offenen Buchungen
+    // unter dem Rand.
+    zeige(<HaushaltsbuchSeite unterseite="buchungen" />);
+
+    const offen = await screen.findByRole("list", { name: "Offene Buchungen" });
+    const bank = screen.getByRole("heading", { name: "Bank" });
+    expect(
+      offen.compareDocumentPosition(bank) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
   });
 
   it("ordnet eine offene Buchung zu und merkt sich den Namen als Regel", async () => {
@@ -435,6 +456,8 @@ describe("Buchungen", () => {
     alsNutzer(<HaushaltsbuchSeite unterseite="buchungen" />);
 
     expect(await screen.findByRole("listitem", { name: /DKB Giro/ })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Einlesen" })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Kontoauszug einlesen" }),
+    ).not.toBeInTheDocument();
   });
 });

@@ -2,6 +2,8 @@ import { type ReactNode, useCallback, useEffect, useRef, useState } from "react"
 
 import {
   Abschnitt,
+  Dateiwahl,
+  Druckflaeche,
   Etikett,
   Hinweis,
   Karte,
@@ -107,14 +109,11 @@ export function RegeldateienTafel({
     <Huelle eingebettet={eingebettet} anspringen={anspringen}>
       <Karte className={stil.stapel}>
         <p className={stil.vorgangHinweis}>
-          Der Quelltext der Prüfungen. Er wird im Prüfdienst ausgeführt — vor jedem Lauf
-          schreibt er sich die Dateien von hier in seinen Ordner. Was hier steht, ist die
-          Wahrheit; der Ordner ist die Kopie.
+          Der Quelltext der Prüfungen. Der Prüfdienst holt ihn vor jedem Lauf von hier.
         </p>
         <Hinweis ton="warnung">
-          Das ist ausführbarer Code und kein Formular. Eine Datei mit einem Fehler darin
-          lässt der Prüfdienst stehen und meldet sie als fehlerhafte Regel — sie reißt
-          keinen Lauf um, aber sie prüft auch nichts.
+          Ausführbarer Code, kein Formular. Eine fehlerhafte Datei meldet der Prüfdienst
+          als fehlerhafte Regel – sie prüft dann nichts.
         </Hinweis>
         {schreiben ? (
           <Hochladen
@@ -137,9 +136,8 @@ export function RegeldateienTafel({
 
       {dateien.length === 0 ? (
         <Leerzustand titel="Noch keine Regeldateien">
-          Beim ersten Prüflauf übergibt der Prüfdienst seine mitgelieferten Prüfungen
-          hierher — danach stehen sie hier und lassen sich bearbeiten. Einmalig: was hier
-          gelöscht wird, bietet er nicht wieder an.
+          Beim ersten Prüflauf kommen die mitgelieferten Prüfungen hierher. Gelöschte
+          bietet er nicht wieder an.
         </Leerzustand>
       ) : (
         <ul className={stil.liste} aria-label="Regeldateien">
@@ -182,8 +180,8 @@ function Hochladen({
   const [laeuft, setLaeuft] = useState(false);
   const [abgelehnt, setAbgelehnt] = useState("");
 
-  async function gewaehlt(dateien: FileList | null) {
-    const datei = dateien?.[0];
+  async function gewaehlt(dateien: readonly File[]) {
+    const datei = dateien[0];
     if (!datei) return;
     setAbgelehnt("");
 
@@ -210,16 +208,13 @@ function Hochladen({
 
   return (
     <>
-      <label className={stil.textfeldEtikett}>
-        Datei hochladen
-        <input
-          ref={feld}
-          type="file"
-          accept=".py,text/x-python"
-          onChange={(e) => void gewaehlt(e.target.files)}
-          disabled={laeuft}
-        />
-      </label>
+      <Dateiwahl
+        ref={feld}
+        beschriftung="Datei hochladen"
+        accept=".py,text/x-python"
+        onDateien={(dateien) => void gewaehlt(dateien)}
+        disabled={laeuft}
+      />
       {abgelehnt && <Hinweis ton="warnung">{abgelehnt}</Hinweis>}
     </>
   );
@@ -258,12 +253,7 @@ function DateiKarte({
 
   return (
     <Karte className={stil.stapel}>
-      <button
-        type="button"
-        className={stil.kopf}
-        onClick={onOeffnen}
-        aria-expanded={offen}
-      >
+      <Druckflaeche className={stil.kopf} onClick={onOeffnen} aria-expanded={offen}>
         <span className={stil.paarung}>{datei.name}</span>
         <span className={stil.zeile}>
           <Etikett mono>{datei.zeilen} Zeilen</Etikett>
@@ -271,7 +261,7 @@ function DateiKarte({
             {datei.aktiv ? "läuft" : "stillgelegt"}
           </Etikett>
         </span>
-      </button>
+      </Druckflaeche>
 
       {offen && (
         <div className={stil.detail}>
@@ -327,9 +317,7 @@ function DateiKarte({
               </div>
 
               <p className={stil.vorgangHinweis}>
-                Gilt ab dem nächsten Prüflauf — der Prüfdienst holt sich die Dateien,
-                bevor er anfängt. Befunde aus früheren Läufen bleiben stehen: entfernt
-                heißt „wird nicht mehr geprüft" und nicht „ist nie passiert".
+                Gilt ab dem nächsten Prüflauf. Frühere Befunde bleiben stehen.
               </p>
             </>
           )}

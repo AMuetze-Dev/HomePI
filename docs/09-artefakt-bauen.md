@@ -48,7 +48,7 @@ lehnen sie ab (`VERGEBEN` in `homepi_core/modules.py`).
 Automatisch mit eingetragen:
 
 - `services/gateway/pyproject.toml` → Abhängigkeit und `tool.uv.sources`
-- `services/web/src/module/register.ts` → Import und Eintrag in `OBERFLAECHEN`
+- `services/web/src/module/register.ts` → verzögerter Import (`lazy`) und Eintrag in `OBERFLAECHEN`
 
 Der Gateway-Eintrag ist der Punkt, an dem es am häufigsten klemmt: ohne ihn
 lädt niemand den Entry Point, und die Kachel fehlt kommentarlos.

@@ -5,7 +5,9 @@ import type { ModulEintrag } from "../api/client";
 import { useAnmeldung } from "../anmeldung/kontext";
 import { sichtbareUnterseiten } from "../module/register";
 import { useModule } from "../module/useModule";
-import { Marke, Monogramm, Platzhalter, Regel } from "../ui";
+import { Marke, Platzhalter, Regel, Zeichen } from "../ui";
+import { ArtefaktZeichen } from "./ArtefaktZeichen";
+import { artefaktKuerzel } from "./kuerzel";
 import stil from "./Navigation.module.css";
 import { anfangDerBewegung, type Spurpunkt, zieltAuf } from "./zielen";
 
@@ -63,6 +65,7 @@ export function Navigation({ beiSchliessen }: Props) {
   }, []);
 
   const module = zustand.phase === "fertig" ? zustand.module : [];
+  const kuerzel = artefaktKuerzel(module.map((m) => m.titel));
 
   /*
    * Welches Artefakt rechts aufgeschlagen ist.
@@ -148,7 +151,7 @@ export function Navigation({ beiSchliessen }: Props) {
       >
         <div className={stil.kopf}>
           <Marke aktiv />
-          <span className={stil.wortmarke}>Navigation</span>
+          <span className={stil.wortmarke}>HomePI</span>
           {/* Der Name steht im aria-label und nicht im Text: Sichtbar steht
               hier auf einer Tastatur „Esc schließt" und auf einem Telefon
               „Schließen" - zwei Beschriftungen für eine Handlung, weil es
@@ -199,14 +202,12 @@ export function Navigation({ beiSchliessen }: Props) {
               }
             >
               <span className={stil.uebersichtzeichen} aria-hidden="true">
-                <Marke />
+                <Zeichen name="haus" />
               </span>
               Übersicht
             </NavLink>
 
             <Regel className={stil.regel} />
-
-            <p className={stil.gruppe}>Anwendungen</p>
 
             {zustand.phase === "laedt" && (
               <div className={stil.laden} aria-hidden="true">
@@ -223,9 +224,7 @@ export function Navigation({ beiSchliessen }: Props) {
             )}
 
             {zustand.phase === "fertig" && module.length === 0 && (
-              <p className={stil.leer}>
-                Hier steht nur, wofür du berechtigt bist — und das ist im Moment nichts.
-              </p>
+              <p className={stil.leer}>Noch keine Anwendung freigeschaltet.</p>
             )}
 
             {/* Die Liste bleibt bewusst OHNE aria-label: Die Startseite
@@ -235,10 +234,11 @@ export function Navigation({ beiSchliessen }: Props) {
                 trägt hier der Dialog darum herum. */}
             {module.length > 0 && (
               <ul className={stil.liste}>
-                {module.map((modul) => (
+                {module.map((modul, i) => (
                   <li key={modul.id}>
                     <Artefakt
                       modul={modul}
+                      kuerzel={kuerzel[i] ?? "?"}
                       offen={modul.id === offenesModul}
                       gezeigt={modul.id === gezeigt?.id}
                       beiZeigen={() => zeigen(modul.id)}
@@ -283,11 +283,15 @@ export function Navigation({ beiSchliessen }: Props) {
               </>
             )}
 
+            {/* Konto ist keine Ebene des Artefakts: eigene Überschrift, damit
+                „Einstellungen" nicht aussieht wie ein weiterer Bereich. */}
             <div className={stil.konto}>
+              <p className={stil.gruppe}>Konto</p>
               <NavLink
                 to="/einstellungen"
                 className={({ isActive }) => (isActive ? stil.bereichHier : stil.bereich)}
               >
+                <Zeichen name="regler" />
                 Einstellungen
               </NavLink>
               {benutzer && (
@@ -298,6 +302,7 @@ export function Navigation({ beiSchliessen }: Props) {
                     void abmelden().then(() => navigate("/"));
                   }}
                 >
+                  <Zeichen name="abmelden" />
                   Abmelden
                 </button>
               )}
@@ -311,12 +316,14 @@ export function Navigation({ beiSchliessen }: Props) {
 
 function Artefakt({
   modul,
+  kuerzel,
   offen,
   gezeigt,
   beiZeigen,
   beiFokus,
 }: {
   modul: ModulEintrag;
+  kuerzel: string;
   /** Dieses Artefakt ist gerade aufgeschlagen. */
   offen: boolean;
   /** Seine Bereiche stehen gerade rechts. */
@@ -331,10 +338,10 @@ function Artefakt({
       onMouseEnter={beiZeigen}
       onFocus={beiFokus}
     >
-      {/* Das Monogramm im Akzent bleibt dem GEOEFFNETEN Artefakt. Wer nur
-          darauf zeigt, bekommt die volle Schriftfarbe - sonst sehen zwei
-          Zeilen gleich aus und keine sagt mehr, wo man wirklich ist. */}
-      <Monogramm name={einWort(modul.titel)} form="feld" betont={offen} />
+      {/* Dasselbe Zeichen wie auf der Startseite: Man erkennt ein Artefakt
+          hier an derselben Farbe wieder. Wo man wirklich ist, sagt die
+          Markierung der Zeile (aria-current kommt von NavLink). */}
+      <ArtefaktZeichen id={modul.id} kuerzel={kuerzel} groesse="sm" />
       <span className={stil.titel}>{modul.titel}</span>
       {/* Der Punkt ist Dekoration, das Wort traegt die Bedeutung. Nur farbig
           markiert kaeme die Stoerung weder bei einem Screenreader noch bei
@@ -347,15 +354,6 @@ function Artefakt({
       )}
     </NavLink>
   );
-}
-
-/**
- * Ein Artefakt bekommt EINEN Buchstaben, auch wenn sein Titel zwei Wörter
- * hat: „Nutzerverwaltung" und „Haushaltsbuch" stehen hier nebeneinander,
- * und zwei Buchstaben machten aus dem Feld ein Etikett.
- */
-function einWort(titel: string): string {
-  return titel.trim().split(/\s+/)[0] ?? titel;
 }
 
 /**

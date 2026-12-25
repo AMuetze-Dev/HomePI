@@ -9,6 +9,8 @@
  * Internet ist die Seite unter :8443 erreichbar (docs/14-internet.md).
  */
 
+import { KEINE_ANTWORT, LESEFRIST_MS, mitFrist } from "./frist";
+
 const BASE_URL = import.meta.env.VITE_API_URL ?? "";
 
 export type HealthStatus = "ok" | "degraded" | "down";
@@ -101,13 +103,17 @@ function istModulEintrag(wert: unknown): wert is ModulEintrag {
 }
 
 async function hole(pfad: string, signal?: AbortSignal): Promise<Response> {
-  return fetch(`${BASE_URL}${pfad}`, {
-    signal: signal ?? null,
-    // Das Sitzungscookie ist httponly und muss mitgeschickt werden, sonst
-    // antwortet das Gateway so, als waere niemand angemeldet.
-    credentials: "include",
-    headers: { Accept: "application/json" },
-  });
+  // Nur der Kopf liegt in der Frist; die Koerper hier sind ein paar hundert
+  // Bytes. Ohne Frist stuende die Startseite im Funkloch minutenlang leer.
+  return mitFrist(LESEFRIST_MS, KEINE_ANTWORT, signal, (frist) =>
+    fetch(`${BASE_URL}${pfad}`, {
+      signal: frist,
+      // Das Sitzungscookie ist httponly und muss mitgeschickt werden, sonst
+      // antwortet das Gateway so, als waere niemand angemeldet.
+      credentials: "include",
+      headers: { Accept: "application/json" },
+    }),
+  );
 }
 
 /**

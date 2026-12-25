@@ -103,6 +103,16 @@ describe("Die Statistik", () => {
     expect(await screen.findByText("Noch nichts ausgewertet")).toBeInTheDocument();
   });
 
+  it("zeigt ohne ein einziges Spiel keine Reihe Nullen", async () => {
+    // Vier große Nullen über dem Leerzustand sahen aus wie ein Ergebnis -
+    // „null Befunde" ist eine gute Nachricht, „noch nichts gelesen" nicht.
+    vi.spyOn(api, "ladeErgebnisse").mockResolvedValue(werte());
+    render(<ErgebnisseTafel staffeln={[staffel()]} />);
+
+    await screen.findByText("Noch nichts ausgewertet");
+    expect(screen.queryByRole("list", { name: "Bilanz" })).not.toBeInTheDocument();
+  });
+
   it("gruppiert nach Schwere, Regel, Mannschaft und Monat", async () => {
     vi.spyOn(api, "ladeErgebnisse").mockResolvedValue(GEFUELLT);
     render(<ErgebnisseTafel staffeln={[staffel()]} />);

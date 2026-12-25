@@ -2,7 +2,17 @@ import { useCallback, useEffect, useRef, useState, type PointerEvent } from "rea
 import { useNavigate } from "react-router-dom";
 
 import { useDarf } from "../../anmeldung/kontext";
-import { Etikett, Feld, Hinweis, Knopf, Leerzustand, Platzhalter, Tafel } from "../../ui";
+import {
+  Druckflaeche,
+  Etikett,
+  Feld,
+  Hinweis,
+  Knopf,
+  Leerzustand,
+  Platzhalter,
+  Tafel,
+  Zeichenknopf,
+} from "../../ui";
 import * as api from "./api";
 import { ARTNAME, GERAETNAME, type Ablauf, type Kochschritt, type Plan } from "./api";
 import { dauer, gramm, meldung, restzeit } from "./darstellung";
@@ -85,9 +95,8 @@ export function Kochanzeige() {
     return (
       <Tafel titel="Kochen">
         <Leerzustand titel="Noch nichts eingekauft">
-          Erst die Woche auf die Einkaufsliste setzen. Danach steht hier Schritt für
-          Schritt, was zu tun ist - für alle Rezepte zusammen, in der Reihenfolge, die am
-          wenigsten Zeit kostet.
+          Erst die Woche auf die Einkaufsliste setzen – dann steht hier, was in welcher
+          Reihenfolge zu tun ist.
         </Leerzustand>
       </Tafel>
     );
@@ -291,14 +300,12 @@ function Karten({
                 <strong role={fertig ? "alert" : undefined}>
                   {fertig ? "fertig" : restzeit(t.ende - jetzt)}
                 </strong>
-                <button
-                  type="button"
-                  className={stil.timerWeg}
-                  aria-label={`Timer ${t.wort} beenden`}
+                <Zeichenknopf
+                  zeichen="schliessen"
+                  groesse="sm"
+                  beschriftung={`Timer ${t.wort} beenden`}
                   onClick={() => setTimer(timer.filter((x) => x.id !== t.id))}
-                >
-                  ×
-                </button>
+                />
               </li>
             );
           })}
@@ -309,8 +316,7 @@ function Karten({
         <ol className={stil.uebersicht}>
           {ablauf.schritte.map((s, i) => (
             <li key={s.nummer}>
-              <button
-                type="button"
+              <Druckflaeche
                 className={i === index ? stil.aktuell : undefined}
                 aria-current={i === index ? "step" : undefined}
                 onClick={() => {
@@ -322,19 +328,16 @@ function Karten({
                 <span>
                   <strong>{s.rezept}</strong> {s.text}
                 </span>
-              </button>
+              </Druckflaeche>
             </li>
           ))}
           <li>
-            <button
-              type="button"
-              onClick={() => (gehe(anzahl - 1), setUebersicht(false))}
-            >
+            <Druckflaeche onClick={() => (gehe(anzahl - 1), setUebersicht(false))}>
               <span className={stil.uhr}>{ablauf.schritte.at(-1)?.uhr ?? "0:00"}</span>
               <span>
                 <strong>Packen</strong>
               </span>
-            </button>
+            </Druckflaeche>
           </li>
         </ol>
       ) : (
@@ -474,8 +477,7 @@ function Packkarte({
     <>
       <p className={stil.rezept}>Packen</p>
       <p className={stil.leise}>
-        Wer den Topf wiegt, bekommt genaue Portionen - und beim nächsten Mal stimmen die
-        Mengen besser. Ohne Waage gilt die Schätzung.
+        Wer den Topf wiegt, bekommt genaue Portionen. Ohne Waage gilt die Schätzung.
       </p>
       {fehler && (
         <Hinweis ton="fehler" dringend>

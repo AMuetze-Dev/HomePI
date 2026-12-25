@@ -308,12 +308,14 @@ function Dienstformular({
 
       <div className={stil.aktionen}>
         <Knopf
+          arbeitet={laeuft}
+          arbeitsText="Einen Moment …"
           type="submit"
           groesse="sm"
           auspraegung="primaer"
           disabled={laeuft || gesperrt}
         >
-          {laeuft ? "Einen Moment …" : "Speichern und prüfen"}
+          Speichern und prüfen
         </Knopf>
         <Knopf
           type="button"

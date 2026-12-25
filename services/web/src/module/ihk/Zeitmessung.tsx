@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 
-import { Hinweis, Karte, Knopf } from "../../ui";
+import { Hinweis, Karte, Knopf, useBestaetigung } from "../../ui";
 import * as api from "./api";
 import stil from "./IhkSeite.module.css";
 import type { Aendern } from "./PrueflingTafel";
@@ -95,6 +95,7 @@ export function Zeitmessung({
   pruefling: api.Pruefling;
   aendern: Aendern;
 }) {
+  const [bestaetige, bestaetigung] = useBestaetigung();
   // Gegen die Uhr des Servers gerechnet, nicht gegen die des Tablets: Die
   // Zeitstempel setzt der Server, und jede Abweichung zwischen beiden Uhren
   // verschöbe sonst die Prüfungszeit.
@@ -133,6 +134,7 @@ export function Zeitmessung({
     // Klebt oben, solange gemessen wird: Die Uhr bleibt im Blick, während man
     // durch das Raster scrollt - ohne eigene Prüfungsansicht.
     <div className={s.laeuft ? stil.uhrklebend : undefined}>
+      {bestaetigung}
       <Karte>
         <section
           aria-labelledby="zeitmessung"
@@ -176,10 +178,16 @@ export function Zeitmessung({
                   auspraegung="leise"
                   aria-label="Zeitmessung zurücksetzen"
                   title="Zeitmessung zurücksetzen"
-                  onClick={() =>
-                    window.confirm("Zeitmessung zurücksetzen?") &&
-                    schalte("zuruecksetzen")
-                  }
+                  onClick={() => {
+                    void bestaetige({
+                      titel: "Zeitmessung zurücksetzen?",
+                      text: "Alle gemessenen Zeiten dieses Prüflings gehen verloren.",
+                      ja: "Zurücksetzen",
+                      gefaehrlich: true,
+                    }).then((ja) => {
+                      if (ja) schalte("zuruecksetzen");
+                    });
+                  }}
                 >
                   <Sinnbild name="zurueck" />
                 </Knopf>

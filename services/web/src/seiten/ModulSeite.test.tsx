@@ -68,6 +68,19 @@ describe("Modulseite", () => {
     expect(screen.getByText("/messwerte/")).toBeInTheDocument();
   });
 
+  it("nennt über dem Artefakt nur seinen Namen", async () => {
+    // Beschreibung und Versionsnummer standen hier über jeder Seite - für
+    // jemanden, der das Artefakt gerade geöffnet hat, sagen beide nichts.
+    vi.spyOn(client, "fetchModule").mockResolvedValue([ohneOberflaeche]);
+    vi.spyOn(client, "fetchEndpunkte").mockResolvedValue([]);
+
+    zeige("messwerte");
+
+    await screen.findByRole("heading", { level: 1, name: "Messwerte" });
+    expect(screen.queryByText("Zahlen aus dem Haus")).not.toBeInTheDocument();
+    expect(screen.queryByText("v1.0.0")).not.toBeInTheDocument();
+  });
+
   it("setzt keine Überschrift über ein Artefakt, das seine eigene trägt", async () => {
     /* Die Verwaltung baut ihren Kopf selbst - mit den Zahlen daneben, die
        nur sie kennt. Eine zweite Überschrift darüber waere dasselbe Wort
@@ -222,5 +235,26 @@ describe("Modulseite", () => {
     zeigeBereich("messwerte", "tag/abc-123");
 
     expect(await screen.findByText("tag:abc-123")).toBeInTheDocument();
+  });
+
+  it("sagt bei einem unbekannten Bereich, dass es ihn nicht gibt", async () => {
+    // Vorher ging es stillschweigend zum ersten Bereich - ein veralteter
+    // Link sah aus wie ein Fehler in der Anwendung.
+    vi.spyOn(client, "fetchModule").mockResolvedValue([ohneOberflaeche]);
+    vi.spyOn(register, "oberflaecheFuer").mockReturnValue({
+      id: "messwerte",
+      Komponente: () => <p>Meine eigene Ansicht</p>,
+      unterseiten: [{ id: "tag", wort: "Heute" }],
+    });
+
+    zeigeBereich("messwerte", "gibtsnicht");
+
+    expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent(
+      "Bereich nicht gefunden",
+    );
+    expect(screen.getByRole("link", { name: "Zu „Heute“" })).toHaveAttribute(
+      "href",
+      "/modul/messwerte/tag",
+    );
   });
 });

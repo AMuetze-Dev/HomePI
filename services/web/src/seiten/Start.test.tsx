@@ -59,6 +59,32 @@ describe("Startseite", () => {
     );
   });
 
+  it("nennt je Anwendung nur ihren Namen", async () => {
+    // Die Kachel traegt Symbol und Namen, sonst nichts: Eine Zeile Erklaerung
+    // unter zwoelf Namen ist eine Wand aus Text, die man nach dem zweiten
+    // Besuch nicht mehr liest. Das Symbol ist Schmuck und wird nicht vorgelesen.
+    zeige([modul({ beschreibung: "Messgeräte im Haus" })]);
+
+    const verweis = await screen.findByRole("link", { name: /Geräte/ });
+    expect(verweis).toHaveAccessibleName("Geräte");
+    expect(screen.queryByText(/Messgeräte im Haus/)).not.toBeInTheDocument();
+  });
+
+  it("begrüßt ohne einen Satz zur Anzahl", async () => {
+    zeige([modul(), modul({ id: "messwerte", titel: "Messwerte" })]);
+
+    await screen.findByRole("heading", { level: 1 });
+    expect(screen.queryByText(/in diesem Haus/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/wofür du berechtigt bist/)).not.toBeInTheDocument();
+  });
+
+  it("nummeriert die Anwendungen nicht mehr", async () => {
+    zeige([modul(), modul({ id: "messwerte", titel: "Messwerte" })]);
+
+    await screen.findByRole("list", { name: "Anwendungen" });
+    expect(screen.queryByText("01")).not.toBeInTheDocument();
+  });
+
   it("zeigt im Erstzustand, was als Nächstes zu tun ist", async () => {
     // Eine leere Flaeche ohne Erklaerung laesst einen ratlos zurueck.
     zeige([]);

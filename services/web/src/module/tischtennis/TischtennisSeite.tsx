@@ -2,7 +2,16 @@ import { useCallback, useEffect, useState } from "react";
 
 import { Anmeldeformular } from "../../anmeldung/Anmeldeformular";
 import { useAnmeldung } from "../../anmeldung/kontext";
-import { Hinweis, Karte, Leerzustand, Platzhalter, Tafel } from "../../ui";
+import {
+  Beschriftet,
+  Hinweis,
+  Karte,
+  KnopfWeg,
+  Leerzustand,
+  Platzhalter,
+  Tafel,
+  Wahl,
+} from "../../ui";
 import type { ModulProps } from "../typen";
 import {
   aendereTurnier,
@@ -218,16 +227,15 @@ export function TischtennisSeite({ unterseite = "dashboard" }: ModulProps) {
   /* Nur wenn es etwas zu wählen gibt. Ein Auswahlfeld mit einem Eintrag
      ist ein Knopf, der nichts tut. */
   const turnierwahl = turniere.length > 1 && (
-    <label className={stil.turnierwahl}>
-      <span className="nur-vorlesen">Turnier</span>
-      <select value={turnier?.id ?? ""} onChange={(e) => setGewaehlt(e.target.value)}>
+    <Beschriftet text="Turnier" verborgen>
+      <Wahl value={turnier?.id ?? ""} onChange={(e) => setGewaehlt(e.target.value)}>
         {turniere.map((eintrag) => (
           <option key={eintrag.id} value={eintrag.id}>
             {eintrag.name}
           </option>
         ))}
-      </select>
-    </label>
+      </Wahl>
+    </Beschriftet>
   );
 
   const fehlerband = aktionsfehler && (
@@ -237,10 +245,12 @@ export function TischtennisSeite({ unterseite = "dashboard" }: ModulProps) {
   );
 
   if (turnier === null) {
+    // Angelegt wird an genau einem Ort: unter Einstellungen. Der Bereich
+    // Turnier zeigte dasselbe Formular ein zweites Mal.
     return (
       <Tafel titel={titel} aktionen={turnierwahl || undefined}>
         {fehlerband}
-        {darfEinrichten ? (
+        {darfEinrichten && unterseite === "einstellungen" ? (
           <EinstellungenTafel
             turnier={null}
             onAnlegen={(name, einstellungen) =>
@@ -251,8 +261,19 @@ export function TischtennisSeite({ unterseite = "dashboard" }: ModulProps) {
             onLoeschen={() => undefined}
           />
         ) : (
-          <Leerzustand titel="Noch kein Turnier">
-            Ein Turnier legt an, wer diese Anwendung verwaltet.
+          <Leerzustand
+            titel="Noch kein Turnier"
+            aktion={
+              darfEinrichten && (
+                <KnopfWeg to="/modul/tischtennis/einstellungen" auspraegung="primaer">
+                  Turnier anlegen
+                </KnopfWeg>
+              )
+            }
+          >
+            {darfEinrichten
+              ? "Name, Modus und Tische legst du unter Einstellungen fest; danach trägst du hier die Teilnehmer ein."
+              : "Ein Turnier legt an, wer diese Anwendung verwaltet."}
           </Leerzustand>
         )}
       </Tafel>

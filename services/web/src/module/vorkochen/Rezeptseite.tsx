@@ -13,6 +13,8 @@ import {
   Platzhalter,
   Segmentwahl,
   Tafel,
+  Textfeld,
+  useBestaetigung,
 } from "../../ui";
 import * as api from "./api";
 import {
@@ -159,6 +161,7 @@ function Rezeptliste() {
 
 /** Ein Rezept unter seiner eigenen Adresse - dorthin führt der QR-Code der Dose. */
 function Rezeptansicht({ id }: { id: string }) {
+  const [bestaetige, bestaetigung] = useBestaetigung();
   const [rezept, setRezept] = useState<Rezept | null | "weg">(null);
   const [drucker, setDrucker] = useState(false);
   const [fehler, setFehler] = useState("");
@@ -244,6 +247,7 @@ function Rezeptansicht({ id }: { id: string }) {
       beiwort={`${ARTNAME[r.art]} · ${r.kueche} · ${dauer(r.dauer_min)}`}
       aktionen={zurueck}
     >
+      {bestaetigung}
       {fehler && (
         <Hinweis ton="fehler" dringend>
           {fehler}
@@ -362,8 +366,14 @@ function Rezeptansicht({ id }: { id: string }) {
                 groesse="sm"
                 auspraegung="leise"
                 onClick={() => {
-                  if (window.confirm(`„${r.name}“ endgültig löschen?`))
-                    void tu(() => api.loescheRezept(r.id), zurListe);
+                  void bestaetige({
+                    titel: `„${r.name}“ löschen?`,
+                    text: "Das lässt sich nicht rückgängig machen.",
+                    ja: "Löschen",
+                    gefaehrlich: true,
+                  }).then((ja) => {
+                    if (ja) void tu(() => api.loescheRezept(r.id), zurListe);
+                  });
                 }}
               >
                 Löschen
@@ -488,26 +498,22 @@ function Rezeptformular({
           onChange={(e) => setKueche(e.target.value)}
         />
       </div>
-      <label className={stil.textfeld}>
-        <span>Zutaten, roh - eine je Zeile</span>
-        <textarea
-          rows={6}
-          required
-          value={zutaten}
-          placeholder={"Hähnchenbrust 1,5 kg\nBasmatireis 600 g"}
-          onChange={(e) => setZutaten(e.target.value)}
-        />
-      </label>
-      <label className={stil.textfeld}>
-        <span>Schritte - einer je Zeile, Gerät und Zeit vorn</span>
-        <textarea
-          rows={6}
-          required
-          value={schritte}
-          placeholder={"Hähnchen würfeln und würzen.\nOfen 200 °C 25 min: Backen."}
-          onChange={(e) => setSchritte(e.target.value)}
-        />
-      </label>
+      <Textfeld
+        beschriftung="Zutaten, roh - eine je Zeile"
+        rows={6}
+        required
+        value={zutaten}
+        placeholder={"Hähnchenbrust 1,5 kg\nBasmatireis 600 g"}
+        onChange={(e) => setZutaten(e.target.value)}
+      />
+      <Textfeld
+        beschriftung="Schritte - einer je Zeile, Gerät und Zeit vorn"
+        rows={6}
+        required
+        value={schritte}
+        placeholder={"Hähnchen würfeln und würzen.\nOfen 200 °C 25 min: Backen."}
+        onChange={(e) => setSchritte(e.target.value)}
+      />
       <div className={stil.handlung}>
         <Knopf auspraegung="primaer" type="submit" disabled={sendet}>
           {vorlage ? "Speichern" : "Anlegen"}

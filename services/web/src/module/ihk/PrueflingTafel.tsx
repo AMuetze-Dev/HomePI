@@ -2,15 +2,17 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 
 import {
+  Beschriftet,
   Etikett,
   Feld,
   Hinweis,
   Karte,
-  KnopfVerweis,
   Knopf,
+  KnopfVerweis,
   Schalter,
   Segmentwahl,
   Tafel,
+  Wahl,
 } from "../../ui";
 import * as api from "./api";
 import { DokuFormular, PraesiFormular } from "./Bewertung";
@@ -255,10 +257,8 @@ function Stammdaten({
             }
           }}
         />
-        <label className={stil.auswahlgruppe}>
-          <span className={stil.beschriftung}>Korrekturart</span>
-          <select
-            className={stil.auswahl}
+        <Beschriftet text="Korrekturart" className={stil.auswahlgruppe}>
+          <Wahl
             value={p.korrekturart}
             onChange={(e) =>
               void aendern(() =>
@@ -271,8 +271,8 @@ function Stammdaten({
             {katalog.korrekturarten.map((art) => (
               <option key={art}>{art}</option>
             ))}
-          </select>
-        </label>
+          </Wahl>
+        </Beschriftet>
       </div>
       <ul className={stil.schalterliste}>
         {/* Ob die Doku vorliegt, steht am hinterlegten PDF - von Hand abhaken

@@ -56,8 +56,7 @@ export function TagebuchTafel({
       <Abschnitt titel="Eure Notizen" regel>
         {eintraege.length === 0 ? (
           <Leerzustand titel="Noch nichts notiert">
-            Das erste Mal selbst auf den Knopf gedrückt, gelacht, als Omas Stimme kam?
-            Haltet es hier fest. In ein paar Jahren seid ihr froh darum.
+            Das erste Mal selbst gedrückt, gelacht bei Omas Stimme? Haltet es hier fest.
           </Leerzustand>
         ) : (
           <ul className={stil.eintraege} aria-label="Notizen">
@@ -168,12 +167,14 @@ function Eintragsformular({
             Abbrechen
           </Knopf>
           <Knopf
+            arbeitet={laeuft}
+            arbeitsText="Wird gespeichert …"
             type="submit"
             auspraegung="primaer"
             disabled={laeuft || text.trim() === ""}
             grund={text.trim() === "" ? "Erst etwas schreiben" : undefined}
           >
-            {laeuft ? "Wird gespeichert …" : "Notiz speichern"}
+            Notiz speichern
           </Knopf>
         </div>
       </form>

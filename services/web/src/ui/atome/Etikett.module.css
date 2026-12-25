@@ -1,0 +1,54 @@
+/* Ein Etikett ist so breit wie sein Wort - auch als Kind eines Rasters,
+   das sonst auf die ganze Spalte streckt (Kinderzimmer, Einrichtung). */
+.etikett {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--raum-2);
+  height: 1.5rem;
+  padding-inline: var(--raum-3);
+  border: 1px solid transparent;
+  border-radius: var(--rundung-voll);
+  font-size: var(--text-xs);
+  font-weight: var(--gewicht-mittel);
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+
+.gut {
+  background: var(--signal-gut-flaeche);
+  color: var(--signal-gut);
+  border-color: transparent;
+}
+
+.warnung {
+  background: var(--signal-warnung-flaeche);
+  color: var(--signal-warnung);
+  border-color: transparent;
+}
+
+.fehler {
+  background: var(--signal-fehler-flaeche);
+  color: var(--signal-fehler);
+  border-color: transparent;
+}
+
+.neutral {
+  background: var(--farbe-flaeche-gedaempft);
+  color: var(--farbe-text-gedaempft);
+  border-color: transparent;
+}
+
+/* Gefasst statt gefuellt - wie jede andere Akzentflaeche in diesem
+   Entwurf. Zehn gefuellte Etiketten nebeneinander waeren ein Flickenteppich. */
+.akzent {
+  background: var(--farbe-akzent-fuellung);
+  color: var(--farbe-akzent-schrift);
+  border-color: transparent;
+}
+
+/* Fuer Versionen und Kennungen: Monospace, damit Ziffern nicht wandern. */
+.mono {
+  font-family: var(--schrift-mono);
+  font-size: var(--text-xs);
+}

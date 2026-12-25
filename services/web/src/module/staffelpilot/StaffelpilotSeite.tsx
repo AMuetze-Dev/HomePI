@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, type MouseEvent } from "react";
 import { useNavigate } from "react-router-dom";
 
 import {
+  Beschriftet,
   Etikett,
   Feld,
   Hinweis,
@@ -14,6 +15,7 @@ import {
   Statuspunkt,
   Tabelle,
   Tafel,
+  Wahl,
   Zelle,
 } from "../../ui";
 import {
@@ -305,8 +307,7 @@ export function StaffelpilotSeite({ unterseite = "uebersicht" }: ModulProps) {
           titel="Noch keine Staffel angelegt"
           aktion={<Knopf onClick={() => gehe("staffeln")}>Staffeln verwalten</Knopf>}
         >
-          Eine Staffel ist der Ort, an dem Spielberichte ankommen. Leg die erste an — Name
-          und Spielklasse genau so, wie sie in DFBnet heißen.
+          Leg die erste an – Name und Spielklasse genau wie in DFBnet.
         </Leerzustand>
       </Tafel>
     );
@@ -446,9 +447,9 @@ function StaffelWahl({
   // anderen Filtern. Als eigene Karte darueber war er eine Flaeche fuer ein
   // Auswahlfeld - und stand dabei zwischen Titel und Liste.
   return (
-    <label className={stil.wahl}>
-      <span className="nur-vorlesen">Staffel</span>
-      <select
+    <Beschriftet text="Staffel" verborgen className={stil.wahl}>
+      <Wahl
+        groesse="sm"
         className={stil.auswahl}
         value={gewaehlt}
         onChange={(e) => onWahl(e.target.value)}
@@ -459,8 +460,8 @@ function StaffelWahl({
             {s.name}
           </option>
         ))}
-      </select>
-    </label>
+      </Wahl>
+    </Beschriftet>
   );
 }
 

@@ -50,13 +50,6 @@
   gap: var(--raum-2);
 }
 
-.zugang {
-  display: flex;
-  flex-direction: column;
-  gap: var(--raum-4);
-  max-width: var(--breite-text);
-}
-
 /* ── Abruf ──────────────────────────────────────────────────────────── */
 
 .abruf {
@@ -129,7 +122,7 @@
 }
 
 .spiel:focus-visible {
-  outline: 2px solid var(--farbe-fokus);
+  outline: var(--fokus-ring);
   outline-offset: 2px;
 }
 

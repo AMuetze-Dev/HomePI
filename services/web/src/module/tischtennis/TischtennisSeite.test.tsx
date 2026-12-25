@@ -1,5 +1,6 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { Benutzer } from "../../api/anmeldung";
@@ -58,6 +59,23 @@ describe("Tischtennisturnier", () => {
     render(mitAnmeldung(<TischtennisSeite unterseite="einstellungen" />, LEITER));
 
     expect(await screen.findByLabelText("Name des Turniers")).toBeInTheDocument();
+  });
+
+  it("legt ein Turnier nur unter Einstellungen an - der Turnier-Bereich weist dorthin", async () => {
+    vi.spyOn(api, "ladeTurniere").mockResolvedValue([]);
+
+    render(
+      <MemoryRouter>
+        {mitAnmeldung(<TischtennisSeite unterseite="turnier" />, LEITER)}
+      </MemoryRouter>,
+    );
+
+    expect(await screen.findByText("Noch kein Turnier")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Name des Turniers")).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Turnier anlegen" })).toHaveAttribute(
+      "href",
+      "/modul/tischtennis/einstellungen",
+    );
   });
 
   it("schickt einen Zuschauer zum Dashboard statt ihn abzuweisen", async () => {
@@ -217,6 +235,25 @@ describe("Der Bereich Einstellungen", () => {
       "t1",
       expect.objectContaining({ tische: 2 }),
     );
+  });
+
+  it("löscht ein Turnier erst nach Rückfrage", async () => {
+    const loeschen = vi.spyOn(api, "loescheTurnier").mockResolvedValue(undefined);
+    render(mitAnmeldung(<TischtennisSeite unterseite="einstellungen" />, LEITER));
+
+    await userEvent.click(await screen.findByRole("button", { name: "Löschen" }));
+    const rueckfrage = screen.getByRole("alertdialog", { name: /löschen\?/ });
+    expect(rueckfrage).toHaveTextContent("Teilnehmer, Spiele und Ergebnisse");
+    await userEvent.click(within(rueckfrage).getByRole("button", { name: "Abbrechen" }));
+    expect(loeschen).not.toHaveBeenCalled();
+
+    await userEvent.click(screen.getByRole("button", { name: "Löschen" }));
+    await userEvent.click(
+      within(screen.getByRole("alertdialog")).getByRole("button", {
+        name: "Turnier löschen",
+      }),
+    );
+    expect(loeschen).toHaveBeenCalledWith("t1");
   });
 
   it("hält einen Nutzer ohne Verwaltungsrecht fern", async () => {

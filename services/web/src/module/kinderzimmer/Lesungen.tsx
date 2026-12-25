@@ -129,12 +129,14 @@ export function NeueLesung({
           Verwerfen
         </Knopf>
         <Knopf
+          arbeitet={laeuft}
+          arbeitsText="Wird gespeichert …"
           type="submit"
           auspraegung="primaer"
           disabled={grund !== undefined || laeuft}
           grund={grund}
         >
-          {laeuft ? "Wird gespeichert …" : "Aufnahme speichern"}
+          Aufnahme speichern
         </Knopf>
       </div>
     </form>

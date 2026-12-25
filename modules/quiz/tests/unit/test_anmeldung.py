@@ -23,6 +23,10 @@ OHNE_KONTO = {
     "GET /runden/{code}/ereignisse": "Nur: es hat sich etwas geaendert - kein Inhalt",
     "GET /runden/{code}/bild": "Bild der gezeigten Frage, erst wenn die Leitung es freigibt",
     "GET /runden/{code}/medien/{schluessel}": "Ton und Antwortbilder, erst mit der Frage",
+    "GET /runden/{code}/vorrat": "Liste der Bilder zum Vorabladen, ohne Inhalt",
+    "GET /runden/{code}/vorrat/{frage}/{teil}": (
+        "Bild verschluesselt; den Schluessel gibt es erst mit der Frage im Rundenstand"
+    ),
     "PUT /runden/{code}/team": "nur mit Spielertoken, nur vor dem Start",
     "GET /kataloge/frei": "Titel und Anzahl freigegebener Kataloge - keine Fragen",
     "POST /starten": "jeder startet und leitet eine Runde aus einem freigegebenen Katalog",

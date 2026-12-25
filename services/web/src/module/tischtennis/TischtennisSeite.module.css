@@ -28,38 +28,6 @@
 
 /* ------------------------------------------------------------------ Gerüst */
 
-.turnierwahl,
-.auswahl {
-  display: flex;
-  flex-direction: column;
-  gap: var(--raum-1);
-  font-size: var(--text-sm);
-  color: var(--farbe-text-gedaempft);
-}
-
-.turnierwahl select,
-.auswahl select {
-  padding: var(--raum-2) var(--raum-3);
-  border: 1px solid var(--farbe-rand-stark);
-  border-radius: var(--rundung-md);
-  background: var(--farbe-flaeche);
-  color: var(--farbe-text);
-  font: inherit;
-  font-size: var(--text-md);
-  transition: border-color var(--dauer-schnell) var(--verlauf);
-}
-
-.turnierwahl select:hover,
-.auswahl select:hover {
-  border-color: var(--farbe-text-leise);
-}
-
-.auswahl select:focus-visible,
-.turnierwahl select:focus-visible {
-  outline: 2px solid var(--farbe-fokus);
-  outline-offset: 2px;
-}
-
 /* Der Kopf eines Abschnitts: Titel und, wenn nötig, ein Nebensatz dazu.
    Die Haarlinie darunter ist das, was die Gliederung trägt - vorher stand
    nur ein fetter Titel da, und bei fünf Abschnitten hintereinander sah die
@@ -169,7 +137,7 @@
 }
 
 .klappengriff:focus-visible {
-  outline: 2px solid var(--farbe-fokus);
+  outline: var(--fokus-ring);
   outline-offset: -2px;
 }
 
@@ -259,25 +227,7 @@
 }
 
 .ichWahl {
-  display: flex;
-  flex-direction: column;
-  gap: var(--raum-1);
-}
-
-.ichWahl select {
   min-width: 12rem;
-  padding: var(--raum-2) var(--raum-3);
-  border: 1px solid var(--farbe-rand-stark);
-  border-radius: var(--rundung-md);
-  background: var(--farbe-flaeche);
-  color: var(--farbe-text);
-  font: inherit;
-  font-size: var(--text-md);
-}
-
-.ichWahl select:focus-visible {
-  outline: 2px solid var(--farbe-fokus);
-  outline-offset: 2px;
 }
 
 .deinSpielText {
@@ -547,7 +497,7 @@
 }
 
 .rasterverweis:focus-visible {
-  outline: 2px solid var(--farbe-fokus);
+  outline: var(--fokus-ring);
   outline-offset: 2px;
   border-radius: var(--rundung-sm);
 }
@@ -674,7 +624,7 @@
 }
 
 .namenskopf:focus-visible {
-  outline: 2px solid var(--farbe-fokus);
+  outline: var(--fokus-ring);
   outline-offset: -2px;
 }
 
@@ -820,21 +770,8 @@
 }
 
 .schalter:has(input:focus-visible) {
-  outline: 2px solid var(--farbe-fokus);
+  outline: var(--fokus-ring);
   outline-offset: 2px;
-}
-
-.schalter:has(input:disabled) {
-  cursor: default;
-  opacity: 0.6;
-}
-
-.schalter input {
-  flex: none;
-  /* Auf die erste Textzeile gesetzt, damit es auf gleicher Höhe wie das
-     erste Wort steht und nicht darüber. */
-  margin-top: 0.1875rem;
-  accent-color: var(--farbe-aktion);
 }
 
 .schalter > span {
@@ -879,8 +816,6 @@
 /* Wer Bewegung abbestellt hat, bekommt keine. Die Übergänge hier bestätigen
    nur Berührungen - es geht nichts verloren. */
 @media (prefers-reduced-motion: reduce) {
-  .turnierwahl select,
-  .auswahl select,
   .klappengriff,
   .namenskopf,
   .schalter {

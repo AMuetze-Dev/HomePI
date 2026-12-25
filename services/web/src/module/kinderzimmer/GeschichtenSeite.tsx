@@ -190,9 +190,8 @@ export function GeschichtenSeite({ darfAendern }: { darfAendern: boolean }) {
 
       {darfAendern && stufe === null && (
         <p className={stil.nebensache}>
-          Tragt zuerst das Geburtsdatum ein. Daraus ergibt sich, wie lang und wie einfach
-          eine Geschichte wird, und sie wächst mit. Das Datum bleibt auf dem Pi. An Gemini
-          geht nur das Alter.
+          Tragt zuerst das Geburtsdatum ein – daraus folgen Länge und Sprache. Das Datum
+          bleibt auf dem Pi, an Gemini geht nur das Alter.
         </p>
       )}
       {darfAendern && (formular === "einstellungen" || stufe === null) && (
@@ -220,8 +219,8 @@ export function GeschichtenSeite({ darfAendern }: { darfAendern: boolean }) {
 
       {geschichten.length === 0 && stufe !== null && formular !== "neu" && (
         <Leerzustand titel="Noch keine Geschichte">
-          Gebt ein Thema vor, etwa „Delfine“ oder „Prinzessin“. Gemini schreibt, ein
-          zweites Gemini-Modell liest gegen, und ihr gebt frei. Erst danach wird vertont.
+          Gebt ein Thema vor, etwa „Delfine“. Gemini schreibt, ihr gebt frei, dann wird
+          vertont.
         </Leerzustand>
       )}
 

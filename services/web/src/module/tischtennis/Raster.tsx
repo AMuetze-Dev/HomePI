@@ -15,6 +15,7 @@ import {
 import type { Spiel } from "./api";
 import { pfad, verbindungen } from "./rasterlinien";
 import stil from "./TischtennisSeite.module.css";
+import { Druckflaeche } from "../../ui";
 
 /**
  * Was „Sieger aus Spiel 7“ mit Spiel 7 verbindet.
@@ -282,8 +283,7 @@ function Seite({ spiel, wer }: { spiel: Spiel; wer: "heim" | "gast" }) {
         .join(" ")}
     >
       {name === null && herkunft && ausSpiel !== null && verweise?.vorhanden(ausSpiel) ? (
-        <button
-          type="button"
+        <Druckflaeche
           data-verweis=""
           className={stil.rasterverweis}
           aria-pressed={verweise.festgehalten === ausSpiel}
@@ -294,7 +294,7 @@ function Seite({ spiel, wer }: { spiel: Spiel; wer: "heim" | "gast" }) {
           onClick={() => verweise.antippen(ausSpiel)}
         >
           {herkunft}
-        </button>
+        </Druckflaeche>
       ) : (
         <span className={stil.rastername}>{name ?? herkunft ?? "offen"}</span>
       )}

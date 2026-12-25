@@ -55,7 +55,8 @@ h1,
 h2,
 h3,
 h4 {
-  font-weight: var(--gewicht-mittel);
+  font-family: var(--schrift-titel);
+  font-weight: var(--gewicht-halbfett);
   line-height: var(--zeile-eng);
   letter-spacing: var(--laufweite-eng);
   text-wrap: balance;
@@ -97,6 +98,14 @@ textarea {
   color: inherit;
 }
 
+/* Eingabefelder bekommen ihre eigene Schriftgröße: am Finger 16 px, sonst
+ * zoomt iOS Safari beim Antippen heran (siehe --text-eingabe). In :where(),
+ * damit jede Klasse eines Bausteins oder Artefakts sie überstimmen kann -
+ * etwa das große Codefeld im Quiz. */
+:where(input:not([type="checkbox"], [type="radio"], [type="range"]), select, textarea) {
+  font-size: var(--text-eingabe);
+}
+
 button {
   cursor: pointer;
 }
@@ -135,7 +144,7 @@ samp {
 }
 
 :focus-visible {
-  outline: 2px solid var(--farbe-fokus);
+  outline: var(--fokus-ring);
   outline-offset: 2px;
   border-radius: var(--rundung-sm);
 }

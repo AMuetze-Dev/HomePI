@@ -1,11 +1,36 @@
+import { lazy, Suspense, type ReactNode } from "react";
+
 import { Anmeldeformular } from "../../anmeldung/Anmeldeformular";
 import { useAnmeldung } from "../../anmeldung/kontext";
-import { Hinweis, Tafel } from "../../ui";
+import { Hinweis, Platzhalter, Tafel } from "../../ui";
 import type { ModulProps } from "../typen";
-import { AnzeigeTafel } from "./AnzeigeTafel";
-import { KatalogTafel } from "./KatalogTafel";
-import { Leiten } from "./Leiten";
 import { SpielerTafel } from "./SpielerTafel";
+
+// Wer mitspielt, lädt nur das Mitspielen. Leitung, Tafel und Katalogpflege
+// sind mehr als doppelt so viel Code - auf dem Handy im Keller zählt jedes
+// Kilobyte, bevor die erste Frage erscheint.
+const AnzeigeTafel = lazy(() =>
+  import("./AnzeigeTafel").then((m) => ({ default: m.AnzeigeTafel })),
+);
+const Leiten = lazy(() => import("./Leiten").then((m) => ({ default: m.Leiten })));
+const KatalogTafel = lazy(() =>
+  import("./KatalogTafel").then((m) => ({ default: m.KatalogTafel })),
+);
+
+function Nachladen({ children }: { children: ReactNode }) {
+  return (
+    <Suspense
+      fallback={
+        <div role="status" aria-label="Wird geladen">
+          <Platzhalter breite="40%" hoehe="2rem" />
+          <Platzhalter hoehe="12rem" />
+        </div>
+      }
+    >
+      {children}
+    </Suspense>
+  );
+}
 
 /**
  * Drei Wege, und zwei davon gehen ohne Konto.
@@ -20,15 +45,24 @@ export function QuizSeite({ unterseite = "spielen" }: ModulProps) {
   const { darf, zustand } = useAnmeldung();
 
   if (unterseite === "spielen") return <SpielerTafel />;
-  if (unterseite === "tafel") return <AnzeigeTafel />;
-  if (unterseite === "leiten") return <Leiten />;
+  if (unterseite === "tafel")
+    return (
+      <Nachladen>
+        <AnzeigeTafel />
+      </Nachladen>
+    );
+  if (unterseite === "leiten")
+    return (
+      <Nachladen>
+        <Leiten />
+      </Nachladen>
+    );
 
   if (!darf("quiz", "leser")) {
     return (
       <Tafel titel="Fragenkataloge">
         <Hinweis>
-          Kataloge pflegt, wer ein Konto mit Recht auf das Quiz hat. Eine Runde leiten
-          kann jeder - unter „Leiten“, mit einem freigegebenen oder dem eigenen Quiz.
+          Kataloge pflegt, wer Rechte auf das Quiz hat. Leiten kann jeder.
         </Hinweis>
         {zustand === "abgemeldet" && (
           <Anmeldeformular
@@ -41,9 +75,11 @@ export function QuizSeite({ unterseite = "spielen" }: ModulProps) {
   }
 
   return (
-    <KatalogTafel
-      darfLeiten={darf("quiz", "nutzer")}
-      darfVerwalten={darf("quiz", "verwalter")}
-    />
+    <Nachladen>
+      <KatalogTafel
+        darfLeiten={darf("quiz", "nutzer")}
+        darfVerwalten={darf("quiz", "verwalter")}
+      />
+    </Nachladen>
   );
 }

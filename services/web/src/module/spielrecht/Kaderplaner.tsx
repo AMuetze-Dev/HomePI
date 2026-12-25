@@ -4,13 +4,16 @@ import { useNavigate } from "react-router-dom";
 import { meldung } from "../../api/client";
 import {
   Abschnitt,
+  Beschriftet,
   Etikett,
   Hinweis,
+  Kaestchen,
   Karte,
   Knopf,
   Leerzustand,
   Platzhalter,
   Tafel,
+  Wahl,
 } from "../../ui";
 import { Ablauf } from "./Ablauf";
 import { offen, paarung, tagDeutsch } from "./anzeige";
@@ -148,8 +151,7 @@ export function Kaderplaner() {
               </Knopf>
             }
           >
-            Hol die Spieler deiner Mannschaften aus DFBnet. Danach wählst du einen aus und
-            siehst, in welchen Spielen er auflaufen darf.
+            Hol die Spieler deiner Mannschaften aus DFBnet.
           </Leerzustand>
         )}
         {spielerliste && planer.spiele.length > 0 && <Planung planer={planer} />}
@@ -316,29 +318,21 @@ function Planung({ planer }: { planer: Planer }) {
   return (
     <>
       <div className={stil.spielerwahl}>
-        <label className={stil.wahl}>
-          <span className={stil.wahlName}>Spieler</span>
-          <select
-            className={stil.auswahl}
-            value={passNr}
-            onChange={(e) => spielerWaehlen(e.target.value)}
-          >
+        <Beschriftet text="Spieler" className={stil.wahl}>
+          <Wahl value={passNr} onChange={(e) => spielerWaehlen(e.target.value)}>
             <option value="">Spieler wählen</option>
             {planer.spieler.map((s) => (
               <option key={s.pass_nr} value={s.pass_nr}>
                 {s.name}
               </option>
             ))}
-          </select>
-        </label>
+          </Wahl>
+        </Beschriftet>
         {simulation?.u23 && <Etikett ton="akzent">U23</Etikett>}
       </div>
 
       {!passNr && (
-        <p className={stil.leise}>
-          Wähl einen Spieler. Dann hakst du an, in welchen Spielen er auflaufen soll, und
-          siehst sofort, was das für die anderen heißt.
-        </p>
+        <p className={stil.leise}>Wähl einen Spieler und hak an, wo er auflaufen soll.</p>
       )}
 
       {fehler && (
@@ -429,12 +423,11 @@ function Planspiel({
   return (
     <li className={stil.spielerZeile}>
       <div className={stil.planKopf}>
-        <label className={stil.planWahl}>
-          <input
-            type="checkbox"
-            checked={gewaehlt}
-            onChange={(e) => onWahl(e.target.checked)}
-          />
+        <Kaestchen
+          className={stil.planWahl}
+          checked={gewaehlt}
+          onChange={(e) => onWahl(e.target.checked)}
+        >
           <span className={stil.spielZelle}>
             <span className={stil.leise}>
               {tagDeutsch(spiel.datum)}
@@ -443,7 +436,7 @@ function Planspiel({
             </span>
             <span className={stil.paarung}>{paarung(spiel)}</span>
           </span>
-        </label>
+        </Kaestchen>
         {urteil && <Etikett ton={urteil.ton}>{urteil.wort}</Etikett>}
       </div>
       {ergebnis?.befunde.map((b, i) => (

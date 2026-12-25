@@ -1,0 +1,43 @@
+/* Nur Tokens (docs/08-design.md). Der Akzent als Kante, nicht als Fläche:
+   die Linie links sagt „das gehört zu dem Knopf, den du gerade gedrückt
+   hast". */
+
+.aufklappung {
+  display: flex;
+  flex-direction: column;
+  gap: var(--raum-4);
+  padding: var(--raum-5);
+  border: 1px solid var(--farbe-rand);
+  border-left: var(--fokus-breite) solid var(--farbe-akzent);
+  border-radius: var(--rundung-md);
+  background: var(--farbe-flaeche);
+  scroll-margin-block: var(--raum-6);
+  animation: aufgehen var(--dauer-normal) var(--verlauf-eintritt);
+}
+
+.aufklappung:focus {
+  outline: none;
+}
+
+@keyframes aufgehen {
+  from {
+    opacity: 0;
+    transform: translateY(calc(-1 * var(--raum-1)));
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .aufklappung {
+    animation: none;
+  }
+}
+
+@media (width < 34rem) {
+  .aufklappung {
+    padding: var(--raum-4);
+  }
+}

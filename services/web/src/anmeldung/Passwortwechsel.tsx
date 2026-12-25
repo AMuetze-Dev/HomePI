@@ -113,12 +113,14 @@ export function Passwortwechsel() {
           )}
 
           <Knopf
+            arbeitet={laeuft}
+            arbeitsText="Einen Moment …"
             type="submit"
             auspraegung="primaer"
             className={stil.knopf}
             disabled={laeuft || !vollstaendig}
           >
-            {laeuft ? "Einen Moment …" : "Passwort setzen"}
+            Passwort setzen
           </Knopf>
         </form>
 

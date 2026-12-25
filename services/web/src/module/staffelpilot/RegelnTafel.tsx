@@ -2,15 +2,19 @@ import { type FormEvent, type ReactNode, useEffect, useState } from "react";
 
 import {
   Abschnitt,
+  Beschriftet,
   Etikett,
   Feld,
   Hinweis,
+  Klappkopf,
   Knopf,
   Leerzustand,
+  Mehrzeiler,
   Platzhalter,
   Regel as Linie,
   Schalter,
   Segmentwahl,
+  Suchfeld,
   Tafel,
 } from "../../ui";
 import {
@@ -146,8 +150,8 @@ export function RegelnTafel({ zusatz }: { zusatz?: ReactNode } = {}) {
         {/* Seit dem 30.11.2026 meldet der Prüfdienst sie gleich nach seinem
             Start -- leer heißt also: er lief hier noch nie. */}
         <Leerzustand titel="Noch keine Regeln">
-          Was geprüft wird, meldet der Prüfdienst, sobald er läuft. Steht hier nichts, hat
-          er sich noch nie gemeldet; unter „Prüflauf“ steht, ob er bereit ist.
+          Was geprüft wird, meldet der Prüfdienst, sobald er läuft – ob er bereit ist,
+          steht unter „Prüflauf“.
         </Leerzustand>
         {zusatz}
       </Tafel>
@@ -188,10 +192,9 @@ export function RegelnTafel({ zusatz }: { zusatz?: ReactNode } = {}) {
       </p>
 
       <div className={stil.werkzeugleiste}>
-        <input
-          type="search"
+        <Suchfeld
           className={stil.suchfeld}
-          aria-label="Suchen"
+          beschriftung="Suchen"
           placeholder="Regel suchen"
           value={suche}
           onChange={(e) => setSuche(e.target.value)}
@@ -254,17 +257,13 @@ function Zeile({
   return (
     <li>
       <div className={eigen.zeile}>
-        <button
-          type="button"
+        <Klappkopf
           className={[eigen.kopf, regel.aktiv ? undefined : eigen.aus]
             .filter(Boolean)
             .join(" ")}
-          aria-expanded={offen}
+          offen={offen}
           onClick={onKlappen}
         >
-          <span aria-hidden="true" className={eigen.pfeil}>
-            ▸
-          </span>
           <span className={eigen.namen}>
             <span className={eigen.namenzeile}>
               <span>{name}</span>
@@ -277,7 +276,7 @@ function Zeile({
             </span>
             {satz && <span className={eigen.satz}>{satz}</span>}
           </span>
-        </button>
+        </Klappkopf>
         <Schalter
           beschriftung={`${name} prüfen`}
           an={regel.aktiv}
@@ -378,7 +377,12 @@ function Werte({
       )}
 
       <div className={eigen.knoepfe}>
-        <Knopf type="submit" groesse="sm" disabled={!geaendert || laeuft}>
+        <Knopf
+          type="submit"
+          auspraegung="primaer"
+          groesse="sm"
+          disabled={!geaendert || laeuft}
+        >
           {laeuft ? "Speichert" : "Werte speichern"}
         </Knopf>
         {verstellt && (
@@ -463,27 +467,23 @@ function Saetze({
         fällt weg, wenn sein Wert fehlt. Leer lassen heißt: der mitgelieferte Satz gilt.
       </p>
 
-      <label className={stil.textfeldEtikett}>
-        Sachverhalt
-        <textarea
-          className={stil.satzfeld}
+      <Beschriftet text="Sachverhalt" className={stil.textfeldEtikett}>
+        <Mehrzeiler
           rows={3}
           value={sachverhalt}
           placeholder={regel.vorgabe_sachverhalt}
           onChange={(e) => setSachverhalt(e.target.value)}
         />
-      </label>
+      </Beschriftet>
 
-      <label className={stil.textfeldEtikett}>
-        Hinweis
-        <textarea
-          className={stil.satzfeld}
+      <Beschriftet text="Hinweis" className={stil.textfeldEtikett}>
+        <Mehrzeiler
           rows={4}
           value={hinweis}
           placeholder={regel.vorgabe_hinweis}
           onChange={(e) => setHinweis(e.target.value)}
         />
-      </label>
+      </Beschriftet>
 
       {fehler && (
         <Hinweis ton="fehler" dringend>

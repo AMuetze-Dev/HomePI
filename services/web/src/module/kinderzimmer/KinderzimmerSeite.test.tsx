@@ -84,11 +84,34 @@ describe("Laden", () => {
   });
 
   it("meldet wörtlich, wenn nichts geladen werden kann", async () => {
-    vi.spyOn(api, "ladeFiguren").mockRejectedValue(new ApiError("Gateway weg", 503));
+    vi.spyOn(api, "ladeUebersicht").mockRejectedValue(new ApiError("Gateway weg", 503));
 
     zeige("spiele");
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Gateway weg");
+  });
+
+  it("holt je Bereich nur, was er zeigt", async () => {
+    /* Vorher elf Abrufe für jeden Bereich - das Tagebuch stand über zwei
+       Sekunden als Skelett da, weil es auf die Figuren wartete. */
+    zeige("tagebuch");
+
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("status", { name: /wird geladen/ }),
+      ).not.toBeInTheDocument(),
+    );
+    expect(api.ladeTagebuch).toHaveBeenCalled();
+    expect(api.ladeFiguren).not.toHaveBeenCalled();
+    expect(api.ladeAbendangebot).not.toHaveBeenCalled();
+  });
+
+  it("holt beim Wechsel den neuen Bereich frisch, ohne Skelett für Bekanntes", async () => {
+    const { rerender } = zeige("aufnahmen");
+    await waitFor(() => expect(api.ladeAufnahmen).toHaveBeenCalledTimes(1));
+    rerender(huelle("figuren"));
+    await waitFor(() => expect(api.ladeAufnahmen).toHaveBeenCalledTimes(2));
+    expect(api.ladeSymbole).toHaveBeenCalled();
   });
 });
 
@@ -277,7 +300,7 @@ describe("Figuren", () => {
     zeige("figuren");
 
     expect(await screen.findByText("Noch keine Figur")).toBeInTheDocument();
-    expect(screen.getByText(/Legt eine Figur mit Tag aufs Gerät/)).toBeInTheDocument();
+    expect(screen.getByText(/Legt eine Figur aufs Gerät/)).toBeInTheDocument();
   });
 
   it("legt einen aufgelegten Tag ohne Abtippen als Figur an", async () => {
@@ -384,9 +407,7 @@ describe("Figuren", () => {
 
     expect(screen.queryByLabelText("Stimme beim Auflegen")).not.toBeInTheDocument();
     expect(screen.queryByLabelText("Klang beim Auflegen")).not.toBeInTheDocument();
-    expect(
-      screen.getByText(/spielt die Geschichte, die ihr für heute Abend/),
-    ).toBeInTheDocument();
+    expect(screen.getByText(/Spielt die Geschichte für heute Abend/)).toBeInTheDocument();
   });
 
   it("gibt einem Ritual ein Lied, das in jedem Spiel läuft", async () => {

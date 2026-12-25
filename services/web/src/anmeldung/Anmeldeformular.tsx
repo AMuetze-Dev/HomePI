@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import { Feld, Hinweis, Knopf, Marke, Regel } from "../ui";
 import { useAnmeldung } from "./kontext";
@@ -22,18 +22,29 @@ interface Props {
  * offenes Anmeldeformular wäre auf einem selbst gehosteten Dienst die erste
  * Tür, die jemand eintritt.
  */
-export function Anmeldeformular({
-  titel = "Anmelden",
-  beschreibung = "Diese Installation zeigt nur, wofür du berechtigt bist.",
-}: Props) {
+export function Anmeldeformular({ titel = "Anmelden", beschreibung }: Props) {
   const { anmelden } = useAnmeldung();
   const [name, setName] = useState("");
   const [passwort, setPasswort] = useState("");
   const [fehler, setFehler] = useState("");
   const [laeuft, setLaeuft] = useState(false);
+  // Erst nach dem ersten Absenden sagen die Felder, was fehlt - nicht schon
+  // beim Öffnen der Seite, wo noch niemand etwas falsch gemacht hat.
+  const [geprueft, setGeprueft] = useState(false);
+  const nameRef = useRef<HTMLInputElement>(null);
+  const passwortRef = useRef<HTMLInputElement>(null);
+
+  const nameFehlt = name.trim() === "";
+  const passwortFehlt = passwort === "";
 
   function absenden(ereignis: React.FormEvent) {
     ereignis.preventDefault();
+    if (laeuft) return;
+    if (nameFehlt || passwortFehlt) {
+      setGeprueft(true);
+      (nameFehlt ? nameRef : passwortRef).current?.focus();
+      return;
+    }
     void versuchen();
   }
 
@@ -47,6 +58,9 @@ export function Anmeldeformular({
       // Nur das Passwort leeren. Den Namen stehen zu lassen, spart bei einem
       // Tippfehler im Passwort das erneute Eintippen.
       setPasswort("");
+      // Das geleerte Passwort ist keine Lücke, die der Benutzer gelassen hat:
+      // die Meldung des Backends steht schon da, eine zweite am Feld nicht.
+      setGeprueft(false);
     } finally {
       setLaeuft(false);
     }
@@ -62,11 +76,15 @@ export function Anmeldeformular({
         </span>
 
         <h1 className={stil.titel}>{titel}</h1>
-        <p className={stil.beschreibung}>{beschreibung}</p>
+        {beschreibung && <p className={stil.beschreibung}>{beschreibung}</p>}
 
-        <form className={stil.formular} onSubmit={absenden}>
+        <form className={stil.formular} onSubmit={absenden} noValidate>
           <Feld
+            ref={nameRef}
             beschriftung="Benutzername"
+            fehler={
+              geprueft && nameFehlt ? "Bitte den Benutzernamen eintragen" : undefined
+            }
             name="benutzername"
             autoComplete="username"
             autoCapitalize="none"
@@ -77,7 +95,11 @@ export function Anmeldeformular({
           />
 
           <Feld
+            ref={passwortRef}
             beschriftung="Passwort"
+            fehler={
+              geprueft && passwortFehlt ? "Bitte das Passwort eintragen" : undefined
+            }
             name="passwort"
             type="password"
             autoComplete="current-password"
@@ -93,31 +115,21 @@ export function Anmeldeformular({
           )}
 
           <Knopf
+            arbeitet={laeuft}
+            arbeitsText="Einen Moment …"
             type="submit"
             auspraegung="primaer"
             className={stil.knopf}
-            disabled={laeuft || name.trim() === "" || passwort === ""}
-            grund={
-              name.trim() === ""
-                ? "Erst den Benutzernamen eintragen"
-                : passwort === ""
-                  ? "Erst das Passwort eintragen"
-                  : undefined
-            }
+            aria-disabled={laeuft || undefined}
           >
-            {laeuft ? "Einen Moment …" : "Anmelden"}
+            Anmelden
           </Knopf>
         </form>
 
         <Regel kurz className={stil.trenner} />
 
         <p className={stil.fuss}>
-          Kein Konto? Es gibt keine Selbstregistrierung. Konten legt der Betreiber dieser
-          Installation an.
-        </p>
-        <p className={stil.fuss}>
-          Passwort vergessen? Wer dir das Konto gegeben hat, setzt es zurück - du bekommst
-          dann ein neues Startpasswort.
+          Kein Konto oder Passwort vergessen? Frag, wer dir das Konto gegeben hat.
         </p>
       </div>
     </div>

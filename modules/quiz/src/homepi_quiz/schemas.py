@@ -386,6 +386,26 @@ class BuzzerUrteil(BaseModel):
     richtig: bool
 
 
+class BuzzerDruck(BaseModel):
+    """Was das Handy beim Druck mitschickt."""
+
+    #: Vom Anzeigen des Buzzers bis zum Druck, auf dem Handy gemessen. Ohne
+    #: Netz - deshalb fair. Der Server glaubt es nur in Grenzen.
+    reaktion_ms: int | None = Field(default=None, ge=0, le=600_000, strict=True)
+
+
+class Vorratsteil(BaseModel):
+    """Ein Bild, das ein Handy vorab verschluesselt laden darf."""
+
+    #: Die Nummer der Frage, wie sie in ``OeffentlicheFrage.nummer`` steht.
+    frage: int
+    teil: str
+    #: Was nach dem Entschluesseln darin steckt.
+    mime: str
+    #: Neues Bild, neue Version - und damit eine neue Adresse.
+    version: str
+
+
 class PunkteSetzen(BaseModel):
     punkte: int = Field(ge=-1000, le=1000)
 
@@ -421,6 +441,10 @@ class BuzzerSicht(BaseModel):
     spieler: str
     position: int
     urteil: Literal["wartet", "richtig", "falsch"]
+    #: Die Zeit, nach der der Druck zaehlt. None: vor dieser Regel gedrueckt.
+    reaktion_ms: int | None = None
+    #: So viel Netz wurde ihm gutgeschrieben.
+    ausgleich_ms: int | None = None
 
 
 class SpielerSicht(BaseModel):
@@ -551,6 +575,8 @@ class Steuerung(BaseModel):
     spieler: list[SpielerSicht]
     antworten: list[AntwortSicht]
     buzzer: list[BuzzerSicht]
+    #: Ein spaeterer Druck koennte den Ersten noch ueberholen - noch kein Urteil.
+    buzzer_wertet: bool = False
     teams: list[TeamPlatz] = Field(default_factory=list)
     #: Die Joker dieser Runde und ihre Einsaetze bei der aktuellen Frage.
     joker: list[str] = Field(default_factory=list)
@@ -772,12 +798,17 @@ class Rundenstand(BaseModel):
     anzahl_antworten: int
     #: Wer gerade dran ist, ein Name.
     buzzer: str | None
+    #: Gedrueckt ist, aber wer dran ist, steht noch nicht fest.
+    buzzer_wertet: bool = False
     ich: Ich | None
     #: Zur Wahl beim Beitritt und als Team-Rangliste. Leer: jeder fuer sich.
     teams: list[TeamPlatz] = Field(default_factory=list)
     beitritt_offen: bool = True
     joker: list[str] = Field(default_factory=list)
     joker_einsaetze: list[JokerSicht] = Field(default_factory=list)
+    #: Schluessel zum Vorrat, je Teil der gezeigten Frage - nur, was gerade
+    #: oeffentlich ist. Damit oeffnet das Handy die vorab geladenen Bilder.
+    schluessel: dict[str, str] = Field(default_factory=dict)
     #: Die Auswahl an Reaktionen - und ob die Leitung sie zulaesst.
     reaktionen: list[str] = Field(default_factory=list)
     reaktionen_an: bool = True

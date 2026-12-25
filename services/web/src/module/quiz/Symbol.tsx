@@ -1,6 +1,7 @@
 import type { ButtonHTMLAttributes } from "react";
 
 import stil from "./Quiz.module.css";
+import { Druckflaeche } from "../../ui";
 
 /**
  * Die Symbole des Quiz - eigene Striche statt einer Bibliothek, wie in der
@@ -180,8 +181,7 @@ export function SymbolKnopf({
   aktiv?: boolean;
 } & Omit<ButtonHTMLAttributes<HTMLButtonElement>, "children" | "aria-label">) {
   return (
-    <button
-      type="button"
+    <Druckflaeche
       aria-label={name}
       title={name}
       data-aktiv={aktiv || undefined}
@@ -195,6 +195,6 @@ export function SymbolKnopf({
           {text}
         </span>
       )}
-    </button>
+    </Druckflaeche>
   );
 }

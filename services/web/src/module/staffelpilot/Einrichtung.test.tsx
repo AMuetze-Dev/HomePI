@@ -99,7 +99,7 @@ describe("Die Einrichtung", () => {
 
     render(<Einrichtung onFertig={vi.fn()} />);
     await userEvent.click(await screen.findByRole("button", { name: /Los geht/ }));
-    await userEvent.type(screen.getByLabelText(/Benutzername/), "staffelleiter");
+    await userEvent.type(screen.getByLabelText("Benutzerkennung"), "staffelleiter");
     await userEvent.type(screen.getByLabelText(/Passwort/), "geheim-und-lang");
     await userEvent.click(screen.getByRole("button", { name: /Speichern und anmelden/ }));
 
@@ -120,7 +120,7 @@ describe("Die Einrichtung", () => {
 
     render(<Einrichtung onFertig={vi.fn()} />);
     await userEvent.click(await screen.findByRole("button", { name: /Los geht/ }));
-    await userEvent.type(screen.getByLabelText(/Benutzername/), "wer");
+    await userEvent.type(screen.getByLabelText("Benutzerkennung"), "wer");
     await userEvent.type(screen.getByLabelText(/Passwort/), "geheim");
     await userEvent.click(screen.getByRole("button", { name: /Speichern und anmelden/ }));
 
@@ -136,7 +136,7 @@ describe("Die Einrichtung", () => {
 
     render(<Einrichtung onFertig={vi.fn()} />);
     await userEvent.click(await screen.findByRole("button", { name: /Los geht/ }));
-    await userEvent.type(screen.getByLabelText(/Benutzername/), "wer");
+    await userEvent.type(screen.getByLabelText("Benutzerkennung"), "wer");
     await userEvent.type(screen.getByLabelText(/Passwort/), "falsch");
     await userEvent.click(screen.getByRole("button", { name: /Speichern und anmelden/ }));
 
@@ -152,7 +152,7 @@ describe("Die Einrichtung", () => {
 
     render(<Einrichtung onFertig={vi.fn()} />);
     await userEvent.click(await screen.findByRole("button", { name: /Los geht/ }));
-    await userEvent.type(screen.getByLabelText(/Benutzername/), "wer");
+    await userEvent.type(screen.getByLabelText("Benutzerkennung"), "wer");
     await userEvent.type(screen.getByLabelText(/Passwort/), "geheim");
     await userEvent.click(screen.getByRole("button", { name: /Speichern und anmelden/ }));
 
@@ -170,7 +170,7 @@ describe("Die Einrichtung", () => {
 
     render(<Einrichtung onFertig={vi.fn()} />);
     await userEvent.click(await screen.findByRole("button", { name: /Los geht/ }));
-    await userEvent.type(screen.getByLabelText(/Benutzername/), "wer");
+    await userEvent.type(screen.getByLabelText("Benutzerkennung"), "wer");
     await userEvent.type(screen.getByLabelText(/Passwort/), "geheim");
 
     expect(screen.getByRole("button", { name: /Speichern und anmelden/ })).toBeDisabled();
@@ -246,7 +246,7 @@ describe("Der Ablauf der Anmeldeprobe", () => {
 
     render(<Einrichtung onFertig={vi.fn()} />);
     await userEvent.click(await screen.findByRole("button", { name: /Los geht/ }));
-    await userEvent.type(screen.getByLabelText(/Benutzername/), "wer");
+    await userEvent.type(screen.getByLabelText("Benutzerkennung"), "wer");
     await userEvent.type(screen.getByLabelText(/Passwort/), "geheim");
     await userEvent.click(screen.getByRole("button", { name: /Speichern und anmelden/ }));
     return screen.findByRole("list", { name: "Ablauf" });

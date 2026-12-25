@@ -1,0 +1,61 @@
+.gruppe {
+  display: flex;
+  flex-direction: column;
+  gap: var(--raum-2);
+  min-width: 0;
+}
+
+.beschriftung {
+  font-size: var(--text-sm);
+  font-weight: var(--gewicht-mittel);
+  color: var(--farbe-text-gedaempft);
+  letter-spacing: 0;
+}
+
+.hinweis {
+  font-size: var(--text-sm);
+  color: var(--farbe-text-leise);
+}
+
+.fehler {
+  font-size: var(--text-sm);
+  color: var(--signal-fehler);
+}
+
+/* Passwort: Feld und Knopf zum Anzeigen in einer Zeile. Der Knopf liegt
+   IM Feld, damit die Breite gleich bleibt wie bei jedem anderen. */
+.zeile {
+  position: relative;
+  display: flex;
+}
+
+.zeile .mitKnopf {
+  padding-right: 6.5rem;
+}
+
+.zeigen {
+  position: absolute;
+  top: 50%;
+  right: var(--raum-1);
+  transform: translateY(-50%);
+  min-height: 2rem;
+  padding-inline: var(--raum-3);
+  border: 0;
+  border-radius: var(--rundung-sm);
+  background: none;
+  color: var(--farbe-akzent-schrift);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: var(--gewicht-mittel);
+  cursor: pointer;
+}
+
+.zeigen:hover {
+  color: var(--farbe-text);
+  background: var(--farbe-flaeche-gedaempft);
+}
+
+.zeigen:focus-visible {
+  outline: var(--fokus-ring);
+  outline-offset: -2px;
+}

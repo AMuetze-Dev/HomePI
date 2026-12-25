@@ -9,14 +9,24 @@ import { Link, useSearchParams } from "react-router-dom";
 
 import { meldung } from "../../api/client";
 import {
+  Aufklappung,
+  Beschriftet,
+  Dateiwahl,
+  Dialog,
+  Druckflaeche,
   Etikett,
   Feld,
   Hinweis,
+  Kaestchen,
   Karte,
   Knopf,
   Leerzustand,
   Platzhalter,
+  Suchfeld,
   Tafel,
+  useAufklappung,
+  useBestaetigung,
+  Wahl,
 } from "../../ui";
 import {
   aendereFrage,
@@ -45,7 +55,6 @@ import {
   verlinkeFragen,
   entferneVerweis,
 } from "./api";
-import { Dialog } from "./Dialog";
 import { FrageFormular } from "./FrageFormular";
 import { kategorienVon, OHNE_KATEGORIE, passt } from "./katalogsuche";
 import { Symbol } from "./Symbol";
@@ -107,6 +116,7 @@ function KatalogListe({
   const [liste, setListe] = useState<Liste>({ phase: "laedt" });
   const [titel, setTitel] = useState("");
   const [fehler, setFehler] = useState("");
+  const neu = useAufklappung();
 
   useEffect(() => {
     const controller = new AbortController();
@@ -150,18 +160,33 @@ function KatalogListe({
   }
 
   return (
-    <Tafel titel="Fragenkataloge" beiwort={`${liste.kataloge.length} Kataloge`}>
+    <Tafel
+      titel="Fragenkataloge"
+      beiwort={`${liste.kataloge.length} Kataloge`}
+      aktionen={
+        darfLeiten && (
+          <Knopf auspraegung="primaer" {...neu.knopf}>
+            Katalog anlegen
+          </Knopf>
+        )
+      }
+    >
+      {/* Auf Knopfdruck und direkt unter dem Kopf: Ein Katalog entsteht
+          selten, und die Liste darunter ist das, was man hier sucht. */}
       {darfLeiten && (
-        <Karte>
+        <Aufklappung {...neu.bereich} titel="Katalog anlegen">
           <form className={stil.eroeffnen} onSubmit={(e) => void anlegen(e)}>
             <Feld
-              beschriftung="Neuer Katalog"
+              beschriftung="Titel"
               value={titel}
               maxLength={120}
               onChange={(e) => setTitel(e.target.value)}
             />
-            <Knopf type="submit" disabled={titel.trim() === ""}>
+            <Knopf type="submit" auspraegung="primaer" disabled={titel.trim() === ""}>
               Anlegen
+            </Knopf>
+            <Knopf auspraegung="leise" onClick={neu.schliessen}>
+              Abbrechen
             </Knopf>
           </form>
           {fehler && (
@@ -170,26 +195,21 @@ function KatalogListe({
             </Hinweis>
           )}
           <Uebernahme oeffnen={oeffnen} />
-        </Karte>
+        </Aufklappung>
       )}
       {liste.kataloge.length === 0 ? (
         <Leerzustand titel="Noch kein Fragenkatalog">
-          Ein Katalog sammelt die Fragen eines Abends. Leg oben einen an - danach
-          schreibst du die Fragen und eröffnest unter „Runden“ ein Spiel damit.
+          Ein Katalog sammelt die Fragen eines Abends. Leg oben den ersten an.
         </Leerzustand>
       ) : (
         <ul className={stil.liste}>
           {liste.kataloge.map((k) => (
             <li key={k.id} className={stil.listenzeile}>
-              <button
-                type="button"
-                className={stil.zeilenknopf}
-                onClick={() => oeffnen(k.id)}
-              >
+              <Druckflaeche className={stil.zeilenknopf} onClick={() => oeffnen(k.id)}>
                 <span className={stil.zeilentext}>{k.titel}</span>
                 <span className={stil.nebensache}>{k.anzahl_fragen} Fragen</span>
                 {k.freigegeben && <Etikett ton="gut">für alle</Etikett>}
-              </button>
+              </Druckflaeche>
             </li>
           ))}
         </ul>
@@ -226,6 +246,7 @@ function KatalogBearbeiten({
   const [suche, setSuche] = useState("");
   const [kategorie, setKategorie] = useState("");
   const [verlinken, setVerlinken] = useState(false);
+  const [bestaetige, bestaetigung] = useBestaetigung();
 
   const laden = useCallback(
     async (signal?: AbortSignal) => {
@@ -357,28 +378,23 @@ function KatalogBearbeiten({
 
       {katalog.fragen.length === 0 && offen !== "neu" && (
         <Leerzustand titel="Noch keine Fragen">
-          Zehn Fragetypen stehen bereit: von Freitext über Schätzfrage und Buzzer bis zum
-          Bild, auf das man tippt. Ein Quiz aus Battle.Net übernimmst du auf der Seite
-          aller Kataloge.
+          Zehn Fragetypen, von Freitext bis zum Bild zum Antippen. Battle.Net-Quiz
+          übernimmst du in der Katalogübersicht.
         </Leerzustand>
       )}
 
       {katalog.fragen.length > 0 && (
         <div className={stil.suchleiste} role="search">
-          <label className={stil.suchfeld}>
-            <span className="nur-vorlesen">Fragen durchsuchen</span>
-            <Symbol name="suche" />
-            <input
-              type="search"
-              value={suche}
-              placeholder="Suchen in Frage, Lösung, Antworten"
-              onChange={(e) => setSuche(e.target.value)}
-            />
-          </label>
+          <Suchfeld
+            className={stil.suchfeld}
+            beschriftung="Fragen durchsuchen"
+            value={suche}
+            placeholder="Suchen in Frage, Lösung, Antworten"
+            onChange={(e) => setSuche(e.target.value)}
+          />
           {(kategorien.length > 1 || (kategorien.length > 0 && ohne)) && (
-            <label className={stil.auswahl}>
-              <span className="nur-vorlesen">Kategorie</span>
-              <select value={kategorie} onChange={(e) => setKategorie(e.target.value)}>
+            <Beschriftet text="Kategorie" verborgen className={stil.auswahl}>
+              <Wahl value={kategorie} onChange={(e) => setKategorie(e.target.value)}>
                 <option value="">Alle Kategorien</option>
                 {kategorien.map((k) => (
                   <option key={k} value={k}>
@@ -386,8 +402,8 @@ function KatalogBearbeiten({
                   </option>
                 ))}
                 {ohne && <option value={OHNE_KATEGORIE}>Ohne Kategorie</option>}
-              </select>
-            </label>
+              </Wahl>
+            </Beschriftet>
           )}
           {gefiltert && (
             <span className={stil.nebensache} role="status">
@@ -518,13 +534,17 @@ function KatalogBearbeiten({
                         <Knopf
                           auspraegung="leise"
                           groesse="sm"
-                          onClick={() => {
-                            if (window.confirm("Diese Frage löschen?"))
-                              void handeln(() => loescheFrage(frage.id));
-                          }}
+                          onClick={() =>
+                            void bestaetige({
+                              titel: `Frage ${index + 1} löschen?`,
+                              text: frage.text,
+                              ja: "Löschen",
+                              gefaehrlich: true,
+                            }).then((ja) => ja && handeln(() => loescheFrage(frage.id)))
+                          }
                           aria-label={`Frage ${index + 1} löschen`}
                         >
-                          ×
+                          Löschen
                         </Knopf>
                       </>
                     )}
@@ -536,6 +556,7 @@ function KatalogBearbeiten({
         ))}
       </ol>
 
+      {bestaetigung}
       {verlinken && (
         <VerlinkenDialog
           katalogId={id}
@@ -568,17 +589,21 @@ function KatalogBearbeiten({
             {darfVerwalten && (
               <Knopf
                 auspraegung="leise"
-                onClick={() => {
-                  if (
-                    window.confirm(
-                      `„${katalog.titel}“ samt Fragen und beendeter Runden löschen?`,
-                    )
+                onClick={() =>
+                  void bestaetige({
+                    titel: `„${katalog.titel}“ löschen?`,
+                    text: "Mit allen Fragen und den beendeten Runden. Das lässt sich nicht rückgängig machen.",
+                    ja: "Katalog löschen",
+                    gefaehrlich: true,
+                  }).then(
+                    (ja) =>
+                      ja &&
+                      handeln(async () => {
+                        await loescheKatalog(id);
+                        zurueck();
+                      }),
                   )
-                    void handeln(async () => {
-                      await loescheKatalog(id);
-                      zurueck();
-                    });
-                }}
+                }
               >
                 Katalog löschen
               </Knopf>
@@ -614,20 +639,15 @@ function BildVerwaltung({
             className={stil.vorschau}
           />
         )}
-        <label className={stil.auswahl}>
-          <span>
-            {frage.hat_bild ? "Bild ersetzen" : "Bild hochladen"} (PNG, JPEG, WebP, GIF,
-            höchstens 3 MB)
-          </span>
-          <input
-            type="file"
-            accept="image/png,image/jpeg,image/webp,image/gif"
-            onChange={(e) => {
-              const datei = e.target.files?.[0];
-              if (datei) void handeln(() => ladeBildHoch(frage.id, datei));
-            }}
-          />
-        </label>
+        <Dateiwahl
+          beschriftung={frage.hat_bild ? "Bild ersetzen" : "Bild hochladen"}
+          hinweis="PNG, JPEG, WebP oder GIF, höchstens 3 MB."
+          accept="image/png,image/jpeg,image/webp,image/gif"
+          onDateien={(dateien) => {
+            const datei = dateien[0];
+            if (datei) void handeln(() => ladeBildHoch(frage.id, datei));
+          }}
+        />
         <span className={stil.nebensache}>
           oder ein kopiertes Bild mit <kbd>Strg</kbd>+<kbd>V</kbd> einfügen
         </span>
@@ -704,17 +724,14 @@ function Medium({
         ) : (
           <img src={adresse} alt={wort} className={stil.vorschau} />
         ))}
-      <label className={stil.auswahl}>
-        <span>{wort}</span>
-        <input
-          type="file"
-          accept={annehmen}
-          onChange={(e) => {
-            const datei = e.target.files?.[0];
-            if (datei) void handeln(() => ladeMediumHoch(frage.id, schluessel, datei));
-          }}
-        />
-      </label>
+      <Dateiwahl
+        beschriftung={wort}
+        accept={annehmen}
+        onDateien={(dateien) => {
+          const datei = dateien[0];
+          if (datei) void handeln(() => ladeMediumHoch(frage.id, schluessel, datei));
+        }}
+      />
       {da && (
         <div>
           <Knopf
@@ -755,21 +772,16 @@ function Uebernahme({ oeffnen }: { oeffnen: (id: string, hinweise: string[]) => 
 
   return (
     <div className={stil.formular}>
-      <label className={stil.auswahl}>
-        <span>
-          Quiz übernehmen - ein gespeichertes Battle.Net-Quiz (ZIP mit quiz.json), ein
-          hier gesichertes ZIP oder eine Tabelle (CSV)
-        </span>
-        <input
-          type="file"
-          accept=".zip,.json,.csv,application/zip,application/json,text/csv"
-          disabled={stand.phase === "laedt"}
-          onChange={(e) => {
-            const datei = e.target.files?.[0];
-            if (datei) void uebernehmen(datei);
-          }}
-        />
-      </label>
+      <Dateiwahl
+        beschriftung="Quiz übernehmen"
+        hinweis="Ein gespeichertes Battle.Net-Quiz (ZIP mit quiz.json), ein hier gesichertes ZIP oder eine Tabelle (CSV)."
+        accept=".zip,.json,.csv,application/zip,application/json,text/csv"
+        disabled={stand.phase === "laedt"}
+        onDateien={(dateien) => {
+          const datei = dateien[0];
+          if (datei) void uebernehmen(datei);
+        }}
+      />
       <a className={stil.verweis} href={csvVorlageAdresse()} download>
         Vorlage für Tabellen (CSV)
       </a>
@@ -877,7 +889,7 @@ function VerlinkenDialog({
 
   const sichtbar = (fragen ?? []).filter((f) => passt(f, suche, ""));
   return (
-    <Dialog titel="Fragen verlinken" offen schliessen={schliessen} breit>
+    <Dialog titel="Fragen verlinken" offen onSchliessen={schliessen} breit>
       <div className={stil.formular}>
         <p className={stil.nebensache}>
           Verlinkte Fragen bearbeitest du in ihrem Katalog - eine Korrektur dort gilt hier
@@ -899,26 +911,22 @@ function VerlinkenDialog({
         ) : (
           <>
             <div className={stil.suchleiste}>
-              <label className={stil.auswahl}>
-                <span>Aus Katalog</span>
-                <select value={quelle} onChange={(e) => setQuelle(e.target.value)}>
+              <Beschriftet text="Aus Katalog" className={stil.auswahl}>
+                <Wahl value={quelle} onChange={(e) => setQuelle(e.target.value)}>
                   {kataloge.map((k) => (
                     <option key={k.id} value={k.id}>
                       {k.titel}
                     </option>
                   ))}
-                </select>
-              </label>
-              <label className={stil.suchfeld}>
-                <span className="nur-vorlesen">In diesem Katalog suchen</span>
-                <Symbol name="suche" />
-                <input
-                  type="search"
-                  value={suche}
-                  placeholder="Suchen"
-                  onChange={(e) => setSuche(e.target.value)}
-                />
-              </label>
+                </Wahl>
+              </Beschriftet>
+              <Suchfeld
+                className={stil.suchfeld}
+                beschriftung="In diesem Katalog suchen"
+                value={suche}
+                placeholder="Suchen"
+                onChange={(e) => setSuche(e.target.value)}
+              />
             </div>
             {fragen === null ? (
               <div role="status" aria-label="Fragen werden geladen">
@@ -930,19 +938,19 @@ function VerlinkenDialog({
                   const drin = vorhanden.has(frage.id);
                   return (
                     <li key={frage.id}>
-                      <label className={stil.verlinkzeile} data-drin={drin || undefined}>
-                        <input
-                          type="checkbox"
-                          disabled={drin}
-                          checked={drin || gewaehlt.includes(frage.id)}
-                          onChange={(e) =>
-                            setGewaehlt((vorher) =>
-                              e.target.checked
-                                ? [...vorher, frage.id]
-                                : vorher.filter((x) => x !== frage.id),
-                            )
-                          }
-                        />
+                      <Kaestchen
+                        className={stil.verlinkzeile}
+                        data-drin={drin || undefined}
+                        disabled={drin}
+                        checked={drin || gewaehlt.includes(frage.id)}
+                        onChange={(e) =>
+                          setGewaehlt((vorher) =>
+                            e.target.checked
+                              ? [...vorher, frage.id]
+                              : vorher.filter((x) => x !== frage.id),
+                          )
+                        }
+                      >
                         <span className={stil.zeilentext}>
                           {frage.text}
                           <span className={stil.nebensache}>
@@ -951,7 +959,7 @@ function VerlinkenDialog({
                             {drin && " · schon in diesem Katalog"}
                           </span>
                         </span>
-                      </label>
+                      </Kaestchen>
                     </li>
                   );
                 })}

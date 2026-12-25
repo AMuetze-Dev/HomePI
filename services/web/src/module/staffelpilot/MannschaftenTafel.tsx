@@ -1,6 +1,15 @@
 import { useCallback, useEffect, useState } from "react";
 
-import { Etikett, Hinweis, Karte, Knopf, Platzhalter } from "../../ui";
+import {
+  Chip,
+  Druckflaeche,
+  Eingabe,
+  Etikett,
+  Hinweis,
+  Karte,
+  Knopf,
+  Platzhalter,
+} from "../../ui";
 import { type Mannschaft, ladeMannschaften, speichereMannschaften } from "./api";
 import stil from "./StaffelpilotSeite.module.css";
 import { meldung } from "../../api/client";
@@ -161,8 +170,7 @@ function MannschaftKarte({
 
   return (
     <Karte blank>
-      <button
-        type="button"
+      <Druckflaeche
         className={stil.kopf}
         onClick={() => setOffen(!offen)}
         aria-expanded={offen}
@@ -175,7 +183,7 @@ function MannschaftKarte({
           </Etikett>
           {mannschaft.unsicher && <Etikett ton="fehler">prüfen</Etikett>}
         </span>
-      </button>
+      </Druckflaeche>
 
       <p className={stil.vorgangHinweis}>
         {mannschaft.hoehere.length === 0
@@ -186,9 +194,8 @@ function MannschaftKarte({
       {offen && (
         <div className={stil.befunde}>
           <p className={stil.vorgangHinweis}>
-            Welche Mannschaften desselben Vereins spielen höherklassig? Die Antwort
-            entscheidet, wessen Einsätze als Stammspieler zählen — bei einer
-            Spielgemeinschaft rät der Name falsch.
+            Welche Mannschaften des Vereins spielen höherklassig? Davon hängt ab, wer als
+            Stammspieler zählt.
           </p>
           {/* Was schon eingetragen ist -- und wieder weg kann. Ohne diese
               Liste sah man eine von Hand eingetippte Mannschaft nur im Satz
@@ -197,15 +204,14 @@ function MannschaftKarte({
             <ul className={stil.chips} aria-label={`Darüber: ${mannschaft.name}`}>
               {mannschaft.hoehere.map((name) => (
                 <li key={name}>
-                  <button
-                    type="button"
-                    className={stil.chip}
+                  <Chip
+                    zeichen="schliessen"
                     onClick={() => umschalten(name)}
                     aria-label={`${name} entfernen`}
                   >
                     {name}
                     <span aria-hidden="true">×</span>
-                  </button>
+                  </Chip>
                 </li>
               ))}
             </ul>
@@ -244,9 +250,9 @@ function MannschaftKarte({
               ihr stehen "FV Loebtauer Kickers" und "FV Hafen Dresden" --
               keiner der Namen steckt im Namen der SG. */}
           <div className={stil.werkzeugleiste}>
-            <input
-              type="text"
+            <Eingabe
               className={stil.suchfeld}
+              type="text"
               aria-label="Höherklassige Mannschaft eintragen"
               placeholder="Name genau wie in DFBnet"
               value={eingabe}

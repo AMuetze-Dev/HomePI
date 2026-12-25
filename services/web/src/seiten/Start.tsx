@@ -1,11 +1,13 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import { Link } from "react-router-dom";
 
 import { fetchOeffentlicheUrl, type ModulEintrag } from "../api/client";
 import { Anmeldeformular } from "../anmeldung/Anmeldeformular";
 import { useAnmeldung } from "../anmeldung/kontext";
 import { useModule } from "../module/useModule";
-import { Etikett, Knopf, Leerzustand, Platzhalter, Regel } from "../ui";
+import { ArtefaktZeichen } from "../huelle/ArtefaktZeichen";
+import { artefaktKuerzel } from "../huelle/kuerzel";
+import { Etikett, Leerzustand, Platzhalter, Zeichen } from "../ui";
 import { ErsteSchritte } from "./ErsteSchritte";
 import { QrKarte } from "./QrKarte";
 import stil from "./Start.module.css";
@@ -59,17 +61,14 @@ function useQrCode() {
 }
 
 /**
- * Die Startseite: eine Liste von Namen, sonst nichts.
+ * Die Startseite: ein Raster aus Zeichen, wie der Startbildschirm eines
+ * Telefons.
  *
- * Vorher standen hier Kacheln mit Titel, Beschreibung, Version und Pfad.
- * Bei vier Artefakten war das eine Wand aus Text, in der der Name - das
- * einzige, wonach jemand sucht - die kleinste Zeile war. Jetzt trägt der
- * Name die Zeile, und was daneben steht, steht nur dann da, wenn es etwas
- * zu melden gibt.
- *
- * Die Nummern sind keine Verzierung: Sie machen aus einer Aufzählung eine
- * Reihenfolge, die über Tage dieselbe bleibt - man greift irgendwann nach
- * „der dritten" statt zu lesen.
+ * Jede Anwendung ist ein farbiges Zeichen mit ihrem Namen darunter, sonst
+ * nichts. Vorher stand unter jedem Namen eine Zeile Erklärung - bei zwölf
+ * Anwendungen eine Wand aus Text, die man nach dem zweiten Besuch nicht
+ * mehr liest. Das Zeichen erkennt man schneller als jedes Wort, und wer
+ * noch nicht lesen kann, erkennt es trotzdem.
  */
 export function Start() {
   // Dieselbe Liste, die auch die Navigation zeigt - einmal geholt.
@@ -85,14 +84,15 @@ export function Start() {
     return (
       <div className={stil.buehne}>
         <div className={stil.laden} role="status" aria-label="Wird geladen">
-          <Platzhalter breite="18rem" hoehe="2.5rem" />
-          <Platzhalter breite="26rem" hoehe="1rem" />
-          <div className={stil.ladeliste} aria-hidden="true">
-            <Platzhalter breite="100%" hoehe="1px" />
-            <Platzhalter breite="12rem" hoehe="1.875rem" />
-            <Platzhalter breite="100%" hoehe="1px" />
-            <Platzhalter breite="10rem" hoehe="1.875rem" />
-            <Platzhalter breite="100%" hoehe="1px" />
+          <Platzhalter breite="12rem" hoehe="1rem" />
+          <Platzhalter breite="22rem" hoehe="3rem" />
+          <div className={stil.raster} aria-hidden="true">
+            {Array.from({ length: 8 }, (_, i) => (
+              <div key={i} className={stil.ladekachel}>
+                <Platzhalter breite="4rem" hoehe="4rem" />
+                <Platzhalter breite="5rem" hoehe="0.875rem" />
+              </div>
+            ))}
           </div>
         </div>
       </div>
@@ -100,6 +100,7 @@ export function Start() {
   }
 
   const module = zustand.phase === "fertig" ? zustand.module : [];
+  const kuerzel = artefaktKuerzel(module.map((m) => m.titel));
 
   // Nichts zu sehen und niemand angemeldet: dann ist die Anmeldung das, was
   // hier hingehört - und nicht der Hinweis, es sei kein Artefakt vorhanden.
@@ -115,13 +116,13 @@ export function Start() {
     <div className={stil.buehne}>
       <div className={qr.sichtbar ? stil.inhaltMitQr : stil.inhalt}>
         <div className={stil.mitte}>
-          <h1 className={stil.gruss}>
-            {begruessung()}
-            {benutzer ? `, ${vorname(benutzer.anzeigename || benutzer.name)}.` : "."}
-          </h1>
-          <p className={stil.unterzeile}>
-            {satzZurAnzahl(module.length)} Es steht hier nur, wofür du berechtigt bist.
-          </p>
+          <header className={stil.kopf}>
+            <p className={stil.datum}>{heute()}</p>
+            <h1 className={stil.gruss}>
+              {begruessung()}
+              {benutzer ? `, ${vorname(benutzer.anzeigename || benutzer.name)}` : ""}
+            </h1>
+          </header>
 
           {zustand.phase === "fehler" && (
             <Leerzustand titel="Verzeichnis nicht abrufbar">
@@ -130,65 +131,63 @@ export function Start() {
           )}
 
           {zustand.phase === "fertig" && module.length === 0 && (
-            <Leerzustand titel="Noch keine Anwendung angemeldet">
-              Ein neues legst du mit <code>homepi new &lt;name&gt;</code> an. Nach dem
-              Deploy erscheint es hier von selbst — am Frontend ist dafür nichts zu
-              ändern.
+            <Leerzustand titel="Noch keine Anwendung">
+              Anlegen mit <code>homepi new &lt;name&gt;</code> - sie erscheint hier von
+              selbst.
             </Leerzustand>
           )}
 
+          {/* Über dem Raster, solange etwas offen ist: darunter stand es bei
+              zwölf Anwendungen unter dem Rand, und niemand sah es. */}
+          <ErsteSchritte />
+
           {module.length > 0 && (
-            <ul className={stil.liste} aria-label="Anwendungen">
-              <Regel />
+            <ul className={stil.raster} aria-label="Anwendungen">
               {module.map((modul, i) => (
-                <li key={modul.id}>
-                  <Zeile modul={modul} nummer={i + 1} />
-                  <Regel />
+                <li
+                  key={modul.id}
+                  className={stil.eintrag}
+                  style={{ "--reihe": i } as CSSProperties}
+                >
+                  <Kachel modul={modul} kuerzel={kuerzel[i] ?? "?"} />
                 </li>
               ))}
             </ul>
           )}
-
-          <ErsteSchritte />
         </div>
         {qr.sichtbar && <QrKarte url={qr.url} />}
       </div>
 
       <div className={stil.fuss}>
         <p className={stil.tastenhinweis}>
-          Alles erreichbar über <kbd className={stil.taste}>Esc</kbd>
+          <kbd className={stil.taste}>Esc</kbd> Navigation
         </p>
-        <Knopf
-          groesse="sm"
-          auspraegung="leise"
+        <button
+          type="button"
+          className={stil.qrknopf}
+          aria-label={qr.sichtbar ? "QR-Code ausblenden" : "QR-Code zeigen"}
+          title={qr.sichtbar ? "QR-Code ausblenden" : "QR-Code zeigen"}
           aria-controls={qr.sichtbar ? "qr-code" : undefined}
+          aria-pressed={qr.sichtbar}
           onClick={qr.umschalten}
         >
-          {qr.sichtbar ? "QR-Code ausblenden" : "QR-Code zeigen"}
-        </Knopf>
+          <Zeichen name="qr" />
+        </button>
       </div>
     </div>
   );
 }
 
-function Zeile({ modul, nummer }: { modul: ModulEintrag; nummer: number }) {
-  const zahl = (
-    <span className={stil.nummer} aria-hidden="true">
-      {String(nummer).padStart(2, "0")}
-    </span>
-  );
-
+function Kachel({ modul, kuerzel }: { modul: ModulEintrag; kuerzel: string }) {
   // Ein defektes Artefakt bleibt stehen, wird aber kein Verweis: Dahinter
   // wartet nichts, was sich öffnen ließe, und ein Klick, der auf einer
   // Fehlerseite endet, ist eine Auskunft, die man auch hier geben kann.
   if (modul.status === "fehler") {
     return (
-      <div className={stil.zeileGestoert}>
-        {zahl}
+      <div className={stil.kachelGestoert}>
+        <ArtefaktZeichen id={modul.id} kuerzel={kuerzel} groesse="lg" />
         <span className={stil.name}>{modul.titel}</span>
-        <span className={stil.meldung}>
-          <Etikett ton="fehler">Fehler</Etikett>
-        </span>
+        <Etikett ton="fehler">Fehler</Etikett>
         {/* Die Meldung des Gateways wörtlich. Eine eigene Formulierung
             darüber wäre die eine Zeile, die beim Suchen fehlt. */}
         <p className={stil.grund} role="alert">
@@ -199,11 +198,25 @@ function Zeile({ modul, nummer }: { modul: ModulEintrag; nummer: number }) {
   }
 
   return (
-    <Link to={`/modul/${modul.id}`} className={stil.zeile}>
-      {zahl}
+    <Link to={`/modul/${modul.id}`} className={stil.kachel}>
+      <ArtefaktZeichen
+        id={modul.id}
+        kuerzel={kuerzel}
+        groesse="lg"
+        className={stil.kachelzeichen}
+      />
       <span className={stil.name}>{modul.titel}</span>
     </Link>
   );
+}
+
+/** „Mittwoch, 23. Dezember" - ohne Jahr, das weiß jeder. */
+function heute(): string {
+  return new Date().toLocaleDateString("de-DE", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+  });
 }
 
 /** Nach Tageszeit. Ohne Namen bleibt es bei der Grußformel allein. */
@@ -219,37 +232,4 @@ function begruessung(): string {
  *  dem Nachnamen. */
 function vorname(name: string): string {
   return name.trim().split(/\s+/)[0] ?? name;
-}
-
-const ZAHLWORT = [
-  "Keine",
-  "Eine",
-  "Zwei",
-  "Drei",
-  "Vier",
-  "Fünf",
-  "Sechs",
-  "Sieben",
-  "Acht",
-  "Neun",
-  "Zehn",
-  "Elf",
-  "Zwölf",
-];
-
-/**
- * „Vier Anwendungen laufen in diesem Haus."
- *
- * Ausgeschrieben, weil die Zahl hier Prosa ist und keine Kennzahl. Ab
- * dreizehn stehen wieder Ziffern - ab dort liest man „13" schneller als
- * „dreizehn", und eine Installation mit so vielen Artefakten ist ohnehin
- * keine, die sich an einem Satz erfreut.
- */
-function satzZurAnzahl(anzahl: number): string {
-  if (anzahl === 0) return "In diesem Haus läuft noch nichts.";
-
-  const wort = ZAHLWORT[anzahl] ?? String(anzahl);
-  const verb = anzahl === 1 ? "läuft" : "laufen";
-  const ding = anzahl === 1 ? "Anwendung" : "Anwendungen";
-  return `${wort} ${ding} ${verb} in diesem Haus.`;
 }

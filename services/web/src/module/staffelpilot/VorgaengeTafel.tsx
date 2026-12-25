@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useState } from "react";
 
 import {
+  Beschriftet,
   Etikett,
   Feld,
   Hinweis,
   Knopf,
   KnopfVerweis,
   Leerzustand,
+  Mehrzeiler,
   Platzhalter,
   Reihe,
   Segmentwahl,
@@ -168,9 +170,8 @@ export function VorgaengeTafel() {
 
       {zeilen.length === 0 ? (
         <Leerzustand titel="Keine Vorgänge">
-          Ein Vorgang entsteht aus einem Befund: bei den Spielberichten auf „Mahnung
-          entwerfen" oder „Antrag entwerfen“. Nur Befunde, für die der Prüflauf einen Weg
-          gemeldet hat, bekommen einen.
+          Ein Vorgang entsteht aus einem Befund: „Mahnung entwerfen“ oder „Antrag
+          entwerfen“ bei den Spielberichten.
         </Leerzustand>
       ) : (
         <Tabelle
@@ -371,8 +372,8 @@ function VorgangInhalt({
   return (
     <div className={stil.befunde}>
       <p className={stil.vorgangHinweis}>
-        Dieses Programm verschickt nichts. Formular herunterladen, E-Mail öffnen,
-        Empfänger wählen, anhängen, senden — und danach hier auf „Versandt“ stellen.
+        Dieses Programm verschickt nichts. Formular herunterladen, per E-Mail senden, dann
+        hier „Versandt“ stellen.
       </p>
 
       <Feld
@@ -384,9 +385,8 @@ function VorgangInhalt({
         }}
       />
 
-      <label className={stil.textfeldEtikett}>
-        <span>Text</span>
-        <textarea
+      <Beschriftet text="Text" className={stil.textfeldEtikett}>
+        <Mehrzeiler
           className={stil.textfeld}
           rows={16}
           value={text}
@@ -395,7 +395,7 @@ function VorgangInhalt({
             setKopiert(false);
           }}
         />
-      </label>
+      </Beschriftet>
 
       {offen.art === "sportgericht" && (
         <>

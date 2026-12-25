@@ -1,0 +1,30 @@
+/* Nur Tokens (docs/08-design.md). */
+
+.raster {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: var(--raum-4) var(--raum-5);
+  align-items: start;
+}
+
+.raster[data-schmal="true"] {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+}
+
+/* Eine Knopfzeile oder ein Hinweis im Raster nimmt die ganze Breite. */
+.raster > .knopfzeile,
+.raster > [role="status"],
+.raster > [role="alert"] {
+  grid-column: 1 / -1;
+}
+
+.knopfzeile {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--raum-2) var(--raum-3);
+}
+
+.knopfzeile[data-rechts="true"] {
+  justify-content: flex-end;
+}

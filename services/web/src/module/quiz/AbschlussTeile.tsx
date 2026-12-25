@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 
 import { meldung } from "../../api/client";
+import { Zeichenknopf } from "../../ui";
 import { reagiere, urkundeAdresse, type Rundenstand, type Zusammenfassung } from "./api";
 import { REAKTION_PAUSE, reaktionsname, type Schwebend } from "./reaktionen";
 import stil from "./Quiz.module.css";
@@ -109,17 +110,15 @@ export function Reaktionsleiste({ stand }: { stand: Rundenstand }) {
         className={stil.reaktionsleiste}
       >
         {auswahl.map((zeichen) => (
-          <button
+          <Zeichenknopf
             key={zeichen}
-            type="button"
             className={stil.reaktionsknopf}
-            aria-label={reaktionsname(zeichen)}
-            title={reaktionsname(zeichen)}
+            auspraegung="getoent"
+            zeichen={<span aria-hidden="true">{zeichen}</span>}
+            beschriftung={reaktionsname(zeichen)}
             disabled={pause}
             onClick={() => void schicken(zeichen)}
-          >
-            <span aria-hidden="true">{zeichen}</span>
-          </button>
+          />
         ))}
       </div>
       {fehler && (

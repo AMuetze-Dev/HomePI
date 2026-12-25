@@ -1,16 +1,46 @@
+import { modulAusPfad, nachladbar } from "./nachladbar";
 import type { Breite, ModulOberflaeche, Unterseite } from "./typen";
-import { StaffelpilotSeite } from "./staffelpilot/StaffelpilotSeite";
-import { VerwaltungSeite } from "./verwaltung/VerwaltungSeite";
-import { HaushaltsbuchSeite } from "./haushaltsbuch/HaushaltsbuchSeite";
-import { TischtennisSeite } from "./tischtennis/TischtennisSeite";
-import { KinderzimmerSeite } from "./kinderzimmer/KinderzimmerSeite";
-import { IhkSeite } from "./ihk/IhkSeite";
-import { QuizSeite } from "./quiz/QuizSeite";
-import { SchiedsrichterSeite } from "./schiedsrichter/SchiedsrichterSeite";
-import { SpielrechtSeite } from "./spielrecht/SpielrechtSeite";
-import { BestellungenSeite } from "./bestellungen/BestellungenSeite";
-import { EinkaufslisteSeite } from "./einkaufsliste/EinkaufslisteSeite";
-import { VorkochenSeite } from "./vorkochen/VorkochenSeite";
+
+/*
+ * Jede Oberfläche ist ein eigenes Stück des Bündels und wird erst geladen,
+ * wenn jemand das Artefakt öffnet. Vorher waren es 460 KB JavaScript in
+ * einem Block - auch für die Startseite, die nur zwölf Namen zeigt, und
+ * auf dem Telefon im Mobilnetz spürbar. Die Modulseite fängt das Laden mit
+ * einem Platzhalter ab (Suspense).
+ */
+
+const StaffelpilotSeite = nachladbar(() =>
+  import("./staffelpilot/StaffelpilotSeite").then((m) => m.StaffelpilotSeite),
+);
+const VerwaltungSeite = nachladbar(() =>
+  import("./verwaltung/VerwaltungSeite").then((m) => m.VerwaltungSeite),
+);
+const HaushaltsbuchSeite = nachladbar(() =>
+  import("./haushaltsbuch/HaushaltsbuchSeite").then((m) => m.HaushaltsbuchSeite),
+);
+const TischtennisSeite = nachladbar(() =>
+  import("./tischtennis/TischtennisSeite").then((m) => m.TischtennisSeite),
+);
+const KinderzimmerSeite = nachladbar(() =>
+  import("./kinderzimmer/KinderzimmerSeite").then((m) => m.KinderzimmerSeite),
+);
+const IhkSeite = nachladbar(() => import("./ihk/IhkSeite").then((m) => m.IhkSeite));
+const QuizSeite = nachladbar(() => import("./quiz/QuizSeite").then((m) => m.QuizSeite));
+const SchiedsrichterSeite = nachladbar(() =>
+  import("./schiedsrichter/SchiedsrichterSeite").then((m) => m.SchiedsrichterSeite),
+);
+const SpielrechtSeite = nachladbar(() =>
+  import("./spielrecht/SpielrechtSeite").then((m) => m.SpielrechtSeite),
+);
+const BestellungenSeite = nachladbar(() =>
+  import("./bestellungen/BestellungenSeite").then((m) => m.BestellungenSeite),
+);
+const EinkaufslisteSeite = nachladbar(() =>
+  import("./einkaufsliste/EinkaufslisteSeite").then((m) => m.EinkaufslisteSeite),
+);
+const VorkochenSeite = nachladbar(() =>
+  import("./vorkochen/VorkochenSeite").then((m) => m.VorkochenSeite),
+);
 
 /**
  * Eigene Oberflächen der Artefakte.
@@ -288,6 +318,20 @@ export const OBERFLAECHEN: readonly ModulOberflaeche[] = [
     ],
   },
 ];
+
+/**
+ * Holt die Oberfläche eines Moduls, ohne sie zu zeigen. Unbekannte Kennungen
+ * und Module ohne eigene Oberfläche tun nichts.
+ */
+export function vorladen(id: string): void {
+  void oberflaecheFuer(id)?.Komponente.vorladen?.();
+}
+
+/** Dasselbe für eine Adresse - beim Start für die aufgerufene Seite. */
+export function vorladenFuerPfad(pfad: string): void {
+  const id = modulAusPfad(pfad);
+  if (id) vorladen(id);
+}
 
 export function oberflaecheFuer(id: string): ModulOberflaeche | undefined {
   return OBERFLAECHEN.find((o) => o.id === id);

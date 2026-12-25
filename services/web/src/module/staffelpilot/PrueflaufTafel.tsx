@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import {
   Abschnitt,
+  Beschriftet,
   Etikett,
   Hinweis,
   Karte,
@@ -9,6 +10,7 @@ import {
   Leerzustand,
   Platzhalter,
   Tafel,
+  Wahl,
 } from "../../ui";
 import {
   type Auftrag,
@@ -169,15 +171,13 @@ export function PrueflaufTafel({
         {offen === null ? (
           <>
             <p className={stil.vorgangHinweis}>
-              Ein Prüflauf liest die Spielberichte in DFBnet und spielt seine Befunde hier
-              ein. Gearbeitet wird im Prüfdienst — solange der nicht läuft, bleibt der
-              Auftrag auf „Wartet“ stehen.
+              Ein Prüflauf liest die Spielberichte in DFBnet. Solange der Prüfdienst nicht
+              läuft, wartet der Auftrag.
             </p>
             {staffeln.length > 1 && (
-              <label className={stil.wahl}>
-                <span className={stil.wahlName}>Staffel</span>
-                <select
-                  className={stil.auswahl}
+              <Beschriftet text="Staffel" className={stil.wahl}>
+                <Wahl
+                  groesse="sm"
                   value={staffelId}
                   onChange={(e) => setStaffelId(e.target.value)}
                 >
@@ -187,8 +187,8 @@ export function PrueflaufTafel({
                       {s.name}
                     </option>
                   ))}
-                </select>
-              </label>
+                </Wahl>
+              </Beschriftet>
             )}
             {/* Eine Rangfolge. Vorher sahen alle drei gleich aus, obwohl
                 der erste die taegliche Handlung ist und die beiden anderen

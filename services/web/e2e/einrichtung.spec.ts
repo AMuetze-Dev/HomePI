@@ -130,8 +130,8 @@ test.describe("Eine Staffelleiterin richtet ein", () => {
     await page.getByRole("button", { name: /Los geht/ }).click();
 
     await expect(page.getByRole("heading", { name: "Dein DFBnet-Zugang" })).toBeVisible();
-    await page.getByLabel("DFBnet-Benutzername").fill("beispiel");
-    await page.getByLabel("Passwort").fill("nur-ein-platzhalter");
+    await page.getByLabel("Benutzerkennung").fill("beispiel");
+    await page.getByLabel("Passwort", { exact: true }).fill("nur-ein-platzhalter");
     await page.getByRole("button", { name: "Speichern und anmelden" }).click();
 
     // Zuerst wartet er -- und sagt das, statt einen Fortschritt
@@ -235,10 +235,13 @@ test.describe("Eine Staffelleiterin richtet ein", () => {
     await artefakt(page, "StaffelPilot").click();
     await bereich(page, "Staffeln").click();
 
+    // Das Formular steht nicht dauernd offen - erst der Knopf im Kopf.
+    await page.getByRole("button", { name: "Staffel anlegen" }).click();
     await page.getByRole("textbox", { name: "Name" }).fill(STAFFEL);
     await page.getByRole("textbox", { name: "Spielklasse" }).fill("3.Kreisliga (C)");
     await page.getByRole("textbox", { name: "Saison" }).fill("26/27");
-    await page.getByRole("button", { name: "Anlegen" }).click();
+    // exact: sonst trifft "Anlegen" auch "Staffel anlegen" im Kopf.
+    await page.getByRole("button", { name: "Anlegen", exact: true }).click();
 
     await expect(
       page.getByRole("list", { name: "Staffeln" }).getByText(STAFFEL),

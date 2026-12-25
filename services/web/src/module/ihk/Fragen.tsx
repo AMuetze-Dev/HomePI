@@ -1,7 +1,17 @@
 import { useCallback, useEffect, useId, useMemo, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 
-import { Feld, Hinweis, Karte, Knopf, Leerzustand, Tafel } from "../../ui";
+import {
+  Feld,
+  Hinweis,
+  Karte,
+  Knopf,
+  Leerzustand,
+  Mehrzeiler,
+  Suchfeld,
+  Tafel,
+  useBestaetigung,
+} from "../../ui";
 import * as api from "./api";
 import { Lade } from "./IhkSeite";
 import stil from "./IhkSeite.module.css";
@@ -14,6 +24,7 @@ const OHNE_THEMA = "Ohne Thema";
  * im Fachgespräch - zufällig, auf Wunsch aus einem Thema.
  */
 export function FragenTafel() {
+  const [bestaetige, bestaetigung] = useBestaetigung();
   const [fragen, setFragen] = useState<api.Frage[] | null>(null);
   const [fehler, setFehler] = useState("");
   const [suche, setSuche] = useState("");
@@ -70,6 +81,7 @@ export function FragenTafel() {
       titel="Fragensammlung"
       beiwort={`${anzahl} ${anzahl === 1 ? "Frage" : "Fragen"} · im Fachgespräch zufällig ziehen`}
     >
+      {bestaetigung}
       <Link to="?" className={stil.zurueck}>
         ← Prüfungstage
       </Link>
@@ -106,10 +118,8 @@ export function FragenTafel() {
         </Leerzustand>
       ) : (
         <>
-          <input
-            type="search"
-            className={`${stil.eingabezeile} ${stil.suchfeld}`}
-            aria-label="Fragen durchsuchen"
+          <Suchfeld
+            beschriftung="Fragen durchsuchen"
             placeholder="Fragen durchsuchen …"
             value={suche}
             onChange={(e) => setSuche(e.target.value)}
@@ -130,8 +140,13 @@ export function FragenTafel() {
                 return neu !== null;
               }}
               onEntfernen={async (frage) => {
-                if (!window.confirm(`Frage „${frage.text}“ aus der Sammlung entfernen?`))
-                  return;
+                const ja = await bestaetige({
+                  titel: "Frage entfernen?",
+                  text: `„${frage.text}“ verschwindet aus der Sammlung.`,
+                  ja: "Entfernen",
+                  gefaehrlich: true,
+                });
+                if (!ja) return;
                 const ok = await mitFehler(() => api.entferneFrage(frage.id));
                 if (ok !== null)
                   setFragen((alt) => (alt ?? []).filter((f) => f.id !== frage.id));
@@ -201,9 +216,8 @@ function FrageAufnehmen({
               <label htmlFor={stapelId} className={stil.beschriftung}>
                 Eine Frage je Zeile
               </label>
-              <textarea
+              <Mehrzeiler
                 id={stapelId}
-                className={stil.textfeld}
                 rows={8}
                 value={stapel}
                 onChange={(e) => setStapel(e.target.value)}
@@ -214,9 +228,8 @@ function FrageAufnehmen({
               <label htmlFor={textId} className={stil.beschriftung}>
                 Frage
               </label>
-              <textarea
+              <Mehrzeiler
                 id={textId}
-                className={stil.textfeld}
                 rows={2}
                 maxLength={500}
                 value={text}
@@ -364,9 +377,8 @@ function FrageBearbeiten({
         <label htmlFor={textId} className={stil.beschriftung}>
           Text der Frage
         </label>
-        <textarea
+        <Mehrzeiler
           id={textId}
-          className={stil.textfeld}
           rows={2}
           maxLength={500}
           value={text}

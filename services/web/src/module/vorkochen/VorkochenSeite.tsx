@@ -7,6 +7,7 @@ import {
   Etikett,
   Feld,
   Hinweis,
+  Kaestchen,
   Knopf,
   Leerzustand,
   Platzhalter,
@@ -131,9 +132,8 @@ function Erstzustand({ darf }: { darf: boolean }) {
         ) : undefined
       }
     >
-      Tragt ein, wer wie viele Boxen braucht und mit welchem Ziel. Danach holt das
-      Vorkochen Rezeptideen zum Probieren - oder ihr legt unter „Rezepte“ eigene an, die
-      ihr schon kennt.
+      Tragt ein, wer wie viele Boxen braucht. Danach kommen Rezeptideen – oder eigene
+      unter „Rezepte“.
     </Leerzustand>
   );
 }
@@ -335,22 +335,18 @@ function Woche({ plan, darf, tu, ersetze, setFehler }: WocheProps) {
             <ul className={stil.zeilen}>
               {plan.einkauf.map((p) => (
                 <li key={p.zutat_id} className={stil.zeile}>
-                  <label className={stil.wahl}>
-                    <input
-                      type="checkbox"
-                      checked={gewaehlt(p)}
-                      disabled={!offen}
-                      onChange={(e) =>
-                        setUmgestellt(
-                          new Map(umgestellt).set(p.zutat_id, e.target.checked),
-                        )
-                      }
-                    />
+                  <Kaestchen
+                    checked={gewaehlt(p)}
+                    disabled={!offen}
+                    onChange={(e) =>
+                      setUmgestellt(new Map(umgestellt).set(p.zutat_id, e.target.checked))
+                    }
+                  >
                     <span className={stil.zeilenname}>
                       {p.packungen > 1 ? `${p.packungen} × ` : ""}
                       {p.text}
                     </span>
-                  </label>
+                  </Kaestchen>
                   <span className={stil.leise}>
                     {p.vorrat
                       ? "Vorrat"

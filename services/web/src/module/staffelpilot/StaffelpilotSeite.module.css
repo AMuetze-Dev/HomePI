@@ -28,7 +28,7 @@
   list-style: none;
 }
 
-@media (width >= 64rem) {
+@media (width >= 60rem) {
   .kennzahlen {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
@@ -85,7 +85,6 @@
    Staffeln" bzw. der gewaehlte Name sagen, worum es geht - ein Woertchen
    "Staffel" davor waere eine Zeile fuer nichts. */
 .wahl {
-  display: block;
   min-width: 0;
 }
 
@@ -100,34 +99,6 @@
 
 .auswahl {
   max-width: 14rem;
-  min-height: 1.875rem;
-  padding: var(--raum-1) var(--raum-2);
-  font: inherit;
-  font-size: var(--text-sm);
-  color: var(--farbe-text-gedaempft);
-  background: transparent;
-  border: 1px solid var(--farbe-rand-stark);
-  border-radius: var(--rundung-md);
-  cursor: pointer;
-  transition:
-    border-color var(--dauer-schnell) var(--verlauf),
-    color var(--dauer-schnell) var(--verlauf);
-}
-
-.auswahl:hover {
-  border-color: var(--farbe-text-leise);
-  color: var(--farbe-text);
-}
-
-.auswahl:focus-visible {
-  outline: 2px solid var(--farbe-fokus);
-  outline-offset: 1px;
-}
-
-@media (pointer: coarse) {
-  .auswahl {
-    min-height: 2.75rem;
-  }
 }
 
 /* ── Liste der Spielberichte ─────────────────────────────────────────── */
@@ -159,7 +130,7 @@
 }
 
 .kopf:focus-visible {
-  outline: 2px solid var(--farbe-fokus);
+  outline: var(--fokus-ring);
   outline-offset: var(--raum-1);
   border-radius: var(--rundung-sm);
 }
@@ -398,21 +369,8 @@
 /* Monospace, weil der Entwurf in Spalten steht ("Spiel:", "Spieltag:") und
    die Ausrichtung in einer Proportionalschrift zerfaellt. */
 .textfeld {
-  width: 100%;
-  padding: var(--raum-3);
-  border: 1px solid var(--farbe-rand);
-  border-radius: var(--rundung-md);
-  background: var(--farbe-flaeche);
-  color: var(--farbe-text);
   font-family: var(--schrift-mono);
   font-size: var(--text-sm);
-  line-height: var(--zeile-normal);
-  resize: vertical;
-}
-
-.textfeld:focus-visible {
-  outline: 2px solid var(--farbe-fokus);
-  outline-offset: 1px;
 }
 
 /* ── Prüflauf ────────────────────────────────────────────────────────── */
@@ -526,7 +484,7 @@
 }
 
 .kennzahlKnopf:focus-visible {
-  outline: 2px solid var(--farbe-fokus);
+  outline: var(--fokus-ring);
   outline-offset: 4px;
   border-radius: var(--rundung-sm);
 }
@@ -597,10 +555,6 @@
   cursor: pointer;
 }
 
-.schalterKasten {
-  margin-top: 0.2em;
-}
-
 .schalterText {
   display: flex;
   flex-direction: column;
@@ -632,28 +586,9 @@
 }
 
 .saetzeKopf:focus-visible {
-  outline: 2px solid var(--farbe-fokus);
+  outline: var(--fokus-ring);
   outline-offset: 2px;
   border-radius: var(--rundung-sm);
-}
-
-/* Proportionalschrift und nicht wie .textfeld monospace: hier stehen Saetze,
-   die spaeter in einem Brief stehen, und keine Spalten. */
-.satzfeld {
-  width: 100%;
-  padding: var(--raum-2);
-  border: 1px solid var(--farbe-rand);
-  border-radius: var(--rundung-md);
-  background: var(--farbe-flaeche);
-  color: var(--farbe-text);
-  font-size: var(--text-sm);
-  line-height: var(--zeile-weit);
-  resize: vertical;
-}
-
-.satzfeld:focus-visible {
-  outline: 2px solid var(--farbe-fokus);
-  outline-offset: 1px;
 }
 
 /* ── Das Vorschaufenster ─────────────────────────────────────────────── */
@@ -734,22 +669,6 @@
   flex: 1 1 14rem;
   min-width: 0;
   max-width: 22rem;
-  padding: var(--raum-2) var(--raum-3);
-  border: 1px solid var(--farbe-rand);
-  border-radius: var(--rundung-md);
-  background: var(--farbe-flaeche);
-  color: var(--farbe-text);
-  font: inherit;
-  font-size: var(--text-sm);
-}
-
-.suchfeld:focus-visible {
-  outline: 2px solid var(--farbe-fokus);
-  outline-offset: 1px;
-}
-
-.suchfeld::placeholder {
-  color: var(--farbe-text-leise);
 }
 
 /* Zwei Zahlenfelder nebeneinander. Ein Feld ueber die ganze Breite fuer "30"
@@ -779,30 +698,6 @@
   margin: var(--raum-3) 0 0;
   padding: 0;
   list-style: none;
-}
-
-.chip {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--raum-2);
-  padding: var(--raum-1) var(--raum-2);
-  border: 1px solid var(--farbe-rand-stark);
-  border-radius: var(--rundung-voll);
-  background: var(--farbe-flaeche-gedaempft);
-  color: var(--farbe-text);
-  font: inherit;
-  font-size: var(--text-xs);
-  cursor: pointer;
-}
-
-.chip:hover {
-  border-color: var(--signal-fehler);
-  color: var(--signal-fehler);
-}
-
-.chip:focus-visible {
-  outline: 2px solid var(--farbe-fokus);
-  outline-offset: 1px;
 }
 
 /* ── Auswertung: Farbe und Anteil ────────────────────────────────────── */

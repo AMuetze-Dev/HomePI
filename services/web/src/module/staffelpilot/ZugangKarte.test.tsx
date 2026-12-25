@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -15,11 +15,11 @@ afterEach(() => {
 });
 
 describe("DFBnet-Zugang", () => {
-  it("sagt, dass das Passwort nie zurückkommt", async () => {
+  it("sagt, dass das Passwort verschlüsselt liegt", async () => {
     vi.spyOn(api, "ladeZugang").mockResolvedValue(stand());
     render(<ZugangKarte />);
 
-    expect(await screen.findByText(/kommt nie wieder heraus/)).toBeInTheDocument();
+    expect(await screen.findByText(/Passwort liegt verschlüsselt/)).toBeInTheDocument();
   });
 
   it("warnt vor dem Tippen, wenn kein Schlüssel da ist", async () => {
@@ -35,8 +35,8 @@ describe("DFBnet-Zugang", () => {
     vi.spyOn(api, "ladeZugang").mockResolvedValue(stand({ schluessel_vorhanden: false }));
     render(<ZugangKarte />);
 
-    await userEvent.type(await screen.findByLabelText(/Benutzername/), "wer");
-    await userEvent.type(screen.getByLabelText(/Passwort/), "geheim");
+    await userEvent.type(await screen.findByLabelText("Benutzerkennung"), "wer");
+    await userEvent.type(screen.getByLabelText("Passwort"), "geheim");
 
     expect(screen.getByRole("button", { name: "Zugang hinterlegen" })).toBeDisabled();
   });
@@ -50,8 +50,8 @@ describe("DFBnet-Zugang", () => {
     const speichern = vi.spyOn(api, "speichereZugang").mockResolvedValue(undefined);
     render(<ZugangKarte />);
 
-    await userEvent.type(await screen.findByLabelText(/Benutzername/), "sl42");
-    const passwortfeld = screen.getByLabelText(/Passwort/);
+    await userEvent.type(await screen.findByLabelText("Benutzerkennung"), "sl42");
+    const passwortfeld = screen.getByLabelText("Passwort");
     await userEvent.type(passwortfeld, "geheim-und-lang");
     await userEvent.click(screen.getByRole("button", { name: "Zugang hinterlegen" }));
 
@@ -70,7 +70,7 @@ describe("DFBnet-Zugang", () => {
     expect(await screen.findByText("sl42")).toBeInTheDocument();
   });
 
-  it("entfernt", async () => {
+  it("entfernt erst nach Rückfrage", async () => {
     vi.spyOn(api, "ladeZugang").mockResolvedValue(
       stand({ gespeichert: true, benutzer: "sl42" }),
     );
@@ -78,6 +78,12 @@ describe("DFBnet-Zugang", () => {
     render(<ZugangKarte />);
 
     await userEvent.click(await screen.findByRole("button", { name: "Entfernen" }));
+    expect(loeschen).not.toHaveBeenCalled();
+    await userEvent.click(
+      within(
+        screen.getByRole("alertdialog", { name: "DFBnet-Zugang löschen?" }),
+      ).getByRole("button", { name: "Zugang löschen" }),
+    );
 
     await waitFor(() => expect(loeschen).toHaveBeenCalled());
   });
@@ -85,7 +91,7 @@ describe("DFBnet-Zugang", () => {
   it("bietet das Entfernen nicht an, wenn nichts hinterlegt ist", async () => {
     vi.spyOn(api, "ladeZugang").mockResolvedValue(stand());
     render(<ZugangKarte />);
-    await screen.findByLabelText(/Benutzername/);
+    await screen.findByLabelText("Benutzerkennung");
 
     expect(screen.queryByRole("button", { name: "Entfernen" })).not.toBeInTheDocument();
   });
@@ -97,8 +103,8 @@ describe("DFBnet-Zugang", () => {
     );
     render(<ZugangKarte />);
 
-    await userEvent.type(await screen.findByLabelText(/Benutzername/), "sl42");
-    await userEvent.type(screen.getByLabelText(/Passwort/), "geheim");
+    await userEvent.type(await screen.findByLabelText("Benutzerkennung"), "sl42");
+    await userEvent.type(screen.getByLabelText("Passwort"), "geheim");
     await userEvent.click(screen.getByRole("button", { name: "Zugang hinterlegen" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent(/Fernet/);
@@ -119,12 +125,12 @@ describe("DFBnet-Zugang", () => {
     render(<ZugangKarte />);
 
     // Solange nichts da ist, gibt es auch nichts zu tippen.
-    expect(screen.queryByRole("textbox", { name: /Benutzername/ })).toBeNull();
+    expect(screen.queryByRole("textbox", { name: "Benutzerkennung" })).toBeNull();
     expect(screen.getByRole("status", { name: /wird geladen/ })).toBeInTheDocument();
 
     antworten({ gespeichert: false, benutzer: "", schluessel_vorhanden: true });
 
-    const feld = await screen.findByRole("textbox", { name: /Benutzername/ });
+    const feld = await screen.findByRole("textbox", { name: "Benutzerkennung" });
     await userEvent.type(feld, "beispiel");
 
     expect(feld).toHaveValue("beispiel");

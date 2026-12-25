@@ -1,0 +1,69 @@
+.hinweis {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--raum-3);
+  padding: var(--raum-3) var(--raum-4);
+  border: 0;
+  border-radius: var(--rundung-md);
+  font-size: var(--text-sm);
+  line-height: var(--zeile-normal);
+  animation: einblenden var(--dauer-normal) var(--verlauf-eintritt);
+}
+
+.hinweis {
+  flex-wrap: wrap;
+}
+
+.text {
+  flex: 1 1 16rem;
+  min-width: 0;
+}
+
+/* Die Handlung rechts neben der Meldung; ist kein Platz, darunter. */
+.aktion {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--raum-2);
+  margin-block: calc(-1 * var(--raum-1));
+  color: var(--farbe-text);
+}
+
+.zeichen {
+  margin-top: 0.0625rem;
+  color: var(--ton-zeichen, currentColor);
+}
+
+.gut {
+  --ton-zeichen: var(--signal-gut);
+  background: var(--signal-gut-flaeche);
+  color: color-mix(in srgb, var(--signal-gut) 70%, var(--farbe-text));
+}
+
+.fehler {
+  --ton-zeichen: var(--signal-fehler);
+  background: var(--signal-fehler-flaeche);
+  color: color-mix(in srgb, var(--signal-fehler) 70%, var(--farbe-text));
+}
+
+.warnung {
+  --ton-zeichen: var(--signal-warnung);
+  background: var(--signal-warnung-flaeche);
+  color: color-mix(in srgb, var(--signal-warnung) 70%, var(--farbe-text));
+}
+
+.neutral {
+  --ton-zeichen: var(--farbe-akzent-schrift);
+  background: var(--farbe-flaeche-gedaempft);
+  color: var(--farbe-text-gedaempft);
+}
+
+@keyframes einblenden {
+  from {
+    opacity: 0;
+    transform: translateY(-2px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}

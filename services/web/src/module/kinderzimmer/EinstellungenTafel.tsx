@@ -1,7 +1,14 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
 
-import { Abschnitt, Hinweis, Knopf, Schalter } from "../../ui";
+import {
+  Abschnitt,
+  Beschriftet,
+  Eingabe,
+  Hinweis,
+  Knopf,
+  KnopfWeg,
+  Schalter,
+} from "../../ui";
 import type { Aufnahme, Einstellungen, Spiel, Symbol } from "./api";
 import { Auswahl, Hoerprobe, Regler } from "./bausteine";
 import stil from "./KinderzimmerSeite.module.css";
@@ -222,10 +229,15 @@ export function EinstellungenTafel({
             Was eingeschaltet ist, könnt ihr am Display auswählen. „Rituale“ steht dort
             nicht: Zahnbürste und Gute-Nacht-Figur spielen in jedem Spiel.
           </p>
-          <Link to="/modul/kinderzimmer/spiele" className={stil.weiter}>
+          <KnopfWeg
+            to="/modul/kinderzimmer/spiele"
+            auspraegung="leise"
+            groesse="sm"
+            className={stil.wegStart}
+          >
             Was jedes Spiel fördert, und die geplanten
             <span aria-hidden="true"> →</span>
-          </Link>
+          </KnopfWeg>
           {bereit.map((spiel) => {
             const an = werte.spiele_aktiv.includes(spiel.id);
             return (
@@ -275,26 +287,24 @@ export function EinstellungenTafel({
       <Abschnitt titel="Knöpfe" beiwort="je Spiel belegt" regel>
         <div className={stil.formular}>
           <p className={stil.nebensache}>
-            Jeder Knopf hat immer dieselbe Farbe und denselben Klang. Fangt mit einem an.
-            Klebt ein Symbol auf dem Knopf, macht er das Geräusch des Symbols. Bei
-            „Vertraute Stimmen“ sagt jeder Knopf, was ihr ihm als Stimme gebt. Am
-            Elternpult lässt sich beides ebenso umstellen.
+            Jeder Knopf hat seine Farbe und seinen Klang. Mit Symbol macht er dessen
+            Geräusch, bei „Vertraute Stimmen“ spricht er.
           </p>
           <ul className={stil.knoepfe} aria-label="Knöpfe">
             {werte.knoepfe.map((knopf) => (
               <li key={knopf.nummer} className={stil.knopfzeile}>
                 <span className={stil.knopfname}>Knopf {knopf.nummer}</span>
-                <label className={stil.farbfeld}>
-                  Farbe
-                  <input
+                <Beschriftet text="Farbe">
+                  <Eingabe
                     type="color"
+                    breite="inhalt"
                     value={knopf.farbe.toLowerCase()}
                     disabled={!darfAendern}
                     onChange={(e) =>
                       aendereKnopf(knopf.nummer, { farbe: e.target.value.toUpperCase() })
                     }
                   />
-                </label>
+                </Beschriftet>
                 <div className={stil.knopfbelegung}>
                   <Auswahl
                     beschriftung={`Symbol auf Knopf ${knopf.nummer}`}
@@ -381,8 +391,7 @@ export function EinstellungenTafel({
           {darfAendern && hatSymbole && (
             <div className={stil.mischen}>
               <p className={stil.nebensache}>
-                Später schwieriger: Mischen verteilt die Symbole zufällig neu, und jedes
-                landet auf einem anderen Knopf. So lernt sie das Bild statt der Stelle.
+                Mischen verteilt die Symbole neu – so lernt sie das Bild statt der Stelle.
               </p>
               <div className={stil.handlungen}>
                 <Knopf
@@ -432,8 +441,13 @@ export function EinstellungenTafel({
               </span>
             )
           )}
-          <Knopf type="submit" auspraegung="primaer" disabled={laeuft}>
-            {laeuft ? "Wird gespeichert …" : "Einstellungen speichern"}
+          <Knopf
+            arbeitet={laeuft}
+            arbeitsText="Wird gespeichert …"
+            type="submit"
+            auspraegung="primaer"
+          >
+            Einstellungen speichern
           </Knopf>
         </div>
       )}

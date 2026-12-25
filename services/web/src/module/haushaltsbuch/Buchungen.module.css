@@ -328,7 +328,7 @@
 }
 
 .offenkopf:focus-visible {
-  outline: 2px solid var(--farbe-fokus);
+  outline: var(--fokus-ring);
   outline-offset: var(--raum-1);
   border-radius: var(--rundung-sm);
 }
@@ -768,16 +768,6 @@
   font-family: var(--schrift-mono);
   font-size: var(--text-sm);
   overflow-wrap: anywhere;
-}
-
-.textknopf {
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--farbe-akzent);
-  font: inherit;
-  text-decoration: underline;
-  cursor: pointer;
 }
 
 .fehlertext {

@@ -2,6 +2,7 @@ import { useState } from "react";
 
 import { Symbol } from "./Symbol";
 import stil from "./Quiz.module.css";
+import { Knopf } from "../../ui";
 
 /**
  * Den Moderatorcode weitergeben: kopieren, oder - auf dem Handy - über das
@@ -39,18 +40,14 @@ export function CodeTeilen({ code, adresse }: { code: string; adresse: string | 
   return (
     <div className={stil.teilenzeile}>
       {kannKopieren && (
-        <button
-          type="button"
-          className={stil.teilenknopf}
-          onClick={() => void kopieren()}
-        >
+        <Knopf groesse="sm" onClick={() => void kopieren()}>
           <Symbol name="kopieren" /> Kopieren
-        </button>
+        </Knopf>
       )}
       {kannTeilen && (
-        <button type="button" className={stil.teilenknopf} onClick={() => void teilen()}>
+        <Knopf groesse="sm" onClick={() => void teilen()}>
           <Symbol name="teilen" /> Teilen
-        </button>
+        </Knopf>
       )}
       <span className={stil.nebensache} role="status">
         {meldung}
