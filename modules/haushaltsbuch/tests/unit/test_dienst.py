@@ -342,6 +342,24 @@ def test_ein_pausierter_posten_wird_weder_abgebucht_noch_angespart() -> None:
     assert juni.ruecklagen_summe == euro("250.00")
 
 
+def test_einnahmen_sind_weder_abbuchung_noch_ruecklage() -> None:
+    """Das Gehalt kommt an, es geht nicht ab - und fuer ein Weihnachtsgeld
+    legt niemand jeden Monat etwas zurueck."""
+    weihnachtsgeld = posten("Weihnachtsgeld", "einnahme", "600.00", AARONS_KONTO, intervall=12)
+
+    januar = dienst.monatsplan(
+        PERSONEN, KONTEN, KATEGORIEN, [*HAUSHALT, weihnachtsgeld], jahr=2026, monat=1
+    )
+    juni = dienst.monatsplan(
+        PERSONEN, KONTEN, KATEGORIEN, [*HAUSHALT, weihnachtsgeld], jahr=2026, monat=6
+    )
+
+    assert {z.art for z in januar.faellig} == {"ausgabe"}
+    assert [z.name for z in juni.ruecklagen] == ["Kfz-Versicherung"]
+    assert juni.ruecklagen_summe == euro("250.00")
+    assert "Weihnachtsgeld" in [z.name for z in juni.alle]
+
+
 def test_kategoriesummen_zaehlen_eigenes_und_anteiliges_zusammen() -> None:
     aaron = bilanz("Aaron")
     wohnen = next(k for k in aaron.nach_kategorie if k.kategorie == "Wohnen")
