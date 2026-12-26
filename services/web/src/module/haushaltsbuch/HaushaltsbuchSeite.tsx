@@ -22,8 +22,6 @@ import { monatswort } from "./geld";
 import stil from "./HaushaltsbuchSeite.module.css";
 import { PostenTafel } from "./PostenTafel";
 import { StammdatenTafel } from "./StammdatenTafel";
-import { BuchungenTafel } from "./BuchungenTafel";
-import { UeberblickTafel } from "./UeberblickTafel";
 import { UebersichtTafel } from "./UebersichtTafel";
 import { NUR_LESEN_SATZ, NurLesen } from "./nurLesenKontext";
 import { useDarf } from "../../anmeldung/kontext";
@@ -82,11 +80,8 @@ export function HaushaltsbuchSeite({ unterseite }: ModulProps) {
     }
   }
 
-  // Der Überblick ist die Startfläche: ohne Bereich landet man dort.
-  const aufUeberblick = unterseite === undefined || unterseite === "ueberblick";
-  const aufMonatsplan = unterseite === "uebersicht";
-  // Beide zeigen EINEN Monat - und beide tragen ihn deshalb im Titel.
-  const mitMonat = aufUeberblick || aufMonatsplan;
+  // Der Monatsplan ist die Startfläche: ohne Bereich landet man dort.
+  const aufMonatsplan = unterseite === undefined || unterseite === "uebersicht";
 
   /* Der Monat gehört in die Titelzeile und nicht in eine eigene Leiste
      darunter: Er sagt, WELCHEN Monatsplan man sieht, und das ist eine Angabe
@@ -94,8 +89,8 @@ export function HaushaltsbuchSeite({ unterseite }: ModulProps) {
      ist hier bekannt, und so rückt beim Eintreffen der Daten nichts. */
   const kopf = {
     titel: bereichstitel(unterseite),
-    beiwort: mitMonat ? `${monatswort(zeitraum.monat)} ${zeitraum.jahr}` : undefined,
-    aktionen: mitMonat ? (
+    beiwort: aufMonatsplan ? `${monatswort(zeitraum.monat)} ${zeitraum.jahr}` : undefined,
+    aktionen: aufMonatsplan ? (
       <Monatswaehler
         onZeitraum={(schritte) => setZeitraum((alt) => verschiebe(alt, schritte))}
         onHeute={() => setZeitraum(dieserMonat())}
@@ -126,8 +121,7 @@ export function HaushaltsbuchSeite({ unterseite }: ModulProps) {
   }
 
   const { daten } = zustand;
-  const schreibend =
-    unterseite === "posten" || unterseite === "stammdaten" || unterseite === "buchungen";
+  const schreibend = unterseite === "posten" || unterseite === "stammdaten";
 
   return (
     <NurLesen.Provider value={!darfAendern}>
@@ -152,18 +146,6 @@ export function HaushaltsbuchSeite({ unterseite }: ModulProps) {
         )}
 
         {aufMonatsplan && <UebersichtTafel daten={daten} />}
-
-        {aufUeberblick && (
-          <UeberblickTafel
-            zeitraum={zeitraum}
-            daten={daten}
-            aktion={mitFehlerbehandlung}
-          />
-        )}
-
-        {unterseite === "buchungen" && (
-          <BuchungenTafel daten={daten} aktion={mitFehlerbehandlung} />
-        )}
       </Tafel>
     </NurLesen.Provider>
   );

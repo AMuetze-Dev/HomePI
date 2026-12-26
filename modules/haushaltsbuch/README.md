@@ -103,49 +103,11 @@ ansehen, ohne dass ihr versehentlich eine Miete verrutscht.
 homepi benutzer recht <name> haushaltsbuch leser
 ```
 
-## Bank verbinden (einmal je Person, etwa fuenf Minuten)
-
-Gelesen wird ueber **Enable Banking** - ein zugelassener Kontoinformations-
-dienst nach PSD2. Nur lesend: Einen Zahlungsweg gibt es in diesem Code nicht,
-ein Test sorgt dafuer, dass es so bleibt. Jede Person nimmt **ihre eigene**
-App und gibt **ihre eigenen** Konten frei - fuer die private Nutzung kostet
-das nichts.
-
-1. Auf `enablebanking.com` mit der eigenen E-Mail-Adresse anmelden (Link per
-   Mail, kein Passwort).
-2. *Applications* -> neue App: Umgebung **Production**, Name beliebig.
-   Schluessel im Browser erzeugen lassen - die Datei `<App-ID>.pem` wird
-   heruntergeladen. Sie ist der Zugang; nicht weitergeben, nicht in Chats
-   kopieren.
-3. Als erlaubte Rueckkehradresse (*Redirect URL*) eintragen - die Seite
-   *Buchungen* zeigt die passende Adresse an, ueber das Internet ist es
-   `https://homelab.taildf47f7.ts.net/modul/haushaltsbuch/buchungen`.
-4. Die App mit **Activate by linking accounts** freischalten und dabei die
-   eigenen Konten verknuepfen (DKB, Consorsbank, C24, Trade Republic). Nur
-   diese Konten kann die App spaeter lesen.
-5. Im Haushaltsbuch unter *Buchungen -> Bank*: .pem-Datei waehlen (die App-ID
-   fuellt sich aus dem Dateinamen), **App hinterlegen**.
-6. **Bank hinzufuegen** -> Bank waehlen -> **Weiter zur Bank** -> dort
-   anmelden und in der Bank-App bestaetigen. Zurueck im Haushaltsbuch kommen
-   die letzten zwoelf Monate.
-
-Danach holt der Pi jede Nacht um halb sechs, was neu ist; *Jetzt abrufen*
-geht zusaetzlich, aber Banken erlauben ohne Kunden nur etwa vier Abrufe am
-Tag. Eine Freigabe gilt 90 bis 180 Tage; sieben Tage vorher erinnert der
-Ueberblick, *Erneuern* fuehrt wieder ueber die Bank-App.
-
-Trade Republic liefert ueber PSD2 nur Betrag und Tag, keinen Namen - dort
-hilft weiter der Kontoauszug als Datei. Was schon per Datei kam, kommt per
-Bank nicht noch einmal (und umgekehrt).
-
-Voraussetzung auf dem Pi: In der `.env` steht `HOMEPI_SCHLUESSEL` oder
-`STAFFELPILOT_SCHLUESSEL` - damit wird der App-Schluessel verschluesselt.
-Fehlt beides, sagt die Seite das statt eines Formulars.
-
 ## Was bewusst fehlt
 
 | | |
 |---|---|
+| Kontostaende und Umsaetze | Das waere eine Buchhaltung. Hier steht der Plan; was tatsaechlich gebucht wurde, sagt die Bank |
 | Umbuchungen als Posten | Dass vom Verteilerkonto aufs Verbrauchskonto umgebucht wird, folgt aus den Ausgaben dort — es noch einmal einzutragen hiesse, zwei Zahlen fuer denselben Sachverhalt zu pflegen |
 | Woechentliche Intervalle | Eine Ruecklage rechnet in Monaten. Ein woechentlicher Posten ist hier ein monatlicher mit anderem Betrag |
 

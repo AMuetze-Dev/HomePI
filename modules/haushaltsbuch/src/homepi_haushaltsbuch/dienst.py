@@ -507,7 +507,11 @@ def monatsplan(
     ]
 
     alle = sorted(zeilen.values(), key=lambda z: (z.kategorie, z.name))
-    ruecklagen = [z for z in alle if z.intervall_monate > 1]
+    # In ``alle`` steht auch, was pausiert - dort wird es verwaltet. Abgebucht
+    # und angespart wird es nicht.
+    pausiert = {p.id for p in posten if not p.aktiv}
+    laufend = [z for z in alle if z.id not in pausiert]
+    ruecklagen = [z for z in laufend if z.intervall_monate > 1]
 
     return Uebersicht(
         jahr=jahr,
@@ -519,7 +523,7 @@ def monatsplan(
             bedarf=geld(gemeinschaft_aus - gemeinschaft_ein),
             ohne_aufteilung=sorted(ohne_aufteilung),
         ),
-        faellig=[z for z in alle if z.faellig_im_monat],
+        faellig=[z for z in laufend if z.faellig_im_monat],
         ruecklagen=ruecklagen,
         ruecklagen_summe=geld(sum((z.ruecklagenstand for z in ruecklagen), NULL)),
         alle=alle,

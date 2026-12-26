@@ -323,6 +323,17 @@ describe("Monatsrechnung der Hülle", () => {
 });
 
 describe("Haushaltsbuch", () => {
+  it("landet ohne Bereich auf dem Monatsplan", async () => {
+    alles();
+
+    zeige(<HaushaltsbuchSeite />);
+
+    // Erst die Umbuchungen abwarten: Die Titelzeile steht auch beim Laden da.
+    expect(await screen.findByText(/Es ist nichts umzubuchen/)).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Monatsplan" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Einen Monat vor" })).toBeInTheDocument();
+  });
+
   it("zeigt zuerst einen Ladehinweis", () => {
     alles();
     vi.spyOn(api, "ladeUebersicht").mockReturnValue(new Promise(() => {}));

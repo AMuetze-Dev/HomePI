@@ -7,107 +7,22 @@ hier gearbeitet wird und was noch aussteht.
 Lies zuerst [`../../docs/06-artefakte.md`](../../docs/06-artefakte.md) — dort
 steht, warum ein Artefakt ein Modul im Gateway ist und kein eigener Container.
 
-## Stand (18.12.2026) - Bank direkt (PSD2, Etappe 2)
+## Stand (26.12.2026) - ohne Buchungen
 
-Nur lesend über Enable Banking (AIS). Jede Person legt dort **ihre eigene**
-kostenlose App an ("Activate by linking accounts", eigene Konten verknüpft)
-und hinterlegt App-ID und .pem in der Oberfläche; der Schlüssel liegt mit
-Fernet (`HOMEPI_SCHLUESSEL`) verschlüsselt in der Datenbank und wird nie
-zurückgegeben. Drei neue Tabellen (`bankapps`, `bankzugaenge`,
-`psd2_konten`) - **vor** dem Ausrollen anlegen, keine Migration.
+Der Haushalt pflegt den Plan **von Hand**. Das Einlesen von Kontoauszügen, die
+Bankanbindung (PSD2 über Enable Banking), Budgets, Vorschläge, Jahr und
+Statistik sind wieder draußen - eine Entscheidung des Haushalts, kein Mangel:
+Nicht beide wollen ihre Bank verbinden, und nur für eine Person sagt das Bild
+nichts. Nicht wieder einbauen, ohne zu fragen. Der letzte Stand davon steht in
+`214782f`.
 
-| Datei | Rolle |
-|---|---|
-| `psd2.py` | rein: Umsatz → `RoheBuchung`, Fingerabdruck aus `entry_reference`, Gläubiger-ID/Mandat aus dem Zweck, Abrufbeginn, Saldo, Freigabezustand, erlaubte Rückkehradresse, Kontoname |
-| `enablebanking.py` | Client: JWT (RS256, von Hand), Banken, Auth, Sitzung, Umsätze (blättert), Salden; Fehler als deutsche Sätze |
-| `bankspeicher.py` | App, Zugänge, Konto-Zuordnung (uid → bankkonto) |
-| `uebernahme.py` | gemeinsamer Weg für Datei **und** Bank: Fingerabdruck, dann (Tag, Betrag) gegen die andere Quelle, dann zuordnen |
-| `bankabruf.py` | Rückkehr einlösen, abrufen, `nachts` (05:30, `Aufgabe` im Gateway) |
-| `bankrouter.py` | `/bank`: Stand, App setzen/entfernen, Banken, verbinden, Rückkehr, abrufen, trennen |
+In einer Datenbank, die ihn schon gesehen hat, bleiben neun Tabellen übrig
+(`bankkonten`, `buchungen`, `regeln`, `budgets`, `ansichten`,
+`vorschlaege_ignoriert`, `bankapps`, `bankzugaenge`, `psd2_konten`, alle mit
+`haushaltsbuch_` davor). Sie stören nicht; niemand liest sie mehr.
 
-* **Rückkehr**: Die Bank schickt nach `/modul/haushaltsbuch/buchungen?code&state`
-  zurück. Gespeichert ist nur der Hash des `state`; die Zeile wird beim
-  Einlösen `FOR UPDATE` gesperrt - zwei gleichzeitige Rückkehren ergeben
-  200 und 409, nicht zwei Sitzungen. Die Oberfläche merkt sich eingelöste
-  Codes zusätzlich (StrictMode hängt in der Entwicklung doppelt ein).
-* **Doppelte**: PSD2 untereinander über `entry_reference`; gegen Datei-Buchungen
-  über (Tag, Betrag) als Multimenge in beiden Richtungen. Erster Abruf: 365
-  Tage, oder ab dem letzten Datei-Tag; danach 7 Tage Überlappung.
-* **Rate-Limit**: Banken lassen ohne den Kunden etwa vier Abrufe am Tag zu.
-  Nachts einer, "Jetzt abrufen" auf Knopfdruck - nicht automatisch öfter.
-* **Abgelaufen**: `EXPIRED_SESSION` setzt `gueltig_bis` auf jetzt. Sieben Tage
-  vorher warnt der Überblick; erneuern kann nur, wer freigegeben hat.
-* Kein Zahlungsendpunkt: `test_kein_zahlungsendpunkt_im_code` sucht im Paket
-  nach `/payments`, `payment_type`, `"PIS"`.
-* Lokal durchklicken: `HAUSHALTSBUCH_EB_ADRESSE=http://127.0.0.1:<port>` auf
-  einen Nachbau zeigen lassen; nur dann ist eine http-Bankadresse erlaubt.
-
-Offen: Depots mit Kursdienst.
-
-## Stand (17.12.2026, später) - Vorschläge, Jahr, Statistik
-
-Ohne Bank, ohne KI, alles bei jeder Anfrage neu aus den Buchungen gerechnet.
-Eine neue Tabelle (`vorschlaege_ignoriert`, nur Schlüssel) - wieder
-`homepi schema anlegen` **vor** dem Ausrollen, keine Migration.
-
-| Datei | Rolle |
-|---|---|
-| `auswertung.py` | rein: `vorschlaege`, `annahme`, `regel_fuer`, `jahresstand`, `statistik` und je ein `…_ohne_zahlen` |
-| `auswertungsrouter.py` | `GET /vorschlaege`, `POST /vorschlaege/annehmen`, `POST /vorschlaege/ignorieren`, `GET /jahr`, `GET /statistik` |
-
-* **Vorschläge**: Gruppe nach Gläubiger-ID+Mandat, sonst IBAN, sonst Name,
-  getrennt nach Richtung. Rhythmus aus den jüngsten sechs Abständen (28-35,
-  85-97, 175-190, 355-375 Tage), mindestens drei Buchungen (jährlich zwei),
-  Betrag der letzten drei ±5 % (Energie ±15 %). *Geändert*: Buchungen eines
-  Postens, letzte weicht >3 % ab. *Entfallen*: zwei Rhythmen ohne Buchung -
-  gemessen am **jüngsten Buchungstag**, nicht am Kalender, sonst meldet jede
-  Einlesepause falsche "entfallen".
-* **Annehmen** rechnet die Vorschläge neu und sucht den Schlüssel - der
-  Client schickt keine Beträge. Neu legt Posten **und** Regel an (danach
-  `_alle_neu_zuordnen`), geändert setzt den Betrag, entfallen stellt den
-  Posten still statt ihn zu löschen. Fehlt das Konto, nimmt es das Konto des
-  Bankkontos; fehlt auch das, 422 "Konto fehlt".
-* **Schlüssel** sind Hashes (≤ 40 Zeichen): neu über die Gruppe, geändert über
-  Posten+Betrag, entfallen über Posten+letzten Tag. Ändert sich das, kommt ein
-  ignorierter Vorschlag wieder - gewollt.
-* **Statistik** zählt nur volle Monate mit Buchungen; der laufende Monat nur
-  bei den Auffälligkeiten (Budget >110 %, drei Monate >8 % über dem Mittel
-  der sechs davor, Einzelbuchung >3× Median, Posten >3 % daneben).
-* Oberfläche: Detailliert hat jetzt *Monat · Jahr · Statistik*; Vorschläge
-  stehen im Monat zwischen festen Posten und Buchungen, Einfach zeigt nur
-  einen Hinweis. Im Säulendiagramm sind Einnahmen ein Strich und Ausgaben ein
-  Balken - Form statt zweiter Farbe; rot nur, wenn Einnahmen da waren und
-  die Ausgaben darüber liegen.
-
-Offen: PSD2-Abruf (Enable Banking - wartet auf die eigenen EB-Apps),
-Depots mit Kursdienst. *(PSD2: erledigt, siehe oben.)*
-
-## Stand (17.12.2026) - Buchungen, Etappe 1
-
-Neu und neben dem Plan, ohne eine bestehende Tabelle anzufassen: echte
-Umsätze. Fünf Tabellen (`bankkonten`, `buchungen`, `regeln`, `budgets`,
-`ansichten`), die `homepi schema anlegen` anlegt - keine Migration nötig, aber
-**vor** dem Ausrollen einspielen, sonst ist die API ein bis zwei Minuten weg.
-
-| Datei | Rolle |
-|---|---|
-| `einlesen.py` | rein: CSV (DKB, Consorsbank, C24, englisch) und camt.053 → `RoheBuchung` mit Fingerabdruck. XML ohne DOCTYPE/ENTITY |
-| `abgleich.py` | rein: Zuordnung (Gläubiger-ID → Regel → eigene IBAN → Betrag+Tag eines Postens → Händlerliste → offen) und `monatsstand` |
-| `buchungsspeicher.py` / `buchungsrouter.py` | I/O und HTTP dazu; der Router hängt am Router des Plans |
-
-* **Keine KI, keine Schätzung.** Jede Zuordnung trägt ihren Grund (`Art`), und
-  die Oberfläche zeigt ihn. Was von Hand zugeordnet ist (`hand`), überschreibt
-  keine spätere Regel.
-* **Zahlen ausblenden passiert im Backend** (`?zahlen=false` → alle
-  Eurofelder `null`), damit auch der Netzwerk-Mitschnitt nichts verrät.
-* **Ansicht je Benutzer**, Daten je Haushalt: beide Verwalter sehen dasselbe.
-* **Dateien kommen als Base64 im JSON**, weil das Gateway kein
-  `python-multipart` hat.
-* Oberfläche: `ueberblick` (Einfach / Detailliert, Startfläche) und
-  `buchungen` (einlesen, zuordnen, Budgets, Konten, Regeln).
-
-Offen damals: PSD2-Abruf, Dauerposten-Vorschläge, Jahr und Statistik,
-Depots - Vorschläge, Jahr und Statistik sind inzwischen da (siehe oben).
+Ein **pausierter** Posten steht in `alle`, aber weder unter "fällig" noch bei
+den Rücklagen.
 
 ## Stand (15.11.2026)
 

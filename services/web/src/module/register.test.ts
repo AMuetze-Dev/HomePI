@@ -69,6 +69,15 @@ describe("Das Register der Oberflächen", () => {
     );
   });
 
+  it("führt im Haushaltsbuch zuerst zum Monatsplan und kennt keine Buchungen", () => {
+    // Der Plan wird von Hand gepflegt - eine Entscheidung des Haushalts, siehe
+    // modules/haushaltsbuch/AGENTS.md.
+    const alle = unterseitenFuer("haushaltsbuch").map((u) => u.id);
+    expect(ersteUnterseite("haushaltsbuch")).toBe("uebersicht");
+    expect(alle).not.toContain("ueberblick");
+    expect(alle).not.toContain("buchungen");
+  });
+
   it("hält die Einrichtung aus der Leiste heraus", () => {
     // Ein Weg und keine Fläche: einmal durchlaufen, danach nur noch bei
     // Bedarf. Als Dauereintrag stünde er ab dem zweiten Tag nur im Weg --

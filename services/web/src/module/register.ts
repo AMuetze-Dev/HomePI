@@ -224,10 +224,6 @@ export const OBERFLAECHEN: readonly ModulOberflaeche[] = [
     // Die Wörter stehen ein zweites Mal in `haushaltsbuch/daten.ts`, weil die
     // Fläche ihren Titel schon braucht, solange sie lädt.
     unterseiten: [
-      // Der Stand aus echten Buchungen: einfach für den kurzen Blick,
-      // detailliert für die Planung. Steht vorn, weil man hier landet.
-      { id: "ueberblick", wort: "Überblick", eigenerTitel: true },
-      { id: "buchungen", wort: "Buchungen", eigenerTitel: true },
       { id: "uebersicht", wort: "Monatsplan", eigenerTitel: true },
       // Ein Bild, das ganz von der Breite lebt: jede Spalte ist eine Station,
       // und die Beschriftung steht daneben, nicht darunter.

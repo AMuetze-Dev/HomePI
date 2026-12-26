@@ -15,7 +15,7 @@ from fastapi import APIRouter, Query, status
 from homepi_core.auth import Rolle, erfordert
 from homepi_core.deps import DbSitzung
 
-from . import auswertungsrouter, bankrouter, buchungsrouter, dienst, speicher
+from . import dienst, speicher
 from .schemas import (
     Flussbild,
     KategorieAendern,
@@ -263,13 +263,3 @@ async def posten_aendern(
 )
 async def posten_entfernen(posten_id: uuid.UUID, sitzung: DbSitzung) -> None:
     await speicher.posten_loeschen(sitzung, posten_id)
-
-
-# ------------------------------------------------------------- Buchungen
-#
-# Am Ende, damit die festen Pfade des Plans zuerst stehen. Die Pfade dort
-# ("/bankkonten", "/buchungen", "/monat" ...) überschneiden sich mit keinem
-# von hier.
-router.include_router(buchungsrouter.router)
-router.include_router(auswertungsrouter.router)
-router.include_router(bankrouter.router)

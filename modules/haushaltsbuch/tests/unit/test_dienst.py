@@ -326,6 +326,22 @@ def test_abgeschaltete_posten_kommen_nicht_vor() -> None:
     assert bilanz("Aaron").eigene_ausgaben == euro("600.00")
 
 
+def test_ein_pausierter_posten_wird_weder_abgebucht_noch_angespart() -> None:
+    """Sonst steht die gekuendigte Versicherung im Januar unter "faellig" und
+    treibt das ganze Jahr die Ruecklage hoch, die niemand mehr braucht."""
+    gekuendigt = posten(
+        "Alter Hausrat", "ausgabe", "120.00", AARONS_KONTO, intervall=12, aktiv=False
+    )
+    haushalt = [*HAUSHALT, gekuendigt]
+
+    januar = dienst.monatsplan(PERSONEN, KONTEN, KATEGORIEN, haushalt, jahr=2026, monat=1)
+    juni = dienst.monatsplan(PERSONEN, KONTEN, KATEGORIEN, haushalt, jahr=2026, monat=6)
+
+    assert "Alter Hausrat" not in [z.name for z in januar.faellig]
+    assert "Alter Hausrat" not in [z.name for z in juni.ruecklagen]
+    assert juni.ruecklagen_summe == euro("250.00")
+
+
 def test_kategoriesummen_zaehlen_eigenes_und_anteiliges_zusammen() -> None:
     aaron = bilanz("Aaron")
     wohnen = next(k for k in aaron.nach_kategorie if k.kategorie == "Wohnen")

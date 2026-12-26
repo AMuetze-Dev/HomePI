@@ -29,8 +29,6 @@ export interface Daten {
  * steht, hält ein Test im Register fest.
  */
 export const BEREICHSTITEL = {
-  ueberblick: "Überblick",
-  buchungen: "Buchungen",
   uebersicht: "Monatsplan",
   fluss: "Geldfluss",
   posten: "Posten",
@@ -38,7 +36,7 @@ export const BEREICHSTITEL = {
 } as const;
 
 /**
- * Der Titel zu einer Bereichskennung, mit dem Überblick als Rückfall.
+ * Der Titel zu einer Bereichskennung, mit dem Monatsplan als Rückfall.
  *
  * Ohne Bereich steht man auf der Startfläche - und ein erfundener Bereich
  * landet dort ebenfalls, weil die Modulseite ihn dorthin umleitet.
@@ -47,7 +45,7 @@ export function bereichstitel(unterseite: string | undefined): string {
   if (unterseite !== undefined && unterseite in BEREICHSTITEL) {
     return BEREICHSTITEL[unterseite as keyof typeof BEREICHSTITEL];
   }
-  return BEREICHSTITEL.ueberblick;
+  return BEREICHSTITEL.uebersicht;
 }
 
 export interface Zeitraum {
