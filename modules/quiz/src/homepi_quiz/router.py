@@ -865,6 +865,11 @@ async def _steuerung(sitzung: DbSitzung, runde: Runde) -> Steuerung:
         runde=await _runde_ausgabe(sitzung, runde),
         phase=_phase(runde),
         frage=aktuell[1] if aktuell else None,
+        # Als "offen": Wer vorliest, braucht die gemischte Reihenfolge der Handys,
+        # bevor die Frage dort steht - danach laeuft schon die Uhr.
+        vorlesen=dienst.oeffentliche_frage(aktuell[1], aktuell[0], len(fragen), "offen")
+        if aktuell
+        else None,
         fragen=fragen,
         beantwortet=[uuid.UUID(f) for f in runde.erledigt],
         bild_sichtbar=runde.bild_sichtbar,

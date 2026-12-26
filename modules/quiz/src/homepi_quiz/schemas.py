@@ -601,6 +601,8 @@ class Steuerung(BaseModel):
     joker_gaben: list[JokerGabeSicht] = Field(default_factory=list)
     tafel: Tafelansicht = "live"
     block_ende: BlockSicht | None = None
+    #: Die Frage, wie die Spieler sie sehen - zum Vorlesen, schon vor dem Zeigen.
+    vorlesen: OeffentlicheFrage | None = None
 
 
 class AuswertungAntwort(BaseModel):

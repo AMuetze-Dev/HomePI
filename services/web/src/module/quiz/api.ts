@@ -198,6 +198,8 @@ export interface Steuerung {
   joker_gaben?: JokerGabe[];
   tafel?: Tafelansicht;
   block_ende?: BlockSicht | null;
+  /** Die Frage, wie die Spieler sie sehen - zum Vorlesen, schon vor dem Zeigen. */
+  vorlesen?: OeffentlicheFrage | null;
 }
 
 export interface JokerGabe {

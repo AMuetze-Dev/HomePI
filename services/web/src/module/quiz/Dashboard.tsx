@@ -76,7 +76,7 @@ import { useLive } from "../gemeinsam/live";
 import { BlockEndeLeitung, TafelWahl } from "./TafelTeile";
 import { Symbol, SymbolKnopf } from "./Symbol";
 import { Verbindung } from "./Verbindung";
-import { kurzdatum, loesungstext, TYPWORT } from "./texte";
+import { kurzdatum, loesungstext, TYPWORT, zahl } from "./texte";
 import stil from "./Quiz.module.css";
 
 type Stand =
@@ -898,6 +898,7 @@ function Buehne({
         )}
       </div>
       <h2 className={stil.buehnenFrage}>{frage.text}</h2>
+      <Moeglichkeiten s={s} />
       <JokerEinsaetze einsaetze={s.joker_einsaetze} />
       <p className={stil.loesungszeile}>
         <Symbol name="haken" /> {loesungstext(frage)}
@@ -1226,6 +1227,63 @@ function Klickbild({
   );
 }
 
+/**
+ * Was die Spieler zur Wahl haben, in ihrer Reihenfolge - zum Vorlesen, schon
+ * bevor die Frage auf den Handys steht.
+ */
+function Moeglichkeiten({ s }: { s: Steuerung }) {
+  const sicht = s.vorlesen;
+  if (!sicht || s.phase === "aufgeloest") return null;
+  const rechts = sicht.rechts.map((element) => element.text);
+  const einfach = [
+    ...sicht.optionen,
+    ...sicht.bildoptionen.map((text, i) => text || `Bild ${i + 1}`),
+  ];
+  return (
+    <>
+      <Vorleseliste name="Zum Vorlesen" texte={einfach} zeichen={BUCHSTABEN} />
+      <Vorleseliste
+        name="Zum Vorlesen"
+        texte={sicht.elemente.map((element) => element.text)}
+      />
+      <Vorleseliste name="Zum Vorlesen, links" texte={sicht.links} zeichen="12345678" />
+      <Vorleseliste name="Zum Vorlesen, rechts" texte={rechts} zeichen={BUCHSTABEN} />
+      {sicht.minimum !== null && sicht.maximum !== null && (
+        <p className={stil.nebensache}>
+          Zwischen {zahl(sicht.minimum)} und {zahl(sicht.maximum, sicht.einheit)}
+        </p>
+      )}
+    </>
+  );
+}
+
+function Vorleseliste({
+  name,
+  texte,
+  zeichen,
+}: {
+  name: string;
+  texte: string[];
+  /** Je Eintrag ein Zeichen, dasselbe wie an der Tafel. */
+  zeichen?: string;
+}) {
+  if (texte.length === 0) return null;
+  return (
+    <ol className={stil.vorlesen} aria-label={name}>
+      {texte.map((text, i) => (
+        <li key={i}>
+          {zeichen && (
+            <span className={stil.optionsbuchstabe} aria-hidden="true">
+              {zeichen[i]}
+            </span>
+          )}
+          {text}
+        </li>
+      ))}
+    </ol>
+  );
+}
+
 function Verteilung({
   frage,
   zaehler,
@@ -1247,7 +1305,9 @@ function Verteilung({
           <span className={stil.verteilungText}>{option.text || `Bild ${i + 1}`}</span>
           <span className={stil.verteilungBalken} aria-hidden="true">
             <span
-              style={{ width: `${Math.round(((zaehler[i] ?? 0) / gesamt) * 100)}%` }}
+              style={{
+                width: `${Math.round(((zaehler[i] ?? 0) / gesamt) * 100)}%`,
+              }}
             />
           </span>
           <span className={stil.verteilungZahl}>{zaehler[i] ?? 0}</span>

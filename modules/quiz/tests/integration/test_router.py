@@ -487,6 +487,36 @@ async def test_alle_automatisch_bewerteten_typen(
         assert (await anna.get(f"/quiz/runden/{code}")).json()["ich"]["punkte"] == 8
 
 
+async def test_leitung_liest_dieselbe_reihenfolge_vor_die_die_spieler_sehen(
+    client: AsyncClient, spieler: Spielerfabrik
+) -> None:
+    paare = [{"links": str(i), "rechts": f"Wort {i}"} for i in range(5)]
+    runde = await _runde(
+        client,
+        await _katalog(
+            client,
+            _frage({"typ": "sortieren", "elemente": ["eins", "zwei", "drei", "vier"]}),
+            _frage({"typ": "zuordnen", "paare": paare}),
+        ),
+    )
+    async with spieler() as anna:
+        await _beitreten(anna, runde["code"], "Anna")
+        assert (await client.get(f"/quiz/leitung/{runde['id']}")).json()["vorlesen"] is None
+        for index in range(2):
+            fragen = (await client.get(f"/quiz/leitung/{runde['id']}")).json()["fragen"]
+            gewaehlt = await client.post(
+                f"/quiz/leitung/{runde['id']}/frage", json={"frage_id": fragen[index]["id"]}
+            )
+            # Schon vor dem Zeigen - die Leitung liest vor, dann erst laeuft die Zeit.
+            vorlesen = gewaehlt.json()["vorlesen"]
+            assert vorlesen["loesung"] is None
+            await _frage_oeffnen(client, runde["id"], index)
+            sicht = (await anna.get(f"/quiz/runden/{runde['code']}")).json()["frage"]
+            for feld in ("elemente", "links", "rechts"):
+                assert vorlesen[feld] == sicht[feld]
+        assert [e["text"] for e in vorlesen["rechts"]] != [p["rechts"] for p in paare]
+
+
 async def test_zurueck_zur_aufgeloesten_frage_behaelt_die_punkte(
     client: AsyncClient, spieler: Spielerfabrik
 ) -> None:

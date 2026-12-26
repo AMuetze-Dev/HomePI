@@ -9,7 +9,15 @@ import { ApiError } from "../../api/client";
 import { TESTBENUTZER, mitAnmeldung } from "../../testhilfen";
 import * as api from "./api";
 import { QuizSeite } from "./QuizSeite";
-import { bewirkt, frage, katalog, runde, steuerung } from "./testdaten";
+import type { Frage, OeffentlicheFrage } from "./api";
+import {
+  bewirkt,
+  frage,
+  katalog,
+  oeffentlicheFrage,
+  runde,
+  steuerung,
+} from "./testdaten";
 
 const LEITUNG: Benutzer = { ...TESTBENUTZER, rechte: { quiz: "verwalter" } };
 const TEAMS: api.TeamPlatz[] = [
@@ -721,6 +729,105 @@ describe("Dashboard", () => {
     const verteilung = await screen.findByRole("list", { name: "Verteilung" });
     expect(within(verteilung).getByText("Rot").closest("li")).toHaveTextContent("2");
     expect(within(verteilung).getByText("Blau").closest("li")).toHaveTextContent("1");
+  });
+
+  describe("zum Vorlesen", () => {
+    function mitFrage(daten: Frage["daten"], vorlesen: Partial<OeffentlicheFrage>) {
+      const f = frage({ id: "f1", daten });
+      return steuerung({
+        phase: "bereit",
+        frage: f,
+        fragen: [f],
+        antworten: [],
+        vorlesen: oeffentlicheFrage({ typ: daten.typ, ...vorlesen }),
+      });
+    }
+
+    it("nennt beim Sortieren die Begriffe in der Reihenfolge der Spieler", async () => {
+      vi.spyOn(api, "ladeSteuerung").mockResolvedValue(
+        mitFrage(
+          { typ: "sortieren", elemente: ["Rosine", "Walnuss", "Orange"] },
+          {
+            elemente: [
+              { kennung: "c", text: "Orange" },
+              { kennung: "a", text: "Rosine" },
+              { kennung: "b", text: "Walnuss" },
+            ],
+          },
+        ),
+      );
+      dashboard();
+      const liste = await screen.findByRole("list", { name: "Zum Vorlesen" });
+      expect(
+        within(liste)
+          .getAllByRole("listitem")
+          .map((li) => li.textContent),
+      ).toEqual(["Orange", "Rosine", "Walnuss"]);
+      expect(screen.getByText("Rosine → Walnuss → Orange")).toBeInTheDocument();
+    });
+
+    it("nennt beim Zuordnen beide Seiten, rechts gemischt", async () => {
+      vi.spyOn(api, "ladeSteuerung").mockResolvedValue(
+        mitFrage(
+          {
+            typ: "zuordnen",
+            paare: [
+              { links: "Stroh", rechts: "Stern" },
+              { links: "Schnee", rechts: "Ball" },
+            ],
+          },
+          {
+            links: ["Stroh", "Schnee"],
+            rechts: [
+              { kennung: "y", text: "Ball" },
+              { kennung: "x", text: "Stern" },
+            ],
+          },
+        ),
+      );
+      dashboard();
+      const links = await screen.findByRole("list", { name: "Zum Vorlesen, links" });
+      expect(links).toHaveTextContent(/Stroh.*Schnee/);
+      expect(
+        screen.getByRole("list", { name: "Zum Vorlesen, rechts" }),
+      ).toHaveTextContent(/Ball.*Stern/);
+    });
+
+    it("nennt beim Schätzen den Bereich", async () => {
+      vi.spyOn(api, "ladeSteuerung").mockResolvedValue(
+        mitFrage(
+          {
+            typ: "schaetzung",
+            minimum: 0,
+            maximum: 100,
+            schritt: 1,
+            loesung: 31,
+            einheit: "Prozent",
+          },
+          { minimum: 0, maximum: 100, schritt: 1, einheit: "Prozent" },
+        ),
+      );
+      dashboard();
+      expect(await screen.findByText("Zwischen 0 und 100 Prozent")).toBeInTheDocument();
+    });
+
+    it("zeigt die Auswahl schon, bevor jemand geantwortet hat", async () => {
+      vi.spyOn(api, "ladeSteuerung").mockResolvedValue(
+        mitFrage(
+          {
+            typ: "auswahl",
+            optionen: [
+              { text: "Rot", richtig: true },
+              { text: "Blau", richtig: false },
+            ],
+          },
+          { optionen: ["Rot", "Blau"] },
+        ),
+      );
+      dashboard();
+      const liste = await screen.findByRole("list", { name: "Zum Vorlesen" });
+      expect(liste).toHaveTextContent(/A.*Rot.*B.*Blau/);
+    });
   });
 
   it("stellt nach dem Auflösen die richtigen nach vorn, Punkte auf Wunsch", async () => {

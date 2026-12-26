@@ -926,6 +926,10 @@
   gap: var(--raum-5);
   padding: var(--raum-6);
   box-shadow: var(--schatten-sm);
+  /* Lange Frage, viele Möglichkeiten, kleiner Laptop: lieber rollen, als dass
+     „Frage zeigen“ aus der Karte rutscht. */
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .spaltenKopf {
@@ -1059,6 +1063,34 @@
   text-wrap: balance;
 }
 
+/* Zum Vorlesen: groß genug, um im Stehen vom Tablet abzulesen. */
+.vorlesen {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--raum-2);
+}
+
+.vorlesen li {
+  display: flex;
+  align-items: center;
+  gap: var(--raum-2);
+  min-width: 0;
+  padding: var(--raum-2) var(--raum-3);
+  border: 1px solid var(--farbe-linie);
+  border-radius: var(--rundung-md);
+  font-size: var(--text-lg);
+  overflow-wrap: anywhere;
+}
+
+.vorlesen .optionsbuchstabe {
+  width: 1.75rem;
+  height: 1.75rem;
+  font-size: var(--text-xs);
+}
+
 /* Die Lösung sieht nur die Leitung - leise, mit einer grünen Kante. */
 .loesungszeile {
   display: flex;
@@ -1091,7 +1123,7 @@
 }
 
 .buehnenInhalt {
-  flex: 1;
+  flex: 1 0 9rem;
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -3156,6 +3188,7 @@ li[data-richtig="true"] .stimmenBalken > span {
   }
 
   .buehnenInhalt {
+    flex-basis: auto;
     overflow-y: visible;
   }
 

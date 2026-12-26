@@ -14,7 +14,7 @@ export const TYPWORT: Record<Fragetyp, string> = {
   bildauswahl: "Bildauswahl",
 };
 
-function zahl(wert: number, einheit = ""): string {
+export function zahl(wert: number, einheit = ""): string {
   return `${String(wert).replace(".", ",")} ${einheit}`.trim();
 }
 
