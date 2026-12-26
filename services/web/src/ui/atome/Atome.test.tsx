@@ -12,6 +12,7 @@ import { Monogramm } from "./Monogramm";
 import { Schalter } from "./Schalter";
 import { Spielknopf } from "./Spielknopf";
 import { Statuspunkt } from "./Statuspunkt";
+import { Tastaturfang } from "./Tastaturfang";
 import { Zeichenknopf } from "./Zeichenknopf";
 
 /**
@@ -306,5 +307,56 @@ describe("Schmuck wird nicht vorgelesen", () => {
   it("ein Etikett dagegen ist Text und wird gelesen", () => {
     render(<Etikett ton="gut">Verwalter</Etikett>);
     expect(screen.getByText("Verwalter")).not.toHaveAttribute("aria-hidden");
+  });
+});
+
+describe("Tastaturfang", () => {
+  function zeige() {
+    const zeichen = vi.fn();
+    const zurueck = vi.fn();
+    const taste = vi.fn();
+    render(
+      <Tastaturfang
+        beschriftung="Buchstaben"
+        onZeichen={zeichen}
+        onZurueck={zurueck}
+        onTaste={taste}
+      />,
+    );
+    return {
+      feld: screen.getByRole("textbox", { name: "Buchstaben" }),
+      zeichen,
+      zurueck,
+      taste,
+    };
+  }
+
+  it("meldet jeden Buchstaben einzeln und bleibt selbst leer", async () => {
+    const { feld, zeichen } = zeige();
+    await userEvent.click(feld);
+    await userEvent.keyboard("ab");
+    expect(zeichen.mock.calls).toEqual([["a"], ["b"]]);
+    expect(feld).toHaveValue(" ");
+  });
+
+  it("die Rücktaste kommt an, auch wenn das Feld scheinbar leer ist", async () => {
+    const { feld, zurueck, zeichen } = zeige();
+    await userEvent.click(feld);
+    await userEvent.keyboard("{Backspace}{Backspace}");
+    expect(zurueck).toHaveBeenCalledTimes(2);
+    expect(zeichen).not.toHaveBeenCalled();
+  });
+
+  it("Handytastaturen schicken ganze Stücke - die gehen gemeinsam weiter", () => {
+    const { feld, zeichen } = zeige();
+    fireEvent.change(feld, { target: { value: " Haus" } });
+    expect(zeichen).toHaveBeenCalledWith("Haus");
+  });
+
+  it("reicht andere Tasten weiter", async () => {
+    const { feld, taste } = zeige();
+    await userEvent.click(feld);
+    await userEvent.keyboard("{ArrowDown}");
+    expect(taste).toHaveBeenCalledWith(expect.objectContaining({ key: "ArrowDown" }));
   });
 });

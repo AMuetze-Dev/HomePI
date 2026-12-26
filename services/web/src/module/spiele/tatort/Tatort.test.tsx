@@ -31,6 +31,7 @@ function tatort(rest: Partial<TatortSicht> = {}): TatortSicht {
     abgehakt: [1],
     platz: [null, 3, null, null, null, null],
     kreuze: [8],
+    notizen: [],
     angeklagt: [],
     versuche: 3,
     loesung: null,
@@ -61,6 +62,52 @@ describe("Tatort am Handy", () => {
     await userEvent.click(werkzeug("Kreuz"));
     await userEvent.click(screen.getByRole("button", { name: "f1: Bad" }));
     expect(ziehe).toHaveBeenLastCalledWith({ art: "kreuz", feld: 35 });
+  });
+
+  it("Notizen: mit „Nur notieren“ setzt ein Tipp einen kleinen Buchstaben statt der Person", async () => {
+    const ziehe = vi.fn().mockResolvedValue(undefined);
+    render(<TatortSpieler sicht={tatort()} sitz={1} namen={NAMEN} ziehe={ziehe} />);
+    const notieren = screen.getByRole("checkbox", { name: /Nur notieren/ });
+    // Ohne Person gewählt ist erst Anna dran - wie beim Aufstellen.
+    await userEvent.click(notieren);
+    await userEvent.click(werkzeug("Clara"));
+    await userEvent.click(screen.getByRole("button", { name: "e1: Bad" }));
+    expect(ziehe).toHaveBeenCalledWith({ art: "notiz", feld: 34, person: 2 });
+    expect(screen.getByText(/Clara könnte hier gewesen sein/)).toBeInTheDocument();
+    // Das Kreuz ist kein Notizwerkzeug: dann ist der Schalter aus.
+    await userEvent.click(werkzeug("Kreuz"));
+    expect(screen.getByRole("checkbox", { name: /Nur notieren/ })).toBeDisabled();
+  });
+
+  it("zeigt Notizen im Feld und nennt sie", () => {
+    render(
+      <TatortSpieler
+        sicht={tatort({
+          notizen: [
+            [34, 0],
+            [34, 2],
+          ],
+        })}
+        sitz={1}
+        namen={NAMEN}
+        ziehe={vi.fn()}
+      />,
+    );
+    const feld = screen.getByRole("button", { name: "e1: Bad, notiert: Anna, Clara" });
+    expect(within(feld).getByText("A")).toBeInTheDocument();
+    expect(within(feld).getByText("C")).toBeInTheDocument();
+  });
+
+  it("wo jemand steht, treten die Notizen zurück", () => {
+    render(
+      <TatortSpieler
+        sicht={tatort({ notizen: [[3, 0]] })}
+        sitz={1}
+        namen={NAMEN}
+        ziehe={vi.fn()}
+      />,
+    );
+    expect(screen.getByRole("button", { name: "d6: Bad, Bruno" })).toBeInTheDocument();
   });
 
   it("hakt Hinweise ab", async () => {

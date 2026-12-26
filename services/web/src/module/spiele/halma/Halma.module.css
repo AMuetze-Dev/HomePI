@@ -1,7 +1,7 @@
 .spiel {
   display: grid;
   gap: var(--raum-3);
-  max-inline-size: 30rem;
+  max-inline-size: var(--spielbreite, 30rem);
 }
 
 .leise {
@@ -22,6 +22,10 @@
   grid-template-rows: repeat(17, minmax(0, 1fr));
   aspect-ratio: 26 / 29.4;
   inline-size: 100%;
+  /* Der Stern ist höher als breit: so schmal, dass er so hoch wird, wie
+     die anderen Bretter breit sind - sonst ragt er am Rechner unten raus. */
+  max-inline-size: calc(var(--spielbreite, 30rem) * 26 / 29.4);
+  margin-inline: auto;
   padding: var(--raum-2);
   border-radius: var(--rundung-lg);
   background: color-mix(in srgb, var(--reihe-4) 18%, var(--farbe-flaeche-erhoben));

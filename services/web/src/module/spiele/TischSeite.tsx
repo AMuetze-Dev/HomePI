@@ -255,118 +255,134 @@ export function TischSeite() {
         )
       }
     >
-      <Sitze stand={stand} />
-      {abend && <p className={stil.leise}>{abend}</p>}
-      {getrennt && (
-        <Hinweis ton="warnung">
-          Keine Verbindung - der Stand kommt, sobald das Netz wieder da ist.
-        </Hinweis>
-      )}
-
-      {!paar && !laeuft && (
-        <Abschnitt titel="Mitspieler einladen" id="spiele-einladen">
-          <p className={stil.status}>
-            Warte auf deinen Mitspieler … oder spiel solange allein.
-          </p>
-          <p className={stil.leise}>
-            Code <strong className={stil.code}>{stand.code}</strong> - oder QR-Code
-            scannen.
-          </p>
-          <div className={stil.qr}>
-            <QrKarte url={basis === null ? null : tischAdresse(basis, stand.code)} />
-          </div>
-        </Abschnitt>
-      )}
-
-      <ErgebnisBanner stand={stand} />
-
-      {stand.partie && !mit && (
-        <>
-          {laeuft && (
-            <Hinweis ton="neutral">
-              Du schaust zu - diese Partie spielen {spielerNamen}. Danach könnt ihr
-              zusammen etwas wählen.
+      {/* Drei Teile: am Handy untereinander wie immer, am Rechner das
+          Spiel groß links und Spieler, Einladung, Fernseher rechts daneben. */}
+      <div className={stil.tisch}>
+        <div className={stil.tischKopf}>
+          <Sitze stand={stand} />
+          {abend && <p className={stil.leise}>{abend}</p>}
+          {getrennt && (
+            <Hinweis ton="warnung">
+              Keine Verbindung - der Stand kommt, sobald das Netz wieder da ist.
             </Hinweis>
           )}
-          <TafelAnsicht sicht={stand.partie} namen={namen} />
-        </>
-      )}
-      {stand.partie && mit && (
-        <SpielerAnsicht
-          sicht={stand.partie}
-          sitz={stand.mein_sitz}
-          namen={namen}
-          ziehe={async (zug) => uebernehmen(await ziehe(stand.code, zug))}
-        />
-      )}
 
-      {fehler && (
-        <Hinweis ton="fehler" dringend>
-          {fehler}
-        </Hinweis>
-      )}
+          {!paar && !laeuft && (
+            <Abschnitt titel="Mitspieler einladen" id="spiele-einladen">
+              <p className={stil.status}>
+                Warte auf deinen Mitspieler … oder spiel solange allein.
+              </p>
+              <p className={stil.leise}>
+                Code <strong className={stil.code}>{stand.code}</strong> - oder QR-Code
+                scannen.
+              </p>
+              <div className={stil.qr}>
+                <QrKarte url={basis === null ? null : tischAdresse(basis, stand.code)} />
+              </div>
+            </Abschnitt>
+          )}
+        </div>
 
-      {laeuft && mit && (
-        <Knopfzeile>
-          <Knopf auspraegung="leise" groesse="sm" onClick={() => void aufgeben()}>
-            {stand.modus === "einzel"
-              ? "Spiel beenden"
-              : stand.gemeinsam
-                ? "Lösung aufdecken"
-                : "Aufgeben"}
-          </Knopf>
-        </Knopfzeile>
-      )}
+        <div className={stil.tischHaupt}>
+          {(stand.partie || fehler) && (
+            <div className={stil.buehne}>
+              <ErgebnisBanner stand={stand} />
 
-      {!laeuft && (
-        <Abschnitt
-          titel={stand.partie ? "Nächste Partie" : "Was spielen wir?"}
-          id="spiele-wahl"
-        >
-          {revanche && stand.spiel && (
+              {stand.partie && !mit && (
+                <>
+                  {laeuft && (
+                    <Hinweis ton="neutral">
+                      Du schaust zu - diese Partie spielen {spielerNamen}. Danach könnt
+                      ihr zusammen etwas wählen.
+                    </Hinweis>
+                  )}
+                  <TafelAnsicht sicht={stand.partie} namen={namen} />
+                </>
+              )}
+              {stand.partie && mit && (
+                <SpielerAnsicht
+                  sicht={stand.partie}
+                  sitz={stand.mein_sitz}
+                  namen={namen}
+                  ziehe={async (zug) => uebernehmen(await ziehe(stand.code, zug))}
+                />
+              )}
+
+              {fehler && (
+                <Hinweis ton="fehler" dringend>
+                  {fehler}
+                </Hinweis>
+              )}
+
+              {laeuft && mit && (
+                <Knopfzeile>
+                  <Knopf auspraegung="leise" groesse="sm" onClick={() => void aufgeben()}>
+                    {stand.modus === "einzel"
+                      ? "Spiel beenden"
+                      : stand.gemeinsam
+                        ? "Lösung aufdecken"
+                        : "Aufgeben"}
+                  </Knopf>
+                </Knopfzeile>
+              )}
+            </div>
+          )}
+
+          {!laeuft && (
+            <Abschnitt
+              titel={stand.partie ? "Nächste Partie" : "Was spielen wir?"}
+              id="spiele-wahl"
+            >
+              {revanche && stand.spiel && (
+                <Knopfzeile>
+                  <Spielknopf
+                    groesse="md"
+                    disabled={arbeitet}
+                    onClick={() =>
+                      void los(() => waehleSpiel(stand.code, stand.spiel ?? ""))
+                    }
+                  >
+                    Revanche
+                  </Spielknopf>
+                </Knopfzeile>
+              )}
+              {spiele && (
+                <Spielesammlung
+                  spiele={spiele}
+                  gesperrt={arbeitet}
+                  vorschlag={paar ? "duell" : "einzel"}
+                  grund={(s) => hinderungsgrund(s.modus, stand)}
+                  onWahl={(k) => void los(() => waehleSpiel(stand.code, k))}
+                  onZufall={zufall}
+                />
+              )}
+            </Abschnitt>
+          )}
+        </div>
+
+        <div className={stil.tischFuss}>
+          <Abschnitt titel="Fernseher" id="spiele-fernseher">
+            <p className={stil.leise}>
+              Auf dem Fernseher Spiele → Tafel öffnen und den Code{" "}
+              <strong>{stand.code}</strong> eingeben - dort steht das ganze Spielfeld für
+              alle.
+            </p>
+            {paar && !tischVoll(stand) && (
+              <p className={stil.leise}>
+                Für 2 gegen 2 setzen sich zwei weitere mit demselben Code dazu.
+              </p>
+            )}
             <Knopfzeile>
-              <Spielknopf
-                groesse="md"
-                disabled={arbeitet}
-                onClick={() => void los(() => waehleSpiel(stand.code, stand.spiel ?? ""))}
-              >
-                Revanche
-              </Spielknopf>
+              <KnopfWeg to={`/modul/spiele/tafel?code=${stand.code}`} groesse="sm">
+                Tafel hier öffnen
+              </KnopfWeg>
+              <Knopf auspraegung="leise" groesse="sm" onClick={() => void verlassen()}>
+                Tisch verlassen
+              </Knopf>
             </Knopfzeile>
-          )}
-          {spiele && (
-            <Spielesammlung
-              spiele={spiele}
-              gesperrt={arbeitet}
-              vorschlag={paar ? "duell" : "einzel"}
-              grund={(s) => hinderungsgrund(s.modus, stand)}
-              onWahl={(k) => void los(() => waehleSpiel(stand.code, k))}
-              onZufall={zufall}
-            />
-          )}
-        </Abschnitt>
-      )}
-
-      <Abschnitt titel="Fernseher" id="spiele-fernseher">
-        <p className={stil.leise}>
-          Auf dem Fernseher Spiele → Tafel öffnen und den Code{" "}
-          <strong>{stand.code}</strong> eingeben - dort steht das ganze Spielfeld für
-          alle.
-        </p>
-        {paar && !tischVoll(stand) && (
-          <p className={stil.leise}>
-            Für 2 gegen 2 setzen sich zwei weitere mit demselben Code dazu.
-          </p>
-        )}
-        <Knopfzeile>
-          <KnopfWeg to={`/modul/spiele/tafel?code=${stand.code}`} groesse="sm">
-            Tafel hier öffnen
-          </KnopfWeg>
-          <Knopf auspraegung="leise" groesse="sm" onClick={() => void verlassen()}>
-            Tisch verlassen
-          </Knopf>
-        </Knopfzeile>
-      </Abschnitt>
+          </Abschnitt>
+        </div>
+      </div>
       {dialog}
     </Tafel>
   );

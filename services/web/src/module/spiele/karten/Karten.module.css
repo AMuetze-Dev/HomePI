@@ -2,7 +2,7 @@
    Rot für Herz und Karo, sonst fast schwarz - auch im dunklen Thema, denn
    eine Karte ist ein Stück Papier. */
 .karte {
-  --breite: 3.25rem;
+  --breite: calc(3.25rem * var(--kartenmass, 1));
   position: relative;
   display: grid;
   place-items: center;
@@ -19,11 +19,11 @@
 }
 
 .karte[data-groesse="sm"] {
-  --breite: 2.5rem;
+  --breite: calc(2.5rem * var(--kartenmass, 1));
 }
 
 .karte[data-groesse="lg"] {
-  --breite: 4.5rem;
+  --breite: calc(4.5rem * var(--kartenmass, 1));
 }
 
 .karte[data-rot] {

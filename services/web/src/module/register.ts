@@ -71,12 +71,15 @@ export const OBERFLAECHEN: readonly ModulOberflaeche[] = [
     unterseiten: [
       // Offen wie das Quiz: Wer die Kachel ohne Konto antippt, landet hier -
       // mit dem Handy, also schmal.
-      { id: "start", wort: "Spiele", breite: "text", eigenerTitel: true },
+      // Am Rechner links Tisch und Fernseher, rechts die Spiele - deshalb weit.
+      { id: "start", wort: "Spiele", breite: "weit", eigenerTitel: true },
       // Das Handy am Tisch: erreicht man über Code oder QR, kein Menüpunkt.
       {
         id: "tisch",
         wort: "Am Tisch",
-        breite: "normal",
+        // Am Rechner: das Brett so groß, wie der Schirm hoch ist, Spieler
+        // und Fernseher in einer Spalte daneben.
+        breite: "weit",
         eigenerTitel: true,
         versteckt: true,
       },

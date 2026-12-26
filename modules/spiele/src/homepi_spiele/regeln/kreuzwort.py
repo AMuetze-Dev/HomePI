@@ -357,7 +357,16 @@ class Leeren(BaseModel):
     wort: int = Field(ge=0)
 
 
-_ZUG: TypeAdapter[Eintragen | Leeren] = TypeAdapter(Eintragen | Leeren)
+class Buchstabe(BaseModel):
+    """Ein Feld direkt im Gitter - so tippt man ein Kreuzworträtsel."""
+
+    art: Literal["buchstabe"]
+    feld: int = Field(ge=0)
+    #: Leer radiert das Feld aus.
+    zeichen: str = Field(max_length=1)
+
+
+_ZUG: TypeAdapter[Eintragen | Leeren | Buchstabe] = TypeAdapter(Eintragen | Leeren | Buchstabe)
 
 
 class KreuzWortSicht(BaseModel):
@@ -398,6 +407,22 @@ def _richtig(z: KreuzZustand, w: Wort) -> bool:
     return all(z.felder[i] == b for i, b in zip(zellen(w, z.breite), w.wort, strict=True))
 
 
+def _buchstabe(zustand: KreuzZustand, sitz: int, z_: Buchstabe) -> KreuzZustand:
+    zeichen = z_.zeichen.upper()
+    if zeichen and not "A" <= zeichen <= "Z":
+        raise Regelverstoss("Nur ein Buchstabe von A bis Z.")
+    if not any(z_.feld in zellen(w, zustand.breite) for w in zustand.woerter):
+        raise Regelverstoss("Das Feld ist schwarz.")
+    if zustand.felder[z_.feld] == zeichen:
+        return zustand
+    if any(_richtig(zustand, w) and z_.feld in zellen(w, zustand.breite) for w in zustand.woerter):
+        raise Regelverstoss("Das Feld gehört zu einem fertigen Wort.")
+    z = zustand.model_copy(deep=True)
+    z.felder[z_.feld] = zeichen
+    z.von[z_.feld] = sitz if zeichen else 0
+    return z
+
+
 class Kreuzwort(Spiel[KreuzZustand]):
     kennung: ClassVar[str] = "kreuzwort"
     titel: ClassVar[str] = "Kreuzwort zu zweit"
@@ -407,13 +432,11 @@ class Kreuzwort(Spiel[KreuzZustand]):
     ablauf: ClassVar[tuple[str, ...]] = (
         "Jeder sieht nur die Hälfte der Hinweise - die andere hat der Mitspieler.",
         (
-            "Tipp ein Wort an, gib die Lösung ein und trag sie ein. Umlaute dürfen als ä "
-            "oder ae kommen."
+            "Tipp ein Feld an und schreib los - jeder Buchstabe landet sofort im Gitter."
+            " Noch ein Tipp auf dasselbe Feld wechselt zwischen waagrecht und senkrecht."
         ),
-        (
-            "Mit ? lässt du einen Buchstaben offen. Sprecht euch ab: Gemeinsame "
-            "Buchstaben helfen beiden."
-        ),
+        "Ä, Ö und Ü werden zu AE, OE und UE. Die Rücktaste radiert.",
+        "Sprecht euch ab: Gemeinsame Buchstaben helfen beiden.",
     )
     zustand_typ: ClassVar[type[BaseModel]] = KreuzZustand
     modus = "gemeinsam"
@@ -449,6 +472,8 @@ class Kreuzwort(Spiel[KreuzZustand]):
         z_ = lies_zug(_ZUG, zug)
         if self.ergebnis(zustand) is not None:
             raise Regelverstoss("Das Rätsel ist vorbei.")
+        if isinstance(z_, Buchstabe):
+            return _buchstabe(zustand, sitz, z_)
         if z_.wort >= len(zustand.woerter):
             raise Regelverstoss("Dieses Wort gibt es nicht.")
         z = zustand.model_copy(deep=True)

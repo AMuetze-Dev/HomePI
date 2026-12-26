@@ -89,3 +89,34 @@ def test_die_loesung_bleibt_verdeckt_bis_zum_ende() -> None:
     assert len(sicht.hinweise) == len(z.fall.hinweise)
     aufgeloest = TATORT.sicht(TATORT.aufloesen(z), 2)
     assert aufgeloest.taeter == z.fall.taeter
+
+
+def test_notizen_mehrere_personen_je_feld_und_wieder_weg() -> None:
+    z = neu()
+    frei = [f for f in range(GROESSE * GROESSE) if f not in z.fall.gesperrt]
+    z = tu(z, 1, art="notiz", feld=frei[0], person=2)
+    z = tu(z, 2, art="notiz", feld=frei[0], person=0)
+    z = tu(z, 2, art="notiz", feld=frei[1], person=2)
+    # Sortiert nach Feld, dann Person - beide Handys sehen dasselbe.
+    assert z.notizen == [[frei[0], 0], [frei[0], 2], [frei[1], 2]]
+    z = tu(z, 1, art="notiz", feld=frei[0], person=2)
+    assert z.notizen == [[frei[0], 0], [frei[1], 2]]
+    assert TATORT.sicht(z, 1).notizen == z.notizen
+    # Notizen stellen niemanden auf.
+    assert z.platz == [None] * len(z.platz)
+
+
+def test_notizen_nicht_auf_moebeln_und_nicht_nach_dem_ende() -> None:
+    z = neu()
+    if z.fall.gesperrt:
+        with pytest.raises(Regelverstoss, match="niemand"):
+            tu(z, 1, art="notiz", feld=z.fall.gesperrt[0], person=0)
+    z = tu(z, 1, art="anklagen", person=z.fall.taeter)
+    with pytest.raises(Regelverstoss, match="abgeschlossen"):
+        tu(z, 1, art="notiz", feld=0, person=0)
+
+
+def test_ein_alter_spielstand_ohne_notizen_laedt() -> None:
+    roh = neu().model_dump()
+    del roh["notizen"]
+    assert TatortZustand.model_validate(roh).notizen == []

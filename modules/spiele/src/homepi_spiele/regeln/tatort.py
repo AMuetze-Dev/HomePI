@@ -360,6 +360,8 @@ class TatortZustand(BaseModel):
     fall: Fall
     platz: list[int | None]
     kreuze: list[int] = Field(default_factory=list)
+    #: Bleistift: [Feld, Person] - "könnte hier gewesen sein". Mehrere je Feld.
+    notizen: list[list[int]] = Field(default_factory=list)
     abgehakt: list[int] = Field(default_factory=list)
     angeklagt: list[int] = Field(default_factory=list)
     geloest: bool = False
@@ -377,6 +379,12 @@ class Kreuz(BaseModel):
     feld: int = Field(ge=0, lt=FELDER)
 
 
+class Notiz(BaseModel):
+    art: Literal["notiz"]
+    feld: int = Field(ge=0, lt=FELDER)
+    person: int = Field(ge=0, lt=len(PERSONEN))
+
+
 class Abhaken(BaseModel):
     art: Literal["abhaken"]
     hinweis: int = Field(ge=0)
@@ -387,8 +395,8 @@ class Anklagen(BaseModel):
     person: int = Field(ge=0, lt=OPFER)
 
 
-_ZUG: TypeAdapter[Setzen | Kreuz | Abhaken | Anklagen] = TypeAdapter(
-    Setzen | Kreuz | Abhaken | Anklagen
+_ZUG: TypeAdapter[Setzen | Kreuz | Notiz | Abhaken | Anklagen] = TypeAdapter(
+    Setzen | Kreuz | Notiz | Abhaken | Anklagen
 )
 
 
@@ -404,6 +412,7 @@ class TatortSicht(BaseModel):
     abgehakt: list[int]
     platz: list[int | None]
     kreuze: list[int]
+    notizen: list[list[int]]
     angeklagt: list[int]
     versuche: int = VERSUCHE
     #: Erst am Ende.
@@ -424,7 +433,7 @@ class Tatort(Spiel[TatortZustand]):
         ),
         (
             "Die Hinweise sagen, wo jemand steht oder nicht. Stellt die Personen auf, bis"
-            " alles passt - Kreuze helfen beim Ausschließen."
+            " alles passt - Kreuze und Notizen helfen beim Ausschließen."
         ),
         "Täter ist, wer als Einziger mit Viktor im selben Raum steht.",
         "Klagt an, wenn ihr sicher seid. Drei Fehlgriffe, und der Fall ist verloren.",
@@ -469,6 +478,14 @@ class Tatort(Spiel[TatortZustand]):
                 z.kreuze.remove(z_.feld)
             else:
                 z.kreuze = sorted([*z.kreuze, z_.feld])
+        elif isinstance(z_, Notiz):
+            if z_.feld in z.fall.gesperrt:
+                raise Regelverstoss("Dort kann niemand stehen.")
+            eintrag = [z_.feld, z_.person]
+            if eintrag in z.notizen:
+                z.notizen.remove(eintrag)
+            else:
+                z.notizen = sorted([*z.notizen, eintrag])
         elif isinstance(z_, Abhaken):
             if z_.hinweis >= len(z.fall.hinweise):
                 raise Regelverstoss("Diesen Hinweis gibt es nicht.")
@@ -497,6 +514,7 @@ class Tatort(Spiel[TatortZustand]):
             abgehakt=zustand.abgehakt,
             platz=zustand.platz,
             kreuze=zustand.kreuze,
+            notizen=zustand.notizen,
             angeklagt=zustand.angeklagt,
             loesung=fall.loesung if vorbei else None,
             taeter=fall.taeter if vorbei else None,
