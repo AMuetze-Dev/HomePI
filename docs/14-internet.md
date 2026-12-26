@@ -42,8 +42,8 @@ an drei Dingen gescheitert, und alle drei fallen mit Funnel weg:
 
 Das „nein" hängt an einem **eigenen Eingang**: Tailscale reicht die Anfragen
 auf dem Pi an `127.0.0.1:8081` weiter, Traefiks Eingang `funnel`. Dort hängen
-nur die Router, die ihn ausdrücklich nennen — `funnel-web`, `funnel-api` und
-`funnel-anmelden`. Ein neuer Dienst ist damit erst einmal **nicht**
+nur die Router, die ihn ausdrücklich nennen — `funnel-web`, `funnel-api`,
+`funnel-strom` und `funnel-anmelden`. Ein neuer Dienst ist damit erst einmal **nicht**
 öffentlich. Weil der Eingang nur an `127.0.0.1` horcht, erreicht ihn aus dem
 Netz niemand an Tailscale vorbei.
 
@@ -153,3 +153,13 @@ sudo tailscale funnel reset
 
 Danach ist nichts mehr öffentlich. Der Eingang in Traefik darf bleiben — ohne
 Funnel kommt dort nichts an.
+
+## Streams und Puffer
+
+`funnel-api` trägt `koerper-grenze-funnel`, eine `buffering`-Middleware gegen
+zu große Uploads. Sie puffert aber auch jede **Antwort**, bis sie vollständig
+ist. Für Server-Sent Events (`…/ereignisse` an Spieltisch und Quiz) heißt das:
+Aus dem Internet kommt kein einziger Push an, die Geräte sehen Änderungen erst
+beim Nachfragen alle 20 Sekunden. Die Streams laufen deshalb über einen
+eigenen Router `funnel-strom` ohne diese Middleware. Wer einen neuen Stream
+baut, nennt ihn `…/ereignisse` - dann gilt das für ihn mit.
