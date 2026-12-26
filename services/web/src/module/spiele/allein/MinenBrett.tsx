@@ -29,10 +29,12 @@ export function MinenBrett({
   sicht,
   frei,
   onTipp,
+  onZweitTipp,
 }: {
   sicht: MinenSicht;
   frei?: ReadonlySet<number>;
   onTipp?: (feld: number) => void;
+  onZweitTipp?: (feld: number) => void;
 }) {
   return (
     <Feldbrett
@@ -44,6 +46,7 @@ export function MinenBrett({
       feldKlasse={stil.feld}
       frei={frei}
       onTipp={onTipp}
+      onZweitTipp={onZweitTipp}
       feld={(i) => beschreibe(sicht.felder[i] ?? "")}
     />
   );

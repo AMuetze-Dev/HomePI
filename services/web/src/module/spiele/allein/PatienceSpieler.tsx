@@ -100,22 +100,31 @@ export function PatienceSpieler({ sicht, ziehe }: SpielerProps<PatienceSicht>) {
         </div>
       </div>
 
-      {wahl && (
-        <div className={brett.auftrag}>
-          {kartenname(wahl.karte)} - wohin?{" "}
-          <Knopf
-            groesse="sm"
-            auspraegung="primaer"
-            disabled={arbeitet}
-            onClick={() => nach("ziel")}
-          >
-            Aufs Ziel
-          </Knopf>{" "}
-          <Knopf groesse="sm" auspraegung="leise" onClick={() => setWahl(null)}>
-            Abbrechen
-          </Knopf>
-        </div>
-      )}
+      {/* Steht immer da, auch ohne Wahl - sonst springen die Reihen beim
+          Antippen nach unten. */}
+      <div
+        className={`${brett.auftrag} ${stil.wahl}`}
+        role="group"
+        aria-label="Gewählte Karte"
+      >
+        <span>{wahl ? `${kartenname(wahl.karte)} - wohin?` : "Karte antippen"}</span>
+        <Knopf
+          groesse="sm"
+          auspraegung="primaer"
+          disabled={!wahl || arbeitet}
+          onClick={() => nach("ziel")}
+        >
+          Aufs Ziel
+        </Knopf>
+        <Knopf
+          groesse="sm"
+          auspraegung="leise"
+          disabled={!wahl}
+          onClick={() => setWahl(null)}
+        >
+          Abbrechen
+        </Knopf>
+      </div>
 
       <div className={stil.reihen} role="group" aria-label="Reihen">
         {sicht.reihen.map((reihe, r) => (

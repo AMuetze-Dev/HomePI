@@ -85,6 +85,16 @@ services:
       traefik.http.routers.funnel-api.entrypoints: "funnel"
       traefik.http.routers.funnel-api.middlewares: "api-praefix@file,rate-limit-funnel@file,koerper-grenze-funnel@file"
       traefik.http.routers.funnel-api.service: "gateway"
+      # Die Streams (Server-Sent Events: Spieltisch, Quiz) OHNE
+      # koerper-grenze-funnel. Deren buffering-Middleware haelt auch die
+      # ANTWORT fest, bis sie vollstaendig ist - ein Stream ist das erst nach
+      # Minuten. Aus dem Internet kam deshalb kein Push an, die Geraete
+      # sahen Aenderungen erst beim naechsten Nachfragen (bis 20 s). Ein
+      # Stream hat keinen Koerper; eine Grenze braucht er nicht.
+      traefik.http.routers.funnel-strom.rule: "PathPrefix(`/api`) && Method(`GET`) && PathRegexp(`/ereignisse$$`)"
+      traefik.http.routers.funnel-strom.entrypoints: "funnel"
+      traefik.http.routers.funnel-strom.middlewares: "api-praefix@file,rate-limit-funnel@file"
+      traefik.http.routers.funnel-strom.service: "gateway"
       traefik.http.routers.funnel-anmelden.rule: "Path(`/api/auth/anmelden`)"
       traefik.http.routers.funnel-anmelden.entrypoints: "funnel"
       traefik.http.routers.funnel-anmelden.middlewares: "api-praefix@file,anmelde-bremse-funnel@file"

@@ -18,20 +18,26 @@ type Modus = (typeof MODI)[number]["wert"];
 
 /**
  * Minenfeld: Ein Tipp deckt auf oder setzt eine Fahne - je nachdem, was
- * oben gewählt ist. Unter einer Fahne deckt ein Tipp nicht auf, damit ein
+ * oben gewählt ist. Ein Rechtsklick setzt oder nimmt die Fahne immer, ohne
+ * umzuschalten. Unter einer Fahne deckt ein Tipp nicht auf, damit ein
  * Verrutschen nicht das Spiel kostet.
  */
 export function MinenSpieler({ sicht, ziehe }: SpielerProps<MinenSicht>) {
   const { sende, fehler, arbeitet } = useZug(ziehe);
   const [modus, setModus] = useState<Modus>("aufdecken");
   const vorbei = minenVorbei(sicht);
+  // Verdeckte Felder bleiben antippbar, auch unter einer Fahne - sonst
+  // käme dort kein Rechtsklick an. Was ein Tipp darauf tut, sagt `tipp`.
   const frei = new Set(
     vorbei || arbeitet
       ? []
-      : sicht.felder.flatMap((f, i) =>
-          f === "" || (f === "F" && modus === "fahne") ? [i] : [],
-        ),
+      : sicht.felder.flatMap((f, i) => (f === "" || f === "F" ? [i] : [])),
   );
+
+  function tipp(feld: number) {
+    if (modus === "aufdecken" && sicht.felder[feld] === "F") return;
+    void sende({ art: modus, feld });
+  }
 
   return (
     <div className={brett.spiel}>
@@ -39,9 +45,11 @@ export function MinenSpieler({ sicht, ziehe }: SpielerProps<MinenSicht>) {
         Minen: {sicht.minen} · Fahnen: {sicht.fahnen} · noch{" "}
         {sicht.seite * sicht.seite - sicht.minen - sicht.offen} Felder
       </p>
-      {sicht.offen === 0 && (
+      {!vorbei && (
         <p className={brett.auftrag}>
-          Tipp irgendwo hin - das erste Feld ist immer sicher.
+          {sicht.offen === 0
+            ? "Tipp irgendwo hin - das erste Feld ist immer sicher."
+            : "Rechtsklick setzt eine Fahne - oder unten umschalten."}
         </p>
       )}
       {!vorbei && (
@@ -55,7 +63,8 @@ export function MinenSpieler({ sicht, ziehe }: SpielerProps<MinenSicht>) {
       <MinenBrett
         sicht={sicht}
         frei={frei}
-        onTipp={(feld) => void sende({ art: modus, feld })}
+        onTipp={tipp}
+        onZweitTipp={(feld) => void sende({ art: "fahne", feld })}
       />
       <p className={brett.fehler} role="alert">
         {fehler}

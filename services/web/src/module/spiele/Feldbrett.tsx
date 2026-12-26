@@ -26,6 +26,8 @@ interface Props {
   gedreht?: boolean | undefined;
   /** Ohne `onTipp` ist das Brett nur zum Ansehen - ein Bild je Feld. */
   onTipp?: ((index: number) => void) | undefined;
+  /** Rechtsklick (am Handy oft: lange drücken) - das Browsermenü bleibt zu. */
+  onZweitTipp?: ((index: number) => void) | undefined;
   frei?: ReadonlySet<number> | undefined;
   brettKlasse?: string | undefined;
   feldKlasse?: string | undefined;
@@ -46,6 +48,7 @@ export function Feldbrett({
   feld,
   gedreht = false,
   onTipp,
+  onZweitTipp,
   frei,
   brettKlasse,
   feldKlasse,
@@ -81,6 +84,17 @@ export function Feldbrett({
             aria-pressed={f.waehlbar ? Boolean(f.gewaehlt) : undefined}
             disabled={!frei?.has(i)}
             onClick={() => onTipp(i)}
+            onContextMenu={
+              onZweitTipp
+                ? (e) => {
+                    // Kein Browsermenü über dem Brett - auch nicht auf
+                    // gesperrten Feldern. React reicht das Ereignis dort
+                    // trotzdem durch, deshalb prüft es `frei` selbst.
+                    e.preventDefault();
+                    if (frei?.has(i)) onZweitTipp(i);
+                  }
+                : undefined
+            }
           >
             {f.inhalt}
           </Druckflaeche>
