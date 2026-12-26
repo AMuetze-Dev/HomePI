@@ -165,3 +165,38 @@
   margin: 0;
   padding-inline-start: var(--raum-5);
 }
+
+/* Die Anleitung in Bildern: je Schritt ein Bild und was es zeigt. Auf
+   breiten Schirmen stehen zwei nebeneinander. */
+.bilder {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr));
+  gap: var(--raum-5) var(--raum-6);
+  padding-block-start: var(--raum-3);
+  border-block-start: 1px solid var(--farbe-rand);
+}
+
+.bilderTitel {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-size: var(--text-lg);
+}
+
+.bildschritt {
+  display: grid;
+  gap: var(--raum-2);
+  align-content: start;
+  margin: 0;
+  min-inline-size: 0;
+}
+
+.bildschritt figcaption {
+  font-size: var(--text-sm);
+  line-height: 1.45;
+}
+
+.bildschritt strong {
+  display: block;
+  margin-block-end: var(--raum-1);
+  font-size: var(--text-md);
+}

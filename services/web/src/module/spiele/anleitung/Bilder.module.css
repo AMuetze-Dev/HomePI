@@ -1,0 +1,392 @@
+/* Die Bildanleitung: kleine Bretter, Karten und Würfel - nur zum Ansehen. */
+
+.brett {
+  --feld: var(--raum-8);
+  display: inline-grid;
+  gap: 1px;
+  justify-self: start;
+  padding: var(--raum-1);
+  border-radius: var(--rundung-sm);
+  background: var(--farbe-rand);
+  max-inline-size: 100%;
+}
+
+.zeile {
+  /* Wie weit die Zeile eingerückt ist (Sechseck-Bretter) - setzt das Bild. */
+  --versatz: 0;
+  display: grid;
+  grid-template-columns: repeat(var(--spalten), var(--feld));
+  gap: 1px;
+}
+
+.brett[data-versatz] {
+  background: transparent;
+}
+
+.brett[data-versatz] .zeile {
+  margin-inline-start: calc(var(--versatz) * var(--feld) / 2);
+}
+
+.feld {
+  position: relative;
+  display: grid;
+  place-items: center;
+  block-size: var(--feld);
+  inline-size: var(--feld);
+  background: var(--farbe-flaeche-erhoben);
+  font-size: var(--text-md);
+  font-weight: var(--gewicht-halbfett);
+  line-height: 1;
+  color: var(--farbe-text);
+}
+
+.brett[data-versatz] .feld {
+  border-radius: var(--rundung-sm);
+  background: color-mix(in srgb, var(--farbe-text) 10%, var(--farbe-flaeche-erhoben));
+}
+
+.feld[data-leer] {
+  visibility: hidden;
+}
+
+/* Schachbrett: hell und dunkel, auch nachts - wie im Spiel. */
+.brett[data-art="schach"] .feld {
+  background: color-mix(in srgb, var(--reihe-1) 40%, var(--ton-500));
+  font-size: var(--text-2xl);
+}
+
+.brett[data-art="schach"] .feld[data-hell] {
+  background: color-mix(in srgb, var(--reihe-1) 10%, var(--ton-100));
+}
+
+.brett[data-art="schach"] .feld[data-figur="weiss"] {
+  color: var(--ton-50);
+  text-shadow:
+    0 0 1px var(--ton-950),
+    0 0 1px var(--ton-950),
+    0 1px 2px var(--ton-950);
+}
+
+.brett[data-art="schach"] .feld[data-figur="schwarz"] {
+  color: var(--ton-950);
+  text-shadow: 0 0 1px var(--ton-50);
+}
+
+/* Schnittpunkte (Go, Fünf in einer Reihe): Linien statt Kästchen. */
+.brett[data-art="schnitt"] {
+  gap: 0;
+  background: color-mix(in srgb, var(--reihe-4) 30%, var(--farbe-flaeche-erhoben));
+}
+
+.brett[data-art="schnitt"] .zeile {
+  gap: 0;
+}
+
+.brett[data-art="schnitt"] .feld {
+  background:
+    linear-gradient(var(--farbe-rand-stark), var(--farbe-rand-stark)) center / 1px 100%
+      no-repeat,
+    linear-gradient(var(--farbe-rand-stark), var(--farbe-rand-stark)) center / 100% 1px
+      no-repeat;
+}
+
+/* Mulden (Kalaha): runde Vertiefungen mit der Anzahl darin. */
+.brett[data-art="mulden"] {
+  gap: var(--raum-1);
+  background: color-mix(in srgb, var(--reihe-4) 25%, var(--farbe-flaeche-erhoben));
+}
+
+.brett[data-art="mulden"] .zeile {
+  gap: var(--raum-1);
+}
+
+.brett[data-art="mulden"] .feld {
+  border-radius: var(--rundung-voll);
+  background: color-mix(in srgb, var(--ton-900) 18%, var(--farbe-flaeche-erhoben));
+}
+
+.feld[data-block] {
+  background: color-mix(in srgb, var(--farbe-text) 45%, var(--farbe-flaeche-erhoben));
+}
+
+.feld[data-verdeckt] {
+  background: color-mix(in srgb, var(--farbe-text) 22%, var(--farbe-flaeche-erhoben));
+}
+
+.feld[data-verdeckt]::before {
+  content: "";
+}
+
+.feld[data-punkt]::before {
+  content: "";
+  inline-size: 25%;
+  aspect-ratio: 1;
+  border-radius: var(--rundung-voll);
+  background: var(--farbe-text);
+}
+
+.stein {
+  display: grid;
+  place-items: center;
+  inline-size: 78%;
+  aspect-ratio: 1;
+  border-radius: var(--rundung-voll);
+  font-size: var(--text-sm);
+  box-shadow: var(--schatten-sm);
+}
+
+.feld[data-figur="weiss"] .stein {
+  background: var(--ton-50);
+  color: var(--ton-900);
+  box-shadow: inset 0 0 0 1px var(--ton-500);
+}
+
+.feld[data-figur="schwarz"] .stein {
+  background: var(--ton-900);
+  color: var(--ton-50);
+}
+
+.feld[data-figur="a"] .stein {
+  background: var(--reihe-1);
+  color: var(--ton-50);
+}
+
+.feld[data-figur="b"] .stein {
+  background: var(--reihe-2);
+  color: var(--ton-50);
+}
+
+/* Die Marken liegen über allem. */
+.feld[data-hervor] {
+  box-shadow: inset 0 0 0 100vmax color-mix(in srgb, var(--reihe-4) 45%, transparent);
+}
+
+.feld[data-weg] {
+  box-shadow: inset 0 0 0 100vmax color-mix(in srgb, var(--reihe-3) 30%, transparent);
+}
+
+.feld[data-ziel]::after {
+  content: "";
+  position: absolute;
+  inline-size: 32%;
+  aspect-ratio: 1;
+  border-radius: var(--rundung-voll);
+  background: color-mix(in srgb, var(--reihe-3) 85%, var(--ton-900));
+}
+
+/* Steht etwas im Feld (eine Zahl), sitzt der Punkt in der Ecke - sonst
+   verdeckt er sie. */
+.feld[data-ziel]:not(:empty)::after {
+  inset-block-start: 6%;
+  inset-inline-end: 6%;
+  inline-size: 24%;
+}
+
+.feld[data-schlag]::after {
+  content: "";
+  position: absolute;
+  inset: 8%;
+  border: 3px solid var(--signal-fehler);
+  border-radius: var(--rundung-voll);
+}
+
+/* Reihen von Karten, Würfeln, Buchstaben, Stiften. */
+.reihe {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--raum-1);
+  align-items: center;
+}
+
+.wuerfel {
+  font-size: var(--text-3xl);
+  line-height: 1;
+  color: var(--farbe-text);
+}
+
+.wuerfel[data-gehalten] {
+  color: var(--reihe-1);
+}
+
+.buchstabe {
+  display: grid;
+  place-items: center;
+  inline-size: var(--raum-8);
+  block-size: var(--raum-8);
+  border-radius: var(--rundung-sm);
+  font-weight: var(--gewicht-halbfett);
+  color: var(--ton-50);
+  background: var(--ton-500);
+}
+
+.buchstabe[data-wertung="g"] {
+  background: color-mix(in srgb, var(--reihe-3) 85%, var(--ton-900));
+}
+
+.buchstabe[data-wertung="y"] {
+  background: var(--reihe-4);
+  color: var(--ton-950);
+}
+
+.stift {
+  display: grid;
+  place-items: center;
+  inline-size: var(--raum-6);
+  block-size: var(--raum-6);
+  border-radius: var(--rundung-voll);
+  font-size: var(--text-sm);
+  background: var(--farbe-flaeche-erhoben);
+  box-shadow: inset 0 0 0 1px var(--farbe-rand-stark);
+}
+
+.stift[data-farbe="rot"] {
+  background: var(--kartenfarbe-rot);
+}
+
+.stift[data-farbe="gelb"] {
+  background: var(--kartenfarbe-gelb);
+}
+
+.stift[data-farbe="gruen"] {
+  background: var(--kartenfarbe-gruen);
+}
+
+.stift[data-farbe="blau"] {
+  background: var(--kartenfarbe-blau);
+}
+
+.stift[data-farbe="lila"] {
+  background: var(--kartenfarbe-lila);
+}
+
+.stift[data-farbe="orange"] {
+  background: var(--kartenfarbe-orange);
+}
+
+.antwort {
+  display: inline-grid;
+  grid-template-columns: repeat(2, var(--raum-3));
+  gap: 2px;
+  margin-inline-start: var(--raum-2);
+}
+
+.antwort span {
+  inline-size: var(--raum-3);
+  block-size: var(--raum-3);
+  border-radius: var(--rundung-voll);
+}
+
+.antwort [data-pin="schwarz"] {
+  background: var(--ton-950);
+  box-shadow: inset 0 0 0 1px var(--ton-500);
+}
+
+.antwort [data-pin="weiss"] {
+  background: var(--ton-50);
+  box-shadow: inset 0 0 0 1px var(--ton-500);
+}
+
+.tafel {
+  display: grid;
+  gap: var(--raum-1);
+  padding: var(--raum-2) var(--raum-3);
+  border-radius: var(--rundung-sm);
+  background: var(--farbe-flaeche-erhoben);
+  font-size: var(--text-sm);
+}
+
+.tafelzeile {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--raum-4);
+}
+
+.tafelzeile > :last-child {
+  font-weight: var(--gewicht-halbfett);
+  font-variant-numeric: tabular-nums;
+}
+
+.tafelzeile[data-ton="gut"] > :last-child {
+  color: var(--signal-gut);
+}
+
+.tafelzeile[data-ton="schlecht"] > :last-child {
+  color: var(--signal-fehler);
+}
+
+.nebeneinander {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--raum-3);
+  align-items: end;
+}
+
+.teil {
+  display: grid;
+  gap: var(--raum-1);
+  justify-items: start;
+}
+
+.unter {
+  font-size: var(--text-xs);
+  color: var(--farbe-text-leise);
+}
+
+/* Mühle und Käsekästchen sind gezeichnet. */
+.muehle,
+.kaestchen {
+  inline-size: min(100%, 13rem);
+  block-size: auto;
+  color: var(--farbe-text);
+}
+
+.linie {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 0.06;
+  opacity: 0.6;
+}
+
+.punkt {
+  fill: currentColor;
+}
+
+.svgstein[data-figur="a"],
+.kasten[data-figur="a"] {
+  fill: var(--reihe-1);
+}
+
+.svgstein[data-figur="b"],
+.kasten[data-figur="b"] {
+  fill: var(--reihe-2);
+}
+
+.kasten {
+  opacity: 0.55;
+}
+
+.hof {
+  fill: color-mix(in srgb, var(--reihe-4) 55%, transparent);
+}
+
+.svgziel {
+  fill: color-mix(in srgb, var(--reihe-3) 85%, var(--ton-900));
+}
+
+.svgschlag {
+  fill: none;
+  stroke: var(--signal-fehler);
+  stroke-width: 0.09;
+}
+
+.strich {
+  stroke: currentColor;
+  stroke-width: 0.08;
+  stroke-linecap: round;
+}
+
+.strichNeu {
+  stroke: var(--reihe-4);
+  stroke-width: 0.12;
+  stroke-linecap: round;
+}
