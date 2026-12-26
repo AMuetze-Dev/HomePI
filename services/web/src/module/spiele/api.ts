@@ -347,6 +347,8 @@ export interface TatortSicht {
   /** Je Person das Feld, auf das ihr sie gestellt habt. */
   platz: (number | null)[];
   kreuze: number[];
+  /** Bleistift: [Feld, Person] - wer hier gewesen sein könnte. */
+  notizen: number[][];
   angeklagt: number[];
   versuche: number;
   loesung: number[] | null;

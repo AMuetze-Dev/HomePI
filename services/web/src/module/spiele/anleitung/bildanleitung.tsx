@@ -685,7 +685,7 @@ export const BILDANLEITUNG: Record<string, Bildschritt[]> = {
   tatort: [
     {
       titel: "Aufstellen und ausschließen",
-      text: "In jeder Zeile und jeder Spalte steht genau eine Person. Wo ein Möbelstück ist (grau), kann niemand stehen. Ein Kreuz merkt dir, wo jemand sicher nicht ist - so schrumpft die Auswahl, bis nur noch ein Platz übrig bleibt.",
+      text: "In jeder Zeile und jeder Spalte steht genau eine Person. Wo ein Möbelstück ist (grau), kann niemand stehen. Ein Kreuz merkt dir, wo jemand sicher nicht ist. Mit „Nur notieren“ schreibt ihr kleine Anfangsbuchstaben ins Feld: Wer könnte hier gewesen sein? So schrumpft die Auswahl, bis nur noch ein Platz übrig bleibt.",
       bild: (
         <Brett
           beschreibung="Ein Raster mit vier Personen A, B, C, D, je eine pro Zeile und Spalte, ein Möbelstück und einige Kreuze"

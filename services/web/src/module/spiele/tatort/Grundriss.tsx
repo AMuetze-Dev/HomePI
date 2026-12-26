@@ -43,6 +43,11 @@ export function Grundriss({
   const g = sicht.groesse;
   const auf = personenAuf(sicht);
   const kreuze = new Set(sicht.kreuze);
+  const notiert = new Map<number, number[]>();
+  for (const [feld, person] of sicht.notizen ?? []) {
+    if (feld === undefined || person === undefined) continue;
+    notiert.set(feld, [...(notiert.get(feld) ?? []), person]);
+  }
   const frei = new Set(
     gesperrt
       ? []
@@ -63,10 +68,16 @@ export function Grundriss({
         const ding = sicht.dinge[i] ?? null;
         const hier = auf.get(i) ?? [];
         const kreuz = kreuze.has(i) && hier.length === 0;
+        // Wo jemand steht, treten die Notizen zurück - die Figur gilt.
+        const notizen = hier.length === 0 ? (notiert.get(i) ?? []) : [];
         const teile = [sicht.raumnamen[raum] ?? ""];
         if (ding) teile.push(DINGE[ding].name);
         teile.push(...hier.map((p) => sicht.personen[p] ?? ""));
         if (kreuz) teile.push("Kreuz");
+        if (notizen.length > 0)
+          teile.push(
+            `notiert: ${notizen.map((p) => sicht.personen[p] ?? "").join(", ")}`,
+          );
         return {
           zustand: teile.join(", "),
           daten: {
@@ -90,6 +101,15 @@ export function Grundriss({
               {kreuz && (
                 <span className={eigen.kreuz} aria-hidden="true">
                   ×
+                </span>
+              )}
+              {notizen.length > 0 && (
+                <span className={eigen.notizen} aria-hidden="true">
+                  {notizen.map((p) => (
+                    <span key={p} data-person={p}>
+                      {sicht.personen[p]?.[0]}
+                    </span>
+                  ))}
                 </span>
               )}
             </>

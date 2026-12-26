@@ -1,6 +1,6 @@
 import { useState } from "react";
 
-import { Druckflaeche, Knopf, Knopfzeile } from "../../../ui";
+import { Druckflaeche, Kaestchen, Knopf, Knopfzeile } from "../../../ui";
 import type { TatortSicht } from "../api";
 import stil from "../Brettspiel.module.css";
 import type { SpielerProps } from "../katalog";
@@ -21,12 +21,17 @@ export function TatortSpieler({ sicht, ziehe }: SpielerProps<TatortSicht>) {
   const { sende, fehler, arbeitet } = useZug(ziehe);
   const [werkzeug, setWerkzeug] = useState<Werkzeug>(0);
   const [verdacht, setVerdacht] = useState<number | null>(null);
+  const [notieren, setNotieren] = useState(false);
   const vorbei = sicht.loesung !== null;
   const verdaechtige = sicht.personen.flatMap((_, p) => (p === sicht.opfer ? [] : [p]));
 
   function tippe(feld: number) {
     if (werkzeug === "kreuz") {
       void sende({ art: "kreuz", feld });
+      return;
+    }
+    if (notieren) {
+      void sende({ art: "notiz", feld, person: werkzeug });
       return;
     }
     const schon = sicht.platz[werkzeug] === feld;
@@ -40,7 +45,9 @@ export function TatortSpieler({ sicht, ziehe }: SpielerProps<TatortSicht>) {
           ? `${sicht.personen[sicht.taeter ?? 0] ?? ""} war es - hier standen alle wirklich.`
           : werkzeug === "kreuz"
             ? "Feld antippen: Kreuz setzen oder wegnehmen."
-            : `Wo war ${sicht.personen[werkzeug] ?? ""}? Feld antippen.`}
+            : notieren
+              ? `Notiz: ${sicht.personen[werkzeug] ?? ""} könnte hier gewesen sein - Feld antippen.`
+              : `Wo war ${sicht.personen[werkzeug] ?? ""}? Feld antippen.`}
       </p>
       {!vorbei && (
         <div className={eigen.werkzeuge} role="group" aria-label="Was ein Tipp setzt">
@@ -66,6 +73,15 @@ export function TatortSpieler({ sicht, ziehe }: SpielerProps<TatortSicht>) {
             Kreuz
           </Druckflaeche>
         </div>
+      )}
+      {!vorbei && (
+        <Kaestchen
+          checked={notieren && werkzeug !== "kreuz"}
+          disabled={werkzeug === "kreuz"}
+          onChange={(e) => setNotieren(e.target.checked)}
+        >
+          Nur notieren - kleine Buchstaben statt der Figur
+        </Kaestchen>
       )}
       <Grundriss sicht={sicht} onTipp={tippe} gesperrt={arbeitet || vorbei} />
       <Raeume sicht={sicht} />
