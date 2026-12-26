@@ -14,6 +14,7 @@ export function Kreuzgitter({
   sitz,
   namen,
   wort = null,
+  cursor = null,
   gesperrt = false,
   onTipp,
 }: {
@@ -22,6 +23,8 @@ export function Kreuzgitter({
   namen: string[];
   /** Das gewählte Wort - seine Felder sind hervorgehoben. */
   wort?: number | null;
+  /** Das Feld, in das der nächste Buchstabe kommt. */
+  cursor?: number | null;
   gesperrt?: boolean;
   onTipp?: (feld: number) => void;
 }) {
@@ -64,6 +67,7 @@ export function Kreuzgitter({
               loesung: !f && Boolean(loesung),
               falsch: Boolean(loesung && f && f !== loesung),
               wort: markiert.has(i),
+              cursor: i === cursor,
             },
             inhalt: (
               <>

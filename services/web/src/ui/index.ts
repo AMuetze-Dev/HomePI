@@ -5,6 +5,7 @@ export { Chip } from "./atome/Chip";
 export { Druckflaeche } from "./atome/Druckflaeche";
 export { Eingabe, Mehrzeiler, Wahl } from "./atome/Eingabe";
 export { Kaestchen } from "./atome/Kaestchen";
+export { Tastaturfang } from "./atome/Tastaturfang";
 export { Klappkopf } from "./molekuele/Klappkopf";
 export { Regler } from "./atome/Regler";
 export { Spielknopf, type Spielton } from "./atome/Spielknopf";

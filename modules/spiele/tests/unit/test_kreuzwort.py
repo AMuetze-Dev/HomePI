@@ -70,3 +70,34 @@ def test_alles_richtig_ist_geschafft() -> None:
     ergebnis = KREUZWORT.ergebnis(z)
     assert ergebnis is not None and ergebnis.geschafft
     assert all(w.hinweis is not None for w in KREUZWORT.sicht(z, None).woerter)
+
+
+def test_einzelne_buchstaben_direkt_ins_gitter() -> None:
+    z = neu()
+    w = z.woerter[0]
+    erste, zweite = zellen(w, z.breite)[:2]
+    z = tu(z, 1, art="buchstabe", feld=erste, zeichen="x")
+    assert (z.felder[erste], z.von[erste]) == ("X", 1)
+    z = tu(z, 2, art="buchstabe", feld=zweite, zeichen="Q")
+    assert z.von[zweite] == 2
+    # Leer heißt: wegradieren - dann gehört das Feld niemandem mehr.
+    z = tu(z, 1, art="buchstabe", feld=zweite, zeichen="")
+    assert (z.felder[zweite], z.von[zweite]) == ("", 0)
+    with pytest.raises(Regelverstoss, match="Buchstabe"):
+        tu(z, 1, art="buchstabe", feld=erste, zeichen="1")
+    schwarz = next(
+        i for i in range(z.breite * z.hoehe) if not any(i in zellen(v, z.breite) for v in z.woerter)
+    )
+    with pytest.raises(Regelverstoss, match="schwarz"):
+        tu(z, 1, art="buchstabe", feld=schwarz, zeichen="A")
+
+
+def test_ein_fertiges_wort_bleibt_stehen_gleicher_buchstabe_ist_kein_fehler() -> None:
+    z = neu()
+    w = z.woerter[0]
+    z = tu(z, 1, art="wort", wort=0, text=w.wort)
+    erste = zellen(w, z.breite)[0]
+    # Beim Durchtippen eines kreuzenden Worts derselbe Buchstabe: nichts passiert.
+    assert tu(z, 2, art="buchstabe", feld=erste, zeichen=w.wort[0]).felder == z.felder
+    with pytest.raises(Regelverstoss, match="fertig"):
+        tu(z, 2, art="buchstabe", feld=erste, zeichen="")
