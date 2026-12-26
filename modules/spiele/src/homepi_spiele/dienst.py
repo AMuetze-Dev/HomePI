@@ -64,6 +64,7 @@ from .regeln.schwimmen import SCHWIMMEN
 from .regeln.sechsundsechzig import SECHSUNDSECHZIG
 from .regeln.stichauftrag import STICH
 from .regeln.sudoku import SUDOKU
+from .regeln.tandem import TANDEM
 from .regeln.tatort import TATORT
 from .regeln.teams import TEAMBRETTER, TEAMSCHIFFE, team
 from .regeln.viergewinnt import VIER
@@ -122,6 +123,7 @@ SPIELE: dict[str, Spiel[Any]] = {
         TEAMSCHIFFE,
         *TEAMBRETTER,
         TEAMBUNT,
+        TANDEM,
         PAARE,
     )
 }

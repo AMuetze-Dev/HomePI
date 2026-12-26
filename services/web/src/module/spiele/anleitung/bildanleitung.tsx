@@ -1363,3 +1363,47 @@ BILDANLEITUNG.kennenpaare = [
   },
   ...BILDANLEITUNG.kennen!,
 ];
+BILDANLEITUNG.tandem = [
+  {
+    titel: "Zwei Bretter, zwei Teams",
+    text: "Platz 1 und 3 gegen 2 und 4. Auf Brett A spielt 1 Weiß gegen 2, auf Brett B 4 Weiß gegen 3 - Partner haben verschiedene Farben.",
+    bild: (
+      <Brett
+        beschreibung="Zwei Teams: die Steine eines Teams haben dieselbe Farbe"
+        zeilen={["ab", "ba"]}
+      />
+    ),
+  },
+  {
+    titel: "Geschlagenes wandert",
+    text: "Was du schlägst, bekommt dein Partner in seine Reserve. Statt zu ziehen, setzt er es auf ein leeres Feld - auch mitten ins Geschehen.",
+    bild: (
+      <Brett
+        art="schach"
+        figuren="schach"
+        beschreibung="Ein schwarzer Springer wird auf e5 eingesetzt"
+        zeilen={[
+          "....k...",
+          "........",
+          "........",
+          "....n...",
+          "........",
+          "........",
+          "........",
+          "....K...",
+        ]}
+        marken={[
+          "........",
+          "........",
+          "........",
+          "....*...",
+          "........",
+          "........",
+          "........",
+          "........",
+        ]}
+      />
+    ),
+  },
+  ...BILDANLEITUNG.schach!,
+];

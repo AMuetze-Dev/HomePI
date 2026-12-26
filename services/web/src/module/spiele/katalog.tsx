@@ -57,6 +57,8 @@ import { RommeSpieler } from "./romme/RommeSpieler";
 import { RommeTafel } from "./romme/RommeTafel";
 import { BombeSpieler } from "./bombe/BombeSpieler";
 import { BombeTafel } from "./bombe/BombeTafel";
+import { TandemSpieler } from "./tandem/TandemSpieler";
+import { TandemTafel } from "./tandem/TandemTafel";
 import { KennenSpieler } from "./kennen/KennenSpieler";
 import { KennenTafel } from "./kennen/KennenTafel";
 import { WortSpieler } from "./wort/WortSpieler";
@@ -135,6 +137,7 @@ const ANSICHTEN: Record<PartieSicht["spiel"], Ansichten> = {
   romme: { Spieler: RommeSpieler, Tafel: RommeTafel },
   wortduell: { Spieler: WortSpieler, Tafel: WortTafel },
   kennen: { Spieler: KennenSpieler, Tafel: KennenTafel },
+  tandem: { Spieler: TandemSpieler, Tafel: TandemTafel },
   entschaerfen: { Spieler: BombeSpieler, Tafel: BombeTafel },
   kunterbunt: { Spieler: BuntSpieler, Tafel: BuntTafel },
   expedition: { Spieler: ExpSpieler, Tafel: ExpTafel },

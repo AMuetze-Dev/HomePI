@@ -744,6 +744,35 @@ export interface AlleinSicht {
   innen: PartieSicht;
 }
 
+// ------------------------------------------------------------ Tandemschach
+
+export interface TandemBrettSicht {
+  felder: string[];
+  schach: boolean;
+  letzter: string[] | null;
+  notation: string[];
+  /** Wer hier Weiß und wer Schwarz spielt. */
+  weiss: number;
+  schwarz: number;
+}
+
+export interface TandemSicht {
+  spiel: "tandem";
+  bretter: TandemBrettSicht[];
+  /** Das Brett, an dem dieser Platz spielt - die Tafel hat keins. */
+  eigenes: number | null;
+  weiss: boolean | null;
+  /** Wer gerade zieht - auf jedem Brett einer. */
+  dran: number[];
+  /** Je Platz die Reserve als Figurcodes ("bN"). */
+  reserven: string[][];
+  /** Die eigene Reserve, deutsch abgekürzt (D, T, L, S, B). */
+  reserve: string[];
+  zuege: Record<string, string[]>;
+  /** Welche Figur (deutsch abgekürzt) sich wohin setzen lässt. */
+  setzbar: Record<string, string[]>;
+}
+
 /** Ein Duell zu viert: jedes Team ist dort ein Spieler, im Team wird abwechselnd gezogen. */
 export interface TeamBrettSicht {
   spiel: "teambrett";
@@ -814,6 +843,7 @@ export interface TeamSchiffeSicht {
 
 export type PartieSicht =
   | MemorySicht
+  | TandemSicht
   | SchiffeSicht
   | VierSicht
   | SchachSicht
