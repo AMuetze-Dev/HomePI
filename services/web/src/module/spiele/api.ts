@@ -859,6 +859,46 @@ export interface ZellenSicht {
   abgelegt: number;
 }
 
+/** Nonogramm: Zahlen am Rand, ein Bild zum Ausmalen. */
+export interface NonoSicht {
+  spiel: "nonogramm";
+  /** Zu zweit `null` - dann malen beide. */
+  spieler: number | null;
+  breite: number;
+  hoehe: number;
+  zeilen: number[][];
+  spalten: number[][];
+  /** 0 leer, 1 gefüllt, 2 als leer markiert. */
+  felder: number[];
+  zeilen_fertig: boolean[];
+  spalten_fertig: boolean[];
+  /** Erst nach dem Aufgeben: das ganze Bild. */
+  aufgeloest: number[] | null;
+}
+
+/** Steckbrett: 7 mal 7 Felder, nur das Kreuz zählt. */
+export interface SteckSicht {
+  spiel: "steckbrett";
+  spieler: number;
+  stifte: boolean[];
+  loecher: boolean[];
+  /** Je Stift (Feldnummer als Schlüssel), wohin er springen kann. */
+  spruenge: Record<string, number[]>;
+  uebrig: number;
+  letzter: number[] | null;
+}
+
+/** Schiebepuzzle: 0 ist die Lücke. */
+export interface SchiebeSicht {
+  spiel: "schiebepuzzle";
+  spieler: number;
+  seite: number;
+  felder: number[];
+  schiebbar: number[];
+  zuege: number;
+  richtig: number;
+}
+
 // ---------------------------------------------------------------- 2 gegen 2
 
 export interface TeamSchiffeSicht {
@@ -875,6 +915,9 @@ export type PartieSicht =
   | TandemSicht
   | PyramidenSicht
   | ZellenSicht
+  | NonoSicht
+  | SteckSicht
+  | SchiebeSicht
   | SchiffeSicht
   | VierSicht
   | SchachSicht

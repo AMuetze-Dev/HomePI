@@ -57,6 +57,9 @@ import { RommeSpieler } from "./romme/RommeSpieler";
 import { RommeTafel } from "./romme/RommeTafel";
 import { BombeSpieler } from "./bombe/BombeSpieler";
 import { BombeTafel } from "./bombe/BombeTafel";
+import { NonogrammSpieler, NonogrammTafel } from "./raetsel/Nonogramm";
+import { SchiebepuzzleSpieler, SchiebepuzzleTafel } from "./raetsel/Schiebepuzzle";
+import { SteckbrettSpieler, SteckbrettTafel } from "./raetsel/Steckbrett";
 import { FreieZellenSpieler, FreieZellenTafel } from "./solitaer/FreieZellen";
 import { PyramideSpieler, PyramideTafel } from "./solitaer/Pyramide";
 import { TandemSpieler } from "./tandem/TandemSpieler";
@@ -153,6 +156,9 @@ const ANSICHTEN: Record<PartieSicht["spiel"], Ansichten> = {
   patience: { Spieler: PatienceSpieler, Tafel: PatienceTafel },
   pyramide: { Spieler: PyramideSpieler, Tafel: PyramideTafel },
   freiezellen: { Spieler: FreieZellenSpieler, Tafel: FreieZellenTafel },
+  nonogramm: { Spieler: NonogrammSpieler, Tafel: NonogrammTafel },
+  steckbrett: { Spieler: SteckbrettSpieler, Tafel: SteckbrettTafel },
+  schiebepuzzle: { Spieler: SchiebepuzzleSpieler, Tafel: SchiebepuzzleTafel },
   teamschiffe: { Spieler: TeamSchiffeSpieler, Tafel: TeamSchiffeTafel },
   memory: { Spieler: MemorySpieler, Tafel: MemoryTafel },
 };

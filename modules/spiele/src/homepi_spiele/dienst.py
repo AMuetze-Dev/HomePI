@@ -56,6 +56,13 @@ from .regeln.maumau import MAUMAU
 from .regeln.memory import MEMORY, MEMORY_ALLEIN, MEMORY_KLEIN
 from .regeln.muehle import MUEHLE
 from .regeln.nebel import NEBEL
+from .regeln.raetsel import (
+    NONOGRAMM,
+    NONOGRAMM_ZUSAMMEN,
+    SCHIEBEPUZZLE,
+    SCHIEBEPUZZLE_KLEIN,
+    STECKBRETT,
+)
 from .regeln.reversi import REVERSI
 from .regeln.romme import ROMME
 from .regeln.schach import SCHACH
@@ -114,10 +121,15 @@ SPIELE: dict[str, Spiel[Any]] = {
         BLINDFLUG,
         STICH,
         PATIENCE_ZUSAMMEN,
+        NONOGRAMM_ZUSAMMEN,
         MINENFELD,
         PATIENCE,
         PYRAMIDE,
         FREIE_ZELLEN,
+        NONOGRAMM,
+        STECKBRETT,
+        SCHIEBEPUZZLE,
+        SCHIEBEPUZZLE_KLEIN,
         MEMORY_ALLEIN,
         SUDOKU_ALLEIN,
         KREUZWORT_ALLEIN,

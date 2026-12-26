@@ -1457,3 +1457,88 @@ BILDANLEITUNG.freiezellen = [
   },
   BILDANLEITUNG.patience![1]!,
 ];
+BILDANLEITUNG.nonogramm = [
+  {
+    titel: "Zahlen am Rand",
+    text: "Die Zahlen sagen, wie lange Blöcke in der Zeile gefüllt sind - der Reihe nach. „3 1“ heißt: drei am Stück, mindestens ein Feld Lücke, dann eins.",
+    bild: (
+      <Brett
+        beschreibung="Eine Zeile mit drei gefüllten Feldern, einer Lücke und einem gefüllten Feld"
+        zeilen={["###.#."]}
+      />
+    ),
+  },
+  {
+    titel: "Füllen und Kreuzen",
+    text: "Tipp ein Feld an, um es zu füllen. Mit „Bleibt leer“ (oder lange drücken) setzt du ein Kreuz, wo sicher nichts hinkommt. Raten musst du nie.",
+    bild: (
+      <Brett
+        beschreibung="Gefüllte Felder und ein Feld mit Kreuz"
+        zeilen={[["#", "#", "×", "."]]}
+      />
+    ),
+  },
+];
+BILDANLEITUNG.nonogrammzusammen = [
+  {
+    titel: "Zu zweit",
+    text: "Ihr malt beide gleichzeitig am selben Bild. Teilt euch auf - der eine von oben, der andere von unten.",
+    bild: (
+      <Brett
+        beschreibung="Zwei Spieler malen in verschiedenen Ecken"
+        zeilen={["ab", ".."]}
+      />
+    ),
+  },
+  ...BILDANLEITUNG.nonogramm,
+];
+BILDANLEITUNG.steckbrett = [
+  {
+    titel: "Springen",
+    text: "Ein Stift springt gerade über einen Nachbarn in ein freies Loch dahinter. Der übersprungene geht vom Brett.",
+    bild: (
+      <Brett
+        beschreibung="Ein Stift springt über seinen Nachbarn in das freie Loch"
+        zeilen={["ww."]}
+        marken={["*xo"]}
+      />
+    ),
+  },
+  {
+    titel: "Einer bleibt",
+    text: "Geht kein Sprung mehr, ist Schluss. Geschafft ist es mit einem einzigen Stift - am schönsten genau in der Mitte.",
+    bild: (
+      <Brett
+        beschreibung="Ein einzelner Stift in der Mitte"
+        zeilen={["...", ".w.", "..."]}
+      />
+    ),
+  },
+];
+BILDANLEITUNG.schiebepuzzle = [
+  {
+    titel: "Schieben",
+    text: "Tipp einen Stein in derselben Reihe oder Spalte wie die Lücke an. Er rutscht in die Lücke - die Steine dazwischen rutschen mit.",
+    bild: (
+      <Brett
+        beschreibung="Drei Steine und eine Lücke in einer Reihe"
+        zeilen={[["1", "2", " ", "3"]]}
+      />
+    ),
+  },
+  {
+    titel: "Der Reihe nach",
+    text: "Geschafft, wenn die Zahlen der Reihe nach liegen und die Lücke unten rechts ist.",
+    bild: (
+      <Brett
+        beschreibung="Gelöst: 1 bis 8 der Reihe nach, die Lücke unten rechts"
+        zeilen={[
+          ["1", "2", "3"],
+          ["4", "5", "6"],
+          ["7", "8", " "],
+        ]}
+      />
+    ),
+  },
+];
+BILDANLEITUNG.schiebepuzzleklein = BILDANLEITUNG.schiebepuzzle;
