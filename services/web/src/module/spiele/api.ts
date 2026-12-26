@@ -734,6 +734,14 @@ export interface StichSicht {
   letztes: [number, string] | null;
 }
 
+// ---------------------------------------------------------- Allein-Fassung
+
+/** Ein Rätsel, das es schon gibt, allein gespielt - immer als Platz 1. */
+export interface AlleinSicht {
+  spiel: "allein";
+  innen: PartieSicht;
+}
+
 // ----------------------------------------------------------------- Memory
 
 export interface MemorySicht {
@@ -841,7 +849,7 @@ export interface Tischstand {
   /** Wer bei der laufenden Partie mitspielt - die anderen schauen zu. */
   spieler: number[];
   partie_nummer: number;
-  partie: PartieSicht | null;
+  partie: PartieSicht | AlleinSicht | null;
   am_zug: number[];
   ergebnis: Ergebnis | null;
   bilanz: Bilanz;

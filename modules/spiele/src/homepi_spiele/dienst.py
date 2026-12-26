@@ -28,6 +28,13 @@ from homepi_core import ServiceError
 from pydantic import BaseModel
 
 from .regeln import Ergebnis, Regelverstoss, Spiel, gegner
+from .regeln.allein import (
+    CODE_ALLEIN,
+    KREUZWORT_ALLEIN,
+    SUDOKU_ALLEIN,
+    TATORT_ALLEIN,
+    WORT_ALLEIN,
+)
 from .regeln.backgammon import BACKGAMMON
 from .regeln.blindflug import BLINDFLUG
 from .regeln.codeknacker import CODE
@@ -107,6 +114,11 @@ SPIELE: dict[str, Spiel[Any]] = {
         MINENFELD,
         PATIENCE,
         MEMORY_ALLEIN,
+        SUDOKU_ALLEIN,
+        KREUZWORT_ALLEIN,
+        TATORT_ALLEIN,
+        WORT_ALLEIN,
+        CODE_ALLEIN,
         TEAMSCHIFFE,
     )
 }

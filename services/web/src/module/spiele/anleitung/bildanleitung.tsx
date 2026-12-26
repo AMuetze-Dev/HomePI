@@ -1318,3 +1318,10 @@ export const BILDANLEITUNG: Record<string, Bildschritt[]> = {
     SCHIFFE_SCHIESSEN,
   ],
 };
+
+// Die Allein-Fassungen spielen nach denselben Regeln - dieselben Bilder.
+BILDANLEITUNG.sudokuallein = BILDANLEITUNG.sudoku!;
+BILDANLEITUNG.kreuzwortallein = BILDANLEITUNG.kreuzwort!;
+BILDANLEITUNG.tatortallein = BILDANLEITUNG.tatort!;
+BILDANLEITUNG.wortallein = BILDANLEITUNG.tageswort!;
+BILDANLEITUNG.codeallein = BILDANLEITUNG.code!;

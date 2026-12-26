@@ -2,7 +2,7 @@ import type { ComponentType } from "react";
 
 import { MinenSpieler, MinenTafel } from "./allein/MinenSpieler";
 import { PatienceSpieler, PatienceTafel } from "./allein/PatienceSpieler";
-import type { PartieSicht, Zug } from "./api";
+import type { AlleinSicht, PartieSicht, Zug } from "./api";
 import { FlugSpieler } from "./blindflug/FlugSpieler";
 import { FlugTafel } from "./blindflug/FlugTafel";
 import { ExpSpieler } from "./expedition/ExpSpieler";
@@ -77,6 +77,8 @@ export interface SpielerProps<S> {
   sitz: number;
   namen: string[];
   ziehe: (zug: Zug) => Promise<void>;
+  /** Eine Allein-Fassung: Es gibt keinen anderen, dessen Stand man zeigt. */
+  allein?: boolean;
 }
 
 export interface TafelProps<S> {
@@ -135,14 +137,43 @@ const ANSICHTEN: Record<PartieSicht["spiel"], Ansichten> = {
   memory: { Spieler: MemorySpieler, Tafel: MemoryTafel },
 };
 
-export function SpielerAnsicht(props: SpielerProps<PartieSicht>) {
-  const { Spieler } = ANSICHTEN[props.sicht.spiel];
+/**
+ * Eine Allein-Fassung zeigt das Spiel dahinter, so wie es Platz 1 sieht - es
+ * spielt dort immer als Platz 1, egal wo am Tisch man sitzt.
+ */
+function AlleinSpieler({ sicht, sitz, namen, ziehe }: SpielerProps<AlleinSicht>) {
+  const { Spieler } = ANSICHTEN[sicht.innen.spiel];
   const Ansicht = Spieler as ComponentType<SpielerProps<PartieSicht>>;
-  return <Ansicht {...props} />;
+  return (
+    <Ansicht
+      sicht={sicht.innen}
+      sitz={1}
+      namen={[namen[sitz - 1] ?? "Du", ""]}
+      ziehe={ziehe}
+      allein
+    />
+  );
 }
 
-export function TafelAnsicht(props: TafelProps<PartieSicht>) {
-  const { Tafel } = ANSICHTEN[props.sicht.spiel];
+function AlleinTafel({ sicht, namen }: TafelProps<AlleinSicht>) {
+  const { Tafel } = ANSICHTEN[sicht.innen.spiel];
   const Ansicht = Tafel as ComponentType<TafelProps<PartieSicht>>;
-  return <Ansicht {...props} />;
+  return <Ansicht sicht={sicht.innen} namen={namen} />;
+}
+
+export function SpielerAnsicht({
+  sicht,
+  ...rest
+}: SpielerProps<PartieSicht | AlleinSicht>) {
+  if (sicht.spiel === "allein") return <AlleinSpieler {...rest} sicht={sicht} />;
+  const Ansicht = ANSICHTEN[sicht.spiel].Spieler as ComponentType<
+    SpielerProps<PartieSicht>
+  >;
+  return <Ansicht {...rest} sicht={sicht} />;
+}
+
+export function TafelAnsicht({ sicht, namen }: TafelProps<PartieSicht | AlleinSicht>) {
+  if (sicht.spiel === "allein") return <AlleinTafel sicht={sicht} namen={namen} />;
+  const Ansicht = ANSICHTEN[sicht.spiel].Tafel as ComponentType<TafelProps<PartieSicht>>;
+  return <Ansicht sicht={sicht} namen={namen} />;
 }
