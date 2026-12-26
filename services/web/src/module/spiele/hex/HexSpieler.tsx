@@ -11,10 +11,16 @@ import { Hexbrett } from "./Hexbrett";
 import { Richtung } from "./Richtung";
 
 /** Hex am Handy: ein Feld wählen, dann setzen - die Felder sind klein. */
-export function HexSpieler({ sicht, sitz, namen, ziehe }: SpielerProps<HexSicht>) {
+export function HexSpieler({
+  sicht,
+  sitz,
+  namen,
+  ziehe,
+  zugrecht,
+}: SpielerProps<HexSicht>) {
   const [gewaehlt, setGewaehlt] = useState<number | null>(null);
   const { sende, fehler, arbeitet } = useZug(ziehe);
-  const dran = sicht.dran === sitz;
+  const dran = sicht.dran === sitz && (zugrecht?.darf ?? true);
   const frei = new Set(
     dran && !arbeitet ? sicht.brett.flatMap((s, i) => (s === 0 ? [i] : [])) : [],
   );
@@ -27,7 +33,7 @@ export function HexSpieler({ sicht, sitz, namen, ziehe }: SpielerProps<HexSicht>
 
   return (
     <div className={stil.spiel}>
-      <Dran dran={sicht.dran} sitz={sitz} namen={namen} />
+      <Dran dran={sicht.dran} sitz={sitz} namen={namen} zugrecht={zugrecht} />
       <Richtung sitz={sitz} namen={namen} />
       {dran && sicht.darf_tauschen && (
         <p className={stil.auftrag}>

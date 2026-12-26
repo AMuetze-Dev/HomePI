@@ -742,6 +742,19 @@ export interface AlleinSicht {
   innen: PartieSicht;
 }
 
+/** Ein Duell zu viert: jedes Team ist dort ein Spieler, im Team wird abwechselnd gezogen. */
+export interface TeamBrettSicht {
+  spiel: "teambrett";
+  /** Die Sicht des Duells - mit dem eigenen Team als Spieler. */
+  innen: PartieSicht;
+  team: number | null;
+  /** Wer gerade zieht - ein Platz, kein Team. */
+  zieher: number | null;
+}
+
+/** Was am Tisch laufen kann: ein Spiel, oder ein Rahmen um eines. */
+export type Tischsicht = PartieSicht | AlleinSicht | TeamBrettSicht;
+
 // ----------------------------------------------------------------- Memory
 
 export interface MemorySicht {
@@ -849,7 +862,7 @@ export interface Tischstand {
   /** Wer bei der laufenden Partie mitspielt - die anderen schauen zu. */
   spieler: number[];
   partie_nummer: number;
-  partie: PartieSicht | AlleinSicht | null;
+  partie: Tischsicht | null;
   am_zug: number[];
   ergebnis: Ergebnis | null;
   bilanz: Bilanz;

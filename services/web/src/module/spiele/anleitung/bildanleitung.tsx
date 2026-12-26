@@ -1325,3 +1325,20 @@ BILDANLEITUNG.kreuzwortallein = BILDANLEITUNG.kreuzwort!;
 BILDANLEITUNG.tatortallein = BILDANLEITUNG.tatort!;
 BILDANLEITUNG.wortallein = BILDANLEITUNG.tageswort!;
 BILDANLEITUNG.codeallein = BILDANLEITUNG.code!;
+
+// Im Team: erst der Wechsel im Team, dann die Regeln des Duells.
+const IM_TEAM: Bildschritt = {
+  titel: "Abwechselnd im Team",
+  text: "Platz 1 und 3 spielen gegen Platz 2 und 4. Ist euer Team dran, zieht erst der eine, beim nächsten Mal der andere. Absprechen ist erlaubt.",
+  bild: (
+    <Brett
+      beschreibung="Vier Steine in der Reihenfolge der Züge: Team 1, Team 2, Team 1, Team 2 - im Team abwechselnd"
+      zeilen={["abab"]}
+    />
+  ),
+};
+BILDANLEITUNG.teamvier = [IM_TEAM, ...BILDANLEITUNG.vier!];
+BILDANLEITUNG.teamreversi = [IM_TEAM, ...BILDANLEITUNG.reversi!];
+BILDANLEITUNG.teamhex = [IM_TEAM, ...BILDANLEITUNG.hex!];
+BILDANLEITUNG.teamgo = [IM_TEAM, ...BILDANLEITUNG.go!];
+BILDANLEITUNG.teamfuenf = [IM_TEAM, ...BILDANLEITUNG.fuenf!];

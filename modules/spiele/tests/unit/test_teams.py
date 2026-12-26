@@ -111,3 +111,69 @@ def test_sieg_gehoert_dem_team() -> None:
     ergebnis = TEAMSCHIFFE.ergebnis(z)
     assert ergebnis is not None and ergebnis.gewinner == 1
     assert TEAMSCHIFFE.am_zug(z) == frozenset()
+
+
+# ------------------------------------------------- Brettspiele im Team
+
+from homepi_spiele.regeln.teams import (  # noqa: E402
+    TEAMBRETTER,
+    TEAMVIER,
+    TeamBrettZustand,
+)
+
+
+def bzug(z: TeamBrettZustand, sitz: int, spalte: int) -> TeamBrettZustand:
+    return TEAMVIER.ziehen(z, sitz, {"art": "einwurf", "spalte": spalte}, random.Random(1))
+
+
+def test_im_team_ziehen_die_partner_abwechselnd() -> None:
+    z = TEAMVIER.neu(1, random.Random(1))
+    assert TEAMVIER.am_zug(z) == frozenset({1})
+    z = bzug(z, 1, 0)
+    assert TEAMVIER.am_zug(z) == frozenset({2})
+    z = bzug(z, 2, 1)
+    assert TEAMVIER.am_zug(z) == frozenset({3})
+    z = bzug(z, 3, 0)
+    assert TEAMVIER.am_zug(z) == frozenset({4})
+    z = bzug(z, 4, 1)
+    assert TEAMVIER.am_zug(z) == frozenset({1})
+
+
+def test_wer_nicht_an_der_reihe_ist_wird_abgelehnt() -> None:
+    z = TEAMVIER.neu(1, random.Random(1))
+    with pytest.raises(Regelverstoss, match="Teampartner"):
+        bzug(z, 3, 0)
+    with pytest.raises(Regelverstoss, match="nicht dran"):
+        bzug(z, 2, 0)
+
+
+def test_beginnt_platz_zwei_beginnt_dessen_team() -> None:
+    z = TEAMVIER.neu(2, random.Random(1))
+    assert TEAMVIER.am_zug(z) == frozenset({2})
+
+
+def test_die_sicht_ist_die_des_teams() -> None:
+    z = bzug(TEAMVIER.neu(1, random.Random(1)), 1, 3)
+    drei = TEAMVIER.sicht(z, 3)
+    assert drei.spiel == "teambrett" and drei.team == 1 and drei.zieher == 2
+    assert drei.innen["spiel"] == "vier" and drei.innen["dran"] == 2
+    assert TEAMVIER.sicht(z, None).team is None
+
+
+def test_das_team_gewinnt() -> None:
+    z = TEAMVIER.neu(1, random.Random(1))
+    for sitz, spalte in ((1, 0), (2, 1), (3, 0), (4, 1), (1, 0), (2, 1), (3, 0)):
+        z = bzug(z, sitz, spalte)
+    ergebnis = TEAMVIER.ergebnis(z)
+    assert ergebnis is not None and ergebnis.gewinner == 1
+    assert TEAMVIER.am_zug(z) == frozenset()
+    assert TEAMVIER.sicht(z, 1).zieher is None
+
+
+@pytest.mark.parametrize("spiel", TEAMBRETTER, ids=lambda s: s.kennung)
+def test_jedes_teambrett_beginnt_und_hat_sichten(spiel: Any) -> None:
+    assert spiel.modus == "teams" and spiel.familie == "brett"
+    z = spiel.neu(1, random.Random(3))
+    assert spiel.am_zug(z) == frozenset({1})
+    for platz in (1, 2, 3, 4, None):
+        assert spiel.sicht(z, platz).innen["spiel"] == spiel.innen.kennung

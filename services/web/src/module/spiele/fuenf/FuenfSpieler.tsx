@@ -13,10 +13,16 @@ import { Fuenfbrett } from "./Fuenfbrett";
  * Fünf in einer Reihe am Handy. Auf 375 px ist ein Punkt kaum größer als
  * eine Fingerkuppe - deshalb erst wählen, dann mit einem Knopf setzen.
  */
-export function FuenfSpieler({ sicht, sitz, namen, ziehe }: SpielerProps<FuenfSicht>) {
+export function FuenfSpieler({
+  sicht,
+  sitz,
+  namen,
+  ziehe,
+  zugrecht,
+}: SpielerProps<FuenfSicht>) {
   const [gewaehlt, setGewaehlt] = useState<number | null>(null);
   const { sende, fehler, arbeitet } = useZug(ziehe);
-  const dran = sicht.dran === sitz;
+  const dran = sicht.dran === sitz && (zugrecht?.darf ?? true);
   const frei = new Set(
     dran && !arbeitet ? sicht.brett.flatMap((s, i) => (s === 0 ? [i] : [])) : [],
   );
@@ -29,7 +35,7 @@ export function FuenfSpieler({ sicht, sitz, namen, ziehe }: SpielerProps<FuenfSi
 
   return (
     <div className={stil.spiel}>
-      <Dran dran={sicht.dran} sitz={sitz} namen={namen} />
+      <Dran dran={sicht.dran} sitz={sitz} namen={namen} zugrecht={zugrecht} />
       <Fuenfbrett
         sicht={sicht}
         sitz={sitz}

@@ -13,7 +13,10 @@ function wort(rest: Partial<WortRennSicht> = {}): AlleinSicht {
       spiel: "wortrennen",
       laenge: 5,
       hoechstens: 6,
-      versuche: [[{ wort: "KATZE", wertung: "gx..." }], []],
+      versuche: [
+        [{ wort: "KATZE", wertung: ["richtig", "anderswo", "nicht", "nicht", "nicht"] }],
+        [],
+      ],
       anzahl: [1, 0],
       erraten: [],
       fertig: [false, false],

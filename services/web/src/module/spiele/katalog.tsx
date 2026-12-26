@@ -2,7 +2,9 @@ import type { ComponentType } from "react";
 
 import { MinenSpieler, MinenTafel } from "./allein/MinenSpieler";
 import { PatienceSpieler, PatienceTafel } from "./allein/PatienceSpieler";
-import type { AlleinSicht, PartieSicht, Zug } from "./api";
+import type { AlleinSicht, PartieSicht, TeamBrettSicht, Tischsicht, Zug } from "./api";
+import { teamVon } from "./plaetze";
+import { teamName } from "./teams/teams";
 import { FlugSpieler } from "./blindflug/FlugSpieler";
 import { FlugTafel } from "./blindflug/FlugTafel";
 import { ExpSpieler } from "./expedition/ExpSpieler";
@@ -79,6 +81,17 @@ export interface SpielerProps<S> {
   ziehe: (zug: Zug) => Promise<void>;
   /** Eine Allein-Fassung: Es gibt keinen anderen, dessen Stand man zeigt. */
   allein?: boolean;
+  /**
+   * Im Team: Das Team ist dran, aber ziehen darf nur einer. Ohne Angabe
+   * entscheidet allein, ob der eigene Platz dran ist.
+   */
+  zugrecht?: Zugrecht | undefined;
+}
+
+export interface Zugrecht {
+  darf: boolean;
+  /** „Du bist dran" / „Tom zieht für euer Team" - steht statt des üblichen Satzes. */
+  satz: string;
 }
 
 export interface TafelProps<S> {
@@ -161,19 +174,59 @@ function AlleinTafel({ sicht, namen }: TafelProps<AlleinSicht>) {
   return <Ansicht sicht={sicht.innen} namen={namen} />;
 }
 
-export function SpielerAnsicht({
-  sicht,
-  ...rest
-}: SpielerProps<PartieSicht | AlleinSicht>) {
+/** Wer im Team zieht, aus Sicht dieses Platzes. */
+function zugrechtImTeam(namen: string[], sitz: number, zieher: number): Zugrecht {
+  if (zieher === sitz) return { darf: true, satz: "Du bist dran" };
+  const name = namen[zieher - 1] ?? `Platz ${zieher}`;
+  return {
+    darf: false,
+    satz:
+      teamVon(zieher) === teamVon(sitz)
+        ? `${name} zieht für euer Team`
+        : `${name} ist dran`,
+  };
+}
+
+/**
+ * Ein Brettspiel zu viert: die Ansicht des Duells, mit dem Team als Spieler.
+ * Ziehen darf nur, wer im Team gerade an der Reihe ist.
+ */
+function TeamBrettSpieler({ sicht, sitz, namen, ziehe }: SpielerProps<TeamBrettSicht>) {
+  const Ansicht = ANSICHTEN[sicht.innen.spiel].Spieler as ComponentType<
+    SpielerProps<PartieSicht>
+  >;
+  return (
+    <Ansicht
+      sicht={sicht.innen}
+      sitz={teamVon(sitz)}
+      namen={[teamName(namen, 1), teamName(namen, 2)]}
+      ziehe={ziehe}
+      zugrecht={
+        sicht.zieher === null ? undefined : zugrechtImTeam(namen, sitz, sicht.zieher)
+      }
+    />
+  );
+}
+
+function TeamBrettTafel({ sicht, namen }: TafelProps<TeamBrettSicht>) {
+  const Ansicht = ANSICHTEN[sicht.innen.spiel].Tafel as ComponentType<
+    TafelProps<PartieSicht>
+  >;
+  return <Ansicht sicht={sicht.innen} namen={[teamName(namen, 1), teamName(namen, 2)]} />;
+}
+
+export function SpielerAnsicht({ sicht, ...rest }: SpielerProps<Tischsicht>) {
   if (sicht.spiel === "allein") return <AlleinSpieler {...rest} sicht={sicht} />;
+  if (sicht.spiel === "teambrett") return <TeamBrettSpieler {...rest} sicht={sicht} />;
   const Ansicht = ANSICHTEN[sicht.spiel].Spieler as ComponentType<
     SpielerProps<PartieSicht>
   >;
   return <Ansicht {...rest} sicht={sicht} />;
 }
 
-export function TafelAnsicht({ sicht, namen }: TafelProps<PartieSicht | AlleinSicht>) {
+export function TafelAnsicht({ sicht, namen }: TafelProps<Tischsicht>) {
   if (sicht.spiel === "allein") return <AlleinTafel sicht={sicht} namen={namen} />;
+  if (sicht.spiel === "teambrett") return <TeamBrettTafel sicht={sicht} namen={namen} />;
   const Ansicht = ANSICHTEN[sicht.spiel].Tafel as ComponentType<TafelProps<PartieSicht>>;
   return <Ansicht sicht={sicht} namen={namen} />;
 }

@@ -65,7 +65,7 @@ from .regeln.sechsundsechzig import SECHSUNDSECHZIG
 from .regeln.stichauftrag import STICH
 from .regeln.sudoku import SUDOKU
 from .regeln.tatort import TATORT
-from .regeln.teams import TEAMSCHIFFE, team
+from .regeln.teams import TEAMBRETTER, TEAMSCHIFFE, team
 from .regeln.viergewinnt import VIER
 from .regeln.wettlauf import SUDOKU_RENNEN, TAGESWORT, WORTRENNEN
 from .regeln.wortduell import WORTDUELL
@@ -120,6 +120,7 @@ SPIELE: dict[str, Spiel[Any]] = {
         WORT_ALLEIN,
         CODE_ALLEIN,
         TEAMSCHIFFE,
+        *TEAMBRETTER,
     )
 }
 

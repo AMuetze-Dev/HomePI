@@ -11,11 +11,17 @@ import { Gobrett } from "./Gobrett";
 import { Gostand } from "./Gostand";
 
 /** Go am Handy: Punkt wählen, setzen - oder passen. */
-export function GoSpieler({ sicht, sitz, namen, ziehe }: SpielerProps<GoSicht>) {
+export function GoSpieler({
+  sicht,
+  sitz,
+  namen,
+  ziehe,
+  zugrecht,
+}: SpielerProps<GoSicht>) {
   const [gewaehlt, setGewaehlt] = useState<number | null>(null);
   const { sende, fehler, arbeitet } = useZug(ziehe);
   const [bestaetige, dialog] = useBestaetigung();
-  const dran = sicht.dran === sitz;
+  const dran = sicht.dran === sitz && (zugrecht?.darf ?? true);
   const frei = new Set(
     dran && !arbeitet ? sicht.brett.flatMap((s, i) => (s === 0 ? [i] : [])) : [],
   );
@@ -42,7 +48,7 @@ export function GoSpieler({ sicht, sitz, namen, ziehe }: SpielerProps<GoSicht>) 
 
   return (
     <div className={stil.spiel}>
-      <Dran dran={sicht.dran} sitz={sitz} namen={namen} />
+      <Dran dran={sicht.dran} sitz={sitz} namen={namen} zugrecht={zugrecht} />
       <Gostand sicht={sicht} sitz={sitz} namen={namen} />
       {dran && sicht.gepasst === 1 && (
         <p className={stil.auftrag}>{anderer} hat gepasst.</p>
