@@ -1,0 +1,92 @@
+.kopf {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--raum-2) var(--raum-4);
+}
+
+.uhr {
+  font-size: var(--text-3xl);
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--gewicht-fett);
+}
+
+.uhr[data-knapp] {
+  color: var(--signal-fehler);
+}
+
+.stand {
+  margin: 0;
+  color: var(--farbe-text-gedaempft);
+}
+
+/* Das Wort - groß genug, um es mit einem Blick zu lesen. */
+.begriff {
+  margin: 0;
+  padding: var(--raum-4);
+  border-radius: var(--rundung-lg);
+  background: var(--farbe-flaeche-erhoben);
+  font-size: var(--text-3xl);
+  font-weight: var(--gewicht-fett);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.blatt {
+  inline-size: 100%;
+  max-inline-size: 30rem;
+  aspect-ratio: 1;
+  margin-inline: auto;
+  border-radius: var(--rundung-lg);
+  background: var(--ton-50);
+  box-shadow: inset 0 0 0 1px var(--farbe-rand);
+  fill: none;
+  stroke: var(--ton-900);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 8;
+}
+
+.blatt[data-malen] {
+  touch-action: none;
+  cursor: crosshair;
+}
+
+.blatt[data-gross] {
+  max-inline-size: min(48rem, 70vh);
+}
+
+.rueckblick h3 {
+  margin: 0 0 var(--raum-2);
+  font-size: var(--text-sm);
+  color: var(--farbe-text-gedaempft);
+}
+
+.rueckblick ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--raum-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rueckblick li {
+  padding: var(--raum-1) var(--raum-3);
+  border-radius: var(--rundung-voll);
+  background: color-mix(in srgb, var(--signal-fehler) 15%, var(--farbe-flaeche-erhoben));
+}
+
+.rueckblick li[data-ok] {
+  background: color-mix(in srgb, var(--signal-gut) 20%, var(--farbe-flaeche-erhoben));
+}
+
+.unsichtbar {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

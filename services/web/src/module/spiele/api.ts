@@ -933,6 +933,29 @@ export interface FluchtSicht {
   runde: number;
 }
 
+/** Begriffe und Zeichnen: einer erklärt oder malt, sein Partner rät. */
+export interface RateSicht {
+  spiel: "begriffe" | "zeichnen";
+  /** null: die Tafel. */
+  rolle: "erklaeren" | "raten" | "zuschauen" | null;
+  erklaerer: number;
+  partner: number;
+  /** Nur für den Erklärer und die, die aufpassen - nie für die Tafel. */
+  begriff: string | null;
+  phase: "bereit" | "laeuft";
+  frist: string | null;
+  sekunden: number;
+  punkte: number[];
+  runde: number;
+  runden: number;
+  diese_runde: [string, boolean][];
+  zuletzt: [string, boolean][];
+  /** Striche, Punkte von 0 bis 1000. */
+  striche: [number, number][][];
+  team: number | null;
+  gemeinsam: boolean;
+}
+
 // ---------------------------------------------------------------- 2 gegen 2
 
 /** Whist: vier Spieler, zwei Teams, dreizehn Stiche. */
@@ -978,6 +1001,7 @@ export type PartieSicht =
   | LotsenSicht
   | FluchtSicht
   | WhistSicht
+  | RateSicht
   | SchiffeSicht
   | VierSicht
   | SchachSicht

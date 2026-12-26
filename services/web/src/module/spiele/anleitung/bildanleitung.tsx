@@ -1640,3 +1640,79 @@ BILDANLEITUNG.whist = [
     ),
   },
 ];
+const BEGRIFFE_BILD = [
+  {
+    titel: "Erklären, ohne das Wort zu sagen",
+    text: "Wer dran ist, startet die Uhr. Auf seinem Handy steht ein Wort - der Partner rät. Verboten sind das Wort selbst, Teile davon, Zeigen und Geräusche.",
+    bild: (
+      <Tafel
+        beschreibung="Das Handy des Erklärers zeigt Leuchtturm, die Tafel nur die Uhr"
+        zeilen={[
+          ["Handy", "Leuchtturm"],
+          ["Fernseher", "0:42"],
+        ]}
+      />
+    ),
+  },
+  {
+    titel: "Richtig oder passen",
+    text: "Erraten? Auf „Richtig“ tippen, und das nächste Wort kommt. Zu schwer? Passen. Nach einer Minute ist der Nächste dran.",
+    bild: (
+      <Tafel
+        beschreibung="Zwei erratene Wörter und ein übersprungenes"
+        zeilen={[
+          ["✓", "Giraffe"],
+          ["✓", "Pfannkuchen"],
+          ["✗", "Déjà-vu"],
+        ]}
+      />
+    ),
+  },
+];
+BILDANLEITUNG.begriffe = [
+  ...BEGRIFFE_BILD,
+  {
+    titel: "Im Team",
+    text: "1 und 3 spielen gegen 2 und 4. Die Gegner sehen das Wort auch und passen auf. Jeder ist zweimal dran - mehr erratene Begriffe gewinnen.",
+    bild: (
+      <Tafel
+        beschreibung="Zwei Teams"
+        zeilen={[
+          ["Team 1", "Platz 1 und 3"],
+          ["Team 2", "Platz 2 und 4"],
+        ]}
+      />
+    ),
+  },
+];
+BILDANLEITUNG.begriffezwei = BEGRIFFE_BILD;
+const ZEICHNEN_BILD = [
+  {
+    titel: "Malen statt reden",
+    text: "Wer dran ist, startet die Uhr und malt mit dem Finger auf dem Handy, was dort steht. Das Bild erscheint sofort auf dem Fernseher - der Partner ruft, was er sieht.",
+    bild: (
+      <Tafel
+        beschreibung="Das Handy zeigt das Wort und die Malfläche, der Fernseher das Bild"
+        zeilen={[
+          ["Handy", "Haus + Malfläche"],
+          ["Fernseher", "das Bild"],
+        ]}
+      />
+    ),
+  },
+  {
+    titel: "Keine Buchstaben",
+    text: "Gemalt wird nur, keine Buchstaben und keine Zahlen. Erraten? „Richtig“ tippen - das Blatt wird leer und das nächste Wort kommt.",
+    bild: (
+      <Tafel
+        beschreibung="Richtig, Passen, Wegwischen"
+        zeilen={[
+          ["✓ Richtig", "Passen"],
+          ["Wegwischen", ""],
+        ]}
+      />
+    ),
+  },
+];
+BILDANLEITUNG.zeichnen = ZEICHNEN_BILD;
+BILDANLEITUNG.zeichnenzwei = ZEICHNEN_BILD;

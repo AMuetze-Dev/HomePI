@@ -57,6 +57,7 @@ import { RommeSpieler } from "./romme/RommeSpieler";
 import { RommeTafel } from "./romme/RommeTafel";
 import { BombeSpieler } from "./bombe/BombeSpieler";
 import { BombeTafel } from "./bombe/BombeTafel";
+import { RateSpieler, RateTafel } from "./party/Raten";
 import { WhistSpieler, WhistTafel } from "./whist/Whist";
 import { FluchtSpieler, FluchtTafel } from "./zusammen/Flucht";
 import { LotseSpieler, LotseTafel } from "./zusammen/Lotse";
@@ -165,6 +166,8 @@ const ANSICHTEN: Record<PartieSicht["spiel"], Ansichten> = {
   lotse: { Spieler: LotseSpieler, Tafel: LotseTafel },
   flucht: { Spieler: FluchtSpieler, Tafel: FluchtTafel },
   whist: { Spieler: WhistSpieler, Tafel: WhistTafel },
+  begriffe: { Spieler: RateSpieler, Tafel: RateTafel },
+  zeichnen: { Spieler: RateSpieler, Tafel: RateTafel },
   teamschiffe: { Spieler: TeamSchiffeSpieler, Tafel: TeamSchiffeTafel },
   memory: { Spieler: MemorySpieler, Tafel: MemoryTafel },
 };

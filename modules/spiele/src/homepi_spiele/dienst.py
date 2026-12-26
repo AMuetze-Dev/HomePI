@@ -56,6 +56,7 @@ from .regeln.maumau import MAUMAU
 from .regeln.memory import MEMORY, MEMORY_ALLEIN, MEMORY_KLEIN
 from .regeln.muehle import MUEHLE
 from .regeln.nebel import NEBEL
+from .regeln.party import BEGRIFFE, BEGRIFFE_ZU_ZWEIT, ZEICHNEN, ZEICHNEN_ZU_ZWEIT
 from .regeln.raetsel import (
     NONOGRAMM,
     NONOGRAMM_ZUSAMMEN,
@@ -125,6 +126,8 @@ SPIELE: dict[str, Spiel[Any]] = {
         PATIENCE_ZUSAMMEN,
         NONOGRAMM_ZUSAMMEN,
         LOTSE,
+        BEGRIFFE_ZU_ZWEIT,
+        ZEICHNEN_ZU_ZWEIT,
         FLUCHT,
         MINENFELD,
         PATIENCE,
@@ -146,6 +149,8 @@ SPIELE: dict[str, Spiel[Any]] = {
         TANDEM,
         PAARE,
         WHIST,
+        BEGRIFFE,
+        ZEICHNEN,
     )
 }
 
