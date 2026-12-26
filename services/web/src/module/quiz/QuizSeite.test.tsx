@@ -282,7 +282,7 @@ describe("Anzeigetafel", () => {
     ).toBeInTheDocument();
   });
 
-  it("zeigt Frage, Beitritts-QR und Rangliste", async () => {
+  it("zeigt Frage und Rangliste - der Beitritts-QR gibt den Platz frei", async () => {
     vi.spyOn(api, "ladeRundenstand").mockResolvedValue(
       rundenstand({
         frage: oeffentlicheFrage({ typ: "auswahl", optionen: ["Rot", "Blau"] }),
@@ -295,11 +295,8 @@ describe("Anzeigetafel", () => {
     ).toBeInTheDocument();
     expect(screen.getByText("Rot")).toBeInTheDocument();
     expect(screen.getByText("1 von 2 haben geantwortet")).toBeInTheDocument();
-    expect(
-      await screen.findByRole("img", {
-        name: "QR-Code für https://quiz.example/modul/quiz/spielen?code=ABC234",
-      }),
-    ).toBeInTheDocument();
+    expect(screen.queryByRole("img", { name: /QR-Code/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("status", { name: /QR-Code/ })).not.toBeInTheDocument();
   });
 
   it("wartet in der Lobby mit der Zahl der Mitspieler", async () => {

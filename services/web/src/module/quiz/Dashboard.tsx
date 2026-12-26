@@ -25,7 +25,13 @@ import {
   Wahl,
   Zeichenknopf,
 } from "../../ui";
-import { beitrittsAdresse, leitungsAdresse, useBasisAdresse } from "./adresse";
+import {
+  beitrittsAdresse,
+  leitungsAdresse,
+  tafelAdresse,
+  useBasisAdresse,
+} from "./adresse";
+import { liveOhneQr, qrSichtbar } from "./tafelsicht";
 import {
   bewerteAntwort,
   entferneSpieler,
@@ -55,6 +61,7 @@ import {
   type Handwertung,
   type SpielerSicht,
   type Steuerung,
+  type Tafelansicht,
   type TeamPlatz,
   type Wiederkehrcode,
 } from "./api";
@@ -95,6 +102,14 @@ type Fenster =
   | "joker"
   | "tafelansicht"
   | { spieler: SpielerSicht };
+
+const TAFELWORT: Record<Tafelansicht, string> = {
+  live: "Live",
+  ohne_qr: "Live",
+  qr: "Live",
+  bloecke: "Blöcke",
+  statistik: "Statistik",
+};
 
 const PHASEWORT: Record<Steuerung["phase"], string> = {
   keine: "Keine Frage gewählt",
@@ -261,7 +276,14 @@ export function Dashboard({ id, zurueck }: { id: string; zurueck: () => void }) 
   const naechste =
     s.fragen.find((f, i) => i > index && !s.beantwortet.includes(f.id)) ??
     s.fragen[index + 1];
-  const tafel = `/modul/quiz/tafel?code=${runde.code}`;
+  const tafel = tafelAdresse(runde.code);
+  const tafelansicht = s.tafel ?? "live";
+  const lobby = s.frage === null;
+  const qrAufTafel = qrSichtbar(tafelansicht, {
+    lobby,
+    beitrittOffen: runde.beitritt_offen,
+    beendet,
+  });
 
   const eingabe = frage ? zeitEingabe[frage.id] : undefined;
   const vorschlag = frage ? zeitFuer(frage, rundenzeit) : 0;
@@ -349,8 +371,8 @@ export function Dashboard({ id, zurueck }: { id: string; zurueck: () => void }) 
           <SymbolKnopf
             symbol="auge"
             name="Tafelansicht wählen"
-            text={`Tafel: ${{ live: "Live", bloecke: "Blöcke", statistik: "Statistik" }[s.tafel ?? "live"]}`}
-            aktiv={(s.tafel ?? "live") !== "live"}
+            text={`Tafel: ${qrAufTafel ? "QR-Code" : TAFELWORT[tafelansicht]}`}
+            aktiv={qrAufTafel || TAFELWORT[tafelansicht] !== TAFELWORT.live}
             onClick={() => setFenster("tafelansicht")}
           />
           <SymbolKnopf
@@ -611,7 +633,18 @@ export function Dashboard({ id, zurueck }: { id: string; zurueck: () => void }) 
         <div className={stil.dialogMitte}>
           <QrKarte url={basis === null ? null : beitrittsAdresse(basis, runde.code)} />
           <p className={stil.grosserCode}>{runde.code}</p>
-          {!runde.beitritt_offen && (
+          {runde.beitritt_offen && !beendet ? (
+            <Knopf
+              auspraegung="sekundaer"
+              onClick={() =>
+                void handeln(() =>
+                  schalteTafel(id, qrAufTafel ? liveOhneQr(lobby) : "qr"),
+                )
+              }
+            >
+              {qrAufTafel ? "Auf der Tafel ausblenden" : "Auf der Tafel einblenden"}
+            </Knopf>
+          ) : (
             <Hinweis>
               Der Beitritt ist geschlossen - nur Rückkehrer kommen hinein.
             </Hinweis>
@@ -692,8 +725,11 @@ export function Dashboard({ id, zurueck }: { id: string; zurueck: () => void }) 
         onSchliessen={() => setFenster(null)}
       >
         <TafelWahl
-          ansicht={s.tafel ?? "live"}
-          waehlen={(ansicht) => void handeln(() => schalteTafel(id, ansicht))}
+          ansicht={qrAufTafel ? "qr" : tafelansicht === "ohne_qr" ? "live" : tafelansicht}
+          waehlen={(neu) =>
+            void handeln(() => schalteTafel(id, neu === "live" ? liveOhneQr(lobby) : neu))
+          }
+          mitQr={runde.beitritt_offen && !beendet}
         />
       </Dialog>
 

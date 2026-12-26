@@ -106,6 +106,29 @@ async def test_bloecke_statistik_und_tafelansicht(
         )
 
 
+async def test_der_qr_code_der_tafel_geht_mit_der_naechsten_frage_weg(client: AsyncClient) -> None:
+    """Fuer einen Nachzuegler eingeblendet, darf er die Frage nicht verdecken."""
+    rid, _code, fragen = await _runde(client)
+
+    async def stelle(ansicht: str) -> None:
+        antwort = await client.put(f"/quiz/leitung/{rid}/tafel", json={"ansicht": ansicht})
+        assert antwort.status_code == 200 and antwort.json()["tafel"] == ansicht
+
+    async def tu(weg: str, daten: dict[str, object]) -> str:
+        antwort = await client.post(f"/quiz/leitung/{rid}/{weg}", json=daten)
+        assert antwort.status_code == 200
+        return str(antwort.json()["tafel"])
+
+    await stelle("qr")
+    assert await tu("frage", {"frage_id": fragen[0]}) == "live"
+    await stelle("qr")
+    assert await tu("zeigen", {"timer": False}) == "live"
+    # Was die Leitung sonst gewaehlt hat, bleibt.
+    await tu("aufloesen", {})
+    await stelle("statistik")
+    assert await tu("frage", {"frage_id": fragen[1]}) == "statistik"
+
+
 async def test_mit_teams_sind_die_teams_die_teilnehmer(
     client: AsyncClient, spieler: Spielerfabrik
 ) -> None:

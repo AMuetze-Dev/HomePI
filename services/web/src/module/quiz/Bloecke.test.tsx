@@ -177,6 +177,46 @@ describe("Leitung - Tafel und Blöcke", () => {
     expect(schalten).toHaveBeenCalledWith("r1", "statistik");
   });
 
+  it("blendet den QR-Code auf der Tafel ein und aus", async () => {
+    vi.spyOn(api, "ladeSteuerung").mockResolvedValue(steuerung({ tafel: "live" }));
+    const schalten = vi
+      .spyOn(api, "schalteTafel")
+      .mockResolvedValueOnce(steuerung({ tafel: "qr" }))
+      .mockResolvedValue(steuerung({ tafel: "live" }));
+    zeige("leiten", "/modul/quiz/leiten?runde=r1");
+    await userEvent.click(
+      await screen.findByRole("button", { name: "QR-Code zum Mitspielen" }),
+    );
+    const dialog = await screen.findByRole("dialog", { name: "Mitspielen" });
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Auf der Tafel einblenden" }),
+    );
+    expect(schalten).toHaveBeenLastCalledWith("r1", "qr");
+    await userEvent.click(
+      await within(dialog).findByRole("button", { name: "Auf der Tafel ausblenden" }),
+    );
+    expect(schalten).toHaveBeenLastCalledWith("r1", "live");
+  });
+
+  it("blendet ihn vor der ersten Frage dauerhaft aus", async () => {
+    const lobby = { frage: null, phase: "keine" as const };
+    vi.spyOn(api, "ladeSteuerung").mockResolvedValue(steuerung(lobby));
+    const schalten = vi
+      .spyOn(api, "schalteTafel")
+      .mockResolvedValue(steuerung({ ...lobby, tafel: "ohne_qr" }));
+    zeige("leiten", "/modul/quiz/leiten?runde=r1");
+    await userEvent.click(
+      await screen.findByRole("button", { name: "QR-Code zum Mitspielen" }),
+    );
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Auf der Tafel ausblenden" }),
+    );
+    expect(schalten).toHaveBeenCalledWith("r1", "ohne_qr");
+    expect(
+      await screen.findByRole("button", { name: "Auf der Tafel einblenden" }),
+    ).toBeInTheDocument();
+  });
+
   it("bietet am Blockende an, dem Sieger einen Joker zu schenken", async () => {
     vi.spyOn(api, "ladeSteuerung").mockResolvedValue(
       steuerung({ phase: "aufgeloest", block_ende: ERDKUNDE, joker_verdienen: ["klau"] }),

@@ -9,3 +9,8 @@ export function beitrittsAdresse(basis: string, code: string): string {
 export function leitungsAdresse(basis: string, moderatorcode: string): string {
   return `${basis.replace(/\/+$/, "")}/modul/quiz/leiten?zugang=${encodeURIComponent(moderatorcode)}`;
 }
+
+/** Die Anzeigetafel einer Runde - innerhalb der Anwendung. */
+export function tafelAdresse(code: string): string {
+  return `/modul/quiz/tafel?code=${code}`;
+}

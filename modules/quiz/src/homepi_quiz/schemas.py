@@ -528,7 +528,9 @@ class JokerSicht(BaseModel):
     geblockt: bool = False
 
 
-Tafelansicht = Literal["live", "bloecke", "statistik"]
+#: ``live`` zeigt den Beitritts-QR nur vor der ersten Frage. ``qr`` holt ihn
+#: jederzeit gross auf die Tafel, ``ohne_qr`` ist ``live`` ganz ohne ihn.
+Tafelansicht = Literal["live", "bloecke", "statistik", "qr", "ohne_qr"]
 
 
 class TafelSchalter(BaseModel):

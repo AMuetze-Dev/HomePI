@@ -6,7 +6,19 @@ import { jokerName, useJokerKatalog } from "./jokerkatalog";
 import { Symbol } from "./Symbol";
 import stil from "./Quiz.module.css";
 
-const ANSICHTEN: { wert: Tafelansicht; name: string; erklaerung: string }[] = [
+interface Ansicht {
+  wert: Tafelansicht;
+  name: string;
+  erklaerung: string;
+}
+
+const QR_ANSICHT: Ansicht = {
+  wert: "qr",
+  name: "QR-Code",
+  erklaerung: "Groß zum Mitspielen, bis zur nächsten Frage",
+};
+
+const ANSICHTEN: Ansicht[] = [
   { wert: "live", name: "Live", erklaerung: "Frage, Countdown und Rangliste" },
   { wert: "bloecke", name: "Blöcke", erklaerung: "Wer welchen Themenblock gewonnen hat" },
   {
@@ -312,9 +324,12 @@ function Verlauf({ verlauf }: { verlauf: Record<string, number[]> }) {
 export function TafelWahl({
   ansicht,
   waehlen,
+  mitQr,
 }: {
   ansicht: Tafelansicht;
   waehlen: (ansicht: Tafelansicht) => void;
+  /** Nur solange jemand beitreten kann. */
+  mitQr: boolean;
 }) {
   // Sofort zeigen, was gewählt ist - die Antwort des Servers kommt gleich nach.
   const [gewaehlt, setGewaehlt] = useState(ansicht);
@@ -325,7 +340,7 @@ export function TafelWahl({
         Gilt für jede geöffnete Tafel. Wer sie auf dem eigenen Gerät hat, kann dort
         trotzdem selbst umschalten.
       </legend>
-      {ANSICHTEN.map((a) => (
+      {(mitQr ? [...ANSICHTEN, QR_ANSICHT] : ANSICHTEN).map((a) => (
         <Kaestchen
           key={a.wert}
           className={stil.tafelwahlOption}

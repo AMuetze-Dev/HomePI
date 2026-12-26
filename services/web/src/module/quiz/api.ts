@@ -339,7 +339,7 @@ export interface JokerMeins {
   schild: boolean;
 }
 
-export type Tafelansicht = "live" | "bloecke" | "statistik";
+export type Tafelansicht = "live" | "bloecke" | "statistik" | "qr" | "ohne_qr";
 
 export interface BlockPlatz {
   name: string;

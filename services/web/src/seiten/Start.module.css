@@ -50,7 +50,8 @@
 /* Gross genug fuer drei Meter Abstand, klein genug fuer ein Telefon. */
 .qrfeld {
   display: block;
-  width: clamp(12rem, 24vw, 20rem);
+  /* Wer mehr Platz hat, setzt die Breite selbst - die Anzeigetafel im Quiz. */
+  width: var(--qr-breite, clamp(12rem, 24vw, 20rem));
   aspect-ratio: 1;
   border-radius: var(--rundung-lg);
   overflow: hidden;

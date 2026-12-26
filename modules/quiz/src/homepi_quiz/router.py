@@ -2577,6 +2577,7 @@ async def frage_waehlen(runde_id: uuid.UUID, daten: FrageWaehlen, sitzung: DbSit
         await speicher.mit_bild(sitzung, [frage.id])
     )
     await speicher.speichern(sitzung, runde)
+    await speicher.tafel_freimachen(sitzung, runde.id)
     return await _steuerung(sitzung, runde)
 
 
@@ -2595,6 +2596,7 @@ async def zeigen(runde_id: uuid.UUID, daten: Zeigen, sitzung: DbSitzung) -> Steu
         # mit ihm. Freigegeben wird von Hand, wenn alle die Frage haben.
         await _buzzer_zumachen(sitzung, runde, frage.id)
     await speicher.speichern(sitzung, runde)
+    await speicher.tafel_freimachen(sitzung, runde.id)
     return await _steuerung(sitzung, runde)
 
 

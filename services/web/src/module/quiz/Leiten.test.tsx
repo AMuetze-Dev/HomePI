@@ -215,7 +215,9 @@ describe("Leiten - Start", () => {
 
     await userEvent.click(knopf);
     expect(uebernehmen).toHaveBeenLastCalledWith("abcd-efgh-jklm-npqr");
-    expect(await screen.findByLabelText("Adresse")).toHaveTextContent("?runde=r1");
+    await waitFor(() =>
+      expect(screen.getByLabelText("Adresse")).toHaveTextContent("?runde=r1"),
+    );
   });
 });
 

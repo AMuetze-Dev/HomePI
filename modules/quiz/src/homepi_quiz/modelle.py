@@ -157,7 +157,7 @@ class Rundeneinstellung(Base):
         ForeignKey("quiz_runden.id", ondelete="CASCADE"), primary_key=True
     )
     reaktionen: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
-    #: Was die Anzeigetafel zeigt: live, bloecke oder statistik.
+    #: Was die Anzeigetafel zeigt: live, bloecke, statistik, qr oder ohne_qr.
     tafel: Mapped[str] = mapped_column(String(12), nullable=False, default="live")
 
 

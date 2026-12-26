@@ -19,7 +19,14 @@ const RUHEZONE = 4;
  * Unter dem Code steht die Adresse noch einmal als Text, ohne `https://` -
  * für jedes Handy, dessen Kamera keine QR-Codes liest.
  */
-export function QrKarte({ url }: { url: string | null }) {
+export function QrKarte({
+  url,
+  nurCode = false,
+}: {
+  url: string | null;
+  /** Ohne Text darunter - wo die Adresse schon daneben steht. */
+  nurCode?: boolean;
+}) {
   // Der Kodierer ist ein Drittel so gross wie die ganze Huelle, gebraucht
   // wird er nur nach einem Tipp auf den QR-Knopf. Deshalb kommt er erst dann -
   // und jeder, der die Seite im Mobilnetz oeffnet, laedt ihn nicht mit.
@@ -69,12 +76,14 @@ export function QrKarte({ url }: { url: string | null }) {
           <path className={stil.qrmuster} d={pfad.d} />
         </svg>
       )}
-      <figcaption className={stil.qrtext}>
-        <span className={stil.qrhinweis}>Mit dem Handy öffnen</span>
-        {url !== null && (
-          <span className={stil.qradresse}>{url.replace(/^https?:\/\//, "")}</span>
-        )}
-      </figcaption>
+      {!nurCode && (
+        <figcaption className={stil.qrtext}>
+          <span className={stil.qrhinweis}>Mit dem Handy öffnen</span>
+          {url !== null && (
+            <span className={stil.qradresse}>{url.replace(/^https?:\/\//, "")}</span>
+          )}
+        </figcaption>
+      )}
     </figure>
   );
 }

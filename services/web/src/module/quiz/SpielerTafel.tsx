@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 
 import { istNetzfehler, meldung } from "../../api/client";
 import {
@@ -27,6 +27,7 @@ import {
   type AntwortEingabe,
   type TeamPlatz,
 } from "./api";
+import { tafelAdresse } from "./adresse";
 import { Countdown } from "./Countdown";
 import { Eingabe } from "./Eingabe";
 import {
@@ -75,6 +76,7 @@ function CodeFormular({ weiter }: { weiter: (code: string) => void }) {
   const [eingabe, setEingabe] = useState("");
   const code = codeAusEingabe(eingabe);
   const [laufend] = useState(() => gemerkteRunde());
+  const wechsle = useNavigate();
 
   function absenden(ereignis: FormEvent) {
     ereignis.preventDefault();
@@ -113,6 +115,16 @@ function CodeFormular({ weiter }: { weiter: (code: string) => void }) {
           grund={codeGrund(code)}
         >
           Weiter
+        </Knopf>
+        {/* Laptop am Fernseher: zeigt nur an, spielt nicht mit - und braucht
+            dafür weder Konto noch Spielleitung. */}
+        <Knopf
+          type="button"
+          auspraegung="sekundaer"
+          disabled={code.length !== 6}
+          onClick={() => void wechsle(tafelAdresse(code))}
+        >
+          Als Anzeigetafel öffnen
         </Knopf>
         <p className={stil.nebensache}>
           Du willst selbst ein Quiz leiten?{" "}
@@ -323,6 +335,10 @@ function NamensFormular({
             </Knopf>
           )}
         </div>
+        <p className={`${stil.nebensache} ${stil.nurBreit}`}>
+          Laptop am Fernseher?{" "}
+          <Link to={tafelAdresse(code)}>Als Anzeigetafel öffnen</Link>
+        </p>
       </form>
     </Karte>
   );

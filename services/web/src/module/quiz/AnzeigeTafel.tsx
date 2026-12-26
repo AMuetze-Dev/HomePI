@@ -5,6 +5,7 @@ import { QrKarte } from "../../seiten/QrKarte";
 import { Feld, Hinweis, Karte, Knopf, Platzhalter, Tafel } from "../../ui";
 import { codeAusEingabe, codeGrund, restSekunden, useRundenstand } from "./abruf";
 import { beitrittsAdresse, useBasisAdresse } from "./adresse";
+import { liveOhneQr, qrSichtbar } from "./tafelsicht";
 import {
   rundenbildAdresse,
   rundenmediumAdresse,
@@ -55,8 +56,8 @@ export function AnzeigeTafel() {
         <Karte className={stil.einstieg}>
           <form className={stil.formular} onSubmit={absenden}>
             <p>
-              Frage, Countdown und Rangliste für den Beamer – geöffnet über das
-              Bildschirm-Symbol beim Leiten.
+              Frage, Countdown und Rangliste für Fernseher oder Beamer. Den Code zeigt die
+              Spielleitung.
             </p>
             <Feld
               beschriftung="Rundencode"
@@ -103,20 +104,25 @@ function useVollbild() {
     else void flaeche.current?.requestFullscreen?.();
   };
 
+  useTaste("f", moeglich ? umschalten : null);
+
+  return { flaeche, aktiv, moeglich, umschalten };
+}
+
+/** Eine Taste der Tafel - nicht, solange jemand tippt oder sie gehalten wird. */
+function useTaste(taste: string, handlung: (() => void) | null) {
   useEffect(() => {
-    if (!moeglich) return;
-    const taste = (e: KeyboardEvent) => {
-      if (e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented) return;
+    if (!handlung) return;
+    const druck = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented || e.repeat) return;
       const ziel = e.target;
       if (ziel instanceof HTMLElement && ["INPUT", "TEXTAREA"].includes(ziel.tagName))
         return;
-      if (e.key === "f" || e.key === "F") umschalten();
+      if (e.key.toLowerCase() === taste) handlung();
     };
-    window.addEventListener("keydown", taste);
-    return () => window.removeEventListener("keydown", taste);
+    window.addEventListener("keydown", druck);
+    return () => window.removeEventListener("keydown", druck);
   });
-
-  return { flaeche, aktiv, moeglich, umschalten };
 }
 
 function Anzeige({ code }: { code: string }) {
@@ -132,6 +138,19 @@ function Anzeige({ code }: { code: string }) {
   const [lokal, setLokal] = useState<Tafelansicht | null>(null);
   useEffect(() => setLokal(null), [vorgabe]);
   const ansicht = lokal ?? vorgabe;
+  // Hier eingeblendet und dann kommt die nächste Frage: Der QR-Code geht weg.
+  const frage = abruf.phase === "fertig" ? abruf.stand.frage : null;
+  const fragestand = frage ? `${frage.nummer}-${frage.text !== null}` : "";
+  useEffect(() => setLokal((v) => (v === "qr" ? null : v)), [fragestand]);
+  const lage = {
+    lobby: frage === null,
+    beitrittOffen: abruf.phase === "fertig" && abruf.stand.beitritt_offen,
+    beendet: abruf.phase === "fertig" && abruf.stand.status === "beendet",
+  };
+  const qr = qrSichtbar(ansicht, lage);
+  const qrMoeglich = lage.beitrittOffen && !lage.beendet;
+  const qrUmschalten = () => setLokal(qr ? liveOhneQr(lage.lobby) : "qr");
+  useTaste("q", qrMoeglich ? qrUmschalten : null);
   const basis = useBasisAdresse();
   const vollbild = useVollbild();
   const ton = useTonSchalter();
@@ -186,7 +205,19 @@ function Anzeige({ code }: { code: string }) {
               onClick={ton.umschalten}
             />
           )}
-          <TafelReiter ansicht={ansicht} waehlen={setLokal} />
+          {qrMoeglich && (
+            <SymbolKnopf
+              symbol="qr"
+              name={qr ? "QR-Code ausblenden" : "QR-Code einblenden"}
+              aktiv={qr}
+              className={stil.vollbildknopf}
+              onClick={qrUmschalten}
+            />
+          )}
+          <TafelReiter
+            ansicht={qr ? "qr" : ansicht === "ohne_qr" ? "live" : ansicht}
+            waehlen={(neu) => setLokal(neu === "live" ? liveOhneQr(lage.lobby) : neu)}
+          />
           {vollbild.moeglich && (
             <SymbolKnopf
               symbol={vollbild.aktiv ? "vollbildAus" : "vollbild"}
@@ -197,7 +228,9 @@ function Anzeige({ code }: { code: string }) {
           )}
         </header>
 
-        {ansicht === "bloecke" ? (
+        {qr ? (
+          <QrGross stand={stand} adresse={adresse} />
+        ) : ansicht === "bloecke" ? (
           <Bloeckeansicht bloecke={stand.bloecke ?? []} />
         ) : ansicht === "statistik" ? (
           stand.statistik ? (
@@ -210,7 +243,7 @@ function Anzeige({ code }: { code: string }) {
         ) : stand.status === "beendet" ? (
           <Siegerehrung stand={stand} />
         ) : lobby ? (
-          <Lobby stand={stand} adresse={adresse} />
+          <Lobby stand={stand} />
         ) : (
           <div className={stil.tafelraster}>
             <section className={stil.tafelhaupt} aria-label="Aktuelle Frage">
@@ -219,11 +252,6 @@ function Anzeige({ code }: { code: string }) {
             <aside className={stil.tafelseite}>
               {stand.teams.length > 0 && <TeamRangliste teams={stand.teams} />}
               <Bestenliste plaetze={stand.rangliste} />
-              {stand.beitritt_offen && (
-                <div className={stil.tafelqr}>
-                  <QrKarte url={adresse} />
-                </div>
-              )}
             </aside>
           </div>
         )}
@@ -234,42 +262,58 @@ function Anzeige({ code }: { code: string }) {
 
 // ================================================================ Lobby
 
-function Lobby({ stand, adresse }: { stand: Rundenstand; adresse: string | null }) {
-  const anzahl = stand.rangliste.length;
+/** Alle da, die erste Frage kommt gleich: Der Bildschirm gehört den Namen. */
+function Lobby({ stand }: { stand: Rundenstand }) {
   return (
     <div className={stil.lobby}>
-      <section className={stil.lobbyText}>
-        <p className={stil.kapitaelchen}>Mitspielen mit dem Code</p>
-        <p className={stil.lobbyCode} aria-label={`Code ${stand.code}`}>
-          {stand.code.split("").map((zeichen, i) => (
-            <span key={i} aria-hidden="true">
-              {zeichen}
-            </span>
-          ))}
-        </p>
-        {adresse && (
-          <p className={stil.lobbyAdresse}>{adresse.replace(/^https?:\/\//, "")}</p>
-        )}
-        <p className={stil.lobbyZahl}>
-          <strong>{anzahl}</strong> {anzahl === 1 ? "Person ist" : "Personen sind"} dabei
-        </p>
-        {anzahl > 0 && (
-          <ul className={stil.lobbyNamen} aria-label="Mitspieler">
-            {stand.rangliste.map((p) => (
-              <li key={p.name}>{p.name}</li>
-            ))}
-          </ul>
-        )}
-        {!stand.beitritt_offen && (
-          <p className={stil.nebensache}>Der Beitritt ist geschlossen.</p>
-        )}
-      </section>
-      {stand.beitritt_offen && (
-        <div className={stil.lobbyQr}>
-          <QrKarte url={adresse} />
-        </div>
+      <Dabei stand={stand} />
+      {!stand.beitritt_offen && (
+        <p className={stil.nebensache}>Der Beitritt ist geschlossen.</p>
       )}
     </div>
+  );
+}
+
+/** Der Beitritt, so groß es geht - scannen soll man auch vom Sofa aus können. */
+function QrGross({ stand, adresse }: { stand: Rundenstand; adresse: string | null }) {
+  return (
+    <div className={stil.qrRahmen}>
+      <section className={stil.qrGross} aria-label="Mitspielen">
+        <QrKarte url={adresse} nurCode />
+        <div className={stil.lobbyText}>
+          <p className={stil.kapitaelchen}>Mitspielen mit dem Code</p>
+          <p className={stil.lobbyCode} aria-label={`Code ${stand.code}`}>
+            {stand.code.split("").map((zeichen, i) => (
+              <span key={i} aria-hidden="true">
+                {zeichen}
+              </span>
+            ))}
+          </p>
+          {adresse && (
+            <p className={stil.lobbyAdresse}>{adresse.replace(/^https?:\/\//, "")}</p>
+          )}
+          <Dabei stand={stand} />
+        </div>
+      </section>
+    </div>
+  );
+}
+
+function Dabei({ stand }: { stand: Rundenstand }) {
+  const anzahl = stand.rangliste.length;
+  return (
+    <>
+      <p className={stil.lobbyZahl}>
+        <strong>{anzahl}</strong> {anzahl === 1 ? "Person ist" : "Personen sind"} dabei
+      </p>
+      {anzahl > 0 && (
+        <ul className={stil.lobbyNamen} aria-label="Mitspieler">
+          {stand.rangliste.map((p) => (
+            <li key={p.name}>{p.name}</li>
+          ))}
+        </ul>
+      )}
+    </>
   );
 }
 

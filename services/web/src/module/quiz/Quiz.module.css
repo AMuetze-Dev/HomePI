@@ -1566,11 +1566,6 @@
   min-width: 0;
 }
 
-.tafelqr {
-  margin-top: auto;
-  max-width: 16rem;
-}
-
 .fragebuehne {
   flex: 1;
   display: flex;
@@ -1801,10 +1796,65 @@ li[data-richtig="true"] > .optionsbuchstabe {
 
 .lobby {
   flex: 1;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: var(--raum-12);
+  justify-content: center;
+  gap: var(--raum-6);
+  text-align: center;
+}
+
+/* Ohne QR-Code gehört der Bildschirm den Namen. */
+.lobby .lobbyNamen {
+  justify-content: center;
+  gap: var(--raum-3);
+}
+
+.lobby .lobbyNamen li {
+  padding: var(--raum-2) var(--raum-6);
+  font-size: clamp(var(--text-xl), 1.4vw + 1.6vh, var(--text-3xl));
+}
+
+.lobby .lobbyZahl {
+  margin: 0;
+  font-size: var(--text-2xl);
+}
+
+.lobby .lobbyZahl strong {
+  font-size: var(--text-4xl);
+}
+
+/* Der QR-Code wächst mit der Tafel: so hoch wie der Platz, höchstens gut
+   die halbe Breite - daneben muss der Code noch zu lesen sein. */
+.qrRahmen {
+  flex: 1;
+  min-height: 0;
+  container: qr / size;
+}
+
+.qrGross {
+  --qr-breite: min(100cqh, 56cqw);
+
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 4cqw;
+  height: 100%;
+}
+
+.qrGross .lobbyText {
+  max-height: 100cqh;
+  overflow: hidden;
+}
+
+.qrGross .lobbyCode {
+  flex-wrap: nowrap;
+  gap: 0.6cqw;
+}
+
+.qrGross .lobbyCode > span {
+  min-width: 1em;
+  font-size: clamp(var(--text-2xl), 4.6cqw, 13cqh);
 }
 
 .lobbyText {
@@ -1868,10 +1918,6 @@ li[data-richtig="true"] > .optionsbuchstabe {
   border-radius: var(--rundung-voll);
   font-size: var(--text-lg);
   animation: einblenden var(--dauer-normal) var(--verlauf-eintritt);
-}
-
-.lobbyQr {
-  width: min(22rem, 40vw);
 }
 
 /* ------------------------------------------------------ Ranglisten */
@@ -2832,12 +2878,6 @@ li[data-richtig="true"] > .optionsbuchstabe {
   gap: var(--raum-5);
 }
 
-.tafelqr {
-  width: min(12rem, 21vh);
-  max-width: none;
-  flex: none;
-}
-
 .fragebuehne {
   gap: clamp(var(--raum-3), 2.2vh, var(--raum-8));
   min-height: 0;
@@ -2891,10 +2931,6 @@ li[data-richtig="true"] > .optionsbuchstabe {
 
 .lobbyCode > span {
   font-size: min(calc(var(--text-4xl) * 2), 13vh);
-}
-
-.lobbyQr {
-  width: min(22rem, 40vw, 48vh);
 }
 
 /* Wie viele eine Option gewählt haben: Zahl und eine Linie am unteren
@@ -3196,9 +3232,26 @@ li[data-richtig="true"] .stimmenBalken > span {
     font-size: var(--text-2xl);
   }
 
-  .tafelraster,
-  .lobby {
+  .tafelraster {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .qrRahmen {
+    container-type: inline-size;
+  }
+
+  .qrGross {
+    --qr-breite: min(100cqw, 24rem);
+
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+    height: auto;
+    text-align: center;
+  }
+
+  .qrGross .lobbyNamen,
+  .qrGross .lobbyCode {
+    justify-content: center;
   }
 
   /* Auf dem Handy ist die Tafel eine Seite zum Scrollen, kein Beamer. */
@@ -3214,10 +3267,6 @@ li[data-richtig="true"] .stimmenBalken > span {
 
   .lobbyCode > span {
     font-size: var(--text-4xl);
-  }
-
-  .lobbyQr {
-    width: min(18rem, 100%);
   }
 }
 
@@ -3241,6 +3290,14 @@ li[data-richtig="true"] .stimmenBalken > span {
   .tafelfrage,
   .lobbyNamen li {
     animation: none;
+  }
+}
+
+/* Auf dem Handy spielt man mit - der Hinweis auf die Tafel wäre dort nur
+   eine Zeile mehr, die jemand lesen muss. */
+@media (width < 48rem) {
+  .nurBreit {
+    display: none;
   }
 }
 

@@ -1,6 +1,6 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import * as client from "../../api/client";
@@ -149,5 +149,98 @@ describe("Anzeigetafel - schlechtes Netz", () => {
     );
     tafel();
     expect(await screen.findByText("Gedrückt! Wer war zuerst …")).toBeInTheDocument();
+  });
+});
+
+describe("Anzeigetafel - QR-Code", () => {
+  const QR = { name: "QR-Code für https://quiz.example/modul/quiz/spielen?code=ABC234" };
+  const lobby = (mehr: Partial<api.Rundenstand> = {}) =>
+    rundenstand({ status: "lobby", phase: "keine", frage: null, ...mehr });
+
+  it("zeigt ihn in der Lobby und blendet ihn aus, wenn alle da sind", async () => {
+    vi.spyOn(api, "ladeRundenstand").mockResolvedValue(lobby());
+    tafel();
+    expect(await screen.findByRole("img", QR)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "QR-Code ausblenden" }));
+    expect(screen.queryByRole("img", QR)).not.toBeInTheDocument();
+    expect(screen.getByRole("list", { name: "Mitspieler" })).toHaveTextContent("Ben");
+    await userEvent.click(screen.getByRole("button", { name: "QR-Code einblenden" }));
+    expect(await screen.findByRole("img", QR)).toBeInTheDocument();
+  });
+
+  it("nimmt mitten im Spiel den Platz der Frage ein - auch mit der Taste Q", async () => {
+    vi.spyOn(api, "ladeRundenstand").mockResolvedValue(rundenstand());
+    tafel();
+    const frage = { name: "Hauptstadt von Frankreich?" };
+    expect(await screen.findByRole("heading", frage)).toBeInTheDocument();
+    await userEvent.keyboard("q");
+    expect(await screen.findByRole("img", QR)).toBeInTheDocument();
+    expect(screen.queryByRole("heading", frage)).not.toBeInTheDocument();
+    await userEvent.keyboard("q");
+    expect(screen.getByRole("heading", frage)).toBeInTheDocument();
+  });
+
+  it("folgt der Leitung und lässt sich hier trotzdem ausblenden", async () => {
+    vi.spyOn(api, "ladeRundenstand").mockResolvedValue(rundenstand({ tafel: "qr" }));
+    tafel();
+    expect(await screen.findByRole("img", QR)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("tab", { name: "Live" }));
+    expect(screen.queryByRole("img", QR)).not.toBeInTheDocument();
+  });
+
+  it("bleibt weg, wenn die Leitung ihn in der Lobby ausgeblendet hat", async () => {
+    vi.spyOn(api, "ladeRundenstand").mockResolvedValue(lobby({ tafel: "ohne_qr" }));
+    tafel();
+    expect(await screen.findByRole("list", { name: "Mitspieler" })).toBeInTheDocument();
+    expect(screen.queryByRole("img", QR)).not.toBeInTheDocument();
+  });
+
+  it("bietet ihn nicht an, wenn der Beitritt zu ist", async () => {
+    vi.spyOn(api, "ladeRundenstand").mockResolvedValue(lobby({ beitritt_offen: false }));
+    tafel();
+    expect(await screen.findByText("Der Beitritt ist geschlossen.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /QR-Code/ })).not.toBeInTheDocument();
+  });
+});
+
+describe("Ein Gerät direkt als Anzeigetafel", () => {
+  function mitspielen(adresse: string) {
+    render(
+      <MemoryRouter initialEntries={[adresse]}>
+        {mitAnmeldung(
+          <Routes>
+            <Route
+              path="/modul/quiz/spielen"
+              element={<QuizSeite unterseite="spielen" />}
+            />
+            <Route path="/modul/quiz/tafel" element={<QuizSeite unterseite="tafel" />} />
+          </Routes>,
+          null,
+        )}
+      </MemoryRouter>,
+    );
+  }
+
+  it("öffnet mit dem Rundencode gleich die Tafel", async () => {
+    vi.spyOn(api, "ladeRundenstand").mockResolvedValue(rundenstand());
+    mitspielen("/modul/quiz/spielen");
+    const knopf = screen.getByRole("button", { name: "Als Anzeigetafel öffnen" });
+    expect(knopf).toBeDisabled();
+    await userEvent.type(screen.getByLabelText("Rundencode"), "abc234");
+    await userEvent.click(knopf);
+    expect(
+      await screen.findByRole("tablist", { name: "Was die Tafel zeigt" }),
+    ).toBeInTheDocument();
+  });
+
+  it("geht auch noch, wenn schon nach dem Namen gefragt wird", async () => {
+    vi.spyOn(api, "ladeRundenstand").mockResolvedValue(rundenstand({ ich: null }));
+    mitspielen("/modul/quiz/spielen?code=ABC234");
+    await userEvent.click(
+      await screen.findByRole("link", { name: "Als Anzeigetafel öffnen" }),
+    );
+    expect(
+      await screen.findByRole("tablist", { name: "Was die Tafel zeigt" }),
+    ).toBeInTheDocument();
   });
 });

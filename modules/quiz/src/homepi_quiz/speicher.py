@@ -1011,6 +1011,15 @@ async def tafelansicht_setzen(sitzung: AsyncSession, runde_id: uuid.UUID, ansich
     sitzung.expire_all()
 
 
+async def tafel_freimachen(sitzung: AsyncSession, runde_id: uuid.UUID) -> None:
+    """Den gross eingeblendeten QR-Code wegnehmen - die Frage braucht den Platz."""
+    await sitzung.execute(
+        update(Rundeneinstellung)
+        .where(Rundeneinstellung.runde_id == runde_id, Rundeneinstellung.tafel == "qr")
+        .values(tafel="live")
+    )
+
+
 async def joker_korrekturen(sitzung: AsyncSession, runde_id: uuid.UUID) -> list[Korrektur]:
     """Was Wette und Duell gebracht haben - je Frage, am Grund erkennbar."""
     return list(

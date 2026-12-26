@@ -18,7 +18,7 @@ gehört ein Name dem Gerät, das ihn gewählt hat.
 | -------------- | -------------------------------- | -------------------- |
 | Mitspielen     | `/modul/quiz/spielen?code=…`     | nein                 |
 | Leiten         | `/modul/quiz/leiten`             | nein                 |
-| Anzeigetafel   | `/modul/quiz/tafel?code=…`       | nein - nicht im Menü, das Dashboard öffnet sie |
+| Anzeigetafel   | `/modul/quiz/tafel?code=…`       | nein - nicht im Menü; über „Mitspielen“ mit dem Rundencode oder aus dem Dashboard |
 | Kataloge       | `/modul/quiz/kataloge`           | `quiz` ab `leser`    |
 
 Fragen schreiben und Kataloge freigeben braucht `nutzer`, einen Katalog
