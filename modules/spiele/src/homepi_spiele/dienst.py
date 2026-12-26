@@ -77,6 +77,7 @@ from .regeln.tatort import TATORT
 from .regeln.teams import TEAMBRETTER, TEAMSCHIFFE, team
 from .regeln.viergewinnt import VIER
 from .regeln.wettlauf import SUDOKU_RENNEN, TAGESWORT, WORTRENNEN
+from .regeln.whist import WHIST
 from .regeln.wortduell import WORTDUELL
 from .regeln.wuerfelpoker import WUERFELPOKER
 from .regeln.zusammen import FLUCHT, LOTSE
@@ -144,6 +145,7 @@ SPIELE: dict[str, Spiel[Any]] = {
         TEAMBUNT,
         TANDEM,
         PAARE,
+        WHIST,
     )
 }
 

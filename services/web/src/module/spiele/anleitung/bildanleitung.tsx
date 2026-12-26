@@ -1608,3 +1608,35 @@ BILDANLEITUNG.flucht = [
     ),
   },
 ];
+BILDANLEITUNG.whist = [
+  {
+    titel: "Zwei Teams, eine Trumpffarbe",
+    text: "Platz 1 und 3 spielen gegen 2 und 4, jeder hat dreizehn Karten. Die letzte Karte des Gebers zeigt Trumpf.",
+    bild: <Karten karten={["pik-7"]} />,
+  },
+  {
+    titel: "Bedienen und stechen",
+    text: "Die Farbe, die ausgespielt wird, musst du bedienen. Kannst du nicht, darfst du trumpfen. Den Stich nimmt der höchste Trumpf, sonst die höchste Karte der Farbe.",
+    bild: (
+      <Nebeneinander
+        teile={[
+          { bild: <Karten karten={["herz-9", "herz-K"]} />, unter: "bedient" },
+          { bild: <Karten karten={["pik-2"]} />, unter: "Trumpf sticht" },
+        ]}
+      />
+    ),
+  },
+  {
+    titel: "Punkte",
+    text: "Nach dreizehn Stichen zählt jeder Stich über sechs einen Punkt fürs Team. Wer zuerst fünf Punkte hat, gewinnt.",
+    bild: (
+      <Tafel
+        beschreibung="Acht Stiche bringen zwei Punkte"
+        zeilen={[
+          ["8 Stiche", "2 Punkte"],
+          ["5 Stiche", "0 Punkte"],
+        ]}
+      />
+    ),
+  },
+];

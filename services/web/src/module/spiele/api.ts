@@ -935,6 +935,29 @@ export interface FluchtSicht {
 
 // ---------------------------------------------------------------- 2 gegen 2
 
+/** Whist: vier Spieler, zwei Teams, dreizehn Stiche. */
+export interface WhistSicht {
+  spiel: "whist";
+  hand: string[] | null;
+  spielbar: string[];
+  karten: number[];
+  /** Der laufende Stich: [Platz, Karte]. */
+  stich: [number, string][];
+  letzter_stich: [number, string][] | null;
+  letzter_sieger: number | null;
+  trumpf: string;
+  trumpfkarte: string;
+  /** Stiche dieser Runde je Team. */
+  stiche: number[];
+  punkte: number[];
+  ziel: number;
+  dran: number | null;
+  vorhand: number;
+  phase: "spiel" | "auswertung";
+  runde: number;
+  team: number | null;
+}
+
 export interface TeamSchiffeSicht {
   spiel: "teamschiffe";
   /** Wie im Duell - mit dem Team als Spieler. */
@@ -954,6 +977,7 @@ export type PartieSicht =
   | SchiebeSicht
   | LotsenSicht
   | FluchtSicht
+  | WhistSicht
   | SchiffeSicht
   | VierSicht
   | SchachSicht
