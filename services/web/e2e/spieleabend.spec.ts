@@ -169,6 +169,38 @@ test.describe("Ein Spieleabend", () => {
     await expect(tafel.getByRole("img", { name: "e4: weißer Bauer" })).toBeVisible();
   });
 
+  test("am Desktop: großes Brett, daneben Spieler und Fernseher", async ({ browser }) => {
+    // Derselbe Platz am Rechner - Aarons Handy wird kurz zum Bildschirm.
+    await aaron.setViewportSize({ width: 1440, height: 900 });
+    const brett = aaron.getByRole("group", { name: "Schachbrett" });
+    await expect(brett).toBeVisible();
+    const b = (await brett.boundingBox())!;
+    // Vorher klebte ein Brett von 30rem links am Rand.
+    expect(b.width).toBeGreaterThan(560);
+    expect(b.y + b.height).toBeLessThanOrEqual(900);
+    // Fernseher und Mitspieler stehen rechts daneben, ohne zu scrollen.
+    const fernseher = aaron.getByRole("heading", { name: "Fernseher" });
+    const f = (await fernseher.boundingBox())!;
+    expect(f.x).toBeGreaterThan(b.x + b.width);
+    expect(f.y).toBeLessThan(900);
+    expect(
+      await aaron.evaluate(() => document.documentElement.scrollWidth),
+    ).toBeLessThanOrEqual(1440);
+    await aaron.setViewportSize({ width: 375, height: 812 });
+
+    // Die Startseite: Formulare links, die Spiele daneben in mehreren Spalten.
+    const rechner = await geraet(browser, 1440, 900);
+    await rechner.goto("/modul/spiele/start");
+    const formular = (await rechner
+      .getByRole("form", { name: "Neuer Tisch" })
+      .boundingBox())!;
+    const sammlung = rechner.getByRole("heading", { name: "Die Spiele" });
+    await expect(sammlung).toBeVisible();
+    const s = (await sammlung.boundingBox())!;
+    expect(s.x).toBeGreaterThan(formular.x + formular.width);
+    expect(s.y).toBeLessThan(400);
+  });
+
   test("bei 375 px scrollt kein Handy seitwärts", async () => {
     await ohneSeitwaerts(aaron, lisa);
   });

@@ -2,7 +2,7 @@
    Farbe je Wert, und der Wert steht immer als Ziffer da. */
 .brett {
   gap: 2px;
-  max-inline-size: 30rem;
+  max-inline-size: var(--spielbreite, 30rem);
 }
 
 .feld {
@@ -78,19 +78,19 @@
   display: grid;
   align-content: start;
   justify-items: center;
-  min-block-size: 4rem;
+  min-block-size: calc(4rem * var(--kartenmass, 1));
   min-inline-size: 0;
   inline-size: 100%;
 }
 
 .reihe > * + * {
-  margin-block-start: -2.2rem;
+  margin-block-start: calc(-2.2rem * var(--kartenmass, 1));
 }
 
 .ziel {
   display: grid;
   place-items: center;
-  inline-size: 2.5rem;
+  inline-size: calc(2.5rem * var(--kartenmass, 1));
   aspect-ratio: 5 / 7;
   border: 2px dashed var(--farbe-rand-bedien);
   border-radius: var(--rundung-sm);
@@ -99,7 +99,7 @@
 }
 
 .leer {
-  inline-size: 2.5rem;
+  inline-size: calc(2.5rem * var(--kartenmass, 1));
   aspect-ratio: 5 / 7;
   border: 2px dashed var(--farbe-rand);
   border-radius: var(--rundung-sm);

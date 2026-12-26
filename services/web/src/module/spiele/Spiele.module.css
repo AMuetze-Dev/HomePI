@@ -200,3 +200,78 @@
   margin-block-end: var(--raum-1);
   font-size: var(--text-md);
 }
+
+/* ------------------------------------------------ Am breiten Bildschirm */
+
+/* Die Startseite: am Handy untereinander, am Rechner links Tisch und
+   Fernseher, rechts die Spiele in mehreren Spalten. */
+.startseite,
+.startlinks {
+  display: grid;
+  gap: var(--raum-8);
+  align-content: start;
+  min-inline-size: 0;
+}
+
+@media (width >= 60rem) {
+  .startseite {
+    grid-template-columns: minmax(18rem, 22rem) minmax(0, 1fr);
+    column-gap: var(--raum-10);
+  }
+
+  /* In der schmalen linken Spalte stehen beide Formulare untereinander. */
+  .startseite .startraster {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Der Tisch. --spielbreite sagt jedem Spiel, wie breit es werden darf:
+   am Handy wie bisher, am Rechner so groß, wie der Schirm hoch ist. */
+.tisch {
+  --spielbreite: 30rem;
+  /* Wie groß Karten am Tisch sind: am Rechner ist Platz für größere. */
+  --kartenmass: 1;
+
+  display: grid;
+  gap: var(--raum-8);
+}
+
+.tischKopf,
+.tischHaupt,
+.tischFuss,
+.buehne {
+  display: grid;
+  gap: var(--raum-8);
+  align-content: start;
+  min-inline-size: 0;
+}
+
+/* Spiel, Ergebnis und Aufgeben bilden eine Spalte, so breit wie das Spiel. */
+.buehne {
+  inline-size: min(100%, var(--spielbreite));
+  margin-inline: auto;
+}
+
+@media (width >= 60rem) {
+  .tisch {
+    --spielbreite: max(30rem, min(100dvh - 18rem, 52rem));
+    --kartenmass: 1.3;
+
+    grid-template:
+      "haupt kopf" auto
+      "haupt fuss" 1fr / minmax(0, 1fr) minmax(16rem, 20rem);
+    column-gap: var(--raum-10);
+  }
+
+  .tischHaupt {
+    grid-area: haupt;
+  }
+
+  .tischKopf {
+    grid-area: kopf;
+  }
+
+  .tischFuss {
+    grid-area: fuss;
+  }
+}
