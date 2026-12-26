@@ -39,7 +39,7 @@ from .regeln.backgammon import BACKGAMMON
 from .regeln.blindflug import BLINDFLUG
 from .regeln.codeknacker import CODE
 from .regeln.dame import DAME
-from .regeln.einzel import MINENFELD, PATIENCE
+from .regeln.einzel import MINENFELD, PATIENCE, PATIENCE_ZUSAMMEN
 from .regeln.entschaerfen import ENTSCHAERFEN
 from .regeln.expedition import EXPEDITION
 from .regeln.fuenf import FUENF
@@ -62,6 +62,7 @@ from .regeln.schach import SCHACH
 from .regeln.schiffe import SCHIFFE
 from .regeln.schwimmen import SCHWIMMEN
 from .regeln.sechsundsechzig import SECHSUNDSECHZIG
+from .regeln.solitaer import FREIE_ZELLEN, PYRAMIDE
 from .regeln.stichauftrag import STICH
 from .regeln.sudoku import SUDOKU
 from .regeln.tandem import TANDEM
@@ -112,8 +113,11 @@ SPIELE: dict[str, Spiel[Any]] = {
         TAGESWORT,
         BLINDFLUG,
         STICH,
+        PATIENCE_ZUSAMMEN,
         MINENFELD,
         PATIENCE,
+        PYRAMIDE,
+        FREIE_ZELLEN,
         MEMORY_ALLEIN,
         SUDOKU_ALLEIN,
         KREUZWORT_ALLEIN,

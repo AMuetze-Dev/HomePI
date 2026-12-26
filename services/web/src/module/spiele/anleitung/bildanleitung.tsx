@@ -1407,3 +1407,53 @@ BILDANLEITUNG.tandem = [
   },
   ...BILDANLEITUNG.schach!,
 ];
+BILDANLEITUNG.patiencezusammen = [
+  {
+    titel: "Abwechselnd",
+    text: "Ihr legt eine Patience zusammen. Wer dran ist, legt an, so viel er sieht. Wer vom Stapel zieht, gibt an den anderen ab.",
+    bild: (
+      <Tafel
+        beschreibung="Aaron legt an und zieht vom Stapel, dann ist Lisa dran"
+        zeilen={[
+          ["Aaron", "legt an, legt an, zieht"],
+          ["Lisa", "legt an, zieht"],
+          ["Aaron", "…"],
+        ]}
+      />
+    ),
+  },
+  ...BILDANLEITUNG.patience!,
+];
+BILDANLEITUNG.pyramide = [
+  {
+    titel: "Paare zu 13",
+    text: "Tipp zwei freie Karten an, die zusammen 13 ergeben - sie gehen weg. Bube zählt 11, Dame 12, ein König geht allein.",
+    bild: (
+      <Nebeneinander
+        teile={[
+          { bild: <Karten karten={["herz-6", "pik-7"]} />, unter: "6 + 7" },
+          { bild: <Karten karten={["karo-D", "kreuz-A"]} />, unter: "12 + 1" },
+          { bild: <Karten karten={["herz-K"]} />, unter: "allein" },
+        ]}
+      />
+    ),
+  },
+  {
+    titel: "Frei ist, was oben liegt",
+    text: "Eine Karte ist frei, wenn keine mehr auf ihr liegt. Die oberste Karte neben dem Stapel spielt mit; der Stapel läuft zweimal durch.",
+    bild: <Karten karten={[null, "pik-4"]} />,
+  },
+];
+BILDANLEITUNG.freiezellen = [
+  {
+    titel: "Alles offen",
+    text: "Alle Karten liegen offen in acht Spalten. Angelegt wird absteigend, Rot und Schwarz im Wechsel. In eine leere Spalte darf jede Karte.",
+    bild: <Karten karten={["pik-9", "herz-8", "kreuz-7"]} />,
+  },
+  {
+    titel: "Vier Zellen zum Parken",
+    text: "In jede Zelle passt eine Karte. Je mehr Zellen und Spalten frei sind, desto längere Folgen dürfen am Stück wandern.",
+    bild: <Karten karten={["karo-5", null, null, null]} />,
+  },
+  BILDANLEITUNG.patience![1]!,
+];

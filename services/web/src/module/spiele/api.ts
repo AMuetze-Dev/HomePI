@@ -828,6 +828,35 @@ export interface PatienceSicht {
   ziele: Record<string, string[]>;
   zuege: number;
   abgelegt: number;
+  /** Zu zweit: wer gerade legt. Allein `null`. */
+  dran?: number | null;
+}
+
+/** Pyramide: Paare zu 13 abräumen. */
+export interface PyramidenSicht {
+  spiel: "pyramide";
+  spieler: number;
+  /** 28 Plätze, Spitze zuerst. `null`: schon weg. */
+  pyramide: (string | null)[];
+  /** Welche Plätze frei liegen. */
+  frei: number[];
+  stapel: number;
+  abfall: string | null;
+  durchgang: number;
+  durchgaenge: number;
+  zuege: number;
+  uebrig: number;
+}
+
+/** Freie Zellen: acht offene Spalten, vier Zellen zum Parken. */
+export interface ZellenSicht {
+  spiel: "freiezellen";
+  spieler: number;
+  spalten: string[][];
+  zellen: (string | null)[];
+  ziele: Record<string, string[]>;
+  zuege: number;
+  abgelegt: number;
 }
 
 // ---------------------------------------------------------------- 2 gegen 2
@@ -844,6 +873,8 @@ export interface TeamSchiffeSicht {
 export type PartieSicht =
   | MemorySicht
   | TandemSicht
+  | PyramidenSicht
+  | ZellenSicht
   | SchiffeSicht
   | VierSicht
   | SchachSicht

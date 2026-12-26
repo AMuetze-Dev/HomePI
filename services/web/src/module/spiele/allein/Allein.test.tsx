@@ -283,3 +283,31 @@ describe("Patience", () => {
     expect(screen.getByText(/Herz-9 - wohin\?/)).toBeInTheDocument();
   });
 });
+
+describe("Patience zu zweit", () => {
+  it("wer dran ist, legt - der andere schaut mit", () => {
+    render(
+      <PatienceSpieler
+        sicht={patience({ dran: 2 })}
+        sitz={1}
+        namen={NAMEN}
+        ziehe={vi.fn()}
+      />,
+    );
+    expect(screen.getByText("Lisa ist dran")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Stapel/ })).toBeDisabled();
+  });
+
+  it("wer dran ist, bekommt den Hinweis aufs Abgeben", () => {
+    render(
+      <PatienceSpieler
+        sicht={patience({ dran: 1 })}
+        sitz={1}
+        namen={NAMEN}
+        ziehe={vi.fn()}
+      />,
+    );
+    expect(screen.getByText(/wer vom Stapel zieht, gibt ab/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Stapel/ })).toBeEnabled();
+  });
+});

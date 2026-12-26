@@ -186,3 +186,37 @@ def test_alles_auf_den_zielen_ist_geschafft() -> None:
     z = zug_p(z, 1, von="reihe-0", karte="herz-K", nach="ziel")
     ergebnis = PATIENCE.ergebnis(z)
     assert ergebnis is not None and ergebnis.geschafft
+
+
+# ------------------------------------------------------ Patience zu zweit
+
+from homepi_spiele.regeln.einzel import PATIENCE_ZUSAMMEN  # noqa: E402
+
+
+def test_zu_zweit_wer_vom_stapel_zieht_gibt_ab() -> None:
+    z = PATIENCE_ZUSAMMEN.neu(2, random.Random(3))
+    assert PATIENCE_ZUSAMMEN.modus == "gemeinsam"
+    assert PATIENCE_ZUSAMMEN.am_zug(z) == {2}
+    with pytest.raises(Regelverstoss, match="nicht dran"):
+        PATIENCE_ZUSAMMEN.ziehen(z, 1, {"art": "ziehen"}, random.Random(1))
+    z = PATIENCE_ZUSAMMEN.ziehen(z, 2, {"art": "ziehen"}, random.Random(1))
+    assert PATIENCE_ZUSAMMEN.am_zug(z) == {1}
+    assert PATIENCE_ZUSAMMEN.sicht(z, 2).dran == 1
+    # Anlegen gibt nicht ab - man legt, so viel man sieht.
+    z.reihen[0] = ["herz-8"]
+    z.reihen[1] = ["pik-7"]
+    z.verdeckt[0] = z.verdeckt[1] = 0
+    z = PATIENCE_ZUSAMMEN.ziehen(
+        z,
+        1,
+        {"art": "bewegen", "von": "reihe-1", "karte": "pik-7", "nach": "reihe-0"},
+        random.Random(1),
+    )
+    assert PATIENCE_ZUSAMMEN.am_zug(z) == {1}
+
+
+def test_allein_bleibt_wie_es_war() -> None:
+    z = PATIENCE.neu(1, random.Random(3))
+    z = zug_p(z, 1, art="ziehen")
+    assert PATIENCE.am_zug(z) == {1}
+    assert PATIENCE.sicht(z, 1).dran is None

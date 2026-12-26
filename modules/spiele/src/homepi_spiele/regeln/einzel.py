@@ -17,7 +17,7 @@ from typing import Any, ClassVar, Literal
 
 from pydantic import BaseModel, Field, TypeAdapter
 
-from . import Ergebnis, Regelverstoss, lies_zug
+from . import Ergebnis, Modus, Regelverstoss, lies_zug
 from . import Spiel as _Spiel
 from .karten import FARBEN, farbe, rang
 
@@ -194,6 +194,8 @@ class PatienceZustand(BaseModel):
     ziele: dict[str, list[str]]
     zuege: int = 0
     aufgegeben: bool = False
+    #: Zu zweit: wer gerade legt. Allein ``None``.
+    dran: int | None = None
 
 
 class BewegenZug(BaseModel):
@@ -221,13 +223,15 @@ class PatienceSicht(BaseModel):
     ziele: dict[str, list[str]]
     zuege: int
     abgelegt: int
+    #: Zu zweit: wer gerade legt. Allein ``None``.
+    dran: int | None = None
 
 
 class Patience(_Spiel[PatienceZustand]):
     kennung: ClassVar[str] = "patience"
     titel: ClassVar[str] = "Patience"
     familie = "karten"
-    modus = "einzel"
+    modus: ClassVar[Modus] = "einzel"
     beschreibung: ClassVar[str] = "Sieben Reihen, vier Ziele - alle Karten von Ass bis König."
     ziel: ClassVar[str] = "Alle Karten nach Farbe von Ass bis König auf die vier Ziele legen."
     ablauf: ClassVar[tuple[str, ...]] = (
@@ -269,7 +273,9 @@ class Patience(_Spiel[PatienceZustand]):
         return None
 
     def am_zug(self, zustand: PatienceZustand) -> frozenset[int]:
-        return frozenset() if self.ergebnis(zustand) else frozenset({zustand.spieler})
+        if self.ergebnis(zustand):
+            return frozenset()
+        return frozenset({zustand.dran or zustand.spieler})
 
     def aufloesen(self, zustand: PatienceZustand) -> PatienceZustand:
         return zustand.model_copy(update={"aufgegeben": True})
@@ -280,10 +286,16 @@ class Patience(_Spiel[PatienceZustand]):
         gelesen = lies_zug(_PATIENCE_ZUG, zug)
         if self.ergebnis(zustand) is not None:
             raise Regelverstoss("Die Partie ist vorbei.")
-        _pruefe_spieler(zustand.spieler, sitz)
+        if zustand.dran is None:
+            _pruefe_spieler(zustand.spieler, sitz)
+        elif sitz != zustand.dran:
+            raise Regelverstoss("Du bist nicht dran.")
         z = zustand.model_copy(deep=True)
         z.zuege += 1
         if isinstance(gelesen, StapelZug):
+            # Zu zweit: Wer vom Stapel zieht, gibt ab.
+            if z.dran is not None:
+                z.dran = 3 - z.dran
             if z.stapel:
                 z.abfall.append(z.stapel.pop())
             elif z.abfall:
@@ -356,8 +368,26 @@ class Patience(_Spiel[PatienceZustand]):
             ziele=zustand.ziele,
             zuege=zustand.zuege,
             abgelegt=sum(len(v) for v in zustand.ziele.values()),
+            dran=None if self.ergebnis(zustand) else zustand.dran,
         )
+
+
+class PatienceZusammen(Patience):
+    kennung: ClassVar[str] = "patiencezusammen"
+    titel: ClassVar[str] = "Patience zu zweit"
+    modus = "gemeinsam"
+    beschreibung: ClassVar[str] = "Eine Patience, zwei Köpfe - abwechselnd legen."
+    ziel: ClassVar[str] = "Gemeinsam alle Karten von Ass bis König auf die Ziele bringen."
+    ablauf: ClassVar[tuple[str, ...]] = (
+        "Ihr legt abwechselnd. Wer dran ist, legt an, so viel er sieht.",
+        "Wer vom Stapel zieht, gibt an den anderen ab.",
+        *Patience.ablauf,
+    )
+
+    def neu(self, beginner: int, zufall: random.Random) -> PatienceZustand:
+        return super().neu(beginner, zufall).model_copy(update={"dran": beginner})
 
 
 MINENFELD = Minenfeld()
 PATIENCE = Patience()
+PATIENCE_ZUSAMMEN = PatienceZusammen()

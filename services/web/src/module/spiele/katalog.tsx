@@ -57,6 +57,8 @@ import { RommeSpieler } from "./romme/RommeSpieler";
 import { RommeTafel } from "./romme/RommeTafel";
 import { BombeSpieler } from "./bombe/BombeSpieler";
 import { BombeTafel } from "./bombe/BombeTafel";
+import { FreieZellenSpieler, FreieZellenTafel } from "./solitaer/FreieZellen";
+import { PyramideSpieler, PyramideTafel } from "./solitaer/Pyramide";
 import { TandemSpieler } from "./tandem/TandemSpieler";
 import { TandemTafel } from "./tandem/TandemTafel";
 import { KennenSpieler } from "./kennen/KennenSpieler";
@@ -149,6 +151,8 @@ const ANSICHTEN: Record<PartieSicht["spiel"], Ansichten> = {
   stichauftrag: { Spieler: StichSpieler, Tafel: StichTafel },
   minenfeld: { Spieler: MinenSpieler, Tafel: MinenTafel },
   patience: { Spieler: PatienceSpieler, Tafel: PatienceTafel },
+  pyramide: { Spieler: PyramideSpieler, Tafel: PyramideTafel },
+  freiezellen: { Spieler: FreieZellenSpieler, Tafel: FreieZellenTafel },
   teamschiffe: { Spieler: TeamSchiffeSpieler, Tafel: TeamSchiffeTafel },
   memory: { Spieler: MemorySpieler, Tafel: MemoryTafel },
 };
