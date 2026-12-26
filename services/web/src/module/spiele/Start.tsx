@@ -7,6 +7,7 @@ import { legeTischAn, setzeDich } from "./api";
 import stil from "./Spiele.module.css";
 import { Spielesammlung } from "./Spielesammlung";
 import { useSpiele } from "./spielinfo";
+import { NAMENSLAENGE, useSpielername } from "./useSpielername";
 import { codeAusEingabe } from "./useTisch";
 
 /**
@@ -17,9 +18,9 @@ import { codeAusEingabe } from "./useTisch";
 export function Start() {
   const navigate = useNavigate();
   const spiele = useSpiele();
-  const [neuName, setNeuName] = useState("");
+  const [neuName, setNeuName] = useSpielername();
   const [code, setCode] = useState("");
-  const [beiName, setBeiName] = useState("");
+  const [beiName, setBeiName] = useSpielername();
   const [fehlerNeu, setFehlerNeu] = useState("");
   const [fehlerBei, setFehlerBei] = useState("");
   const [arbeitet, setArbeitet] = useState<"neu" | "bei" | null>(null);
@@ -67,7 +68,7 @@ export function Start() {
                   value={neuName}
                   onChange={(e) => setNeuName(e.target.value)}
                   autoComplete="given-name"
-                  maxLength={30}
+                  maxLength={NAMENSLAENGE}
                   required
                 />
                 {fehlerNeu && (
@@ -109,7 +110,7 @@ export function Start() {
                   value={beiName}
                   onChange={(e) => setBeiName(e.target.value)}
                   autoComplete="given-name"
-                  maxLength={30}
+                  maxLength={NAMENSLAENGE}
                   required
                 />
                 {fehlerBei && (
