@@ -290,7 +290,7 @@ test.describe("Ein Spieleabend", () => {
     await expect(aaron.getByRole("radio", { name: "2 gegen 2" })).toBeVisible();
     await spielart(aaron, "2 gegen 2");
     await expect(aaron.getByRole("button", { name: /^Schiffe im Team/ })).toBeDisabled();
-    await expect(aaron.getByText(/fehlt noch eine Person/)).toBeVisible();
+    await expect(aaron.getByText(/fehlt noch eine Person/).first()).toBeVisible();
 
     await setzDich(mia, "Mia");
     await expect(aaron.getByRole("button", { name: /^Schiffe im Team/ })).toBeEnabled();
