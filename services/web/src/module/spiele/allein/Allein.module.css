@@ -110,3 +110,20 @@
   color: var(--farbe-text-gedaempft);
   font-size: var(--text-sm);
 }
+
+/* Die Zeile über den Reihen hat immer dieselbe Höhe - mit und ohne Wahl.
+   Text und Knöpfe bleiben in einer Zeile, sonst rücken die Reihen beim
+   Antippen einer Karte. */
+.wahl {
+  display: flex;
+  align-items: center;
+  gap: var(--raum-2);
+}
+
+.wahl > :first-child {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

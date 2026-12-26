@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
@@ -64,6 +64,7 @@ describe("Minenfeld", () => {
   });
 
   it("unter einer Fahne deckt ein Tipp nicht aus Versehen auf", async () => {
+    const ziehe = vi.fn().mockResolvedValue(undefined);
     const felder = Array(81).fill("") as string[];
     felder[0] = "F";
     felder[1] = "3";
@@ -72,15 +73,79 @@ describe("Minenfeld", () => {
         sicht={minen({ felder, fahnen: 1, offen: 1 })}
         sitz={1}
         namen={NAMEN}
-        ziehe={vi.fn()}
+        ziehe={ziehe}
       />,
     );
-    expect(feld(1, 1)).toBeDisabled();
     expect(feld(1, 1)).toHaveAccessibleName(/Fahne/);
+    await userEvent.click(feld(1, 1));
+    expect(ziehe).not.toHaveBeenCalled();
     expect(feld(1, 2)).toBeDisabled();
     expect(feld(1, 2)).toHaveAccessibleName(/3 Minen daneben/);
     await userEvent.click(screen.getByRole("radio", { name: "Fahne" }));
-    expect(feld(1, 1)).toBeEnabled();
+    await userEvent.click(feld(1, 1));
+    expect(ziehe).toHaveBeenCalledWith({ art: "fahne", feld: 0 });
+  });
+
+  it("Rechtsklick setzt eine Fahne - ohne oben umzuschalten", async () => {
+    const ziehe = vi.fn().mockResolvedValue(undefined);
+    render(
+      <MinenSpieler sicht={minen({ offen: 3 })} sitz={1} namen={NAMEN} ziehe={ziehe} />,
+    );
+    await userEvent.pointer({ keys: "[MouseRight]", target: feld(1, 2) });
+    expect(ziehe).toHaveBeenCalledWith({ art: "fahne", feld: 1 });
+    expect(ziehe).toHaveBeenCalledTimes(1);
+    // Der Modus bleibt beim Aufdecken.
+    expect(screen.getByRole("radio", { name: "Aufdecken" })).toBeChecked();
+  });
+
+  it("Rechtsklick auf eine Fahne nimmt sie weg, das Browsermenü bleibt zu", () => {
+    const ziehe = vi.fn().mockResolvedValue(undefined);
+    const felder = Array(81).fill("") as string[];
+    felder[0] = "F";
+    render(
+      <MinenSpieler
+        sicht={minen({ felder, fahnen: 1, offen: 3 })}
+        sitz={1}
+        namen={NAMEN}
+        ziehe={ziehe}
+      />,
+    );
+    // false heißt: preventDefault - kein Kontextmenü über dem Spielfeld.
+    expect(fireEvent.contextMenu(feld(1, 1))).toBe(false);
+    expect(ziehe).toHaveBeenCalledWith({ art: "fahne", feld: 0 });
+  });
+
+  it("ein offenes Feld nimmt keinen Rechtsklick", () => {
+    const ziehe = vi.fn().mockResolvedValue(undefined);
+    const felder = Array(81).fill("") as string[];
+    felder[1] = "3";
+    render(
+      <MinenSpieler
+        sicht={minen({ felder, offen: 1 })}
+        sitz={1}
+        namen={NAMEN}
+        ziehe={ziehe}
+      />,
+    );
+    fireEvent.contextMenu(feld(1, 2));
+    expect(ziehe).not.toHaveBeenCalled();
+  });
+
+  it("der Hinweis über dem Feld bleibt stehen - nach dem ersten Tipp erklärt er den Rechtsklick", () => {
+    const { rerender } = render(
+      <MinenSpieler sicht={minen()} sitz={1} namen={NAMEN} ziehe={vi.fn()} />,
+    );
+    expect(screen.getByText(/das erste Feld ist immer sicher/)).toBeInTheDocument();
+    rerender(
+      <MinenSpieler
+        sicht={minen({ offen: 12 })}
+        sitz={1}
+        namen={NAMEN}
+        ziehe={vi.fn()}
+      />,
+    );
+    expect(screen.queryByText(/das erste Feld ist immer sicher/)).toBeNull();
+    expect(screen.getByText(/Rechtsklick setzt eine Fahne/)).toBeInTheDocument();
   });
 
   it("nach einer Mine ist alles gesperrt", () => {
@@ -107,6 +172,19 @@ describe("Minenfeld", () => {
 });
 
 describe("Patience", () => {
+  it("die Zeile für die Wahl steht immer da - beim Antippen springt nichts", async () => {
+    render(<PatienceSpieler sicht={patience()} sitz={1} namen={NAMEN} ziehe={vi.fn()} />);
+    const zeile = screen.getByRole("group", { name: "Gewählte Karte" });
+    expect(zeile).toHaveTextContent("Karte antippen");
+    expect(within(zeile).getByRole("button", { name: "Aufs Ziel" })).toBeDisabled();
+    expect(within(zeile).getByRole("button", { name: "Abbrechen" })).toBeDisabled();
+
+    await userEvent.click(screen.getByRole("button", { name: "Herz-5" }));
+    expect(screen.getByRole("group", { name: "Gewählte Karte" })).toBe(zeile);
+    expect(zeile).toHaveTextContent("Herz-5 - wohin?");
+    expect(within(zeile).getByRole("button", { name: "Aufs Ziel" })).toBeEnabled();
+  });
+
   it("zieht vom Stapel und dreht den leeren Abfall um", async () => {
     const ziehe = vi.fn().mockResolvedValue(undefined);
     const { rerender } = render(
@@ -182,6 +260,9 @@ describe("Patience", () => {
     await userEvent.click(screen.getByRole("button", { name: "Herz-10" }));
     await userEvent.click(screen.getByRole("button", { name: "Abbrechen" }));
     expect(screen.queryByText(/wohin\?/)).toBeNull();
+    expect(screen.getByRole("group", { name: "Gewählte Karte" })).toHaveTextContent(
+      "Karte antippen",
+    );
   });
 
   it("eine andere Karte derselben Reihe wechselt nur die Wahl", async () => {
