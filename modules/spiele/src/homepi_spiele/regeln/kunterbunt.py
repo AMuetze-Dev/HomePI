@@ -24,7 +24,7 @@ from typing import Any, ClassVar, Literal
 
 from pydantic import BaseModel, TypeAdapter
 
-from . import Ergebnis, Regelverstoss, Spiel, gegner, lies_zug
+from . import Ergebnis, Regelverstoss, Spiel, lies_zug
 from .karten import nachmischen
 
 KARTEN_AM_ANFANG = 7
@@ -204,10 +204,24 @@ class Kunterbunt(Spiel[BuntZustand]):
     )
     zustand_typ: ClassVar[type[BaseModel]] = BuntZustand
 
+    #: Zu zweit oder zu viert - dann spielen 1 und 3 gegen 2 und 4.
+    plaetze: ClassVar[int] = 2
+
+    def _naechster(self, sitz: int) -> int:
+        return sitz % self.plaetze + 1
+
+    def _gewinner(self, sitz: int) -> int:
+        """Zu zweit der Platz, zu viert sein Team."""
+        return sitz if self.plaetze == 2 else (1 if sitz % 2 else 2)
+
+    def _gegner(self, sitz: int) -> list[int]:
+        return [p for p in range(1, self.plaetze + 1) if self._gewinner(p) != self._gewinner(sitz)]
+
     def neu(self, beginner: int, zufall: random.Random) -> BuntZustand:
         karten = blatt(zufall)
-        haende = [karten[:KARTEN_AM_ANFANG], karten[KARTEN_AM_ANFANG : 2 * KARTEN_AM_ANFANG]]
-        stapel = karten[2 * KARTEN_AM_ANFANG :]
+        n = self.plaetze
+        haende = [karten[i * KARTEN_AM_ANFANG : (i + 1) * KARTEN_AM_ANFANG] for i in range(n)]
+        stapel = karten[n * KARTEN_AM_ANFANG :]
         # Die erste offene Karte ist eine Zahl - eine Aktion zum Anfang
         # wäre für den, der beginnt, Glück oder Pech ohne eigenes Zutun.
         while not wert(stapel[-1]).isdigit():
@@ -220,14 +234,16 @@ class Kunterbunt(Spiel[BuntZustand]):
             dran=beginner,
             beginner=beginner,
             farbe=farbe(oben),
+            gerufen=[False] * n,
         )
 
     def ergebnis(self, zustand: BuntZustand) -> Ergebnis | None:
-        for sitz in (1, 2):
+        for sitz in range(1, self.plaetze + 1):
             if not zustand.haende[sitz - 1]:
-                rest = len(zustand.haende[gegner(sitz) - 1])
+                rest = sum(len(zustand.haende[p - 1]) for p in self._gegner(sitz))
+                wer = "der andere hält" if self.plaetze == 2 else "die anderen halten"
                 return Ergebnis(
-                    gewinner=sitz, grund=f"Blank - der andere hält noch {_karten(rest)}"
+                    gewinner=self._gewinner(sitz), grund=f"Blank - {wer} noch {_karten(rest)}"
                 )
         return None
 
@@ -249,8 +265,8 @@ class Kunterbunt(Spiel[BuntZustand]):
             z.letztes = (sitz, "ruft „Letzte!“")
             return z
         if isinstance(gelesen, ErwischtZug):
-            anderer = gegner(sitz)
-            if len(z.haende[anderer - 1]) != 1 or z.gerufen[anderer - 1]:
+            anderer = self._erwischbar(z, sitz)
+            if anderer is None:
                 raise Regelverstoss("Da gibt es nichts zu erwischen.")
             _ziehe(z, anderer, STRAFE_ERWISCHT, zufall)
             z.letztes = (sitz, "erwischt den anderen - zwei Karten ziehen")
@@ -264,7 +280,7 @@ class Kunterbunt(Spiel[BuntZustand]):
                 raise Regelverstoss("Erst ziehen, dann weitergeben.")
             z.hat_gezogen, z.gezogen = False, None
             z.letztes = (sitz, "gibt weiter")
-            z.dran = gegner(sitz)
+            z.dran = self._naechster(sitz)
             return z
         return self._legen(z, sitz, gelesen)
 
@@ -273,7 +289,7 @@ class Kunterbunt(Spiel[BuntZustand]):
             anzahl = len(_ziehe(z, sitz, z.strafe, zufall))
             z.strafe = 0
             z.letztes = (sitz, f"zieht {_karten(anzahl)}")
-            z.dran = gegner(sitz)
+            z.dran = self._naechster(sitz)
             return z
         if z.hat_gezogen:
             raise Regelverstoss("Du hast schon gezogen - leg die Karte oder gib weiter.")
@@ -302,9 +318,14 @@ class Kunterbunt(Spiel[BuntZustand]):
         satz = f"legt {name(karte)}"
         nochmal = False
         match wert(karte):
-            case "aus":
+            case "aus" if self.plaetze == 2:
                 nochmal = True
                 satz += " - nochmal"
+            case "aus":
+                aussetzer = self._naechster(sitz)
+                z.dran = self._naechster(aussetzer)
+                z.letztes = (sitz, f"{satz} - der Nächste setzt aus")
+                return z
             case "plus2":
                 z.strafe += 2
                 satz += f" - {z.strafe} ziehen"
@@ -315,15 +336,21 @@ class Kunterbunt(Spiel[BuntZustand]):
                 satz += f", wünscht {FARBNAME[z.farbe]}"
         z.letztes = (sitz, satz)
         if not nochmal:
-            z.dran = gegner(sitz)
+            z.dran = self._naechster(sitz)
         return z
+
+    def _erwischbar(self, z: BuntZustand, sitz: int) -> int | None:
+        """Wer aus dem anderen Team bei einer Karte steht und nicht gerufen hat."""
+        for p in self._gegner(sitz):
+            if len(z.haende[p - 1]) == 1 and not z.gerufen[p - 1]:
+                return p
+        return None
 
     def sicht(self, zustand: BuntZustand, sitz: int | None) -> BuntSicht:
         vorbei = self.ergebnis(zustand) is not None
         hand = sortiert(zustand.haende[sitz - 1]) if sitz else None
         dran = hand is not None and zustand.dran == sitz and not vorbei
         spielbar = [k for k in hand if _passt(zustand, k) is None] if hand and dran else []
-        anderer = gegner(sitz) if sitz else None
         return BuntSicht(
             hand=hand,
             spielbar=spielbar,
@@ -336,14 +363,29 @@ class Kunterbunt(Spiel[BuntZustand]):
             hat_gezogen=zustand.hat_gezogen,
             gezogen=zustand.gezogen if dran else None,
             gerufen=list(zustand.gerufen),
-            erwischbar=(
-                anderer is not None
-                and not vorbei
-                and len(zustand.haende[anderer - 1]) == 1
-                and not zustand.gerufen[anderer - 1]
-            ),
+            erwischbar=sitz is not None
+            and not vorbei
+            and self._erwischbar(zustand, sitz) is not None,
             letztes=zustand.letztes,
         )
 
 
+class TeamKunterbunt(Kunterbunt):
+    kennung: ClassVar[str] = "teambunt"
+    titel: ClassVar[str] = "Kunterbunt im Team"
+    modus = "teams"
+    plaetze: ClassVar[int] = 4
+    beschreibung: ClassVar[str] = "Zu viert ablegen - wird einer blank, gewinnt sein Team."
+    ziel: ClassVar[str] = "Mit deinem Team als Erste eine Hand leer bekommen."
+    ablauf: ClassVar[tuple[str, ...]] = (
+        "Platz 1 und 3 spielen gegen 2 und 4. Gelegt wird reihum: 1, 2, 3, 4.",
+        "Leg eine Karte, die in Farbe oder Wert zur obersten passt - oder zieh eine.",
+        "Aussetzen: Der Nächste setzt aus. Plus 2 und Plus 4 treffen den Nächsten.",
+        "Bunte Karten gehen immer. Du wünschst dir damit eine Farbe.",
+        "Wird einer von euch blank, gewinnt euer Team.",
+        "Bei der letzten Karte „Letzte!“ drücken - sonst erwischt euch das andere Team.",
+    )
+
+
 KUNTERBUNT = Kunterbunt()
+TEAMBUNT = TeamKunterbunt()

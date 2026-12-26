@@ -25,7 +25,13 @@ export function BuntSpieler({ sicht, sitz, namen, ziehe }: SpielerProps<BuntSich
   const [ruf, setRuf] = useState(false);
   const hand = sicht.hand ?? [];
   const dran = sicht.dran === sitz;
-  const anderer = sitz === 1 ? 2 : 1;
+  const viele = sicht.karten.length;
+  // Die anderen in der Reihenfolge, in der sie nach mir legen.
+  const andere = Array.from({ length: viele - 1 }, (_, i) => ((sitz + i) % viele) + 1);
+  const gegner = (p: number) => viele === 2 || p % 2 !== sitz % 2;
+  const erwischt = andere.find(
+    (p) => gegner(p) && sicht.karten[p - 1] === 1 && !sicht.gerufen[p - 1],
+  );
   const frei = new Set(dran && !arbeitet && bunt === null ? sicht.spielbar : []);
   const gerufen = sicht.gerufen[sitz - 1] ?? false;
   const vorletzte = dran && hand.length === 2;
@@ -48,10 +54,16 @@ export function BuntSpieler({ sicht, sitz, namen, ziehe }: SpielerProps<BuntSich
   return (
     <div className={brett.spiel}>
       <Dran dran={sicht.dran} sitz={sitz} namen={namen} />
-      <VerdeckteHand
-        anzahl={sicht.karten[anderer - 1] ?? 0}
-        wer={namen[anderer - 1] ?? "Gegenüber"}
-      />
+      {andere.map((p) => (
+        <VerdeckteHand
+          key={p}
+          anzahl={sicht.karten[p - 1] ?? 0}
+          wer={
+            (namen[p - 1] ?? (viele === 2 ? "Gegenüber" : `Platz ${p}`)) +
+            (viele > 2 && !gegner(p) ? " (dein Team)" : "")
+          }
+        />
+      ))}
       <BuntTisch sicht={sicht} />
       {sicht.letztes && sicht.letztes[0] !== sitz && (
         <p className={brett.auftrag}>
@@ -70,7 +82,7 @@ export function BuntSpieler({ sicht, sitz, namen, ziehe }: SpielerProps<BuntSich
           arbeitet={arbeitet}
           onClick={() => void sende({ art: "erwischt" })}
         >
-          Erwischt! {namen[anderer - 1]} hat nicht gerufen
+          Erwischt! {erwischt ? namen[erwischt - 1] : "Jemand"} hat nicht gerufen
         </Knopf>
       )}
       {hand.length === 1 && !gerufen && sicht.dran !== null && (

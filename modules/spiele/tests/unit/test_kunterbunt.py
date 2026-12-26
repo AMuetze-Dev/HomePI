@@ -342,3 +342,69 @@ def test_eine_ganze_partie_endet_immer() -> None:
                 z = KUNTERBUNT.ziehen(z, sitz, {"art": "ziehen"}, zufall)
             assert len(z.stapel + z.ablage + z.haende[0] + z.haende[1]) == 100
         assert KUNTERBUNT.ergebnis(z) is not None, f"Saat {saat} endet nicht"
+
+
+# ------------------------------------------------------------ im Team
+
+from homepi_spiele.regeln.kunterbunt import TEAMBUNT  # noqa: E402
+
+
+def lage4(oben: str, haende: list[list[str]], dran: int = 1) -> BuntZustand:
+    z = TEAMBUNT.neu(dran, random.Random(3))
+    z.ablage = [oben]
+    z.farbe = oben.split("-")[0]
+    z.haende = haende
+    z.stapel = [f"blau-{n}-1" for n in range(1, 10)]
+    z.dran = dran
+    return z
+
+
+def zug4(z: BuntZustand, sitz: int, **daten: Any) -> BuntZustand:
+    return TEAMBUNT.ziehen(z, sitz, daten, random.Random(1))
+
+
+def test_zu_viert_bekommt_jeder_sieben_und_es_geht_reihum() -> None:
+    z = TEAMBUNT.neu(2, random.Random(3))
+    assert TEAMBUNT.modus == "teams"
+    assert [len(h) for h in z.haende] == [KARTEN_AM_ANFANG] * 4
+    assert z.gerufen == [False] * 4
+    z = lage4("rot-5-1", [["rot-1-1", "gelb-2-1"]] * 4, dran=4)
+    z = zug4(z, 4, art="legen", karte="rot-1-1")
+    assert z.dran == 1
+
+
+def test_aussetzen_ueberspringt_den_naechsten() -> None:
+    z = lage4(
+        "rot-5-1", [["rot-aus-1", "gelb-2-1"], ["gelb-3-1"] * 2, ["gelb-4-1"] * 2, ["gelb-5-1"] * 2]
+    )
+    z = zug4(z, 1, art="legen", karte="rot-aus-1")
+    assert z.dran == 3
+
+
+def test_plus_karten_treffen_den_naechsten() -> None:
+    z = lage4(
+        "rot-5-1",
+        [["rot-plus2-1", "gelb-2-1"], ["gelb-3-1"] * 2, ["gelb-4-1"] * 2, ["gelb-5-1"] * 2],
+    )
+    z = zug4(z, 1, art="legen", karte="rot-plus2-1")
+    assert z.dran == 2 and z.strafe == 2
+    z = zug4(z, 2, art="ziehen")
+    assert len(z.haende[1]) == 4 and z.dran == 3
+
+
+def test_blank_gewinnt_das_ganze_team() -> None:
+    z = lage4(
+        "rot-5-1", [["gelb-1-1"] * 3, ["gelb-3-1"] * 3, ["rot-9-1"], ["gelb-5-1"] * 3], dran=3
+    )
+    z = zug4(z, 3, art="legen", karte="rot-9-1")
+    ergebnis = TEAMBUNT.ergebnis(z)
+    assert ergebnis is not None and ergebnis.gewinner == 1
+
+
+def test_erwischt_wird_nur_wer_im_anderen_team_vergisst() -> None:
+    z = lage4("rot-5-1", [["gelb-1-1"] * 3, ["gelb-3-1"], ["rot-9-1"], ["gelb-5-1"] * 3], dran=1)
+    z.gerufen[2] = True  # Platz 3 hat gerufen, Platz 2 nicht
+    assert TEAMBUNT.sicht(z, 1).erwischbar
+    assert TEAMBUNT.sicht(z, 2).erwischbar is False
+    z = zug4(z, 1, art="erwischt")
+    assert len(z.haende[1]) == 3 and len(z.haende[2]) == 1

@@ -51,7 +51,7 @@ from .regeln.kaesekaestchen import KAESE
 from .regeln.kalaha import KALAHA
 from .regeln.kennen import KENNEN
 from .regeln.kreuzwort import KREUZWORT
-from .regeln.kunterbunt import KUNTERBUNT
+from .regeln.kunterbunt import KUNTERBUNT, TEAMBUNT
 from .regeln.maumau import MAUMAU
 from .regeln.memory import MEMORY, MEMORY_ALLEIN, MEMORY_KLEIN
 from .regeln.muehle import MUEHLE
@@ -121,6 +121,7 @@ SPIELE: dict[str, Spiel[Any]] = {
         CODE_ALLEIN,
         TEAMSCHIFFE,
         *TEAMBRETTER,
+        TEAMBUNT,
     )
 }
 

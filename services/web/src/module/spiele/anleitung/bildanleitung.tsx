@@ -1342,3 +1342,11 @@ BILDANLEITUNG.teamreversi = [IM_TEAM, ...BILDANLEITUNG.reversi!];
 BILDANLEITUNG.teamhex = [IM_TEAM, ...BILDANLEITUNG.hex!];
 BILDANLEITUNG.teamgo = [IM_TEAM, ...BILDANLEITUNG.go!];
 BILDANLEITUNG.teamfuenf = [IM_TEAM, ...BILDANLEITUNG.fuenf!];
+BILDANLEITUNG.teambunt = [
+  {
+    titel: "Zu viert",
+    text: "Platz 1 und 3 spielen gegen 2 und 4, gelegt wird reihum. Aussetzen lässt den Nächsten aus, Plus-Karten treffen den Nächsten. Wird einer von euch blank, gewinnt euer Team.",
+    bild: <Farbkarten karten={["rot-aus-1", "rot-plus2-1", "bunt-plus4-1"]} />,
+  },
+  ...BILDANLEITUNG.kunterbunt!,
+];

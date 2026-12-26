@@ -169,3 +169,59 @@ describe("nach dem Ende der Partie", () => {
     expect(ziehe).not.toHaveBeenCalled();
   });
 });
+
+describe("Kunterbunt im Team", () => {
+  const VIER = ["Aaron", "Lisa", "Tom", "Mia"];
+
+  it("zeigt alle drei anderen Hände in der Reihenfolge nach mir - den Partner markiert", () => {
+    render(
+      <BuntSpieler
+        sicht={bunt({ karten: [4, 6, 5, 3], gerufen: [false, false, false, false] })}
+        sitz={2}
+        namen={VIER}
+        ziehe={vi.fn()}
+      />,
+    );
+    const namen = screen
+      .getAllByRole("img", { name: /Karten$/ })
+      .map((e) => e.getAttribute("aria-label"))
+      .filter((n) => !n?.startsWith("Stapel"));
+    expect(namen).toEqual([
+      "Tom: 5 Karten",
+      "Mia (dein Team): 3 Karten",
+      "Aaron: 4 Karten",
+    ]);
+  });
+
+  it("erwischt nur jemanden aus dem anderen Team", () => {
+    render(
+      <BuntSpieler
+        sicht={bunt({
+          karten: [4, 1, 5, 1],
+          gerufen: [false, false, false, false],
+          erwischbar: true,
+        })}
+        sitz={1}
+        namen={VIER}
+        ziehe={vi.fn()}
+      />,
+    );
+    expect(
+      screen.getByRole("button", { name: "Erwischt! Lisa hat nicht gerufen" }),
+    ).toBeInTheDocument();
+  });
+
+  it("die Tafel zeigt vier Hände", () => {
+    render(
+      <BuntTafel
+        sicht={bunt({
+          hand: null,
+          karten: [4, 6, 5, 3],
+          gerufen: [false, true, false, false],
+        })}
+        namen={VIER}
+      />,
+    );
+    expect(screen.getByRole("img", { name: "Mia: 3 Karten" })).toBeInTheDocument();
+  });
+});
