@@ -12,6 +12,7 @@ from typing import Annotated
 from pydantic import BaseModel, Field
 
 from .regeln import Familie, Modus
+from .regeln.allein import AlleinSicht
 from .regeln.backgammon import BackgammonSicht
 from .regeln.blindflug import FlugSicht
 from .regeln.codeknacker import CodeSicht
@@ -30,22 +31,29 @@ from .regeln.kennen import KennenSicht
 from .regeln.kreuzwort import KreuzSicht
 from .regeln.kunterbunt import BuntSicht
 from .regeln.maumau import MauSicht
+from .regeln.memory import MemorySicht
 from .regeln.muehle import MuehleSicht
 from .regeln.nebel import NebelSicht
+from .regeln.party import RateSicht
+from .regeln.raetsel import NonoSicht, SchiebeSicht, SteckSicht
 from .regeln.reversi import ReversiSicht
 from .regeln.romme import RommeSicht
 from .regeln.schach import SchachSicht
 from .regeln.schiffe import SchiffeSicht
 from .regeln.schwimmen import SchwimmSicht
 from .regeln.sechsundsechzig import SechsSicht
+from .regeln.solitaer import PyramidenSicht, ZellenSicht
 from .regeln.stichauftrag import StichSicht
 from .regeln.sudoku import SudokuSicht
+from .regeln.tandem import TandemSicht
 from .regeln.tatort import TatortSicht
-from .regeln.teams import TeamSchiffeSicht
+from .regeln.teams import TeamBrettSicht, TeamSchiffeSicht
 from .regeln.viergewinnt import VierSicht
 from .regeln.wettlauf import RennSicht, WortRennSicht
+from .regeln.whist import WhistSicht
 from .regeln.wortduell import WortSicht
 from .regeln.wuerfelpoker import PokerSicht
+from .regeln.zusammen import FluchtSicht, LotsenSicht
 
 PartieSicht = Annotated[
     SchiffeSicht
@@ -83,7 +91,20 @@ PartieSicht = Annotated[
     | StichSicht
     | MinenSicht
     | PatienceSicht
-    | TeamSchiffeSicht,
+    | TeamSchiffeSicht
+    | MemorySicht
+    | AlleinSicht
+    | TeamBrettSicht
+    | TandemSicht
+    | PyramidenSicht
+    | ZellenSicht
+    | NonoSicht
+    | SteckSicht
+    | SchiebeSicht
+    | LotsenSicht
+    | FluchtSicht
+    | WhistSicht
+    | RateSicht,
     Field(discriminator="spiel"),
 ]
 
