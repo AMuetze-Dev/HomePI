@@ -99,7 +99,47 @@ const SCHIFFE_SCHIESSEN: Bildschritt = {
   ),
 };
 
+const MEMORY_PAAR: Bildschritt = {
+  titel: "Zwei gleiche",
+  text: "Tipp zwei Karten an. Zeigen beide dasselbe Bild - hier zwei Hunde -, gehört das Paar dir, und du darfst gleich noch einmal.",
+  bild: (
+    <Brett
+      beschreibung="Vier Karten, zwei davon aufgedeckt: zweimal der Hund"
+      zeilen={[
+        ["🐶", "?"],
+        ["?", "🐶"],
+      ]}
+      marken={["*.", ".*"]}
+    />
+  ),
+};
+
+const MEMORY_DANEBEN: Bildschritt = {
+  titel: "Passt nicht",
+  text: "Zwei verschiedene Bilder bleiben offen liegen, bis der Nächste tippt. Schau genau hin: Wo die Katze liegt, weißt du jetzt.",
+  bild: (
+    <Brett
+      beschreibung="Vier Karten, aufgedeckt ein Frosch und eine Katze - kein Paar"
+      zeilen={[
+        ["🐸", "?"],
+        ["?", "🐱"],
+      ]}
+      marken={["x.", ".x"]}
+    />
+  ),
+};
+
 export const BILDANLEITUNG: Record<string, Bildschritt[]> = {
+  memory: [MEMORY_PAAR, MEMORY_DANEBEN],
+  memoryklein: [MEMORY_PAAR, MEMORY_DANEBEN],
+  memoryallein: [
+    MEMORY_PAAR,
+    {
+      ...MEMORY_DANEBEN,
+      text: "Zwei verschiedene Bilder bleiben offen, bis du wieder tippst. Jedes Mal, wenn du zwei aufdeckst, zählt ein Zug - je weniger, desto besser.",
+    },
+  ],
+
   schach: [
     {
       titel: "Die Aufstellung",

@@ -734,6 +734,24 @@ export interface StichSicht {
   letztes: [number, string] | null;
 }
 
+// ----------------------------------------------------------------- Memory
+
+export interface MemorySicht {
+  spiel: "memory";
+  spalten: number;
+  /** Die Nummer des Bildes, wo es zu sehen ist - sonst `null` (verdeckt). */
+  karten: (number | null)[];
+  /** Wer das Paar gefunden hat; 0 heißt: liegt noch. */
+  besitzer: number[];
+  /** Gerade aufgedeckt - eine Karte, oder zwei, die nicht passten. */
+  offen: number[];
+  dran: number | null;
+  /** Gefundene Paare von Platz 1 und 2. */
+  paare: number[];
+  zuege: number;
+  allein: boolean;
+}
+
 // ----------------------------------------------------------------- Allein
 
 export interface MinenSicht {
@@ -772,6 +790,7 @@ export interface TeamSchiffeSicht {
 }
 
 export type PartieSicht =
+  | MemorySicht
   | SchiffeSicht
   | VierSicht
   | SchachSicht

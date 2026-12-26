@@ -46,6 +46,7 @@ from .regeln.kennen import KENNEN
 from .regeln.kreuzwort import KREUZWORT
 from .regeln.kunterbunt import KUNTERBUNT
 from .regeln.maumau import MAUMAU
+from .regeln.memory import MEMORY, MEMORY_ALLEIN, MEMORY_KLEIN
 from .regeln.muehle import MUEHLE
 from .regeln.nebel import NEBEL
 from .regeln.reversi import REVERSI
@@ -92,6 +93,8 @@ SPIELE: dict[str, Spiel[Any]] = {
         ROMME,
         WORTDUELL,
         KENNEN,
+        MEMORY,
+        MEMORY_KLEIN,
         ENTSCHAERFEN,
         KUNTERBUNT,
         EXPEDITION,
@@ -103,6 +106,7 @@ SPIELE: dict[str, Spiel[Any]] = {
         STICH,
         MINENFELD,
         PATIENCE,
+        MEMORY_ALLEIN,
         TEAMSCHIFFE,
     )
 }

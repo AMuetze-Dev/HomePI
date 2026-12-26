@@ -35,6 +35,7 @@ import { KreuzTafel } from "./kreuz/KreuzTafel";
 import { KalahaSpieler } from "./kalaha/KalahaSpieler";
 import { KalahaTafel } from "./kalaha/KalahaTafel";
 import { MauSpieler } from "./maumau/MauSpieler";
+import { MemorySpieler, MemoryTafel } from "./memory/MemorySpieler";
 import { MauTafel } from "./maumau/MauTafel";
 import { MuehleSpieler } from "./muehle/MuehleSpieler";
 import { MuehleTafel } from "./muehle/MuehleTafel";
@@ -131,6 +132,7 @@ const ANSICHTEN: Record<PartieSicht["spiel"], Ansichten> = {
   minenfeld: { Spieler: MinenSpieler, Tafel: MinenTafel },
   patience: { Spieler: PatienceSpieler, Tafel: PatienceTafel },
   teamschiffe: { Spieler: TeamSchiffeSpieler, Tafel: TeamSchiffeTafel },
+  memory: { Spieler: MemorySpieler, Tafel: MemoryTafel },
 };
 
 export function SpielerAnsicht(props: SpielerProps<PartieSicht>) {
