@@ -109,6 +109,7 @@ def _ziehe(z: MauZustand, sitz: int, anzahl: int, zufall: random.Random) -> int:
 class MauMau(Spiel[MauZustand]):
     kennung: ClassVar[str] = "maumau"
     titel: ClassVar[str] = "Mau-Mau"
+    familie = "karten"
     beschreibung: ClassVar[str] = "Farbe oder Bild bedienen. Wer zuerst blank ist, gewinnt."
     ziel: ClassVar[str] = "Als Erster alle Karten loswerden."
     ablauf: ClassVar[tuple[str, ...]] = (

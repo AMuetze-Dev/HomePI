@@ -11,18 +11,24 @@ from typing import Annotated
 
 from pydantic import BaseModel, Field
 
+from .regeln import Familie, Modus
 from .regeln.backgammon import BackgammonSicht
+from .regeln.blindflug import FlugSicht
 from .regeln.codeknacker import CodeSicht
 from .regeln.dame import DameSicht
+from .regeln.einzel import MinenSicht, PatienceSicht
 from .regeln.entschaerfen import BombenSicht
+from .regeln.expedition import ExpSicht
 from .regeln.fuenf import FuenfSicht
 from .regeln.go import GoSicht
+from .regeln.grenzsteine import GrenzSicht
 from .regeln.halma import HalmaSicht
 from .regeln.hex import HexSicht
 from .regeln.kaesekaestchen import KaeseSicht
 from .regeln.kalaha import KalahaSicht
 from .regeln.kennen import KennenSicht
 from .regeln.kreuzwort import KreuzSicht
+from .regeln.kunterbunt import BuntSicht
 from .regeln.maumau import MauSicht
 from .regeln.muehle import MuehleSicht
 from .regeln.nebel import NebelSicht
@@ -32,9 +38,12 @@ from .regeln.schach import SchachSicht
 from .regeln.schiffe import SchiffeSicht
 from .regeln.schwimmen import SchwimmSicht
 from .regeln.sechsundsechzig import SechsSicht
+from .regeln.stichauftrag import StichSicht
 from .regeln.sudoku import SudokuSicht
 from .regeln.tatort import TatortSicht
+from .regeln.teams import TeamSchiffeSicht
 from .regeln.viergewinnt import VierSicht
+from .regeln.wettlauf import RennSicht, WortRennSicht
 from .regeln.wortduell import WortSicht
 from .regeln.wuerfelpoker import PokerSicht
 
@@ -64,7 +73,17 @@ PartieSicht = Annotated[
     | RommeSicht
     | WortSicht
     | KennenSicht
-    | BombenSicht,
+    | BombenSicht
+    | BuntSicht
+    | ExpSicht
+    | GrenzSicht
+    | RennSicht
+    | WortRennSicht
+    | FlugSicht
+    | StichSicht
+    | MinenSicht
+    | PatienceSicht
+    | TeamSchiffeSicht,
     Field(discriminator="spiel"),
 ]
 
@@ -78,6 +97,9 @@ class SpielInfo(BaseModel):
     ablauf: list[str]
     #: Zusammen gegen das Raetsel statt gegeneinander.
     gemeinsam: bool
+    #: Nach diesen beiden gruppiert die Übersicht.
+    modus: Modus
+    familie: Familie
 
 
 class Uebersicht(BaseModel):
@@ -93,8 +115,8 @@ class TischAnlegen(BaseModel):
 
 class Beitreten(BaseModel):
     name: str = Field(max_length=100)
-    #: Einen verwaisten Platz uebernehmen (das Handy ist leer) - 1 oder 2.
-    uebernehmen: int | None = Field(default=None, ge=1, le=2)
+    #: Einen verwaisten Platz uebernehmen (das Handy ist leer) - 1 bis 4.
+    uebernehmen: int | None = Field(default=None, ge=1, le=4)
 
 
 class SpielWaehlen(BaseModel):
@@ -130,8 +152,14 @@ class Tischstand(BaseModel):
     spiel: str | None
     #: Spielen die beiden gerade zusammen?
     gemeinsam: bool
+    #: Die Spielart der laufenden Partie.
+    modus: Modus | None = None
+    #: Wer bei der laufenden Partie mitspielt; die anderen schauen zu.
+    spieler: list[int] = []
     partie_nummer: int
     partie: PartieSicht | None
     am_zug: list[int]
     ergebnis: ErgebnisAusgabe | None
     bilanz: BilanzAusgabe
+    #: Nur die Partien an diesem Tisch - der Stand des Abends.
+    abend: BilanzAusgabe | None = None

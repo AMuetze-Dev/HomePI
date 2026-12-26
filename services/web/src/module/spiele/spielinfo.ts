@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 
 import { ladeSpiele, type SpielInfo, type Tischstand } from "./api";
+import { teamNamen, teamVon } from "./plaetze";
 
 /** Der Katalog vom Server - Titel und Beschreibung jedes Spiels. */
 export function useSpiele(): SpielInfo[] | null {
@@ -27,6 +28,11 @@ export function ergebnisSatz(stand: Tischstand): string | null {
   if (!ergebnis) return null;
   if (ergebnis.gemeinsam) return ergebnis.geschafft ? "Geschafft!" : "Nicht geschafft";
   if (ergebnis.gewinner === null) return "Unentschieden";
+  if (stand.modus === "teams") {
+    if (stand.mein_sitz !== null && teamVon(stand.mein_sitz) === ergebnis.gewinner)
+      return "Dein Team gewinnt!";
+    return `${teamNamen(stand, ergebnis.gewinner) || `Team ${ergebnis.gewinner}`} gewinnen`;
+  }
   if (ergebnis.gewinner === stand.mein_sitz) return "Du gewinnst!";
   const name = stand.sitze[ergebnis.gewinner - 1]?.name ?? `Spieler ${ergebnis.gewinner}`;
   return `${name} gewinnt`;

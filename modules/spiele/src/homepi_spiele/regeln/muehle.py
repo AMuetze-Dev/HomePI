@@ -181,6 +181,7 @@ def _zuege(z: MuehleZustand, sitz: int) -> list[MuehleZiele]:
 class Muehle(Spiel[MuehleZustand]):
     kennung: ClassVar[str] = "muehle"
     titel: ClassVar[str] = "Mühle"
+    familie = "brett"
     beschreibung: ClassVar[str] = "Neun Steine setzen, ziehen, Mühlen schließen."
     ziel: ClassVar[str] = (
         "Dem anderen so viele Steine nehmen, dass er nur noch zwei hat oder nicht mehr ziehen kann."

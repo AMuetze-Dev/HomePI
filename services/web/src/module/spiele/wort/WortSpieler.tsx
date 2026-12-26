@@ -14,7 +14,7 @@ function gross(wort: string) {
 }
 
 /** Ein Wort eintippen und abschicken; die Eingabe bleibt stehen, wenn der Server ablehnt. */
-function Worteingabe({
+export function Worteingabe({
   laenge,
   beschriftung,
   knopf,

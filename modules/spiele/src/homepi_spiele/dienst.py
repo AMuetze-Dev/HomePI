@@ -5,9 +5,13 @@ in ``regeln/`` - hier steht, was fuer alle gilt: wer sich wohin setzt, wann
 eine Partie beginnt, wer anfaengt, was Aufgeben heisst und wie die Bilanz
 zwischen zwei Namen aussieht.
 
-Ein **Tisch** ist der Abend: ein Code, zwei Plaetze, eine Tafel. Auf ihm
-laeuft hoechstens eine **Partie**, danach die naechste - gleiches Spiel oder
-ein anderes. Die Plaetze bleiben dabei besetzt.
+Ein **Tisch** ist der Abend: ein Code, bis zu vier Plaetze, eine Tafel. Auf
+ihm laeuft hoechstens eine **Partie**, danach die naechste - gleiches Spiel
+oder ein anderes. Die Plaetze bleiben dabei besetzt.
+
+Wer mitspielt, haengt an der Spielart: ein **Duell** und ein gemeinsames
+Spiel an Platz 1 und 2, ein **Allein**-Spiel an dem, der es gewaehlt hat,
+**2 gegen 2** an allen vier. Wer sonst sitzt, schaut zu und sieht die Tafel.
 """
 
 from __future__ import annotations
@@ -25,17 +29,22 @@ from pydantic import BaseModel
 
 from .regeln import Ergebnis, Regelverstoss, Spiel, gegner
 from .regeln.backgammon import BACKGAMMON
+from .regeln.blindflug import BLINDFLUG
 from .regeln.codeknacker import CODE
 from .regeln.dame import DAME
+from .regeln.einzel import MINENFELD, PATIENCE
 from .regeln.entschaerfen import ENTSCHAERFEN
+from .regeln.expedition import EXPEDITION
 from .regeln.fuenf import FUENF
 from .regeln.go import GO
+from .regeln.grenzsteine import GRENZE
 from .regeln.halma import HALMA
 from .regeln.hex import HEX
 from .regeln.kaesekaestchen import KAESE
 from .regeln.kalaha import KALAHA
 from .regeln.kennen import KENNEN
 from .regeln.kreuzwort import KREUZWORT
+from .regeln.kunterbunt import KUNTERBUNT
 from .regeln.maumau import MAUMAU
 from .regeln.muehle import MUEHLE
 from .regeln.nebel import NEBEL
@@ -45,9 +54,12 @@ from .regeln.schach import SCHACH
 from .regeln.schiffe import SCHIFFE
 from .regeln.schwimmen import SCHWIMMEN
 from .regeln.sechsundsechzig import SECHSUNDSECHZIG
+from .regeln.stichauftrag import STICH
 from .regeln.sudoku import SUDOKU
 from .regeln.tatort import TATORT
+from .regeln.teams import TEAMSCHIFFE, team
 from .regeln.viergewinnt import VIER
+from .regeln.wettlauf import SUDOKU_RENNEN, TAGESWORT, WORTRENNEN
 from .regeln.wortduell import WORTDUELL
 from .regeln.wuerfelpoker import WUERFELPOKER
 
@@ -81,8 +93,21 @@ SPIELE: dict[str, Spiel[Any]] = {
         WORTDUELL,
         KENNEN,
         ENTSCHAERFEN,
+        KUNTERBUNT,
+        EXPEDITION,
+        GRENZE,
+        SUDOKU_RENNEN,
+        WORTRENNEN,
+        TAGESWORT,
+        BLINDFLUG,
+        STICH,
+        MINENFELD,
+        PATIENCE,
+        TEAMSCHIFFE,
     )
 }
+
+PLAETZE = 4
 
 CODEALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
 CODELAENGE = 5
@@ -166,7 +191,7 @@ def freier_sitz(sitze: Sequence[str | None]) -> int:
     for nummer, name in enumerate(sitze, start=1):
         if name is None:
             return nummer
-    raise TischVoll("An diesem Tisch sitzen schon zwei.")
+    raise TischVoll("An diesem Tisch sitzen schon vier.")
 
 
 def verbunden(zuletzt: dt.datetime | None, jetzt: dt.datetime) -> bool:
@@ -204,14 +229,40 @@ def _spiel(kennung: str) -> Spiel[Any]:
     return spiel
 
 
+def _ohne_gegner(spiel: Spiel[Any]) -> bool:
+    """Gemeinsam oder allein: Es gibt keinen Sieger, nur geschafft oder nicht."""
+    return spiel.modus in ("gemeinsam", "einzel")
+
+
+def spieler(partie: Partie) -> frozenset[int]:
+    """Wer bei dieser Partie mitspielt - die anderen am Tisch schauen zu."""
+    match _spiel(partie.spiel).modus:
+        case "einzel":
+            return frozenset({partie.beginner})
+        case "teams":
+            return frozenset(range(1, PLAETZE + 1))
+        case _:
+            return frozenset({1, 2})
+
+
+def spielt_mit(partie: Partie, sitz: int) -> bool:
+    return sitz in spieler(partie)
+
+
+def _pruefe_mitspieler(partie: Partie, sitz: int) -> None:
+    if not spielt_mit(partie, sitz):
+        raise Regelverstoss("Bei dieser Partie spielst du nicht mit - du schaust zu.")
+
+
 def ergebnis(partie: Partie) -> Ergebnis | None:
     spiel = _spiel(partie.spiel)
     if partie.aufgegeben is not None:
-        if spiel.gemeinsam:
+        if _ohne_gegner(spiel):
             # Das Spiel weiss am besten, was zum Aufloesen zu sagen ist.
             eigenes = spiel.ergebnis(spiel.laden(partie.zustand))
             return eigenes or Ergebnis(gewinner=None, grund="Aufgelöst", gemeinsam=True)
-        return Ergebnis(gewinner=gegner(partie.aufgegeben), grund="Der andere hat aufgegeben")
+        # Bei 2 gegen 2 gibt das ganze Team auf; Platz 1 und 2 sind Team 1 und 2.
+        return Ergebnis(gewinner=gegner(team(partie.aufgegeben)), grund="Der andere hat aufgegeben")
     return spiel.ergebnis(spiel.laden(partie.zustand))
 
 
@@ -223,16 +274,42 @@ def am_zug(partie: Partie) -> frozenset[int]:
 
 
 def neue_partie(
-    kennung: str, vorige: Partie | None, *, beide_da: bool, zufall: random.Random
+    kennung: str,
+    vorige: Partie | None,
+    *,
+    besetzt: Iterable[int],
+    zufall: random.Random,
+    waehler: int = 1,
+    heute: dt.date | None = None,
 ) -> Partie:
+    """``besetzt``: die Plaetze, an denen jemand sitzt. ``waehler`` spielt ein
+    Allein-Spiel selbst. ``heute`` macht tagesgebundene Spiele fuer alle
+    gleich - gemischt wird dann mit dem Datum, nicht mit dem Zufall."""
     spiel = _spiel(kennung)
-    if not beide_da:
-        raise Regelverstoss("Gespielt wird zu zweit - es fehlt noch jemand am Tisch.")
+    da = set(besetzt)
+    match spiel.modus:
+        case "einzel":
+            pass
+        case "teams":
+            fehlen = PLAETZE - len(da & set(range(1, PLAETZE + 1)))
+            if fehlen:
+                raise Regelverstoss(
+                    f"Für 2 gegen 2 braucht es vier am Tisch - es fehlen noch {fehlen}."
+                )
+        case _:
+            if not {1, 2} <= da:
+                raise Regelverstoss("Gespielt wird zu zweit - es fehlt noch jemand am Tisch.")
     if vorige is not None and ergebnis(vorige) is None:
         raise Regelverstoss("Es läuft noch eine Partie. Erst zu Ende spielen oder aufgeben.")
-    # Wer zuletzt angefangen hat, faengt diesmal nicht an. Die erste Partie
-    # des Abends entscheidet das Los.
-    beginner = gegner(vorige.beginner) if vorige is not None else zufall.choice((1, 2))
+    if spiel.modus == "einzel":
+        beginner = waehler
+    else:
+        # Wer zuletzt angefangen hat, faengt diesmal nicht an. Die erste
+        # Partie des Abends entscheidet das Los.
+        letzter = vorige.beginner if vorige is not None else None
+        beginner = gegner(team(letzter)) if letzter is not None else zufall.choice((1, 2))
+    if spiel.tagesgebunden and heute is not None:
+        zufall = random.Random(f"{kennung}-{heute.isoformat()}")
     zustand = spiel.neu(beginner, zufall)
     return Partie(
         spiel=kennung,
@@ -251,6 +328,7 @@ def ziehen(
 ) -> Partie:
     if ergebnis(partie) is not None:
         raise Regelverstoss("Die Partie ist vorbei.")
+    _pruefe_mitspieler(partie, sitz)
     spiel = _spiel(partie.spiel)
     if spiel.zeitgebunden:
         # Die Zeit kommt vom Server, nie aus dem Browser.
@@ -264,9 +342,10 @@ def aufgeben(partie: Partie, sitz: int) -> Partie:
     loesen auf - das Spiel deckt seine Loesung auf."""
     if ergebnis(partie) is not None:
         raise Regelverstoss("Die Partie ist schon vorbei.")
+    _pruefe_mitspieler(partie, sitz)
     spiel = _spiel(partie.spiel)
     zustand = partie.zustand
-    if spiel.gemeinsam:
+    if _ohne_gegner(spiel):
         zustand = spiel.aufloesen(spiel.laden(zustand)).model_dump(mode="json")
     return partie.model_copy(update={"aufgegeben": sitz, "zustand": zustand})
 
@@ -276,8 +355,13 @@ def gemeinsam(kennung: str) -> bool:
 
 
 def abzurechnen(partie: Partie) -> bool:
-    """Gemeinsame Partien zaehlen nicht in der Bilanz - es gibt keinen Sieger."""
-    return not partie.abgerechnet and not gemeinsam(partie.spiel) and ergebnis(partie) is not None
+    """Nur Duelle zaehlen in der Bilanz: Gemeinsam und allein gibt es keinen
+    Sieger, und die Bilanz steht zwischen zwei Namen, nicht zwei Teams."""
+    return (
+        not partie.abgerechnet
+        and _spiel(partie.spiel).modus == "duell"
+        and ergebnis(partie) is not None
+    )
 
 
 def abgerechnet(partie: Partie) -> Partie:
@@ -285,8 +369,23 @@ def abgerechnet(partie: Partie) -> Partie:
 
 
 def sicht(partie: Partie, sitz: int | None) -> BaseModel:
+    """Wer zuschaut, sieht die Tafel - bei einem Allein-Spiel das Spiel selbst,
+    denn dort gibt es nichts vor dem Mitspieler zu verbergen."""
     spiel = _spiel(partie.spiel)
-    return spiel.sicht(spiel.laden(partie.zustand), sitz)
+    if sitz is not None and not spielt_mit(partie, sitz) and spiel.modus != "einzel":
+        sitz = None
+    ansicht = spiel.sicht(spiel.laden(partie.zustand), sitz)
+    if partie.aufgegeben is None:
+        return ansicht
+    # Vom Aufgeben wissen die Regeln nichts - ihr Zustand sagt weiter, wer
+    # dran waere. Die Sicht darf das nicht: sonst bleiben Karten und Felder
+    # einer beendeten Partie antippbar.
+    felder = type(ansicht).model_fields
+    vorbei = {k: v for k, v in _NIEMAND_DRAN.items() if k in felder}
+    return ansicht.model_copy(update=vorbei)
+
+
+_NIEMAND_DRAN: dict[str, Any] = {"dran": None, "am_zug": [], "schuetze": None}
 
 
 # ----------------------------------------------------------------- Bilanz

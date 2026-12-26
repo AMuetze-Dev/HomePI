@@ -7,6 +7,7 @@ import { ApiError } from "../../api/client";
 import * as client from "../../api/client";
 import { mitAnmeldung } from "../../testhilfen";
 import * as api from "./api";
+import type { Sitz } from "./api";
 import { SpieleSeite } from "./SpieleSeite";
 import { schiffe, SPIELE, tisch } from "./testdaten";
 
@@ -253,7 +254,7 @@ describe("Am Tisch", () => {
   });
 
   it("an einem vollen Tisch lässt sich ein Platz übernehmen", async () => {
-    vi.spyOn(api, "ladeTisch").mockResolvedValue(tisch({ mein_sitz: null }));
+    vi.spyOn(api, "ladeTisch").mockResolvedValue(tisch({ mein_sitz: null, sitze: VIER }));
     const setze = vi.spyOn(api, "setzeDich").mockResolvedValue(tisch({ mein_sitz: 2 }));
     zeige("/modul/spiele/tisch?code=ABC23", "tisch");
 
@@ -267,7 +268,163 @@ describe("Am Tisch", () => {
     vi.spyOn(api, "ladeTisch").mockResolvedValue(tisch({ mein_sitz: null }));
     zeige("/modul/spiele/tisch?code=ABC23", "tisch");
 
-    expect(await screen.findByText(/sitzen schon zwei/)).toBeInTheDocument();
+    expect(await screen.findByRole("form", { name: "Platz nehmen" })).toBeInTheDocument();
+  });
+
+  it("erst bei vier ist der Tisch voll - mit Übernehmen nur für besetzte Plätze", async () => {
+    vi.spyOn(api, "ladeTisch").mockResolvedValue(tisch({ mein_sitz: null, sitze: VIER }));
+    zeige("/modul/spiele/tisch?code=ABC23", "tisch");
+
+    expect(await screen.findByText(/sitzen schon vier/)).toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: /weiterspielen$/ })).toHaveLength(4);
+  });
+});
+
+const VIER: Sitz[] = [
+  { nummer: 1, name: "Aaron", verbunden: true },
+  { nummer: 2, name: "Lisa", verbunden: true },
+  { nummer: 3, name: "Tom", verbunden: true },
+  { nummer: 4, name: "Mia", verbunden: true },
+];
+
+const ALLEIN: Sitz[] = [
+  { nummer: 1, name: "Aaron", verbunden: true },
+  { nummer: 2, name: null, verbunden: false },
+  { nummer: 3, name: null, verbunden: false },
+  { nummer: 4, name: null, verbunden: false },
+];
+
+describe("Allein, zu viert und als Zuschauer", () => {
+  beforeEach(() => sessionStorage.clear());
+
+  it("allein: ein Einzelspiel geht, ein Duell sagt warum nicht", async () => {
+    vi.spyOn(api, "ladeTisch").mockResolvedValue(tisch({ sitze: ALLEIN }));
+    const waehle = vi
+      .spyOn(api, "waehleSpiel")
+      .mockResolvedValue(tisch({ sitze: ALLEIN }));
+    zeige("/modul/spiele/tisch?code=ABC23", "tisch");
+
+    // Allein öffnet die Übersicht bei den Einzelspielen.
+    await userEvent.click(await screen.findByRole("button", { name: /^Minenfeld/ }));
+    expect(waehle).toHaveBeenCalledWith("ABC23", "minenfeld");
+    await userEvent.click(screen.getByRole("radio", { name: "Duell" }));
+    const duell = screen.getByRole("button", { name: /^Schiffe versenken/ });
+    expect(duell).toBeDisabled();
+    expect(duell).toHaveTextContent("zwei am Tisch");
+    // Die Einladung bleibt dabei sichtbar.
+    expect(screen.getByText(/oder spiel solange allein/)).toBeInTheDocument();
+  });
+
+  it("2 gegen 2 sagt, wie viele noch fehlen", async () => {
+    vi.spyOn(api, "ladeTisch").mockResolvedValue(tisch());
+    zeige("/modul/spiele/tisch?code=ABC23", "tisch");
+
+    await userEvent.click(await screen.findByRole("radio", { name: "2 gegen 2" }));
+    expect(screen.getByRole("button", { name: /^Schiffe im Team/ })).toHaveTextContent(
+      "fehlen noch 2 Personen",
+    );
+    expect(screen.getByRole("button", { name: "Zufallsspiel" })).toBeDisabled();
+  });
+
+  it("das Zufallsspiel wählt aus dem, was geht", async () => {
+    vi.spyOn(api, "ladeTisch").mockResolvedValue(tisch());
+    const waehle = vi.spyOn(api, "waehleSpiel").mockResolvedValue(tisch());
+    zeige("/modul/spiele/tisch?code=ABC23", "tisch");
+
+    await userEvent.click(await screen.findByRole("button", { name: "Zufallsspiel" }));
+    expect(waehle).toHaveBeenCalledWith("ABC23", "schiffe");
+  });
+
+  it("wer bei einem Duell dritter ist, schaut zu - ohne Aufgeben und ohne Spielwahl", async () => {
+    vi.spyOn(api, "ladeTisch").mockResolvedValue(
+      tisch({
+        sitze: VIER.slice(0, 3).concat([{ nummer: 4, name: null, verbunden: false }]),
+        mein_sitz: 3,
+        spiel: "schiffe",
+        partie: schiffe(),
+        am_zug: [1, 2],
+      }),
+    );
+    zeige("/modul/spiele/tisch?code=ABC23", "tisch");
+
+    expect(
+      await screen.findByText(/Du schaust zu - diese Partie spielen Aaron und Lisa/),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Aufgeben" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Zufällig aufstellen" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Minenfeld/ })).toBeNull();
+    expect(screen.getByText("schaut zu")).toBeInTheDocument();
+  });
+
+  it("als Zuschauer kostet Verlassen nichts", async () => {
+    vi.spyOn(api, "ladeTisch").mockResolvedValue(
+      tisch({ mein_sitz: 3, sitze: VIER, spiel: "schiffe", partie: schiffe() }),
+    );
+    zeige("/modul/spiele/tisch?code=ABC23", "tisch");
+
+    await userEvent.click(await screen.findByRole("button", { name: "Tisch verlassen" }));
+    const dialog = await screen.findByRole("alertdialog", { name: "Tisch verlassen?" });
+    expect(dialog).toHaveTextContent("Dein Platz wird frei.");
+  });
+
+  it("allein beenden heißt nicht aufgeben", async () => {
+    vi.spyOn(api, "ladeTisch").mockResolvedValue(
+      tisch({
+        sitze: ALLEIN,
+        spiel: "minenfeld",
+        modus: "einzel",
+        spieler: [1],
+        partie: {
+          spiel: "minenfeld",
+          seite: 9,
+          minen: 10,
+          spieler: 1,
+          felder: Array(81).fill("") as string[],
+          fahnen: 0,
+          offen: 0,
+        },
+      }),
+    );
+    zeige("/modul/spiele/tisch?code=ABC23", "tisch");
+
+    await userEvent.click(await screen.findByRole("button", { name: "Spiel beenden" }));
+    expect(
+      await screen.findByRole("alertdialog", { name: "Spiel beenden?" }),
+    ).toHaveTextContent("nicht geschafft");
+  });
+
+  it("bei 2 gegen 2 gewinnt ein Team", async () => {
+    vi.spyOn(api, "ladeTisch").mockResolvedValue(
+      tisch({
+        sitze: VIER,
+        mein_sitz: 3,
+        spiel: "teamschiffe",
+        modus: "teams",
+        spieler: [1, 2, 3, 4],
+        partie: {
+          spiel: "teamschiffe",
+          schiffe: schiffe({ phase: "ende" }),
+          team: 1,
+          schuetze: null,
+        },
+        ergebnis: {
+          gewinner: 1,
+          grund: "Ganze Flotte versenkt",
+          gemeinsam: false,
+          geschafft: false,
+        },
+      }),
+    );
+    zeige("/modul/spiele/tisch?code=ABC23", "tisch");
+    expect(await screen.findByText("Dein Team gewinnt!")).toBeInTheDocument();
+  });
+
+  it("zeigt den Stand des Abends", async () => {
+    vi.spyOn(api, "ladeTisch").mockResolvedValue(
+      tisch({ abend: { siege: [2, 1], remis: 0, partien: 3 } }),
+    );
+    zeige("/modul/spiele/tisch?code=ABC23", "tisch");
+    expect(await screen.findByText("Heute: Aaron 2 : 1 Lisa")).toBeInTheDocument();
   });
 });
 

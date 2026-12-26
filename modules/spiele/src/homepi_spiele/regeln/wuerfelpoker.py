@@ -122,6 +122,7 @@ def _voll(z: PokerZustand) -> bool:
 class Wuerfelpoker(Spiel[PokerZustand]):
     kennung: ClassVar[str] = "wuerfelpoker"
     titel: ClassVar[str] = "Würfelpoker"
+    familie = "karten"
     beschreibung: ClassVar[str] = "Dreimal würfeln, klug halten, den Block füllen."
     ziel: ClassVar[str] = "Am Ende die höhere Summe im eigenen Block haben."
     ablauf: ClassVar[tuple[str, ...]] = (

@@ -187,6 +187,7 @@ def _austeilen(z: SechsZustand, zufall: random.Random) -> None:
 class Sechsundsechzig(Spiel[SechsZustand]):
     kennung: ClassVar[str] = "sechsundsechzig"
     titel: ClassVar[str] = "Sechsundsechzig"
+    familie = "karten"
     beschreibung: ClassVar[str] = "Stiche sammeln, König und Dame melden, als Erster 66."
     ziel: ClassVar[str] = "Als Erster 66 Augen in einer Runde - und zuerst 7 Spielpunkte."
     ablauf: ClassVar[tuple[str, ...]] = (

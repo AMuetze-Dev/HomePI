@@ -1,0 +1,151 @@
+/* Die Spielesammlung: oben die Spielart, darunter je Familie ein Raster
+   aus Kacheln. Eine Kachel ist eine Zeile wie in einem App-Laden - Zeichen
+   links, Titel und ein Satz rechts, das i in der Ecke. */
+.sammlung {
+  display: grid;
+  gap: var(--raum-6);
+}
+
+.kopf {
+  display: grid;
+  gap: var(--raum-2);
+  justify-items: start;
+}
+
+.satz {
+  margin: 0;
+  color: var(--farbe-text-gedaempft);
+  font-size: var(--text-sm);
+}
+
+.familie {
+  display: grid;
+  gap: var(--raum-3);
+}
+
+.familienkopf {
+  display: flex;
+  align-items: center;
+  gap: var(--raum-2);
+  margin: 0;
+  font-size: var(--text-md);
+  font-weight: var(--gewicht-halbfett);
+}
+
+.anzahl {
+  padding: 0 var(--raum-2);
+  border-radius: var(--rundung-voll);
+  background: var(--farbe-flaeche-gedaempft);
+  color: var(--farbe-text-gedaempft);
+  font-size: var(--text-xs);
+  font-weight: var(--gewicht-mittel);
+  font-variant-numeric: tabular-nums;
+}
+
+.kacheln {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
+  gap: var(--raum-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.eintrag {
+  position: relative;
+}
+
+.kachel {
+  display: flex;
+  align-items: center;
+  gap: var(--raum-3);
+  inline-size: 100%;
+  block-size: 100%;
+  min-block-size: 4.5rem;
+  padding: var(--raum-3) var(--raum-12) var(--raum-3) var(--raum-3);
+  border: 1px solid var(--farbe-rand);
+  border-radius: var(--rundung-lg);
+  background: var(--farbe-flaeche-erhoben);
+  color: var(--farbe-text);
+  text-align: start;
+  transition:
+    border-color var(--dauer-schnell) var(--verlauf),
+    box-shadow var(--dauer-schnell) var(--verlauf),
+    transform var(--dauer-sofort) var(--verlauf);
+}
+
+button.kachel:not(:disabled):hover {
+  border-color: var(--farbe-akzent);
+  box-shadow: var(--schatten-sm);
+}
+
+button.kachel:not(:disabled):active {
+  transform: scale(0.98);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kachel {
+    transition: none;
+  }
+
+  button.kachel:not(:disabled):active {
+    transform: none;
+  }
+}
+
+/* Das Zeichen der Familie - getönt wie die App-Zeichen der Startseite. */
+.zeichen {
+  display: grid;
+  place-items: center;
+  flex: none;
+  inline-size: 2.75rem;
+  aspect-ratio: 1;
+  border-radius: calc(2.75rem * 0.27);
+  background: linear-gradient(
+    150deg,
+    var(--zeichen-flaeche-oben),
+    var(--zeichen-flaeche-unten)
+  );
+  color: var(--zeichen-symbol);
+  box-shadow: var(--zeichen-relief);
+}
+
+.zeichen svg {
+  inline-size: 56%;
+  block-size: 56%;
+}
+
+.text {
+  display: grid;
+  gap: 2px;
+  min-inline-size: 0;
+}
+
+.titel {
+  font-weight: var(--gewicht-halbfett);
+}
+
+/* Ein Satz, höchstens zwei Zeilen - den Rest erzählt das i. */
+.beschreibung {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  color: var(--farbe-text-gedaempft);
+  font-size: var(--text-sm);
+}
+
+.info {
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-end: var(--raum-2);
+  translate: 0 -50%;
+}
+
+/* Warum eine Kachel gerade nicht geht - lesbar, nicht nur ausgegraut. */
+.grund {
+  color: var(--signal-warnung);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}

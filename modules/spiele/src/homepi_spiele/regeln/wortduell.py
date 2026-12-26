@@ -116,6 +116,7 @@ def _phase(z: WortZustand) -> Literal["verstecken", "raten", "ende"]:
 class Wortduell(Spiel[WortZustand]):
     kennung: ClassVar[str] = "wortduell"
     titel: ClassVar[str] = "Wortduell"
+    familie = "raten"
     beschreibung: ClassVar[str] = "Ein Wort aus fünf Buchstaben verstecken, das andere erraten."
     ziel: ClassVar[str] = "Das Wort des anderen mit weniger Versuchen erraten."
     ablauf: ClassVar[tuple[str, ...]] = (

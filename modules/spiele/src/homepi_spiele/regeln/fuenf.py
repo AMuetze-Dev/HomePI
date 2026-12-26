@@ -67,6 +67,7 @@ def _reihe(brett: list[int]) -> tuple[int, list[int]] | None:
 class Fuenf(Spiel[FuenfZustand]):
     kennung: ClassVar[str] = "fuenf"
     titel: ClassVar[str] = "Fünf in einer Reihe"
+    familie = "brett"
     beschreibung: ClassVar[str] = "Großes Brett, abwechselnd setzen. Fünf am Stück gewinnen."
     ziel: ClassVar[str] = "Als Erster fünf eigene Steine ohne Lücke in eine Reihe bringen."
     ablauf: ClassVar[tuple[str, ...]] = (

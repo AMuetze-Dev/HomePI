@@ -10,6 +10,11 @@ import { schnittstelle } from "../../api/schnittstelle";
  */
 const { anfrage, sende, adresse } = schnittstelle("/spiele");
 
+/** Wie viele gegen wen - die erste Ebene der Übersicht. */
+export type Modus = "einzel" | "duell" | "gemeinsam" | "teams";
+/** Welche Art Spiel - die zweite Ebene. */
+export type Familie = "brett" | "karten" | "raten";
+
 export interface SpielInfo {
   kennung: string;
   titel: string;
@@ -20,6 +25,8 @@ export interface SpielInfo {
   ablauf: string[];
   /** Zusammen gegen das Rätsel statt gegeneinander. */
   gemeinsam: boolean;
+  modus: Modus;
+  familie: Familie;
 }
 
 export interface Sitz {
@@ -29,7 +36,7 @@ export interface Sitz {
 }
 
 export interface Ergebnis {
-  /** 1 oder 2; `null` ist unentschieden. */
+  /** 1 oder 2 - bei 2 gegen 2 das Team; `null` ist unentschieden. */
   gewinner: number | null;
   grund: string;
   /** Zusammen gespielt - dann zählt nur, ob es geschafft ist. */
@@ -571,6 +578,197 @@ export interface BombenSicht {
   loesung: string[] | null;
 }
 
+// ------------------------------------------------------------- Kunterbunt
+
+export interface BuntSicht {
+  spiel: "kunterbunt";
+  /** Die eigene Hand; die Tafel und Zuschauer bekommen `null`. */
+  hand: string[] | null;
+  spielbar: string[];
+  karten: number[];
+  oben: string;
+  /** Die geltende Farbe - nach einer bunten Karte die gewünschte. */
+  farbe: string;
+  strafe: number;
+  stapel: number;
+  dran: number | null;
+  hat_gezogen: boolean;
+  /** Die gerade gezogene Karte - nur für den, der sie gezogen hat. */
+  gezogen: string | null;
+  gerufen: boolean[];
+  /** Hat der andere eine Karte und nicht gerufen? */
+  erwischbar: boolean;
+  letztes: [number, string] | null;
+}
+
+// ------------------------------------------------------------- Expedition
+
+export interface ExpSicht {
+  spiel: "expedition";
+  hand: string[] | null;
+  legbar: string[];
+  karten: number[];
+  /** Je Spieler: Farbe → gelegte Karten. */
+  expeditionen: Record<string, string[]>[];
+  /** Je Farbe nur die oberste Karte (oder nichts). */
+  ablagen: Record<string, string[]>;
+  stapel: number;
+  punkte: number[];
+  dran: number | null;
+  phase: "legen" | "ziehen";
+  abgelegt: string | null;
+  letztes: [number, string] | null;
+}
+
+// ------------------------------------------------------------ Grenzsteine
+
+export interface GrenzStein {
+  /** `seiten[0]` gehört Platz 1. */
+  seiten: string[][];
+  besitzer: number | null;
+  zuerst_voll: number | null;
+}
+
+export interface GrenzSicht {
+  spiel: "grenzsteine";
+  hand: string[] | null;
+  karten: number[];
+  steine: GrenzStein[];
+  /** Welche Steine der eigene Platz jetzt schon beanspruchen kann. */
+  beweisbar: boolean[];
+  stapel: number;
+  dran: number | null;
+  letztes: [number, string] | null;
+}
+
+// --------------------------------------------------------------- Wettlauf
+
+export interface RennSicht {
+  spiel: "sudokurennen";
+  vorgabe: number[];
+  /** Nur die eigenen Einträge. */
+  eintraege: number[];
+  /** Je Platz: wie viele Felder gefüllt. */
+  fortschritt: number[];
+  offen: number;
+  konflikte: number[];
+  loesung: number[] | null;
+}
+
+export interface WortRennSicht {
+  spiel: "wortrennen";
+  laenge: number;
+  hoechstens: number;
+  /** Die eigenen Versuche - die des anderen erst am Ende. */
+  versuche: WortVersuch[][];
+  anzahl: number[];
+  erraten: number[];
+  fertig: boolean[];
+  wort: string | null;
+  /** Das Tageswort: für alle Tische am selben Tag gleich. */
+  tageswort: boolean;
+}
+
+// -------------------------------------------------------------- Blindflug
+
+export interface Wissen {
+  farbe: string | null;
+  zahl: number | null;
+  nicht_farben: string[];
+  nicht_zahlen: number[];
+}
+
+export interface Handkarte {
+  id: string;
+  /** Die eigenen Karten kommen ohne Wert - nur der Partner sieht sie. */
+  karte: string | null;
+  wissen: Wissen;
+  markiert: boolean;
+}
+
+export interface FlugSicht {
+  spiel: "blindflug";
+  eigene: Handkarte[];
+  partner: Handkarte[];
+  /** Farbe → höchste gelegte Zahl. */
+  reihen: Record<string, number>;
+  ablage: string[];
+  hinweise: number;
+  blitze: number;
+  stapel: number;
+  dran: number | null;
+  rest_zuege: number | null;
+  punkte: number;
+  letztes: [number, string] | null;
+}
+
+// ----------------------------------------------------------- Stichauftrag
+
+export interface Auftrag {
+  karte: string;
+  sitz: number;
+  erledigt: boolean;
+}
+
+export interface StichMeldung {
+  karte: string;
+  art: "hoechste" | "niedrigste" | "einzige";
+}
+
+export interface StichSicht {
+  spiel: "stichauftrag";
+  hand: string[] | null;
+  spielbar: string[];
+  karten: number[];
+  phase: "stufe" | "auftraege" | "spiel";
+  angebot: string[];
+  auftraege: Auftrag[];
+  stich: [number, string][];
+  letzter_stich: [number, string][];
+  stiche: number[];
+  meldungen: (StichMeldung | null)[];
+  kommandant: number;
+  dran: number | null;
+  letztes: [number, string] | null;
+}
+
+// ----------------------------------------------------------------- Allein
+
+export interface MinenSicht {
+  spiel: "minenfeld";
+  seite: number;
+  minen: number;
+  spieler: number;
+  /** "" verdeckt, "F" Fahne, "0"-"8" offen, "*" Mine, "X" die getroffene. */
+  felder: string[];
+  fahnen: number;
+  offen: number;
+}
+
+export interface PatienceSicht {
+  spiel: "patience";
+  spieler: number;
+  stapel: number;
+  /** Die obersten drei, die letzte liegt oben. */
+  abfall: string[];
+  /** `null` ist eine verdeckte Karte. */
+  reihen: (string | null)[][];
+  ziele: Record<string, string[]>;
+  zuege: number;
+  abgelegt: number;
+}
+
+// ---------------------------------------------------------------- 2 gegen 2
+
+export interface TeamSchiffeSicht {
+  spiel: "teamschiffe";
+  /** Wie im Duell - mit dem Team als Spieler. */
+  schiffe: SchiffeSicht;
+  team: number | null;
+  /** Der Platz, der gerade schießt. */
+  schuetze: number | null;
+}
+
 export type PartieSicht =
   | SchiffeSicht
   | VierSicht
@@ -597,7 +795,17 @@ export type PartieSicht =
   | RommeSicht
   | WortSicht
   | KennenSicht
-  | BombenSicht;
+  | BombenSicht
+  | BuntSicht
+  | ExpSicht
+  | GrenzSicht
+  | RennSicht
+  | WortRennSicht
+  | FlugSicht
+  | StichSicht
+  | MinenSicht
+  | PatienceSicht
+  | TeamSchiffeSicht;
 
 export interface Tischstand {
   code: string;
@@ -607,11 +815,17 @@ export interface Tischstand {
   spiel: string | null;
   /** Spielen die beiden gerade zusammen? */
   gemeinsam: boolean;
+  /** Die Spielart der laufenden Partie. */
+  modus: Modus | null;
+  /** Wer bei der laufenden Partie mitspielt - die anderen schauen zu. */
+  spieler: number[];
   partie_nummer: number;
   partie: PartieSicht | null;
   am_zug: number[];
   ergebnis: Ergebnis | null;
   bilanz: Bilanz;
+  /** Nur die Partien an diesem Tisch - der Stand des Abends. */
+  abend: Bilanz | null;
 }
 
 /** Ein Zug, so wie das Spiel ihn versteht - geprüft wird er im Backend. */

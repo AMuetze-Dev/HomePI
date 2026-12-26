@@ -177,6 +177,7 @@ def _alle_zuege(steine: Sequence[int], sitz: int) -> list[HalmaZiele]:
 class Halma(Spiel[HalmaZustand]):
     kennung: ClassVar[str] = "halma"
     titel: ClassVar[str] = "Halma"
+    familie = "brett"
     beschreibung: ClassVar[str] = "Mit Schritten und Sprungketten ins Lager gegenüber."
     ziel: ClassVar[str] = "Als Erster alle zehn Steine in die Zacke gegenüber bringen."
     ablauf: ClassVar[tuple[str, ...]] = (

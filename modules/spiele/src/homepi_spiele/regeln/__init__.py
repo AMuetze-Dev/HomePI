@@ -21,7 +21,7 @@ import random
 from abc import ABC, abstractmethod
 from collections.abc import Mapping
 from dataclasses import dataclass
-from typing import Any, ClassVar
+from typing import Any, ClassVar, Literal
 
 from homepi_core import ServiceError
 from pydantic import BaseModel, TypeAdapter, ValidationError
@@ -47,6 +47,14 @@ def gegner(sitz: int) -> int:
     return 3 - sitz
 
 
+#: Wie viele gegen wen. Die Übersicht gruppiert danach. ``einzel`` und
+#: ``teams`` (2 gegen 2) sind vorgesehen, aber noch ohne Spiel - der Tisch
+#: hat heute genau zwei Plätze.
+Modus = Literal["einzel", "duell", "gemeinsam", "teams"]
+#: Welche Art Spiel - die zweite Ebene der Übersicht.
+Familie = Literal["brett", "karten", "raten"]
+
+
 class Spiel[Z: BaseModel](ABC):
     kennung: ClassVar[str]
     titel: ClassVar[str]
@@ -57,11 +65,20 @@ class Spiel[Z: BaseModel](ABC):
     ablauf: ClassVar[tuple[str, ...]]
     #: Fuer den Zustand in der Datenbank (JSONB).
     zustand_typ: ClassVar[type[BaseModel]]
-    #: Beide zusammen gegen das Raetsel, statt gegeneinander.
-    gemeinsam: ClassVar[bool] = False
+    #: Duell, gemeinsam gegen das Spiel, später allein oder 2 gegen 2.
+    modus: ClassVar[Modus] = "duell"
+    familie: ClassVar[Familie]
+    #: Das Spiel ist an den Tag gebunden: Der Dienst mischt mit dem Datum,
+    #: heute bekommen alle dasselbe Rätsel.
+    tagesgebunden: ClassVar[bool] = False
     #: Das Spiel braucht die Uhr: Der Dienst gibt jedem Zug ``jetzt`` mit
     #: (ISO-Zeitpunkt, vom Server - was der Browser schickt, wird ersetzt).
     zeitgebunden: ClassVar[bool] = False
+
+    @property
+    def gemeinsam(self) -> bool:
+        """Beide zusammen gegen das Rätsel, statt gegeneinander."""
+        return self.modus == "gemeinsam"
 
     @abstractmethod
     def neu(self, beginner: int, zufall: random.Random) -> Z: ...

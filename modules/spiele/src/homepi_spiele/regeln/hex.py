@@ -104,6 +104,7 @@ def _darf_tauschen(z: HexZustand) -> bool:
 class Hex(Spiel[HexZustand]):
     kennung: ClassVar[str] = "hex"
     titel: ClassVar[str] = "Hex"
+    familie = "brett"
     beschreibung: ClassVar[str] = "Sechsecke setzen, die eigenen Ränder verbinden."
     ziel: ClassVar[str] = "Als Erster eine Kette eigener Steine zwischen deinen beiden Rändern."
     ablauf: ClassVar[tuple[str, ...]] = (

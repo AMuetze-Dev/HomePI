@@ -131,6 +131,7 @@ def _punkte(z: GoZustand) -> list[float]:
 class Go(Spiel[GoZustand]):
     kennung: ClassVar[str] = "go"
     titel: ClassVar[str] = "Go"
+    familie = "brett"
     beschreibung: ClassVar[str] = "Steine setzen, Gebiet umschließen, Ketten fangen."
     ziel: ClassVar[str] = "Am Ende mehr Fläche haben: eigene Steine und umschlossenes Gebiet."
     ablauf: ClassVar[tuple[str, ...]] = (
