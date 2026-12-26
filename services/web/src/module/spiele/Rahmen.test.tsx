@@ -5,7 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ApiError } from "../../api/client";
 import * as client from "../../api/client";
-import { mitAnmeldung } from "../../testhilfen";
+import type { Benutzer } from "../../api/anmeldung";
+import { mitAnmeldung, TESTBENUTZER } from "../../testhilfen";
 import * as api from "./api";
 import type { Sitz } from "./api";
 import { SpieleSeite } from "./SpieleSeite";
@@ -16,7 +17,7 @@ function Adresse() {
   return <output aria-label="Adresse">{ort.pathname + ort.search}</output>;
 }
 
-function zeige(adresse: string, unterseite: string) {
+function zeige(adresse: string, unterseite: string, benutzer: Benutzer | null = null) {
   return render(
     <MemoryRouter initialEntries={[adresse]}>
       <Routes>
@@ -24,7 +25,7 @@ function zeige(adresse: string, unterseite: string) {
           path="*"
           element={
             <>
-              {mitAnmeldung(<SpieleSeite unterseite={unterseite} />, null)}
+              {mitAnmeldung(<SpieleSeite unterseite={unterseite} />, benutzer)}
               <Adresse />
             </>
           }
@@ -99,6 +100,75 @@ describe("Start", () => {
       await screen.findByText("An diesem Tisch sitzen schon zwei."),
     ).toBeInTheDocument();
     expect(screen.getByLabelText("Code")).toHaveValue("ABC23");
+  });
+});
+
+describe("Mit Konto", () => {
+  const konto = { ...TESTBENUTZER, anzeigename: "Aaron Mütze" };
+
+  it("steht der Anzeigename schon in beiden Namensfeldern", async () => {
+    const lege = vi.spyOn(api, "legeTischAn").mockResolvedValue(tisch());
+    vi.spyOn(api, "ladeTisch").mockResolvedValue(tisch());
+    zeige("/modul/spiele/start", "start", konto);
+
+    const neu = within(screen.getByRole("form", { name: "Neuer Tisch" })).getByLabelText(
+      "Dein Name",
+    );
+    await vi.waitFor(() => expect(neu).toHaveValue("Aaron Mütze"));
+    expect(
+      within(screen.getByRole("form", { name: "Mitspielen" })).getByLabelText(
+        "Dein Name",
+      ),
+    ).toHaveValue("Aaron Mütze");
+
+    await userEvent.click(screen.getByRole("button", { name: "Tisch aufmachen" }));
+    expect(lege).toHaveBeenCalledWith("Aaron Mütze");
+  });
+
+  it("der Name bleibt änderbar - auch geleert bleibt er leer", async () => {
+    vi.spyOn(api, "legeTischAn").mockResolvedValue(tisch());
+    vi.spyOn(api, "ladeTisch").mockResolvedValue(tisch());
+    zeige("/modul/spiele/start", "start", konto);
+
+    const neu = within(screen.getByRole("form", { name: "Neuer Tisch" })).getByLabelText(
+      "Dein Name",
+    );
+    await vi.waitFor(() => expect(neu).toHaveValue("Aaron Mütze"));
+    await userEvent.clear(neu);
+    expect(neu).toHaveValue("");
+    await userEvent.type(neu, "Schatz");
+    expect(neu).toHaveValue("Schatz");
+  });
+
+  it("am Tisch ohne Platz ebenso", async () => {
+    vi.spyOn(api, "ladeTisch").mockResolvedValue(tisch({ mein_sitz: null }));
+    const setze = vi.spyOn(api, "setzeDich").mockResolvedValue(tisch({ mein_sitz: 2 }));
+    zeige("/modul/spiele/tisch?code=ABC23", "tisch", konto);
+
+    const form = await screen.findByRole("form", { name: "Platz nehmen" });
+    await vi.waitFor(() =>
+      expect(within(form).getByLabelText("Dein Name")).toHaveValue("Aaron Mütze"),
+    );
+    await userEvent.click(within(form).getByRole("button", { name: "Platz nehmen" }));
+    expect(setze).toHaveBeenCalledWith("ABC23", "Aaron Mütze", null);
+  });
+
+  it("ein langer Anzeigename wird auf 30 Zeichen gekürzt", async () => {
+    zeige("/modul/spiele/start", "start", { ...konto, anzeigename: "A".repeat(40) });
+    const neu = within(screen.getByRole("form", { name: "Neuer Tisch" })).getByLabelText(
+      "Dein Name",
+    );
+    await vi.waitFor(() => expect(neu).toHaveValue("A".repeat(30)));
+  });
+
+  it("ohne Konto bleibt das Feld leer", async () => {
+    zeige("/modul/spiele/start", "start");
+    await screen.findByRole("heading", { name: "Die Spiele" });
+    expect(
+      within(screen.getByRole("form", { name: "Neuer Tisch" })).getByLabelText(
+        "Dein Name",
+      ),
+    ).toHaveValue("");
   });
 });
 

@@ -41,6 +41,7 @@ import { spielTitel, useSpiele } from "./spielinfo";
 import { Anleitung } from "./Anleitung";
 import { Spielesammlung } from "./Spielesammlung";
 import { ErgebnisBanner, Sitze } from "./Teile";
+import { NAMENSLAENGE, useSpielername } from "./useSpielername";
 import { bilanzSatz, namenVon, tischAdresse, useTisch } from "./useTisch";
 
 export function Laden() {
@@ -60,7 +61,7 @@ function PlatzNehmen({
   stand: Tischstand;
   uebernehmen: (s: Tischstand) => void;
 }) {
-  const [name, setName] = useState("");
+  const [name, setName] = useSpielername();
   const [fehler, setFehler] = useState("");
   const [arbeitet, setArbeitet] = useState(false);
   const voll = tischVoll(stand);
@@ -112,7 +113,7 @@ function PlatzNehmen({
             beschriftung="Dein Name"
             value={name}
             onChange={(e) => setName(e.target.value)}
-            maxLength={30}
+            maxLength={NAMENSLAENGE}
             required
           />
           <Knopfzeile>
