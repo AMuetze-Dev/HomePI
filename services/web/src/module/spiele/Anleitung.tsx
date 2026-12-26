@@ -1,6 +1,7 @@
 import { useState } from "react";
 
 import { Dialog, Zeichenknopf } from "../../ui";
+import { BILDANLEITUNG } from "./anleitung/bildanleitung";
 import type { SpielInfo } from "./api";
 import stil from "./Spiele.module.css";
 
@@ -12,6 +13,7 @@ import stil from "./Spiele.module.css";
 export function Anleitung({ spiel }: { spiel: SpielInfo | undefined }) {
   const [offen, setOffen] = useState(false);
   if (!spiel) return null;
+  const bilder = BILDANLEITUNG[spiel.kennung];
   return (
     <>
       <Zeichenknopf
@@ -20,7 +22,12 @@ export function Anleitung({ spiel }: { spiel: SpielInfo | undefined }) {
         beschriftung={`Spielanleitung: ${spiel.titel}`}
         onClick={() => setOffen(true)}
       />
-      <Dialog titel={spiel.titel} offen={offen} onSchliessen={() => setOffen(false)}>
+      <Dialog
+        titel={spiel.titel}
+        offen={offen}
+        onSchliessen={() => setOffen(false)}
+        breit={bilder !== undefined}
+      >
         <div className={stil.anleitung}>
           <p className={stil.ziel}>{spiel.ziel}</p>
           <ol className={stil.ablauf}>
@@ -28,6 +35,21 @@ export function Anleitung({ spiel }: { spiel: SpielInfo | undefined }) {
               <li key={schritt}>{schritt}</li>
             ))}
           </ol>
+          {bilder && (
+            <section className={stil.bilder} aria-labelledby={`bilder-${spiel.kennung}`}>
+              <h3 id={`bilder-${spiel.kennung}`} className={stil.bilderTitel}>
+                In Bildern
+              </h3>
+              {bilder.map((schritt) => (
+                <figure key={schritt.titel} className={stil.bildschritt}>
+                  {schritt.bild}
+                  <figcaption>
+                    <strong>{schritt.titel}</strong> {schritt.text}
+                  </figcaption>
+                </figure>
+              ))}
+            </section>
+          )}
         </div>
       </Dialog>
     </>
