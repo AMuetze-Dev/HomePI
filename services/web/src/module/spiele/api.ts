@@ -546,6 +546,8 @@ export interface KennenSicht {
   /** Je Platz [eigene Antwort, Tipp] - die eigene sofort, beide nach dem Aufdecken. */
   antworten: ([number, number] | null)[];
   punkte: number[];
+  /** Je Platz, wessen Antwort er tippt. */
+  partner: number[];
 }
 
 export interface BombenModul {
@@ -734,6 +736,74 @@ export interface StichSicht {
   letztes: [number, string] | null;
 }
 
+// ---------------------------------------------------------- Allein-Fassung
+
+/** Ein Rätsel, das es schon gibt, allein gespielt - immer als Platz 1. */
+export interface AlleinSicht {
+  spiel: "allein";
+  innen: PartieSicht;
+}
+
+// ------------------------------------------------------------ Tandemschach
+
+export interface TandemBrettSicht {
+  felder: string[];
+  schach: boolean;
+  letzter: string[] | null;
+  notation: string[];
+  /** Wer hier Weiß und wer Schwarz spielt. */
+  weiss: number;
+  schwarz: number;
+}
+
+export interface TandemSicht {
+  spiel: "tandem";
+  bretter: TandemBrettSicht[];
+  /** Das Brett, an dem dieser Platz spielt - die Tafel hat keins. */
+  eigenes: number | null;
+  weiss: boolean | null;
+  /** Wer gerade zieht - auf jedem Brett einer. */
+  dran: number[];
+  /** Je Platz die Reserve als Figurcodes ("bN"). */
+  reserven: string[][];
+  /** Die eigene Reserve, deutsch abgekürzt (D, T, L, S, B). */
+  reserve: string[];
+  zuege: Record<string, string[]>;
+  /** Welche Figur (deutsch abgekürzt) sich wohin setzen lässt. */
+  setzbar: Record<string, string[]>;
+}
+
+/** Ein Duell zu viert: jedes Team ist dort ein Spieler, im Team wird abwechselnd gezogen. */
+export interface TeamBrettSicht {
+  spiel: "teambrett";
+  /** Die Sicht des Duells - mit dem eigenen Team als Spieler. */
+  innen: PartieSicht;
+  team: number | null;
+  /** Wer gerade zieht - ein Platz, kein Team. */
+  zieher: number | null;
+}
+
+/** Was am Tisch laufen kann: ein Spiel, oder ein Rahmen um eines. */
+export type Tischsicht = PartieSicht | AlleinSicht | TeamBrettSicht;
+
+// ----------------------------------------------------------------- Memory
+
+export interface MemorySicht {
+  spiel: "memory";
+  spalten: number;
+  /** Die Nummer des Bildes, wo es zu sehen ist - sonst `null` (verdeckt). */
+  karten: (number | null)[];
+  /** Wer das Paar gefunden hat; 0 heißt: liegt noch. */
+  besitzer: number[];
+  /** Gerade aufgedeckt - eine Karte, oder zwei, die nicht passten. */
+  offen: number[];
+  dran: number | null;
+  /** Gefundene Paare von Platz 1 und 2. */
+  paare: number[];
+  zuege: number;
+  allein: boolean;
+}
+
 // ----------------------------------------------------------------- Allein
 
 export interface MinenSicht {
@@ -758,9 +828,158 @@ export interface PatienceSicht {
   ziele: Record<string, string[]>;
   zuege: number;
   abgelegt: number;
+  /** Zu zweit: wer gerade legt. Allein `null`. */
+  dran?: number | null;
+}
+
+/** Pyramide: Paare zu 13 abräumen. */
+export interface PyramidenSicht {
+  spiel: "pyramide";
+  spieler: number;
+  /** 28 Plätze, Spitze zuerst. `null`: schon weg. */
+  pyramide: (string | null)[];
+  /** Welche Plätze frei liegen. */
+  frei: number[];
+  stapel: number;
+  abfall: string | null;
+  durchgang: number;
+  durchgaenge: number;
+  zuege: number;
+  uebrig: number;
+}
+
+/** Freie Zellen: acht offene Spalten, vier Zellen zum Parken. */
+export interface ZellenSicht {
+  spiel: "freiezellen";
+  spieler: number;
+  spalten: string[][];
+  zellen: (string | null)[];
+  ziele: Record<string, string[]>;
+  zuege: number;
+  abgelegt: number;
+}
+
+/** Nonogramm: Zahlen am Rand, ein Bild zum Ausmalen. */
+export interface NonoSicht {
+  spiel: "nonogramm";
+  /** Zu zweit `null` - dann malen beide. */
+  spieler: number | null;
+  breite: number;
+  hoehe: number;
+  zeilen: number[][];
+  spalten: number[][];
+  /** 0 leer, 1 gefüllt, 2 als leer markiert. */
+  felder: number[];
+  zeilen_fertig: boolean[];
+  spalten_fertig: boolean[];
+  /** Erst nach dem Aufgeben: das ganze Bild. */
+  aufgeloest: number[] | null;
+}
+
+/** Steckbrett: 7 mal 7 Felder, nur das Kreuz zählt. */
+export interface SteckSicht {
+  spiel: "steckbrett";
+  spieler: number;
+  stifte: boolean[];
+  loecher: boolean[];
+  /** Je Stift (Feldnummer als Schlüssel), wohin er springen kann. */
+  spruenge: Record<string, number[]>;
+  uebrig: number;
+  letzter: number[] | null;
+}
+
+/** Schiebepuzzle: 0 ist die Lücke. */
+export interface SchiebeSicht {
+  spiel: "schiebepuzzle";
+  spieler: number;
+  seite: number;
+  felder: number[];
+  schiebbar: number[];
+  zuege: number;
+  richtig: number;
+}
+
+/** Lotse: einer steuert blind, der andere sieht die Riffe. */
+export interface LotsenSicht {
+  spiel: "lotse";
+  rolle: "steuer" | "lotse" | null;
+  steuer: number;
+  lotse: number;
+  breite: number;
+  /** Für den Lotsen alle, sonst nur die schon getroffenen. */
+  riffe: number[];
+  boot: number;
+  hafen: number;
+  spur: number[];
+  schrammen: number;
+  schrammen_max: number;
+  zuege: number;
+  /** Das letzte Zeichen des Lotsen und eine laufende Nummer. */
+  zeichen: [string, number] | null;
+}
+
+/** Flucht: das Wasser steigt, beide müssen zum Turm. */
+export interface FluchtSicht {
+  spiel: "flucht";
+  breite: number;
+  felder: ("land" | "nass" | "wasser" | "damm" | "turm")[];
+  figuren: number[];
+  turm: number;
+  dran: number | null;
+  aktionen: number;
+  aktionen_max: number;
+  saecke: number[];
+  gerettet: boolean[];
+  runde: number;
+}
+
+/** Begriffe und Zeichnen: einer erklärt oder malt, sein Partner rät. */
+export interface RateSicht {
+  spiel: "begriffe" | "zeichnen";
+  /** null: die Tafel. */
+  rolle: "erklaeren" | "raten" | "zuschauen" | null;
+  erklaerer: number;
+  partner: number;
+  /** Nur für den Erklärer und die, die aufpassen - nie für die Tafel. */
+  begriff: string | null;
+  phase: "bereit" | "laeuft";
+  frist: string | null;
+  sekunden: number;
+  punkte: number[];
+  runde: number;
+  runden: number;
+  diese_runde: [string, boolean][];
+  zuletzt: [string, boolean][];
+  /** Striche, Punkte von 0 bis 1000. */
+  striche: [number, number][][];
+  team: number | null;
+  gemeinsam: boolean;
 }
 
 // ---------------------------------------------------------------- 2 gegen 2
+
+/** Whist: vier Spieler, zwei Teams, dreizehn Stiche. */
+export interface WhistSicht {
+  spiel: "whist";
+  hand: string[] | null;
+  spielbar: string[];
+  karten: number[];
+  /** Der laufende Stich: [Platz, Karte]. */
+  stich: [number, string][];
+  letzter_stich: [number, string][] | null;
+  letzter_sieger: number | null;
+  trumpf: string;
+  trumpfkarte: string;
+  /** Stiche dieser Runde je Team. */
+  stiche: number[];
+  punkte: number[];
+  ziel: number;
+  dran: number | null;
+  vorhand: number;
+  phase: "spiel" | "auswertung";
+  runde: number;
+  team: number | null;
+}
 
 export interface TeamSchiffeSicht {
   spiel: "teamschiffe";
@@ -772,6 +991,17 @@ export interface TeamSchiffeSicht {
 }
 
 export type PartieSicht =
+  | MemorySicht
+  | TandemSicht
+  | PyramidenSicht
+  | ZellenSicht
+  | NonoSicht
+  | SteckSicht
+  | SchiebeSicht
+  | LotsenSicht
+  | FluchtSicht
+  | WhistSicht
+  | RateSicht
   | SchiffeSicht
   | VierSicht
   | SchachSicht
@@ -822,7 +1052,7 @@ export interface Tischstand {
   /** Wer bei der laufenden Partie mitspielt - die anderen schauen zu. */
   spieler: number[];
   partie_nummer: number;
-  partie: PartieSicht | null;
+  partie: Tischsicht | null;
   am_zug: number[];
   ergebnis: Ergebnis | null;
   bilanz: Bilanz;

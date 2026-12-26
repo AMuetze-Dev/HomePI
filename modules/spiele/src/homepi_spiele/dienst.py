@@ -28,11 +28,18 @@ from homepi_core import ServiceError
 from pydantic import BaseModel
 
 from .regeln import Ergebnis, Regelverstoss, Spiel, gegner
+from .regeln.allein import (
+    CODE_ALLEIN,
+    KREUZWORT_ALLEIN,
+    SUDOKU_ALLEIN,
+    TATORT_ALLEIN,
+    WORT_ALLEIN,
+)
 from .regeln.backgammon import BACKGAMMON
 from .regeln.blindflug import BLINDFLUG
 from .regeln.codeknacker import CODE
 from .regeln.dame import DAME
-from .regeln.einzel import MINENFELD, PATIENCE
+from .regeln.einzel import MINENFELD, PATIENCE, PATIENCE_ZUSAMMEN
 from .regeln.entschaerfen import ENTSCHAERFEN
 from .regeln.expedition import EXPEDITION
 from .regeln.fuenf import FUENF
@@ -42,26 +49,39 @@ from .regeln.halma import HALMA
 from .regeln.hex import HEX
 from .regeln.kaesekaestchen import KAESE
 from .regeln.kalaha import KALAHA
-from .regeln.kennen import KENNEN
+from .regeln.kennen import KENNEN, PAARE
 from .regeln.kreuzwort import KREUZWORT
-from .regeln.kunterbunt import KUNTERBUNT
+from .regeln.kunterbunt import KUNTERBUNT, TEAMBUNT
 from .regeln.maumau import MAUMAU
+from .regeln.memory import MEMORY, MEMORY_ALLEIN, MEMORY_KLEIN
 from .regeln.muehle import MUEHLE
 from .regeln.nebel import NEBEL
+from .regeln.party import BEGRIFFE, BEGRIFFE_ZU_ZWEIT, ZEICHNEN, ZEICHNEN_ZU_ZWEIT
+from .regeln.raetsel import (
+    NONOGRAMM,
+    NONOGRAMM_ZUSAMMEN,
+    SCHIEBEPUZZLE,
+    SCHIEBEPUZZLE_KLEIN,
+    STECKBRETT,
+)
 from .regeln.reversi import REVERSI
 from .regeln.romme import ROMME
 from .regeln.schach import SCHACH
 from .regeln.schiffe import SCHIFFE
 from .regeln.schwimmen import SCHWIMMEN
 from .regeln.sechsundsechzig import SECHSUNDSECHZIG
+from .regeln.solitaer import FREIE_ZELLEN, PYRAMIDE
 from .regeln.stichauftrag import STICH
 from .regeln.sudoku import SUDOKU
+from .regeln.tandem import TANDEM
 from .regeln.tatort import TATORT
-from .regeln.teams import TEAMSCHIFFE, team
+from .regeln.teams import TEAMBRETTER, TEAMSCHIFFE, team
 from .regeln.viergewinnt import VIER
 from .regeln.wettlauf import SUDOKU_RENNEN, TAGESWORT, WORTRENNEN
+from .regeln.whist import WHIST
 from .regeln.wortduell import WORTDUELL
 from .regeln.wuerfelpoker import WUERFELPOKER
+from .regeln.zusammen import FLUCHT, LOTSE
 
 #: Alle Spiele, in der Reihenfolge der Auswahl.
 SPIELE: dict[str, Spiel[Any]] = {
@@ -92,6 +112,8 @@ SPIELE: dict[str, Spiel[Any]] = {
         ROMME,
         WORTDUELL,
         KENNEN,
+        MEMORY,
+        MEMORY_KLEIN,
         ENTSCHAERFEN,
         KUNTERBUNT,
         EXPEDITION,
@@ -101,9 +123,34 @@ SPIELE: dict[str, Spiel[Any]] = {
         TAGESWORT,
         BLINDFLUG,
         STICH,
+        PATIENCE_ZUSAMMEN,
+        NONOGRAMM_ZUSAMMEN,
+        LOTSE,
+        BEGRIFFE_ZU_ZWEIT,
+        ZEICHNEN_ZU_ZWEIT,
+        FLUCHT,
         MINENFELD,
         PATIENCE,
+        PYRAMIDE,
+        FREIE_ZELLEN,
+        NONOGRAMM,
+        STECKBRETT,
+        SCHIEBEPUZZLE,
+        SCHIEBEPUZZLE_KLEIN,
+        MEMORY_ALLEIN,
+        SUDOKU_ALLEIN,
+        KREUZWORT_ALLEIN,
+        TATORT_ALLEIN,
+        WORT_ALLEIN,
+        CODE_ALLEIN,
         TEAMSCHIFFE,
+        *TEAMBRETTER,
+        TEAMBUNT,
+        TANDEM,
+        PAARE,
+        WHIST,
+        BEGRIFFE,
+        ZEICHNEN,
     )
 }
 

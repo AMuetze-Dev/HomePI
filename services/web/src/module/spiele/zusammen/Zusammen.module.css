@@ -1,0 +1,122 @@
+/* Lotse: die See blau, Riffe als graue Brocken, die Spur gepunktet. */
+.see {
+  gap: 2px;
+  max-inline-size: 26rem;
+}
+
+.wasser {
+  border-radius: var(--rundung-sm);
+  background: color-mix(in srgb, var(--reihe-1) 22%, var(--farbe-flaeche-erhoben));
+  font-size: var(--text-xl);
+}
+
+.wasser[data-spur] {
+  background: color-mix(in srgb, var(--reihe-1) 38%, var(--farbe-flaeche-erhoben));
+}
+
+.wasser[data-riff] {
+  background: color-mix(in srgb, var(--ton-700) 55%, var(--farbe-flaeche-erhoben));
+}
+
+.wasser[data-hafen] {
+  background: color-mix(in srgb, var(--reihe-4) 40%, var(--farbe-flaeche-erhoben));
+}
+
+.ruder {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(3rem, 4.5rem));
+  grid-template-areas:
+    ". hoch ."
+    "links halt rechts"
+    ". runter .";
+  gap: var(--raum-2);
+  justify-content: center;
+}
+
+.ruder > [data-richtung="hoch"] {
+  grid-area: hoch;
+}
+
+.ruder > [data-richtung="runter"] {
+  grid-area: runter;
+}
+
+.ruder > [data-richtung="links"] {
+  grid-area: links;
+}
+
+.ruder > [data-richtung="rechts"] {
+  grid-area: rechts;
+}
+
+.ruder > [data-richtung="halt"] {
+  grid-area: halt;
+}
+
+.zeichen {
+  margin: 0;
+  font-size: var(--text-2xl);
+  font-weight: var(--gewicht-fett);
+  text-align: center;
+}
+
+.zahl {
+  margin: 0;
+  color: var(--farbe-text-gedaempft);
+  font-size: var(--text-sm);
+}
+
+/* Flucht: Land grün, nass hellblau, Wasser blau, Sandsack ocker. */
+.insel {
+  gap: 2px;
+  max-inline-size: 26rem;
+}
+
+.boden {
+  border-radius: var(--rundung-sm);
+  background: color-mix(in srgb, var(--reihe-3) 30%, var(--farbe-flaeche-erhoben));
+  font-size: var(--text-lg);
+  font-weight: var(--gewicht-fett);
+}
+
+.boden[data-art="nass"] {
+  background: repeating-linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--reihe-3) 30%, var(--farbe-flaeche-erhoben)) 0 6px,
+    color-mix(in srgb, var(--reihe-1) 40%, var(--farbe-flaeche-erhoben)) 6px 12px
+  );
+}
+
+.boden[data-art="wasser"] {
+  background: color-mix(in srgb, var(--reihe-1) 70%, var(--farbe-flaeche-erhoben));
+}
+
+.boden[data-art="damm"] {
+  background: color-mix(in srgb, var(--reihe-4) 55%, var(--farbe-flaeche-erhoben));
+}
+
+.boden[data-art="turm"] {
+  background: color-mix(in srgb, var(--ton-500) 40%, var(--farbe-flaeche-erhoben));
+}
+
+.boden[data-ziel] {
+  box-shadow: inset 0 0 0 3px var(--farbe-text);
+}
+
+.figur {
+  display: grid;
+  place-items: center;
+  inline-size: 75%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  color: var(--ton-50);
+  font-size: var(--text-sm);
+}
+
+.figur[data-sitz="1"] {
+  background: var(--reihe-5);
+}
+
+.figur[data-sitz="2"] {
+  background: var(--reihe-2);
+}

@@ -1,0 +1,106 @@
+/* Memory: große Karten mit kräftigem Rücken, aufgedeckt ein Bild, das die
+   halbe Karte füllt. Gefundene Paare tragen die Farbe ihres Finders. */
+
+.brett {
+  gap: var(--raum-2);
+  aspect-ratio: auto;
+}
+
+.karte {
+  container-type: inline-size;
+  border: 2px solid var(--farbe-rand);
+  border-radius: var(--rundung-md);
+  background: var(--farbe-flaeche-erhoben);
+  transition: transform 160ms ease;
+}
+
+.karte[data-verdeckt] {
+  border-color: transparent;
+  background:
+    radial-gradient(
+      circle at 50% 50%,
+      color-mix(in srgb, var(--ton-50) 35%, transparent) 0 18%,
+      transparent 19%
+    ),
+    repeating-linear-gradient(
+      45deg,
+      var(--farbe-akzent) 0 0.5rem,
+      var(--farbe-akzent-fuellung) 0.5rem 1rem
+    );
+}
+
+.karte[data-verdeckt]:not(:disabled):hover {
+  transform: translateY(-2px);
+}
+
+.karte[data-frisch] {
+  border-color: var(--farbe-akzent);
+  box-shadow: 0 0 0 2px var(--farbe-akzent);
+}
+
+.karte[data-besitzer="1"] {
+  border-color: var(--reihe-1);
+}
+
+.karte[data-besitzer="2"] {
+  border-color: var(--reihe-2);
+}
+
+.karte[data-besitzer] .bild {
+  opacity: 0.55;
+}
+
+.bild {
+  font-size: 58cqi;
+  line-height: 1;
+}
+
+.zahl {
+  margin: 0;
+  color: var(--farbe-text-gedaempft);
+}
+
+.stapel {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--raum-3);
+}
+
+.haeufchen {
+  display: grid;
+  gap: var(--raum-1);
+  align-content: start;
+  min-inline-size: 0;
+  padding: var(--raum-2);
+  border-inline-start: 4px solid var(--reihe-1);
+  border-radius: var(--rundung-sm);
+  background: var(--farbe-flaeche-gedaempft);
+}
+
+.haeufchen[data-platz="2"] {
+  border-color: var(--reihe-2);
+}
+
+.name {
+  overflow: hidden;
+  font-weight: var(--gewicht-halbfett);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.gefunden {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--raum-1);
+  min-block-size: var(--text-xl);
+  margin: 0;
+  padding: 0;
+  font-size: var(--text-lg);
+  list-style: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .karte {
+    transition: none;
+  }
+}

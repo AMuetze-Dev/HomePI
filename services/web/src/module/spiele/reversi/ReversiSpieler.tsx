@@ -12,13 +12,14 @@ export function ReversiSpieler({
   sitz,
   namen,
   ziehe,
+  zugrecht,
 }: SpielerProps<ReversiSicht>) {
   const { sende, fehler, arbeitet } = useZug(ziehe);
-  const frei = new Set(arbeitet ? [] : sicht.ziele);
+  const frei = new Set(arbeitet || zugrecht?.darf === false ? [] : sicht.ziele);
   const aussetzer = sicht.ausgesetzt ? namen[sicht.ausgesetzt - 1] : null;
   return (
     <div className={stil.spiel}>
-      <Dran dran={sicht.dran} sitz={sitz} namen={namen} />
+      <Dran dran={sicht.dran} sitz={sitz} namen={namen} zugrecht={zugrecht} />
       {aussetzer && sicht.dran !== null && (
         <p className={stil.auftrag}>
           {sicht.ausgesetzt === sitz

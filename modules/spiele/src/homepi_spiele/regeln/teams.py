@@ -18,7 +18,12 @@ from typing import Any, ClassVar, Literal
 from pydantic import BaseModel
 
 from . import Ergebnis, Regelverstoss, Spiel, gegner
+from .fuenf import FUENF
+from .go import GO
+from .hex import HEX
+from .reversi import REVERSI
 from .schiffe import SCHIFFE, SchiffeSicht, SchiffeZustand
+from .viergewinnt import VIER
 
 PLAETZE = (1, 2, 3, 4)
 
@@ -121,4 +126,159 @@ class TeamSchiffe(Spiel[TeamSchiffeZustand]):
 
 TEAMSCHIFFE = TeamSchiffe()
 
-__all__ = ["TEAMSCHIFFE", "TeamSchiffeZustand", "gegner", "mitglieder", "team"]
+
+# ------------------------------------------------- Brettspiele im Team
+
+
+class TeamBrettZustand(BaseModel):
+    #: Der Zustand des Duells dahinter - dort ist jedes Team ein Spieler.
+    innen: dict[str, Any]
+    #: Je Team: welches Mitglied als Nächstes zieht (0 oder 1).
+    naechster: list[int] = [0, 0]
+    beginner: int
+
+
+class TeamBrettSicht(BaseModel):
+    spiel: Literal["teambrett"] = "teambrett"
+    #: Die Sicht des Duells - mit dem eigenen Team als Spieler.
+    innen: dict[str, Any]
+    team: int | None
+    #: Wer gerade zieht - ein Platz, kein Team.
+    zieher: int | None
+
+
+class _TeamBrett(Spiel[TeamBrettZustand]):
+    """Ein Duell zu viert: Jedes Team ist dort ein Spieler, und im Team wird
+    abwechselnd gezogen - erst der eine, beim nächsten Zug des Teams der
+    andere. Absprechen ist erlaubt, nur ziehen darf, wer dran ist."""
+
+    familie = "brett"
+    modus = "teams"
+    zustand_typ: ClassVar[type[BaseModel]] = TeamBrettZustand
+    innen: ClassVar[Spiel[Any]]
+
+    def _innen(self, zustand: TeamBrettZustand) -> Any:
+        return self.innen.laden(zustand.innen)
+
+    def neu(self, beginner: int, zufall: random.Random) -> TeamBrettZustand:
+        innen = self.innen.neu(team(beginner), zufall)
+        naechster = [0, 0]
+        # Wer beginnt, beginnt auch in seinem Team.
+        naechster[team(beginner) - 1] = mitglieder(team(beginner)).index(beginner)
+        return TeamBrettZustand(
+            innen=innen.model_dump(mode="json"), naechster=naechster, beginner=beginner
+        )
+
+    def ergebnis(self, zustand: TeamBrettZustand) -> Ergebnis | None:
+        return self.innen.ergebnis(self._innen(zustand))
+
+    def _zieher(self, zustand: TeamBrettZustand) -> frozenset[int]:
+        teams = self.innen.am_zug(self._innen(zustand))
+        return frozenset(mitglieder(t)[zustand.naechster[t - 1]] for t in teams)
+
+    def am_zug(self, zustand: TeamBrettZustand) -> frozenset[int]:
+        return frozenset() if self.ergebnis(zustand) else self._zieher(zustand)
+
+    def ziehen(
+        self, zustand: TeamBrettZustand, sitz: int, zug: Mapping[str, Any], zufall: random.Random
+    ) -> TeamBrettZustand:
+        if sitz not in PLAETZE:
+            raise Regelverstoss("Du spielst bei dieser Partie nicht mit.")
+        if self.ergebnis(zustand) is not None:
+            raise Regelverstoss("Die Partie ist vorbei.")
+        eigenes = team(sitz)
+        innen = self._innen(zustand)
+        if sitz not in self._zieher(zustand):
+            raise Regelverstoss(
+                "Dein Teampartner ist dran."
+                if eigenes in self.innen.am_zug(innen)
+                else "Du bist nicht dran."
+            )
+        z = zustand.model_copy(deep=True)
+        z.innen = self.innen.ziehen(innen, eigenes, zug, zufall).model_dump(mode="json")
+        z.naechster[eigenes - 1] = 1 - z.naechster[eigenes - 1]
+        return z
+
+    def sicht(self, zustand: TeamBrettZustand, sitz: int | None) -> TeamBrettSicht:
+        eigenes = team(sitz) if sitz else None
+        zieher = sorted(self.am_zug(zustand))
+        return TeamBrettSicht(
+            innen=self.innen.sicht(self._innen(zustand), eigenes).model_dump(mode="json"),
+            team=eigenes,
+            zieher=zieher[0] if zieher else None,
+        )
+
+
+_IM_TEAM = (
+    "Ihr seid zwei Teams: Platz 1 und 3 gegen Platz 2 und 4.",
+    "Im Team zieht ihr abwechselnd - erst der eine, beim nächsten Zug der andere.",
+    "Absprechen ist erlaubt. Ziehen darf nur, wer dran ist.",
+)
+
+
+class TeamVier(_TeamBrett):
+    kennung: ClassVar[str] = "teamvier"
+    titel: ClassVar[str] = "Vier gewinnt im Team"
+    innen = VIER
+    beschreibung: ClassVar[str] = "Zu viert einwerfen - im Team abwechselnd."
+    ziel: ClassVar[str] = "Mit deinem Team vier Steine in eine Reihe bringen."
+    ablauf: ClassVar[tuple[str, ...]] = (*_IM_TEAM, *VIER.ablauf)
+
+
+class TeamReversi(_TeamBrett):
+    kennung: ClassVar[str] = "teamreversi"
+    titel: ClassVar[str] = "Reversi im Team"
+    innen = REVERSI
+    beschreibung: ClassVar[str] = "Einschließen und umdrehen - zwei gegen zwei."
+    ziel: ClassVar[str] = "Am Ende mehr Steine in der Farbe deines Teams."
+    ablauf: ClassVar[tuple[str, ...]] = (*_IM_TEAM, *REVERSI.ablauf)
+
+
+class TeamHex(_TeamBrett):
+    kennung: ClassVar[str] = "teamhex"
+    titel: ClassVar[str] = "Hex im Team"
+    innen = HEX
+    beschreibung: ClassVar[str] = "Die eigenen Ränder verbinden - zu viert."
+    ziel: ClassVar[str] = "Mit deinem Team die beiden eigenen Ränder verbinden."
+    ablauf: ClassVar[tuple[str, ...]] = (*_IM_TEAM, *HEX.ablauf)
+
+
+class TeamGo(_TeamBrett):
+    kennung: ClassVar[str] = "teamgo"
+    titel: ClassVar[str] = "Go im Team"
+    innen = GO
+    beschreibung: ClassVar[str] = "Gebiet umschließen, zwei gegen zwei."
+    ziel: ClassVar[str] = "Mit deinem Team mehr Gebiet umschließen."
+    ablauf: ClassVar[tuple[str, ...]] = (*_IM_TEAM, *GO.ablauf)
+
+
+class TeamFuenf(_TeamBrett):
+    kennung: ClassVar[str] = "teamfuenf"
+    titel: ClassVar[str] = "Fünf in einer Reihe im Team"
+    innen = FUENF
+    beschreibung: ClassVar[str] = "Großes Brett, vier Köpfe - fünf am Stück gewinnen."
+    ziel: ClassVar[str] = "Mit deinem Team fünf Steine am Stück legen."
+    ablauf: ClassVar[tuple[str, ...]] = (*_IM_TEAM, *FUENF.ablauf)
+
+
+TEAMVIER = TeamVier()
+TEAMREVERSI = TeamReversi()
+TEAMHEX = TeamHex()
+TEAMGO = TeamGo()
+TEAMFUENF = TeamFuenf()
+TEAMBRETTER = (TEAMVIER, TEAMREVERSI, TEAMHEX, TEAMGO, TEAMFUENF)
+
+__all__ = [
+    "TEAMBRETTER",
+    "TEAMFUENF",
+    "TEAMGO",
+    "TEAMHEX",
+    "TEAMREVERSI",
+    "TEAMSCHIFFE",
+    "TEAMVIER",
+    "TeamBrettZustand",
+    "TeamSchiffeZustand",
+    "gegner",
+    "mitglieder",
+    "team",
+]

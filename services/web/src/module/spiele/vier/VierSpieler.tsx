@@ -12,10 +12,16 @@ import stil from "./Vier.module.css";
  * Vier gewinnt am Handy: über jeder Spalte ein Knopf zum Einwerfen. Der
  * Stein fällt auf dem Server - hier erscheint er, sobald die Antwort da ist.
  */
-export function VierSpieler({ sicht, sitz, namen, ziehe }: SpielerProps<VierSicht>) {
+export function VierSpieler({
+  sicht,
+  sitz,
+  namen,
+  ziehe,
+  zugrecht,
+}: SpielerProps<VierSicht>) {
   const [fehler, setFehler] = useState("");
   const [arbeitet, setArbeitet] = useState(false);
-  const dran = sicht.dran === sitz;
+  const dran = sicht.dran === sitz && (zugrecht?.darf ?? true);
 
   async function wirf(spalte: number) {
     setFehler("");
@@ -31,7 +37,7 @@ export function VierSpieler({ sicht, sitz, namen, ziehe }: SpielerProps<VierSich
 
   return (
     <div className={stil.spiel}>
-      <Dran dran={sicht.dran} sitz={sitz} namen={namen} />
+      <Dran dran={sicht.dran} sitz={sitz} namen={namen} zugrecht={zugrecht} />
       <div
         className={stil.einwurf}
         style={{ "--spalten": sicht.breite } as CSSProperties}

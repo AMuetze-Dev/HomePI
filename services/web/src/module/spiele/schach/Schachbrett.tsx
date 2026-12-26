@@ -3,8 +3,13 @@ import { Druckflaeche } from "../../../ui";
 import { feldname, figurName, figurZeichen, reihenfolge } from "./figuren";
 import stil from "./Schach.module.css";
 
+/** Was das Brett zum Malen braucht - Schach und Tandemschach haben es beide. */
+export type Brettbild = Pick<SchachSicht, "felder" | "letzter" | "schach" | "notation">;
+
 interface Props {
-  sicht: SchachSicht;
+  sicht: Brettbild;
+  /** Wie das Brett heißt, wenn mehrere auf der Seite stehen. */
+  name?: string;
   weissUnten: boolean;
   /** Ohne `onTipp` ist das Brett nur zum Ansehen - ein Bild je Feld. */
   onTipp?: ((feld: string) => void) | undefined;
@@ -26,6 +31,7 @@ interface Props {
  */
 export function Schachbrett({
   sicht,
+  name = "Schachbrett",
   weissUnten,
   onTipp,
   frei,
@@ -91,7 +97,7 @@ export function Schachbrett({
     );
   });
   return (
-    <div className={stil.brett} role="group" aria-label="Schachbrett">
+    <div className={stil.brett} role="group" aria-label={name}>
       {felder}
     </div>
   );

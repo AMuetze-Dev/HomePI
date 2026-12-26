@@ -1,0 +1,140 @@
+/* Nonogramm: links die Zahlen der Zeilen, oben die der Spalten. Jede
+   fünfte Linie ist kräftiger - so zählt man nicht ab. */
+.nono {
+  display: grid;
+  grid-template-columns: auto repeat(var(--spalten), minmax(0, 1fr));
+  inline-size: 100%;
+  max-inline-size: var(--spielbreite, 30rem);
+  font-variant-numeric: tabular-nums;
+}
+
+.oben {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  padding-block-end: 2px;
+  font-size: var(--text-xs);
+  line-height: 1.15;
+  color: var(--farbe-text);
+}
+
+.links {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.3em;
+  padding-inline-end: var(--raum-1);
+  font-size: var(--text-xs);
+  color: var(--farbe-text);
+}
+
+.oben[data-fertig],
+.links[data-fertig] {
+  color: var(--farbe-text-gedaempft);
+  text-decoration: line-through;
+}
+
+.zelle {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  min-inline-size: 0;
+  padding: 0;
+  border-inline-end: 1px solid var(--farbe-rand);
+  border-block-end: 1px solid var(--farbe-rand);
+  background: var(--farbe-flaeche-erhoben);
+  color: var(--farbe-text-gedaempft);
+  font-size: var(--text-sm);
+}
+
+.zelle[data-erste-spalte] {
+  border-inline-start: 2px solid var(--farbe-text);
+}
+
+.zelle[data-erste-zeile] {
+  border-block-start: 2px solid var(--farbe-text);
+}
+
+.zelle[data-fuenfte-spalte] {
+  border-inline-end: 2px solid var(--farbe-text);
+}
+
+.zelle[data-fuenfte-zeile] {
+  border-block-end: 2px solid var(--farbe-text);
+}
+
+.zelle[data-wert="1"] {
+  background: var(--reihe-1);
+}
+
+.zelle[data-loesung] {
+  background: color-mix(in srgb, var(--reihe-1) 35%, var(--farbe-flaeche-erhoben));
+}
+
+.zelle:disabled {
+  cursor: default;
+}
+
+/* Steckbrett: Löcher als Mulden, Stifte als Kugeln. */
+.steck {
+  gap: var(--raum-1);
+  max-inline-size: 24rem;
+}
+
+.loch {
+  border-radius: 50%;
+}
+
+.loch[data-loch] {
+  background: var(--farbe-flaeche-gedaempft);
+  box-shadow: inset 0 2px 4px color-mix(in srgb, var(--ton-950) 25%, transparent);
+}
+
+.loch[data-stift]::after {
+  content: "";
+  inline-size: 72%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, var(--ton-50), var(--reihe-2) 55%);
+  box-shadow: 0 2px 3px color-mix(in srgb, var(--ton-950) 35%, transparent);
+}
+
+.loch[data-gewaehlt]::after {
+  outline: 3px solid var(--reihe-3);
+  outline-offset: 2px;
+}
+
+.loch[data-ziel] {
+  box-shadow:
+    inset 0 2px 4px color-mix(in srgb, var(--ton-950) 25%, transparent),
+    0 0 0 3px var(--reihe-3);
+}
+
+/* Schiebepuzzle: Steine mit großer Zahl. */
+.schiebe {
+  gap: var(--raum-1);
+  max-inline-size: 24rem;
+}
+
+.stein {
+  border-radius: var(--rundung-md);
+  font-size: var(--text-2xl);
+  font-weight: var(--gewicht-fett);
+}
+
+.stein[data-stein] {
+  background: var(--farbe-flaeche-erhoben);
+  box-shadow: inset 0 -3px 0 color-mix(in srgb, var(--ton-950) 18%, transparent);
+  color: var(--farbe-text);
+}
+
+.stein[data-richtig] {
+  background: color-mix(in srgb, var(--reihe-4) 30%, var(--farbe-flaeche-erhoben));
+}
+
+.zahl {
+  margin: 0;
+  color: var(--farbe-text-gedaempft);
+  font-size: var(--text-sm);
+}

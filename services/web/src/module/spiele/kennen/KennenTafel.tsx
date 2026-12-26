@@ -14,12 +14,14 @@ export function KennenTafel({ sicht, namen }: TafelProps<KennenSicht>) {
         <Aufgedeckt sicht={sicht} sitz={null} namen={namen} />
       ) : (
         <ul className={stil.aufgedeckt} aria-label="Wer ist fertig">
-          {[1, 2].map((p) => (
-            <li key={p} className={stil.antwort}>
-              {namen[p - 1]}:{" "}
-              {sicht.beantwortet[p - 1] ? "hat geantwortet ✓" : "überlegt …"}
-            </li>
-          ))}
+          {sicht.beantwortet
+            .map((_, i) => i + 1)
+            .map((p) => (
+              <li key={p} className={stil.antwort}>
+                {namen[p - 1]}:{" "}
+                {sicht.beantwortet[p - 1] ? "hat geantwortet ✓" : "überlegt …"}
+              </li>
+            ))}
         </ul>
       )}
       <Punkte sicht={sicht} sitz={null} namen={namen} />

@@ -89,7 +89,13 @@ function Eingabe({
  * Codeknacker am Handy: erst den eigenen Code verstecken, dann den des
  * anderen knacken - gleichzeitig, jeder in seinem Tempo.
  */
-export function CodeSpieler({ sicht, sitz, namen, ziehe }: SpielerProps<CodeSicht>) {
+export function CodeSpieler({
+  sicht,
+  sitz,
+  namen,
+  ziehe,
+  allein = false,
+}: SpielerProps<CodeSicht>) {
   const { sende, fehler, arbeitet } = useZug(ziehe);
   const anderer = namen[2 - sitz] ?? "Dein Gegenüber";
   const meine = sicht.versuche[sitz - 1] ?? [];
@@ -116,7 +122,7 @@ export function CodeSpieler({ sicht, sitz, namen, ziehe }: SpielerProps<CodeSich
           <p className={stil.auftrag}>Warte, bis {anderer} einen Code versteckt hat …</p>
         ))}
 
-      {sicht.eigener_code && sicht.phase !== "verstecken" && (
+      {!allein && sicht.eigener_code && sicht.phase !== "verstecken" && (
         <p className={stil.auftrag}>
           Dein Code: <Codezeile code={sicht.eigener_code} klein />
         </p>
@@ -142,17 +148,19 @@ export function CodeSpieler({ sicht, sitz, namen, ziehe }: SpielerProps<CodeSich
           )}
           {sicht.phase === "ende" && sicht.codes[2 - sitz] && (
             <p className={stil.auftrag}>
-              Der Code von {anderer}:{" "}
+              {allein ? "Der Code war" : `Der Code von ${anderer}`}:{" "}
               <Codezeile code={sicht.codes[2 - sitz] ?? []} klein />
             </p>
           )}
-          <details>
-            <summary>
-              {anderer}: {deren.length} {deren.length === 1 ? "Versuch" : "Versuche"} auf
-              deinen Code
-            </summary>
-            <Versuche versuche={deren} name={`Versuche von ${anderer}`} />
-          </details>
+          {!allein && (
+            <details>
+              <summary>
+                {anderer}: {deren.length} {deren.length === 1 ? "Versuch" : "Versuche"}{" "}
+                auf deinen Code
+              </summary>
+              <Versuche versuche={deren} name={`Versuche von ${anderer}`} />
+            </details>
+          )}
         </>
       )}
       <p className={stil.fehler} role="alert">

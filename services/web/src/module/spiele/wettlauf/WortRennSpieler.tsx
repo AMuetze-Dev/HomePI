@@ -15,6 +15,7 @@ export function WortRennSpieler({
   sitz,
   namen,
   ziehe,
+  allein = false,
 }: SpielerProps<WortRennSicht>) {
   const { sende, fehler, arbeitet } = useZug(ziehe);
   const meine = sicht.versuche[sitz - 1] ?? [];
@@ -24,10 +25,14 @@ export function WortRennSpieler({
 
   return (
     <div className={brett.spiel}>
-      {sicht.tageswort && (
-        <p className={brett.auftrag}>Das Tageswort - heute für alle dasselbe.</p>
+      {(sicht.tageswort || allein) && (
+        <p className={brett.auftrag}>
+          {allein
+            ? "Das Wort des Tages - morgen gibt es ein neues."
+            : "Das Tageswort - heute für alle dasselbe."}
+        </p>
       )}
-      <Gegnerstand sicht={sicht} namen={namen} sitz={sitz} />
+      {!allein && <Gegnerstand sicht={sicht} namen={namen} sitz={sitz} />}
       <p className={brett.auftrag} aria-live="polite">
         {vorbei
           ? `Das Wort war ${sicht.wort}.`

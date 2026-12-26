@@ -99,7 +99,47 @@ const SCHIFFE_SCHIESSEN: Bildschritt = {
   ),
 };
 
+const MEMORY_PAAR: Bildschritt = {
+  titel: "Zwei gleiche",
+  text: "Tipp zwei Karten an. Zeigen beide dasselbe Bild - hier zwei Hunde -, gehört das Paar dir, und du darfst gleich noch einmal.",
+  bild: (
+    <Brett
+      beschreibung="Vier Karten, zwei davon aufgedeckt: zweimal der Hund"
+      zeilen={[
+        ["🐶", "?"],
+        ["?", "🐶"],
+      ]}
+      marken={["*.", ".*"]}
+    />
+  ),
+};
+
+const MEMORY_DANEBEN: Bildschritt = {
+  titel: "Passt nicht",
+  text: "Zwei verschiedene Bilder bleiben offen liegen, bis der Nächste tippt. Schau genau hin: Wo die Katze liegt, weißt du jetzt.",
+  bild: (
+    <Brett
+      beschreibung="Vier Karten, aufgedeckt ein Frosch und eine Katze - kein Paar"
+      zeilen={[
+        ["🐸", "?"],
+        ["?", "🐱"],
+      ]}
+      marken={["x.", ".x"]}
+    />
+  ),
+};
+
 export const BILDANLEITUNG: Record<string, Bildschritt[]> = {
+  memory: [MEMORY_PAAR, MEMORY_DANEBEN],
+  memoryklein: [MEMORY_PAAR, MEMORY_DANEBEN],
+  memoryallein: [
+    MEMORY_PAAR,
+    {
+      ...MEMORY_DANEBEN,
+      text: "Zwei verschiedene Bilder bleiben offen, bis du wieder tippst. Jedes Mal, wenn du zwei aufdeckst, zählt ein Zug - je weniger, desto besser.",
+    },
+  ],
+
   schach: [
     {
       titel: "Die Aufstellung",
@@ -1278,3 +1318,401 @@ export const BILDANLEITUNG: Record<string, Bildschritt[]> = {
     SCHIFFE_SCHIESSEN,
   ],
 };
+
+// Die Allein-Fassungen spielen nach denselben Regeln - dieselben Bilder.
+BILDANLEITUNG.sudokuallein = BILDANLEITUNG.sudoku!;
+BILDANLEITUNG.kreuzwortallein = BILDANLEITUNG.kreuzwort!;
+BILDANLEITUNG.tatortallein = BILDANLEITUNG.tatort!;
+BILDANLEITUNG.wortallein = BILDANLEITUNG.tageswort!;
+BILDANLEITUNG.codeallein = BILDANLEITUNG.code!;
+
+// Im Team: erst der Wechsel im Team, dann die Regeln des Duells.
+const IM_TEAM: Bildschritt = {
+  titel: "Abwechselnd im Team",
+  text: "Platz 1 und 3 spielen gegen Platz 2 und 4. Ist euer Team dran, zieht erst der eine, beim nächsten Mal der andere. Absprechen ist erlaubt.",
+  bild: (
+    <Brett
+      beschreibung="Vier Steine in der Reihenfolge der Züge: Team 1, Team 2, Team 1, Team 2 - im Team abwechselnd"
+      zeilen={["abab"]}
+    />
+  ),
+};
+BILDANLEITUNG.teamvier = [IM_TEAM, ...BILDANLEITUNG.vier!];
+BILDANLEITUNG.teamreversi = [IM_TEAM, ...BILDANLEITUNG.reversi!];
+BILDANLEITUNG.teamhex = [IM_TEAM, ...BILDANLEITUNG.hex!];
+BILDANLEITUNG.teamgo = [IM_TEAM, ...BILDANLEITUNG.go!];
+BILDANLEITUNG.teamfuenf = [IM_TEAM, ...BILDANLEITUNG.fuenf!];
+BILDANLEITUNG.teambunt = [
+  {
+    titel: "Zu viert",
+    text: "Platz 1 und 3 spielen gegen 2 und 4, gelegt wird reihum. Aussetzen lässt den Nächsten aus, Plus-Karten treffen den Nächsten. Wird einer von euch blank, gewinnt euer Team.",
+    bild: <Farbkarten karten={["rot-aus-1", "rot-plus2-1", "bunt-plus4-1"]} />,
+  },
+  ...BILDANLEITUNG.kunterbunt!,
+];
+BILDANLEITUNG.kennenpaare = [
+  {
+    titel: "Zwei Paare",
+    text: "Platz 1 und 3 sind ein Paar, Platz 2 und 4 das andere. Du tippst, was dein Partner antwortet. Jeder Treffer zählt fürs Paar.",
+    bild: (
+      <Brett
+        beschreibung="Zwei Paare: die Steine eines Paares haben dieselbe Farbe"
+        zeilen={["abab"]}
+      />
+    ),
+  },
+  ...BILDANLEITUNG.kennen!,
+];
+BILDANLEITUNG.tandem = [
+  {
+    titel: "Zwei Bretter, zwei Teams",
+    text: "Platz 1 und 3 gegen 2 und 4. Auf Brett A spielt 1 Weiß gegen 2, auf Brett B 4 Weiß gegen 3 - Partner haben verschiedene Farben.",
+    bild: (
+      <Brett
+        beschreibung="Zwei Teams: die Steine eines Teams haben dieselbe Farbe"
+        zeilen={["ab", "ba"]}
+      />
+    ),
+  },
+  {
+    titel: "Geschlagenes wandert",
+    text: "Was du schlägst, bekommt dein Partner in seine Reserve. Statt zu ziehen, setzt er es auf ein leeres Feld - auch mitten ins Geschehen.",
+    bild: (
+      <Brett
+        art="schach"
+        figuren="schach"
+        beschreibung="Ein schwarzer Springer wird auf e5 eingesetzt"
+        zeilen={[
+          "....k...",
+          "........",
+          "........",
+          "....n...",
+          "........",
+          "........",
+          "........",
+          "....K...",
+        ]}
+        marken={[
+          "........",
+          "........",
+          "........",
+          "....*...",
+          "........",
+          "........",
+          "........",
+          "........",
+        ]}
+      />
+    ),
+  },
+  ...BILDANLEITUNG.schach!,
+];
+BILDANLEITUNG.patiencezusammen = [
+  {
+    titel: "Abwechselnd",
+    text: "Ihr legt eine Patience zusammen. Wer dran ist, legt an, so viel er sieht. Wer vom Stapel zieht, gibt an den anderen ab.",
+    bild: (
+      <Tafel
+        beschreibung="Aaron legt an und zieht vom Stapel, dann ist Lisa dran"
+        zeilen={[
+          ["Aaron", "legt an, legt an, zieht"],
+          ["Lisa", "legt an, zieht"],
+          ["Aaron", "…"],
+        ]}
+      />
+    ),
+  },
+  ...BILDANLEITUNG.patience!,
+];
+BILDANLEITUNG.pyramide = [
+  {
+    titel: "Paare zu 13",
+    text: "Tipp zwei freie Karten an, die zusammen 13 ergeben - sie gehen weg. Bube zählt 11, Dame 12, ein König geht allein.",
+    bild: (
+      <Nebeneinander
+        teile={[
+          { bild: <Karten karten={["herz-6", "pik-7"]} />, unter: "6 + 7" },
+          { bild: <Karten karten={["karo-D", "kreuz-A"]} />, unter: "12 + 1" },
+          { bild: <Karten karten={["herz-K"]} />, unter: "allein" },
+        ]}
+      />
+    ),
+  },
+  {
+    titel: "Frei ist, was oben liegt",
+    text: "Eine Karte ist frei, wenn keine mehr auf ihr liegt. Die oberste Karte neben dem Stapel spielt mit; der Stapel läuft zweimal durch.",
+    bild: <Karten karten={[null, "pik-4"]} />,
+  },
+];
+BILDANLEITUNG.freiezellen = [
+  {
+    titel: "Alles offen",
+    text: "Alle Karten liegen offen in acht Spalten. Angelegt wird absteigend, Rot und Schwarz im Wechsel. In eine leere Spalte darf jede Karte.",
+    bild: <Karten karten={["pik-9", "herz-8", "kreuz-7"]} />,
+  },
+  {
+    titel: "Vier Zellen zum Parken",
+    text: "In jede Zelle passt eine Karte. Je mehr Zellen und Spalten frei sind, desto längere Folgen dürfen am Stück wandern.",
+    bild: <Karten karten={["karo-5", null, null, null]} />,
+  },
+  BILDANLEITUNG.patience![1]!,
+];
+BILDANLEITUNG.nonogramm = [
+  {
+    titel: "Zahlen am Rand",
+    text: "Die Zahlen sagen, wie lange Blöcke in der Zeile gefüllt sind - der Reihe nach. „3 1“ heißt: drei am Stück, mindestens ein Feld Lücke, dann eins.",
+    bild: (
+      <Brett
+        beschreibung="Eine Zeile mit drei gefüllten Feldern, einer Lücke und einem gefüllten Feld"
+        zeilen={["###.#."]}
+      />
+    ),
+  },
+  {
+    titel: "Füllen und Kreuzen",
+    text: "Tipp ein Feld an, um es zu füllen. Mit „Bleibt leer“ (oder lange drücken) setzt du ein Kreuz, wo sicher nichts hinkommt. Raten musst du nie.",
+    bild: (
+      <Brett
+        beschreibung="Gefüllte Felder und ein Feld mit Kreuz"
+        zeilen={[["#", "#", "×", "."]]}
+      />
+    ),
+  },
+];
+BILDANLEITUNG.nonogrammzusammen = [
+  {
+    titel: "Zu zweit",
+    text: "Ihr malt beide gleichzeitig am selben Bild. Teilt euch auf - der eine von oben, der andere von unten.",
+    bild: (
+      <Brett
+        beschreibung="Zwei Spieler malen in verschiedenen Ecken"
+        zeilen={["ab", ".."]}
+      />
+    ),
+  },
+  ...BILDANLEITUNG.nonogramm,
+];
+BILDANLEITUNG.steckbrett = [
+  {
+    titel: "Springen",
+    text: "Ein Stift springt gerade über einen Nachbarn in ein freies Loch dahinter. Der übersprungene geht vom Brett.",
+    bild: (
+      <Brett
+        beschreibung="Ein Stift springt über seinen Nachbarn in das freie Loch"
+        zeilen={["ww."]}
+        marken={["*xo"]}
+      />
+    ),
+  },
+  {
+    titel: "Einer bleibt",
+    text: "Geht kein Sprung mehr, ist Schluss. Geschafft ist es mit einem einzigen Stift - am schönsten genau in der Mitte.",
+    bild: (
+      <Brett
+        beschreibung="Ein einzelner Stift in der Mitte"
+        zeilen={["...", ".w.", "..."]}
+      />
+    ),
+  },
+];
+BILDANLEITUNG.schiebepuzzle = [
+  {
+    titel: "Schieben",
+    text: "Tipp einen Stein in derselben Reihe oder Spalte wie die Lücke an. Er rutscht in die Lücke - die Steine dazwischen rutschen mit.",
+    bild: (
+      <Brett
+        beschreibung="Drei Steine und eine Lücke in einer Reihe"
+        zeilen={[["1", "2", " ", "3"]]}
+      />
+    ),
+  },
+  {
+    titel: "Der Reihe nach",
+    text: "Geschafft, wenn die Zahlen der Reihe nach liegen und die Lücke unten rechts ist.",
+    bild: (
+      <Brett
+        beschreibung="Gelöst: 1 bis 8 der Reihe nach, die Lücke unten rechts"
+        zeilen={[
+          ["1", "2", "3"],
+          ["4", "5", "6"],
+          ["7", "8", " "],
+        ]}
+      />
+    ),
+  },
+];
+BILDANLEITUNG.schiebepuzzleklein = BILDANLEITUNG.schiebepuzzle;
+BILDANLEITUNG.lotse = [
+  {
+    titel: "Zwei Rollen",
+    text: "Wer die Partie beginnt, steuert das Boot - ohne die Riffe zu sehen. Der Lotse sieht sie alle und sagt an oder schickt Pfeile.",
+    bild: (
+      <Brett
+        beschreibung="Das Boot unten links, der Hafen oben rechts, dazwischen Riffe"
+        zeilen={[
+          ["", "", "▲", "⚓"],
+          ["", "▲", "", ""],
+          ["", "", "", "▲"],
+          ["⛵", "", "", ""],
+        ]}
+      />
+    ),
+  },
+  {
+    titel: "Drei Schrammen",
+    text: "Läuft das Boot auf ein Riff, bekommt es eine Schramme und bleibt stehen. Nach drei Schrammen sinkt es. Für die nächste Fahrt tauscht ihr die Rollen.",
+    bild: (
+      <Brett
+        beschreibung="Ein Boot vor einem Riff"
+        zeilen={[["⛵", "▲"]]}
+        marken={[".x"]}
+      />
+    ),
+  },
+];
+BILDANLEITUNG.flucht = [
+  {
+    titel: "Zum Turm",
+    text: "Ihr startet unten links, der Turm steht oben rechts. Wer dran ist, hat zwei Aktionen: einen Schritt auf ein Nachbarfeld oder einen Sandsack.",
+    bild: (
+      <Brett
+        beschreibung="Zwei Figuren unten links, der Turm oben rechts"
+        zeilen={[
+          [".", ".", "🗼"],
+          [".", ".", "."],
+          ["a", "b", "."],
+        ]}
+      />
+    ),
+  },
+  {
+    titel: "Das Wasser steigt",
+    text: "Nach jedem Zug werden nasse Felder überflutet und neue werden nass. Ein Sandsack hält ein Feld für immer trocken. Wer überflutet wird, ertrinkt - dann habt ihr beide verloren.",
+    bild: (
+      <Nebeneinander
+        teile={[
+          {
+            bild: <Brett beschreibung="Ein nasses Feld" zeilen={[["~"]]} />,
+            unter: "nass",
+          },
+          {
+            bild: <Brett beschreibung="Ein überflutetes Feld" zeilen={["#"]} />,
+            unter: "Wasser",
+          },
+          {
+            bild: <Brett beschreibung="Ein Sandsack" zeilen={[["▦"]]} />,
+            unter: "Sandsack",
+          },
+        ]}
+      />
+    ),
+  },
+];
+BILDANLEITUNG.whist = [
+  {
+    titel: "Zwei Teams, eine Trumpffarbe",
+    text: "Platz 1 und 3 spielen gegen 2 und 4, jeder hat dreizehn Karten. Die letzte Karte des Gebers zeigt Trumpf.",
+    bild: <Karten karten={["pik-7"]} />,
+  },
+  {
+    titel: "Bedienen und stechen",
+    text: "Die Farbe, die ausgespielt wird, musst du bedienen. Kannst du nicht, darfst du trumpfen. Den Stich nimmt der höchste Trumpf, sonst die höchste Karte der Farbe.",
+    bild: (
+      <Nebeneinander
+        teile={[
+          { bild: <Karten karten={["herz-9", "herz-K"]} />, unter: "bedient" },
+          { bild: <Karten karten={["pik-2"]} />, unter: "Trumpf sticht" },
+        ]}
+      />
+    ),
+  },
+  {
+    titel: "Punkte",
+    text: "Nach dreizehn Stichen zählt jeder Stich über sechs einen Punkt fürs Team. Wer zuerst fünf Punkte hat, gewinnt.",
+    bild: (
+      <Tafel
+        beschreibung="Acht Stiche bringen zwei Punkte"
+        zeilen={[
+          ["8 Stiche", "2 Punkte"],
+          ["5 Stiche", "0 Punkte"],
+        ]}
+      />
+    ),
+  },
+];
+const BEGRIFFE_BILD = [
+  {
+    titel: "Erklären, ohne das Wort zu sagen",
+    text: "Wer dran ist, startet die Uhr. Auf seinem Handy steht ein Wort - der Partner rät. Verboten sind das Wort selbst, Teile davon, Zeigen und Geräusche.",
+    bild: (
+      <Tafel
+        beschreibung="Das Handy des Erklärers zeigt Leuchtturm, die Tafel nur die Uhr"
+        zeilen={[
+          ["Handy", "Leuchtturm"],
+          ["Fernseher", "0:42"],
+        ]}
+      />
+    ),
+  },
+  {
+    titel: "Richtig oder passen",
+    text: "Erraten? Auf „Richtig“ tippen, und das nächste Wort kommt. Zu schwer? Passen. Nach einer Minute ist der Nächste dran.",
+    bild: (
+      <Tafel
+        beschreibung="Zwei erratene Wörter und ein übersprungenes"
+        zeilen={[
+          ["✓", "Giraffe"],
+          ["✓", "Pfannkuchen"],
+          ["✗", "Déjà-vu"],
+        ]}
+      />
+    ),
+  },
+];
+BILDANLEITUNG.begriffe = [
+  ...BEGRIFFE_BILD,
+  {
+    titel: "Im Team",
+    text: "1 und 3 spielen gegen 2 und 4. Die Gegner sehen das Wort auch und passen auf. Jeder ist zweimal dran - mehr erratene Begriffe gewinnen.",
+    bild: (
+      <Tafel
+        beschreibung="Zwei Teams"
+        zeilen={[
+          ["Team 1", "Platz 1 und 3"],
+          ["Team 2", "Platz 2 und 4"],
+        ]}
+      />
+    ),
+  },
+];
+BILDANLEITUNG.begriffezwei = BEGRIFFE_BILD;
+const ZEICHNEN_BILD = [
+  {
+    titel: "Malen statt reden",
+    text: "Wer dran ist, startet die Uhr und malt mit dem Finger auf dem Handy, was dort steht. Das Bild erscheint sofort auf dem Fernseher - der Partner ruft, was er sieht.",
+    bild: (
+      <Tafel
+        beschreibung="Das Handy zeigt das Wort und die Malfläche, der Fernseher das Bild"
+        zeilen={[
+          ["Handy", "Haus + Malfläche"],
+          ["Fernseher", "das Bild"],
+        ]}
+      />
+    ),
+  },
+  {
+    titel: "Keine Buchstaben",
+    text: "Gemalt wird nur, keine Buchstaben und keine Zahlen. Erraten? „Richtig“ tippen - das Blatt wird leer und das nächste Wort kommt.",
+    bild: (
+      <Tafel
+        beschreibung="Richtig, Passen, Wegwischen"
+        zeilen={[
+          ["✓ Richtig", "Passen"],
+          ["Wegwischen", ""],
+        ]}
+      />
+    ),
+  },
+];
+BILDANLEITUNG.zeichnen = ZEICHNEN_BILD;
+BILDANLEITUNG.zeichnenzwei = ZEICHNEN_BILD;

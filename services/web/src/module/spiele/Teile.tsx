@@ -2,6 +2,7 @@ import { Statuspunkt } from "../../ui";
 import type { Tischstand } from "./api";
 import { ergebnisSatz } from "./spielinfo";
 import stil from "./Spiele.module.css";
+import type { Zugrecht } from "./katalog";
 
 /**
  * Die Plätze mit Farbe, Name und ob das Gerät gerade da ist. Platz 1 und 2
@@ -55,12 +56,25 @@ export function Dran({
   dran,
   sitz,
   namen,
+  zugrecht,
 }: {
   dran: number | null;
   sitz: number | null;
   namen: string[];
+  zugrecht?: Zugrecht | undefined;
 }) {
   if (dran === null) return null;
+  if (zugrecht) {
+    return (
+      <p
+        className={stil.status}
+        data-dran={zugrecht.darf || undefined}
+        aria-live="polite"
+      >
+        {zugrecht.satz}
+      </p>
+    );
+  }
   const ich = dran === sitz;
   return (
     <p className={stil.status} data-dran={ich || undefined} aria-live="polite">

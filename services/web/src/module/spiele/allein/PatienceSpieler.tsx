@@ -6,6 +6,7 @@ import brett from "../Brettspiel.module.css";
 import { Karte, KartenKnopf } from "../karten/Karte";
 import { FARBNAME, SYMBOL, kartenname } from "../karten/karten";
 import type { SpielerProps } from "../katalog";
+import { Dran } from "../Teile";
 import { useZug } from "../useZug";
 import stil from "./Allein.module.css";
 
@@ -21,8 +22,17 @@ interface Wahl {
  * darauf liegt), dann das Ziel oder eine Reihe antippen. Wer nur auf das
  * Ziel will, tippt danach „Aufs Ziel".
  */
-export function PatienceSpieler({ sicht, ziehe }: SpielerProps<PatienceSicht>) {
-  const { sende, fehler, arbeitet } = useZug(ziehe);
+export function PatienceSpieler({
+  sicht,
+  sitz,
+  namen,
+  ziehe,
+}: SpielerProps<PatienceSicht>) {
+  const zug = useZug(ziehe);
+  const { sende, fehler } = zug;
+  // Zu zweit legt nur, wer dran ist - der andere schaut mit.
+  const zuZweit = sicht.dran !== undefined && sicht.dran !== null;
+  const arbeitet = zug.arbeitet || (zuZweit && sicht.dran !== sitz);
   const [wahl, setWahl] = useState<Wahl | null>(null);
   const vorbei = sicht.abgelegt === 52;
 
@@ -42,6 +52,12 @@ export function PatienceSpieler({ sicht, ziehe }: SpielerProps<PatienceSicht>) {
 
   return (
     <div className={brett.spiel}>
+      {zuZweit && <Dran dran={sicht.dran ?? null} sitz={sitz} namen={namen} />}
+      {zuZweit && sicht.dran === sitz && (
+        <p className={stil.zahl}>
+          Leg an, so viel du siehst - wer vom Stapel zieht, gibt ab.
+        </p>
+      )}
       <p className={stil.zahl} role="status">
         Auf dem Ziel: {sicht.abgelegt} von 52 · {sicht.zuege} Züge
       </p>

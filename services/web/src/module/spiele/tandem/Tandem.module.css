@@ -1,0 +1,81 @@
+/* Tandemschach: das eigene Brett groß, das des Partners klein darunter. */
+.reserve {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--raum-2);
+  margin: 0;
+  min-block-size: 2.75rem;
+}
+
+.stein {
+  display: inline-grid;
+  grid-auto-flow: column;
+  align-items: center;
+  gap: 2px;
+  min-inline-size: 2.75rem;
+  min-block-size: 2.75rem;
+  padding-inline: var(--raum-2);
+  border-radius: var(--rundung-md);
+  background: color-mix(in srgb, var(--reihe-1) 10%, var(--ton-100));
+  box-shadow: 0 0 0 1px var(--ton-300);
+}
+
+.stein[aria-pressed="true"] {
+  box-shadow: 0 0 0 3px var(--reihe-3);
+}
+
+.stein:disabled {
+  opacity: 0.6;
+}
+
+.anzahl {
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+  color: var(--ton-900);
+}
+
+.leer {
+  margin: 0;
+  color: var(--farbe-text-leise);
+}
+
+.partner {
+  display: grid;
+  gap: var(--raum-2);
+  max-inline-size: 14rem;
+}
+
+.partner [data-farbe] {
+  font-size: min(4.5vw, 1.4rem);
+}
+
+.titel {
+  margin: 0;
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+/* Tafel: zwei Bretter nebeneinander, so groß der Fernseher hoch ist. */
+.tafel {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, min(100dvh - 18rem, 40rem)));
+  justify-content: center;
+  gap: var(--raum-6);
+}
+
+.seite {
+  display: grid;
+  align-content: start;
+  gap: var(--raum-3);
+}
+
+.tafel [data-farbe] {
+  font-size: min(5.5vh, 3.5rem);
+}
+
+@media (width < 48rem) {
+  .tafel {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

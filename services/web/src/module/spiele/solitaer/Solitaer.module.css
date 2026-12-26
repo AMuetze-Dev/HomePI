@@ -1,0 +1,41 @@
+/* Pyramide: sieben Stufen, jede halb auf der darüber. Weggeräumte Karten
+   lassen ihre Lücke stehen - sonst rutscht die Pyramide beim Abräumen. */
+.pyramide {
+  display: grid;
+  justify-items: center;
+}
+
+.stufe {
+  display: flex;
+  gap: var(--raum-1);
+}
+
+.stufe + .stufe {
+  margin-block-start: calc(-1.75rem * var(--kartenmass, 1));
+}
+
+.luecke {
+  inline-size: calc(2.5rem * var(--kartenmass, 1));
+  aspect-ratio: 5 / 7;
+}
+
+/* Freie Zellen: acht Spalten. Auf dem Handy werden die Karten etwas
+   kleiner, damit alle acht ohne Querscrollen nebeneinander passen. */
+.zellen {
+  --kartenmass: 0.9;
+  display: grid;
+  gap: var(--raum-3);
+}
+
+.spalten {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: var(--raum-1);
+  justify-items: center;
+}
+
+@media (width >= 40rem) {
+  .zellen {
+    --kartenmass: 1.2;
+  }
+}

@@ -10,16 +10,18 @@ export function BuntTafel({ sicht, namen }: TafelProps<BuntSicht>) {
   return (
     <div className={stil.gross}>
       <Dran dran={sicht.dran} sitz={null} namen={namen} />
-      {[1, 2].map((p) => (
-        <div key={p} className={stil.wahl}>
-          <VerdeckteHand
-            anzahl={sicht.karten[p - 1] ?? 0}
-            wer={namen[p - 1] ?? `Spieler ${p}`}
-            groesse="md"
-          />
-          {sicht.gerufen[p - 1] && <span className={stil.marke}>„Letzte!“</span>}
-        </div>
-      ))}
+      {sicht.karten
+        .map((_, i) => i + 1)
+        .map((p) => (
+          <div key={p} className={stil.wahl}>
+            <VerdeckteHand
+              anzahl={sicht.karten[p - 1] ?? 0}
+              wer={namen[p - 1] ?? `Spieler ${p}`}
+              groesse="md"
+            />
+            {sicht.gerufen[p - 1] && <span className={stil.marke}>„Letzte!“</span>}
+          </div>
+        ))}
       <BuntTisch sicht={sicht} />
       {sicht.letztes && (
         <p className={brett.auftrag}>

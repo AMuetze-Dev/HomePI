@@ -2,7 +2,9 @@ import type { ComponentType } from "react";
 
 import { MinenSpieler, MinenTafel } from "./allein/MinenSpieler";
 import { PatienceSpieler, PatienceTafel } from "./allein/PatienceSpieler";
-import type { PartieSicht, Zug } from "./api";
+import type { AlleinSicht, PartieSicht, TeamBrettSicht, Tischsicht, Zug } from "./api";
+import { teamVon } from "./plaetze";
+import { teamName } from "./teams/teams";
 import { FlugSpieler } from "./blindflug/FlugSpieler";
 import { FlugTafel } from "./blindflug/FlugTafel";
 import { ExpSpieler } from "./expedition/ExpSpieler";
@@ -35,6 +37,7 @@ import { KreuzTafel } from "./kreuz/KreuzTafel";
 import { KalahaSpieler } from "./kalaha/KalahaSpieler";
 import { KalahaTafel } from "./kalaha/KalahaTafel";
 import { MauSpieler } from "./maumau/MauSpieler";
+import { MemorySpieler, MemoryTafel } from "./memory/MemorySpieler";
 import { MauTafel } from "./maumau/MauTafel";
 import { MuehleSpieler } from "./muehle/MuehleSpieler";
 import { MuehleTafel } from "./muehle/MuehleTafel";
@@ -54,6 +57,17 @@ import { RommeSpieler } from "./romme/RommeSpieler";
 import { RommeTafel } from "./romme/RommeTafel";
 import { BombeSpieler } from "./bombe/BombeSpieler";
 import { BombeTafel } from "./bombe/BombeTafel";
+import { RateSpieler, RateTafel } from "./party/Raten";
+import { WhistSpieler, WhistTafel } from "./whist/Whist";
+import { FluchtSpieler, FluchtTafel } from "./zusammen/Flucht";
+import { LotseSpieler, LotseTafel } from "./zusammen/Lotse";
+import { NonogrammSpieler, NonogrammTafel } from "./raetsel/Nonogramm";
+import { SchiebepuzzleSpieler, SchiebepuzzleTafel } from "./raetsel/Schiebepuzzle";
+import { SteckbrettSpieler, SteckbrettTafel } from "./raetsel/Steckbrett";
+import { FreieZellenSpieler, FreieZellenTafel } from "./solitaer/FreieZellen";
+import { PyramideSpieler, PyramideTafel } from "./solitaer/Pyramide";
+import { TandemSpieler } from "./tandem/TandemSpieler";
+import { TandemTafel } from "./tandem/TandemTafel";
 import { KennenSpieler } from "./kennen/KennenSpieler";
 import { KennenTafel } from "./kennen/KennenTafel";
 import { WortSpieler } from "./wort/WortSpieler";
@@ -76,6 +90,19 @@ export interface SpielerProps<S> {
   sitz: number;
   namen: string[];
   ziehe: (zug: Zug) => Promise<void>;
+  /** Eine Allein-Fassung: Es gibt keinen anderen, dessen Stand man zeigt. */
+  allein?: boolean;
+  /**
+   * Im Team: Das Team ist dran, aber ziehen darf nur einer. Ohne Angabe
+   * entscheidet allein, ob der eigene Platz dran ist.
+   */
+  zugrecht?: Zugrecht | undefined;
+}
+
+export interface Zugrecht {
+  darf: boolean;
+  /** „Du bist dran" / „Tom zieht für euer Team" - steht statt des üblichen Satzes. */
+  satz: string;
 }
 
 export interface TafelProps<S> {
@@ -119,6 +146,7 @@ const ANSICHTEN: Record<PartieSicht["spiel"], Ansichten> = {
   romme: { Spieler: RommeSpieler, Tafel: RommeTafel },
   wortduell: { Spieler: WortSpieler, Tafel: WortTafel },
   kennen: { Spieler: KennenSpieler, Tafel: KennenTafel },
+  tandem: { Spieler: TandemSpieler, Tafel: TandemTafel },
   entschaerfen: { Spieler: BombeSpieler, Tafel: BombeTafel },
   kunterbunt: { Spieler: BuntSpieler, Tafel: BuntTafel },
   expedition: { Spieler: ExpSpieler, Tafel: ExpTafel },
@@ -130,17 +158,97 @@ const ANSICHTEN: Record<PartieSicht["spiel"], Ansichten> = {
   stichauftrag: { Spieler: StichSpieler, Tafel: StichTafel },
   minenfeld: { Spieler: MinenSpieler, Tafel: MinenTafel },
   patience: { Spieler: PatienceSpieler, Tafel: PatienceTafel },
+  pyramide: { Spieler: PyramideSpieler, Tafel: PyramideTafel },
+  freiezellen: { Spieler: FreieZellenSpieler, Tafel: FreieZellenTafel },
+  nonogramm: { Spieler: NonogrammSpieler, Tafel: NonogrammTafel },
+  steckbrett: { Spieler: SteckbrettSpieler, Tafel: SteckbrettTafel },
+  schiebepuzzle: { Spieler: SchiebepuzzleSpieler, Tafel: SchiebepuzzleTafel },
+  lotse: { Spieler: LotseSpieler, Tafel: LotseTafel },
+  flucht: { Spieler: FluchtSpieler, Tafel: FluchtTafel },
+  whist: { Spieler: WhistSpieler, Tafel: WhistTafel },
+  begriffe: { Spieler: RateSpieler, Tafel: RateTafel },
+  zeichnen: { Spieler: RateSpieler, Tafel: RateTafel },
   teamschiffe: { Spieler: TeamSchiffeSpieler, Tafel: TeamSchiffeTafel },
+  memory: { Spieler: MemorySpieler, Tafel: MemoryTafel },
 };
 
-export function SpielerAnsicht(props: SpielerProps<PartieSicht>) {
-  const { Spieler } = ANSICHTEN[props.sicht.spiel];
+/**
+ * Eine Allein-Fassung zeigt das Spiel dahinter, so wie es Platz 1 sieht - es
+ * spielt dort immer als Platz 1, egal wo am Tisch man sitzt.
+ */
+function AlleinSpieler({ sicht, sitz, namen, ziehe }: SpielerProps<AlleinSicht>) {
+  const { Spieler } = ANSICHTEN[sicht.innen.spiel];
   const Ansicht = Spieler as ComponentType<SpielerProps<PartieSicht>>;
-  return <Ansicht {...props} />;
+  return (
+    <Ansicht
+      sicht={sicht.innen}
+      sitz={1}
+      namen={[namen[sitz - 1] ?? "Du", ""]}
+      ziehe={ziehe}
+      allein
+    />
+  );
 }
 
-export function TafelAnsicht(props: TafelProps<PartieSicht>) {
-  const { Tafel } = ANSICHTEN[props.sicht.spiel];
+function AlleinTafel({ sicht, namen }: TafelProps<AlleinSicht>) {
+  const { Tafel } = ANSICHTEN[sicht.innen.spiel];
   const Ansicht = Tafel as ComponentType<TafelProps<PartieSicht>>;
-  return <Ansicht {...props} />;
+  return <Ansicht sicht={sicht.innen} namen={namen} />;
+}
+
+/** Wer im Team zieht, aus Sicht dieses Platzes. */
+function zugrechtImTeam(namen: string[], sitz: number, zieher: number): Zugrecht {
+  if (zieher === sitz) return { darf: true, satz: "Du bist dran" };
+  const name = namen[zieher - 1] ?? `Platz ${zieher}`;
+  return {
+    darf: false,
+    satz:
+      teamVon(zieher) === teamVon(sitz)
+        ? `${name} zieht für euer Team`
+        : `${name} ist dran`,
+  };
+}
+
+/**
+ * Ein Brettspiel zu viert: die Ansicht des Duells, mit dem Team als Spieler.
+ * Ziehen darf nur, wer im Team gerade an der Reihe ist.
+ */
+function TeamBrettSpieler({ sicht, sitz, namen, ziehe }: SpielerProps<TeamBrettSicht>) {
+  const Ansicht = ANSICHTEN[sicht.innen.spiel].Spieler as ComponentType<
+    SpielerProps<PartieSicht>
+  >;
+  return (
+    <Ansicht
+      sicht={sicht.innen}
+      sitz={teamVon(sitz)}
+      namen={[teamName(namen, 1), teamName(namen, 2)]}
+      ziehe={ziehe}
+      zugrecht={
+        sicht.zieher === null ? undefined : zugrechtImTeam(namen, sitz, sicht.zieher)
+      }
+    />
+  );
+}
+
+function TeamBrettTafel({ sicht, namen }: TafelProps<TeamBrettSicht>) {
+  const Ansicht = ANSICHTEN[sicht.innen.spiel].Tafel as ComponentType<
+    TafelProps<PartieSicht>
+  >;
+  return <Ansicht sicht={sicht.innen} namen={[teamName(namen, 1), teamName(namen, 2)]} />;
+}
+
+export function SpielerAnsicht({ sicht, ...rest }: SpielerProps<Tischsicht>) {
+  if (sicht.spiel === "allein") return <AlleinSpieler {...rest} sicht={sicht} />;
+  if (sicht.spiel === "teambrett") return <TeamBrettSpieler {...rest} sicht={sicht} />;
+  const Ansicht = ANSICHTEN[sicht.spiel].Spieler as ComponentType<
+    SpielerProps<PartieSicht>
+  >;
+  return <Ansicht {...rest} sicht={sicht} />;
+}
+
+export function TafelAnsicht({ sicht, namen }: TafelProps<Tischsicht>) {
+  if (sicht.spiel === "allein") return <AlleinTafel sicht={sicht} namen={namen} />;
+  if (sicht.spiel === "teambrett") return <TeamBrettTafel sicht={sicht} namen={namen} />;
+  const Ansicht = ANSICHTEN[sicht.spiel].Tafel as ComponentType<TafelProps<PartieSicht>>;
+  return <Ansicht sicht={sicht} namen={namen} />;
 }

@@ -130,8 +130,9 @@ class KennenZustand(BaseModel):
     fragen: list[int]
     runde: int = 0
     phase: Literal["fragen", "aufgedeckt"] = "fragen"
-    #: Je Platz [eigene Antwort, Tipp für den anderen] der laufenden Runde.
+    #: Je Platz [eigene Antwort, Tipp für den Partner] der laufenden Runde.
     antworten: list[list[int] | None] = [None, None]
+    #: Je Platz die richtigen Tipps.
     punkte: list[int] = [0, 0]
     beginner: int
 
@@ -160,6 +161,8 @@ class KennenSicht(BaseModel):
     #: Je Platz [eigene Antwort, Tipp] - die eigene sofort, beide nach dem Aufdecken.
     antworten: list[list[int] | None]
     punkte: list[int]
+    #: Je Platz, wessen Antwort er tippt.
+    partner: list[int]
 
 
 def _vorbei(z: KennenZustand) -> bool:
@@ -179,14 +182,26 @@ class Kennen(Spiel[KennenZustand]):
         "Nach zehn Fragen gewinnt, wer mehr Punkte hat.",
     )
     zustand_typ: ClassVar[type[BaseModel]] = KennenZustand
+    #: Zu zweit - oder zu viert: zwei Paare, 1 und 3 gegen 2 und 4.
+    plaetze: ClassVar[int] = 2
+
+    def _partner(self, sitz: int) -> int:
+        return (sitz + 1) % 4 + 1 if self.plaetze == 4 else 3 - sitz
 
     def neu(self, beginner: int, zufall: random.Random) -> KennenZustand:
-        return KennenZustand(fragen=zufall.sample(range(len(FRAGEN)), RUNDEN), beginner=beginner)
+        n = self.plaetze
+        return KennenZustand(
+            fragen=zufall.sample(range(len(FRAGEN)), RUNDEN),
+            beginner=beginner,
+            antworten=[None] * n,
+            punkte=[0] * n,
+        )
 
     def ergebnis(self, zustand: KennenZustand) -> Ergebnis | None:
         if not _vorbei(zustand):
             return None
-        a, b = zustand.punkte
+        p = zustand.punkte
+        a, b = (p[0] + p[2], p[1] + p[3]) if self.plaetze == 4 else (p[0], p[1])
         grund = f"{max(a, b)} zu {min(a, b)} richtige Tipps"
         if a == b:
             return Ergebnis(gewinner=None, grund=grund)
@@ -195,9 +210,10 @@ class Kennen(Spiel[KennenZustand]):
     def am_zug(self, zustand: KennenZustand) -> frozenset[int]:
         if _vorbei(zustand):
             return frozenset()
+        alle = range(1, self.plaetze + 1)
         if zustand.phase == "aufgedeckt":
-            return frozenset({1, 2})
-        return frozenset(s for s in (1, 2) if zustand.antworten[s - 1] is None)
+            return frozenset(alle)
+        return frozenset(s for s in alle if zustand.antworten[s - 1] is None)
 
     def ziehen(
         self, zustand: KennenZustand, sitz: int, zug: Mapping[str, Any], zufall: random.Random
@@ -211,7 +227,7 @@ class Kennen(Spiel[KennenZustand]):
                 raise Regelverstoss("Erst antworten beide.")
             z.runde += 1
             z.phase = "fragen"
-            z.antworten = [None, None]
+            z.antworten = [None] * self.plaetze
             return z
         if z.phase != "fragen":
             raise Regelverstoss("Diese Frage ist schon aufgedeckt.")
@@ -221,11 +237,12 @@ class Kennen(Spiel[KennenZustand]):
         if gelesen.selbst >= len(optionen) or gelesen.tipp >= len(optionen):
             raise Regelverstoss("Diese Antwort gibt es nicht.")
         z.antworten[sitz - 1] = [gelesen.selbst, gelesen.tipp]
-        a, b = z.antworten
-        if a is not None and b is not None:
+        if all(a is not None for a in z.antworten):
             z.phase = "aufgedeckt"
-            z.punkte[0] += a[1] == b[0]
-            z.punkte[1] += b[1] == a[0]
+            for s, a in enumerate(z.antworten, 1):
+                partner = z.antworten[self._partner(s) - 1]
+                assert a is not None and partner is not None
+                z.punkte[s - 1] += a[1] == partner[0]
         return z
 
     def sicht(self, zustand: KennenZustand, sitz: int | None) -> KennenSicht:
@@ -241,7 +258,25 @@ class Kennen(Spiel[KennenZustand]):
                 a if offen or s == sitz else None for s, a in enumerate(zustand.antworten, 1)
             ],
             punkte=zustand.punkte,
+            partner=[self._partner(s) for s in range(1, self.plaetze + 1)],
         )
 
 
+class KennenPaare(Kennen):
+    kennung: ClassVar[str] = "kennenpaare"
+    titel: ClassVar[str] = "Wer kennt wen besser? Paar gegen Paar"
+    modus = "teams"
+    plaetze: ClassVar[int] = 4
+    beschreibung: ClassVar[str] = "Zwei Paare: Welches kennt sich besser?"
+    ziel: ClassVar[str] = "Als Paar öfter richtig tippen als das andere Paar."
+    ablauf: ClassVar[tuple[str, ...]] = (
+        "Zwei Paare: Platz 1 und 3 gegen Platz 2 und 4.",
+        "Alle bekommen dieselbe Frage. Beantworte sie für dich - ehrlich!",
+        "Dann tippst du, was dein Partner geantwortet hat.",
+        "Sind alle fertig, wird aufgedeckt. Jeder richtige Tipp ist ein Punkt fürs Paar.",
+        "Nach zehn Fragen gewinnt das Paar mit mehr Punkten.",
+    )
+
+
 KENNEN = Kennen()
+PAARE = KennenPaare()
