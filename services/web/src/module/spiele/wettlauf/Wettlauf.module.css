@@ -1,0 +1,68 @@
+.balken {
+  display: grid;
+  gap: var(--raum-2);
+}
+
+.zeile {
+  display: grid;
+  grid-template-columns: 5rem minmax(0, 1fr) auto;
+  gap: var(--raum-2);
+  align-items: center;
+}
+
+.leiste {
+  inline-size: 100%;
+  block-size: 0.75rem;
+  accent-color: var(--reihe-1);
+}
+
+.leiste[data-sitz="2"] {
+  accent-color: var(--reihe-2);
+}
+
+.zahl {
+  color: var(--farbe-text-gedaempft);
+  font-variant-numeric: tabular-nums;
+}
+
+.tafel {
+  display: grid;
+  gap: var(--raum-4);
+  justify-items: center;
+  font-size: var(--text-xl);
+}
+
+.tafel > * {
+  inline-size: min(100%, 48rem);
+}
+
+.spalten {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: var(--raum-4);
+}
+
+.verdeckt {
+  display: grid;
+  gap: var(--raum-1);
+}
+
+.punkte {
+  display: flex;
+  gap: var(--raum-1);
+}
+
+.punkt {
+  inline-size: 1.25rem;
+  aspect-ratio: 1;
+  border-radius: var(--rundung-sm);
+  background: var(--farbe-flaeche-gedaempft);
+}
+
+.punkt[data-voll] {
+  background: var(--farbe-text-leise);
+}
+
+.punkt[data-richtig] {
+  background: var(--signal-gut);
+}

@@ -57,7 +57,8 @@ async def test_ein_abend_schiffe_versenken(geraet: Geraete) -> None:
         assert a.json()["mein_sitz"] == 1
         li = await lisa.post(f"/spiele/tische/{code}/beitreten", json={"name": " Lisa "})
         assert li.json()["mein_sitz"] == 2
-        assert [s["name"] for s in (await stand(tafel, code))["sitze"]] == ["Aaron", "Lisa"]
+        namen = [s["name"] for s in (await stand(tafel, code))["sitze"]]
+        assert namen == ["Aaron", "Lisa", None, None]
 
         # Die Tafel sitzt nicht - sie waehlt nichts.
         assert (
@@ -104,17 +105,32 @@ async def test_ein_abend_schiffe_versenken(geraet: Geraete) -> None:
         assert (await stand(tafel, code))["partie_nummer"] == 2
 
 
-async def test_ein_dritter_findet_keinen_platz(geraet: Geraete) -> None:
-    async with geraet() as a, geraet() as b, geraet() as c:
+async def test_ein_fuenfter_findet_keinen_platz(geraet: Geraete) -> None:
+    async with geraet() as a, geraet() as b, geraet() as c, geraet() as d, geraet() as e:
         code = (await a.post("/spiele/tische", json={"name": "Aaron"})).json()["code"]
         await b.post(f"/spiele/tische/{code}/beitreten", json={"name": "Lisa"})
-        voll = await c.post(f"/spiele/tische/{code}/beitreten", json={"name": "Tom"})
+        doppelt = await c.post(f"/spiele/tische/{code}/beitreten", json={"name": "lisa"})
+        assert doppelt.status_code == 422
+        drei = (await c.post(f"/spiele/tische/{code}/beitreten", json={"name": "Tom"})).json()
+        vier = (await d.post(f"/spiele/tische/{code}/beitreten", json={"name": "Mia"})).json()
+        assert (drei["mein_sitz"], vier["mein_sitz"]) == (3, 4)
+        voll = await e.post(f"/spiele/tische/{code}/beitreten", json={"name": "Max"})
         assert voll.status_code == 409
         # Und uebernehmen geht nicht, solange der Platz in Gebrauch ist.
-        weg = await c.post(
-            f"/spiele/tische/{code}/beitreten", json={"name": "Tom", "uebernehmen": 1}
+        for platz in (1, 3):
+            weg = await e.post(
+                f"/spiele/tische/{code}/beitreten", json={"name": "Max", "uebernehmen": platz}
+            )
+            assert weg.status_code == 409
+        unsinn = await e.post(
+            f"/spiele/tische/{code}/beitreten", json={"name": "Max", "uebernehmen": 5}
         )
-        assert weg.status_code == 409
+        assert unsinn.status_code == 422
+        # Wer geht, macht Platz 3 frei - der Naechste bekommt ihn.
+        await c.post(f"/spiele/tische/{code}/verlassen")
+        frei = (await e.post(f"/spiele/tische/{code}/beitreten", json={"name": "Max"})).json()
+        assert frei["mein_sitz"] == 3
+        assert [s["name"] for s in frei["sitze"]] == ["Aaron", "Lisa", "Max", "Mia"]
 
 
 async def test_wer_anlegt_und_einen_namen_nennt_sitzt_gleich(geraet: Geraete) -> None:
@@ -443,3 +459,137 @@ async def test_entschaerfen_die_uhr_geht_nach_dem_server(geraet: Geraete) -> Non
         assert nach["partie"]["ende"] is None
         zu_frueh = await am_buch.post(f"/spiele/tische/{code}/zug", json={"art": "zeit"})
         assert zu_frueh.status_code == 409
+
+
+# ---------------------------------------------------- Allein, Teams, Neues
+
+
+async def test_allein_spielt_man_auch_ohne_zweiten(geraet: Geraete) -> None:
+    async with geraet() as a, geraet() as b:
+        code = (await a.post("/spiele/tische", json={"name": "Aaron"})).json()["code"]
+        start = (await a.post(f"/spiele/tische/{code}/spiel", json={"spiel": "minenfeld"})).json()
+        assert start["spieler"] == [1] and start["modus"] == "einzel"
+        nach = await zug(a, code, art="aufdecken", feld=40)
+        assert nach["partie"]["offen"] > 0
+        # Lisa kommt dazu und schaut zu - spielen darf sie nicht.
+        await b.post(f"/spiele/tische/{code}/beitreten", json={"name": "Lisa"})
+        fremd = await b.post(f"/spiele/tische/{code}/zug", json={"art": "aufdecken", "feld": 0})
+        assert fremd.status_code == 409
+        assert "zu" in fremd.json()["detail"]
+        assert (await b.post(f"/spiele/tische/{code}/aufgeben")).status_code == 409
+        # Geht sie, läuft das Spiel weiter.
+        await b.post(f"/spiele/tische/{code}/verlassen")
+        assert (await stand(a, code))["ergebnis"] is None
+        # Aufgeben zählt nicht in der Bilanz.
+        weg = (await a.post(f"/spiele/tische/{code}/aufgeben")).json()
+        assert weg["ergebnis"]["gemeinsam"] and weg["bilanz"]["partien"] == 0
+
+
+async def test_zwei_gegen_zwei(geraet: Geraete) -> None:
+    async with geraet() as a, geraet() as b, geraet() as c, geraet() as d, geraet() as tafel:
+        code = (await a.post("/spiele/tische", json={"name": "Aaron"})).json()["code"]
+        await b.post(f"/spiele/tische/{code}/beitreten", json={"name": "Lisa"})
+        await c.post(f"/spiele/tische/{code}/beitreten", json={"name": "Tom"})
+        zu_wenig = await a.post(f"/spiele/tische/{code}/spiel", json={"spiel": "teamschiffe"})
+        assert zu_wenig.status_code == 409 and "vier" in zu_wenig.json()["detail"]
+        await d.post(f"/spiele/tische/{code}/beitreten", json={"name": "Mia"})
+        start = (await c.post(f"/spiele/tische/{code}/spiel", json={"spiel": "teamschiffe"})).json()
+        assert start["spieler"] == [1, 2, 3, 4]
+        # Tom (Platz 3) stellt für Team 1 auf - Aaron sieht es, Lisa nicht.
+        await zug(c, code, art="zufall")
+        eins = (await stand(a, code))["partie"]["schiffe"]["felder"][0]["schiffe"]
+        zwei = (await stand(b, code))["partie"]["schiffe"]["felder"][0]["schiffe"]
+        brett = (await stand(tafel, code))["partie"]["schiffe"]["felder"][0]["schiffe"]
+        assert eins and not zwei and not brett
+        # Mia geht mitten in der Partie: Team 2 hat aufgegeben.
+        weg = (await d.post(f"/spiele/tische/{code}/verlassen")).json()
+        assert weg["ergebnis"]["gewinner"] == 1
+        assert weg["bilanz"]["partien"] == 0
+
+
+async def test_wer_bei_einem_duell_dritter_ist_schaut_nur_zu(geraet: Geraete) -> None:
+    async with geraet() as a, geraet() as b, geraet() as c:
+        code, _ = await tisch_mit(a, b, "kunterbunt")
+        await c.post(f"/spiele/tische/{code}/beitreten", json={"name": "Tom"})
+        tom = await stand(c, code)
+        assert tom["mein_sitz"] == 3 and tom["partie"]["hand"] is None
+        abgelehnt = await c.post(f"/spiele/tische/{code}/zug", json={"art": "ziehen"})
+        assert abgelehnt.status_code == 409
+        # Tom geht - die Partie läuft weiter.
+        await c.post(f"/spiele/tische/{code}/verlassen")
+        assert (await stand(a, code))["ergebnis"] is None
+
+
+async def test_kunterbunt_doppelt_getippt_wird_nur_einmal_gelegt(geraet: Geraete) -> None:
+    async with geraet() as a, geraet() as b:
+        code, partie = await tisch_mit(a, b, "kunterbunt")
+        dran = a if partie["partie"]["dran"] == 1 else b
+        sicht = (await stand(dran, code))["partie"]
+        assert sicht["hand"] and len(sicht["hand"]) == 7
+        fremde = (await stand(b if dran is a else a, code))["partie"]["hand"]
+        assert not set(fremde) & set(sicht["hand"])
+        if sicht["spielbar"]:
+            karte = sicht["spielbar"][0]
+            daten = {"art": "legen", "karte": karte, "wunsch": "rot"}
+            antworten = await asyncio.gather(
+                dran.post(f"/spiele/tische/{code}/zug", json=daten),
+                dran.post(f"/spiele/tische/{code}/zug", json=daten),
+            )
+            codes = sorted(r.status_code for r in antworten)
+            # Entweder lag die Karte schon (409) - oder eine Aussetzen erlaubt den zweiten
+            # Versuch, aber die Karte ist trotzdem nur einmal weg.
+            assert codes[0] == 200
+            danach = (await stand(dran, code))["partie"]
+            assert karte not in danach["hand"]
+        nichts = await a.post(f"/spiele/tische/{code}/zug", json={"art": "erwischt"})
+        assert nichts.status_code == 409
+
+
+async def test_kaputte_zuege_sind_kein_serverfehler(geraet: Geraete) -> None:
+    async with geraet() as a, geraet() as b:
+        for spiel in ("kunterbunt", "blindflug", "stichauftrag", "expedition", "grenzsteine"):
+            code, _ = await tisch_mit(a, b, spiel)
+            for kaputt in ({}, {"art": None}, {"art": "legen", "karte": ["x"]}, {"stein": "a"}):
+                antwort = await a.post(f"/spiele/tische/{code}/zug", json=kaputt)
+                assert antwort.status_code == 409, (spiel, kaputt, antwort.text)
+            await a.post(f"/spiele/tische/{code}/verlassen")
+            await b.post(f"/spiele/tische/{code}/verlassen")
+
+
+async def test_blindflug_die_eigenen_karten_kommen_nie_beim_eigenen_handy_an(
+    geraet: Geraete,
+) -> None:
+    async with geraet() as a, geraet() as b, geraet() as tafel:
+        code, _ = await tisch_mit(a, b, "blindflug")
+        eins = (await stand(a, code))["partie"]
+        zwei = (await stand(b, code))["partie"]
+        brett = (await tafel.get(f"/spiele/tische/{code}?tafel=true")).json()["partie"]
+        assert all(k["karte"] is None for k in eins["eigene"])
+        assert [k["karte"] for k in zwei["partner"]] != [None] * 5
+        assert [k["id"] for k in zwei["partner"]] == [k["id"] for k in eins["eigene"]]
+        assert all(k["karte"] is None for k in brett["eigene"] + brett["partner"])
+
+
+async def test_tageswort_an_zwei_tischen_dasselbe_wort(geraet: Geraete) -> None:
+    woerter = []
+    async with geraet() as a, geraet() as b, geraet() as c, geraet() as d:
+        for x, y in ((a, b), (c, d)):
+            code, partie = await tisch_mit(x, y, "tageswort")
+            assert partie["partie"]["wort"] is None
+            for spieler in (x, y):
+                for wort in ("XXXXX", "YYYYY", "ZZZZZ", "QQQQQ", "JJJJJ", "VVVVV"):
+                    await spieler.post(
+                        f"/spiele/tische/{code}/zug", json={"art": "raten", "wort": wort}
+                    )
+            ende = await stand(x, code)
+            woerter.append(ende["partie"]["wort"])
+    assert woerter[0] and woerter[0] == woerter[1]
+
+
+async def test_der_abend_zaehlt_nur_diesen_tisch(geraet: Geraete) -> None:
+    async with geraet() as a, geraet() as b:
+        code, _ = await tisch_mit(a, b, "vier")
+        vorher = await stand(a, code)
+        assert vorher["abend"]["partien"] == 0
+        nach = (await b.post(f"/spiele/tische/{code}/aufgeben")).json()
+        assert nach["abend"]["partien"] == 1 and nach["abend"]["siege"] == [1, 0]

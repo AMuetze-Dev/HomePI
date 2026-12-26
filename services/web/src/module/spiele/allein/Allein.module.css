@@ -1,0 +1,112 @@
+/* Minenfeld: graue Kacheln, aufgedeckt hell; die Zahl in einer eigenen
+   Farbe je Wert, und der Wert steht immer als Ziffer da. */
+.brett {
+  gap: 2px;
+  max-inline-size: 30rem;
+}
+
+.feld {
+  border-radius: var(--rundung-sm);
+  background: var(--farbe-flaeche-gedaempft);
+  box-shadow: inset 0 -2px 0 color-mix(in srgb, var(--ton-950) 18%, transparent);
+  font-weight: var(--gewicht-fett);
+  font-size: var(--text-lg);
+}
+
+.feld[data-art="offen"] {
+  background: var(--farbe-flaeche-erhoben);
+  box-shadow: none;
+}
+
+.feld[data-art="mine"] {
+  background: var(--signal-fehler-flaeche);
+  color: var(--signal-fehler);
+}
+
+.feld[data-art="getroffen"] {
+  background: var(--signal-fehler);
+  color: var(--kartenfarbe-schrift);
+}
+
+.feld[data-art="fahne"] {
+  color: var(--signal-fehler);
+}
+
+.feld[data-zahl="1"] {
+  color: var(--reihe-1);
+}
+
+.feld[data-zahl="2"] {
+  color: var(--reihe-3);
+}
+
+.feld[data-zahl="3"] {
+  color: var(--signal-fehler);
+}
+
+.feld[data-zahl="4"],
+.feld[data-zahl="5"],
+.feld[data-zahl="6"],
+.feld[data-zahl="7"],
+.feld[data-zahl="8"] {
+  color: var(--farbe-text);
+}
+
+/* Patience: sieben Reihen, die Karten gefächert. */
+.oben {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--raum-2);
+  align-items: flex-start;
+  justify-content: space-between;
+}
+
+.gruppe {
+  display: flex;
+  gap: var(--raum-1);
+  align-items: flex-start;
+}
+
+.reihen {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: var(--raum-1);
+  justify-items: center;
+}
+
+.reihe {
+  display: grid;
+  align-content: start;
+  justify-items: center;
+  min-block-size: 4rem;
+  min-inline-size: 0;
+  inline-size: 100%;
+}
+
+.reihe > * + * {
+  margin-block-start: -2.2rem;
+}
+
+.ziel {
+  display: grid;
+  place-items: center;
+  inline-size: 2.5rem;
+  aspect-ratio: 5 / 7;
+  border: 2px dashed var(--farbe-rand-bedien);
+  border-radius: var(--rundung-sm);
+  background: transparent;
+  color: var(--farbe-text-gedaempft);
+}
+
+.leer {
+  inline-size: 2.5rem;
+  aspect-ratio: 5 / 7;
+  border: 2px dashed var(--farbe-rand);
+  border-radius: var(--rundung-sm);
+}
+
+.zahl {
+  margin: 0;
+  color: var(--farbe-text-gedaempft);
+  font-size: var(--text-sm);
+}

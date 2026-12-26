@@ -14,6 +14,11 @@ interface Props {
   /** Namen der beiden Plätze, in Platzreihenfolge. */
   namen: string[];
   ziehe: (zug: Zug) => Promise<void>;
+  /**
+   * Im Team: Wer gerade schießt, kann der Partner sein - dann ist das Team
+   * dran, aber nicht dieses Handy. `schuetze` ersetzt Zeile und Freigabe.
+   */
+  schuetze?: { darf: boolean; satz: string } | undefined;
 }
 
 function Laenge({ n }: { n: number }) {
@@ -57,7 +62,7 @@ export function Flottenstand({
  * Tipp schickt nur den Wunsch; ob er gilt, sagt die Antwort. Lehnt der
  * Server ab, steht sein Satz wörtlich unter dem Brett.
  */
-export function SchiffeSpieler({ sicht, sitz, namen, ziehe }: Props) {
+export function SchiffeSpieler({ sicht, sitz, namen, ziehe, schuetze }: Props) {
   const ich = sitz - 1;
   const du = 1 - ich;
   const gegner = namen[du] ?? "Gegner";
@@ -211,13 +216,15 @@ export function SchiffeSpieler({ sicht, sitz, namen, ziehe }: Props) {
     );
   }
 
-  const dran = sicht.phase === "gefecht" && sicht.dran === sitz;
+  const dran = schuetze
+    ? sicht.phase === "gefecht" && schuetze.darf
+    : sicht.phase === "gefecht" && sicht.dran === sitz;
   return (
     <div className={stil.spalten}>
       <div>
         {sicht.phase === "gefecht" && (
           <p className={stil.status} data-dran={dran || undefined} aria-live="polite">
-            {dran ? "Du bist dran" : `${gegner} ist dran`}
+            {schuetze ? schuetze.satz : dran ? "Du bist dran" : `${gegner} ist dran`}
           </p>
         )}
         <Raster

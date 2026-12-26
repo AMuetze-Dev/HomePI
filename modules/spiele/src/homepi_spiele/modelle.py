@@ -1,7 +1,9 @@
 """Tabellen der Spiele.
 
-Zwei Tabellen, beide neu - ``homepi schema anlegen`` legt sie ohne Migration an
-(vor dem Ausrollen auf dem Pi, siehe docs/05-workflow.md).
+Drei Tabellen - ``homepi schema anlegen`` legt fehlende ohne Migration an
+(vor dem Ausrollen auf dem Pi, siehe docs/05-workflow.md). Platz 3 und 4
+(2 gegen 2) stehen in einer eigenen Tabelle, damit ``spiele_tische`` keine
+neue Spalte braucht.
 """
 
 from __future__ import annotations
@@ -11,7 +13,7 @@ import uuid
 from typing import Any
 
 from homepi_core import Base, ZeitstempelMixin
-from sqlalchemy import DateTime, ForeignKey, SmallInteger, String, func
+from sqlalchemy import DateTime, ForeignKey, SmallInteger, String, UniqueConstraint, func
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -39,6 +41,23 @@ class Tisch(Base, ZeitstempelMixin):
     gesehen1: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     gesehen2: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     partie: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
+
+
+class Platz(Base):
+    """Platz 3 oder 4 eines Tisches - fuer Spiele zu viert. Platz 1 und 2
+    stehen beim Tisch selbst."""
+
+    __tablename__ = "spiele_plaetze"
+    __table_args__ = (UniqueConstraint("tisch_id", "nummer"),)
+
+    id: Mapped[uuid.UUID] = _id()
+    tisch_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("spiele_tische.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    nummer: Mapped[int] = mapped_column(SmallInteger, nullable=False)
+    name: Mapped[str] = mapped_column(String(30), nullable=False)
+    token: Mapped[str] = mapped_column(String(64), nullable=False)
+    gesehen: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
 class Ablage(Base):
