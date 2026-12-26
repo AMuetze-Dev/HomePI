@@ -21,6 +21,7 @@ import { TafelAnsicht } from "./katalog";
 import stil from "./Spiele.module.css";
 import { spielTitel, useSpiele } from "./spielinfo";
 import { Anleitung } from "./Anleitung";
+import { abendSatz, paarDa } from "./plaetze";
 import { ErgebnisBanner, Sitze } from "./Teile";
 import { Laden } from "./TischSeite";
 import { bilanzSatz, codeAusEingabe, namenVon, tischAdresse, useTisch } from "./useTisch";
@@ -121,8 +122,10 @@ export function TafelSeite() {
 
   const stand = abruf.stand;
   const namen = namenVon(stand);
-  const beideDa = stand.sitze.every((s) => s.name !== null);
+  const paar = paarDa(stand);
   const bilanz = bilanzSatz(stand);
+  const abend = abendSatz(stand);
+  const laeuft = stand.partie !== null && stand.ergebnis === null;
 
   return (
     <div className={stil.tafel}>
@@ -136,12 +139,13 @@ export function TafelSeite() {
         }
       >
         <Sitze stand={stand} />
+        {abend && <p className={stil.leise}>{abend}</p>}
         {getrennt && (
           <Hinweis ton="warnung">
             Keine Verbindung - der Stand kommt gleich wieder.
           </Hinweis>
         )}
-        {!beideDa && (
+        {!paar && !laeuft && (
           <div className={stil.einladung}>
             <div>
               <p className={stil.status}>Mit dem Handy scannen und Platz nehmen</p>
@@ -159,7 +163,7 @@ export function TafelSeite() {
         {stand.partie ? (
           <TafelAnsicht sicht={stand.partie} namen={namen} />
         ) : (
-          beideDa && (
+          paar && (
             <p className={stil.status}>
               {namen[0]} und {namen[1]} wählen ein Spiel …
             </p>

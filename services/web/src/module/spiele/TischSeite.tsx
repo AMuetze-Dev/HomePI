@@ -27,7 +27,15 @@ import {
   ziehe,
   type Tischstand,
 } from "./api";
-import { SpielerAnsicht } from "./katalog";
+import { SpielerAnsicht, TafelAnsicht } from "./katalog";
+import {
+  abendSatz,
+  hinderungsgrund,
+  paarDa,
+  spieltMit,
+  tischVoll,
+  zufallsSpiel,
+} from "./plaetze";
 import stil from "./Spiele.module.css";
 import { spielTitel, useSpiele } from "./spielinfo";
 import { Anleitung } from "./Anleitung";
@@ -55,7 +63,7 @@ function PlatzNehmen({
   const [name, setName] = useState("");
   const [fehler, setFehler] = useState("");
   const [arbeitet, setArbeitet] = useState(false);
-  const voll = stand.sitze.every((s) => s.name !== null);
+  const voll = tischVoll(stand);
 
   async function los(sitz: number | null) {
     setFehler("");
@@ -74,19 +82,21 @@ function PlatzNehmen({
       {voll ? (
         <>
           <Leerzustand titel="Der Tisch ist voll">
-            An diesem Tisch sitzen schon zwei. Ist ein Handy leer oder neu geladen, kannst
+            An diesem Tisch sitzen schon vier. Ist ein Handy leer oder neu geladen, kannst
             du seinen Platz übernehmen, sobald es zwei Minuten weg war.
           </Leerzustand>
           <Knopfzeile>
-            {stand.sitze.map((s) => (
-              <Knopf
-                key={s.nummer}
-                disabled={arbeitet}
-                onClick={() => void los(s.nummer)}
-              >
-                Als {s.name} weiterspielen
-              </Knopf>
-            ))}
+            {stand.sitze
+              .flatMap((s) => (s.name === null ? [] : [s]))
+              .map((s) => (
+                <Knopf
+                  key={s.nummer}
+                  disabled={arbeitet}
+                  onClick={() => void los(s.nummer)}
+                >
+                  Als {s.name} weiterspielen
+                </Knopf>
+              ))}
           </Knopfzeile>
         </>
       ) : (
@@ -176,41 +186,64 @@ export function TischSeite() {
     }
   }
 
+  const mit = spieltMit(stand);
+  const paar = paarDa(stand);
+
   async function aufgeben() {
-    const ja = await bestaetige(
-      stand.gemeinsam
+    const frage =
+      stand.modus === "einzel"
         ? {
-            titel: "Lösung aufdecken?",
-            text: "Die Runde endet, und ihr seht beide die Lösung.",
-            ja: "Aufdecken",
-            nein: "Weiterknobeln",
-          }
-        : {
-            titel: "Partie aufgeben?",
-            text: "Der andere gewinnt diese Partie.",
-            ja: "Aufgeben",
+            titel: "Spiel beenden?",
+            text: "Die Partie endet als nicht geschafft.",
+            ja: "Beenden",
             nein: "Weiterspielen",
-            gefaehrlich: true,
-          },
-    );
-    if (ja) await los(() => gibAuf(stand.code));
+          }
+        : stand.gemeinsam
+          ? {
+              titel: "Lösung aufdecken?",
+              text: "Die Runde endet, und ihr seht beide die Lösung.",
+              ja: "Aufdecken",
+              nein: "Weiterknobeln",
+            }
+          : {
+              titel: "Partie aufgeben?",
+              text:
+                stand.modus === "teams"
+                  ? "Das andere Team gewinnt diese Partie."
+                  : "Der andere gewinnt diese Partie.",
+              ja: "Aufgeben",
+              nein: "Weiterspielen",
+              gefaehrlich: true,
+            };
+    if (await bestaetige(frage)) await los(() => gibAuf(stand.code));
   }
 
   async function verlassen() {
+    const kostet = laeuft && mit;
     const ja = await bestaetige({
       titel: "Tisch verlassen?",
-      text: laeuft
+      text: kostet
         ? "Die laufende Partie gilt dann als aufgegeben."
         : "Dein Platz wird frei.",
       ja: "Verlassen",
-      gefaehrlich: laeuft,
+      gefaehrlich: kostet,
     });
     if (ja) await los(() => verlasseTisch(stand.code));
   }
 
+  function zufall(modus: Parameters<typeof hinderungsgrund>[0]) {
+    const spiel = spiele ? zufallsSpiel(spiele, stand, modus) : null;
+    if (spiel) void los(() => waehleSpiel(stand.code, spiel.kennung));
+  }
+
   const namen = namenVon(stand);
-  const beideDa = stand.sitze.every((s) => s.name !== null);
   const titel = stand.partie ? spielTitel(spiele, stand.spiel) : "Spieltisch";
+  const abend = abendSatz(stand);
+  const revanche =
+    stand.partie !== null &&
+    stand.modus !== null &&
+    hinderungsgrund(stand.modus, stand) === null;
+  const spielerNamen = stand.spieler.map((s) => namen[s - 1]).join(" und ");
 
   return (
     <Tafel
@@ -223,15 +256,18 @@ export function TischSeite() {
       }
     >
       <Sitze stand={stand} />
+      {abend && <p className={stil.leise}>{abend}</p>}
       {getrennt && (
         <Hinweis ton="warnung">
           Keine Verbindung - der Stand kommt, sobald das Netz wieder da ist.
         </Hinweis>
       )}
 
-      {!beideDa && (
+      {!paar && !laeuft && (
         <Abschnitt titel="Mitspieler einladen" id="spiele-einladen">
-          <p className={stil.status}>Warte auf deinen Mitspieler …</p>
+          <p className={stil.status}>
+            Warte auf deinen Mitspieler … oder spiel solange allein.
+          </p>
           <p className={stil.leise}>
             Code <strong className={stil.code}>{stand.code}</strong> - oder QR-Code
             scannen.
@@ -244,7 +280,18 @@ export function TischSeite() {
 
       <ErgebnisBanner stand={stand} />
 
-      {stand.partie && (
+      {stand.partie && !mit && (
+        <>
+          {laeuft && (
+            <Hinweis ton="neutral">
+              Du schaust zu - diese Partie spielen {spielerNamen}. Danach könnt ihr
+              zusammen etwas wählen.
+            </Hinweis>
+          )}
+          <TafelAnsicht sicht={stand.partie} namen={namen} />
+        </>
+      )}
+      {stand.partie && mit && (
         <SpielerAnsicht
           sicht={stand.partie}
           sitz={stand.mein_sitz}
@@ -259,20 +306,24 @@ export function TischSeite() {
         </Hinweis>
       )}
 
-      {laeuft && (
+      {laeuft && mit && (
         <Knopfzeile>
           <Knopf auspraegung="leise" groesse="sm" onClick={() => void aufgeben()}>
-            {stand.gemeinsam ? "Lösung aufdecken" : "Aufgeben"}
+            {stand.modus === "einzel"
+              ? "Spiel beenden"
+              : stand.gemeinsam
+                ? "Lösung aufdecken"
+                : "Aufgeben"}
           </Knopf>
         </Knopfzeile>
       )}
 
-      {beideDa && !laeuft && (
+      {!laeuft && (
         <Abschnitt
           titel={stand.partie ? "Nächste Partie" : "Was spielen wir?"}
           id="spiele-wahl"
         >
-          {stand.partie && stand.spiel && (
+          {revanche && stand.spiel && (
             <Knopfzeile>
               <Spielknopf
                 groesse="md"
@@ -287,7 +338,10 @@ export function TischSeite() {
             <Spielesammlung
               spiele={spiele}
               gesperrt={arbeitet}
+              vorschlag={paar ? "duell" : "einzel"}
+              grund={(s) => hinderungsgrund(s.modus, stand)}
               onWahl={(k) => void los(() => waehleSpiel(stand.code, k))}
+              onZufall={zufall}
             />
           )}
         </Abschnitt>
@@ -297,8 +351,13 @@ export function TischSeite() {
         <p className={stil.leise}>
           Auf dem Fernseher Spiele → Tafel öffnen und den Code{" "}
           <strong>{stand.code}</strong> eingeben - dort steht das ganze Spielfeld für
-          beide.
+          alle.
         </p>
+        {paar && !tischVoll(stand) && (
+          <p className={stil.leise}>
+            Für 2 gegen 2 setzen sich zwei weitere mit demselben Code dazu.
+          </p>
+        )}
         <Knopfzeile>
           <KnopfWeg to={`/modul/spiele/tafel?code=${stand.code}`} groesse="sm">
             Tafel hier öffnen

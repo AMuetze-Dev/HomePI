@@ -20,6 +20,8 @@ const EINRICHTUNG_PASSWORT = "spiele-abend-pferd-batterie";
 let aaron: Page;
 let lisa: Page;
 let tafel: Page;
+let tom: Page;
+let mia: Page;
 const kontexte: BrowserContext[] = [];
 let code = "";
 
@@ -51,7 +53,42 @@ test.beforeAll(async ({ browser }) => {
   aaron = await geraet(browser, 375, 812);
   lisa = await geraet(browser, 375, 812);
   tafel = await geraet(browser, 1280, 720);
+  tom = await geraet(browser, 375, 812);
+  mia = await geraet(browser, 375, 812);
 });
+
+/** Kein Handy scrollt seitwärts. */
+async function ohneSeitwaerts(...handys: Page[]) {
+  for (const handy of handys) {
+    const breite = await handy.evaluate(() => document.documentElement.scrollWidth);
+    expect(breite).toBeLessThanOrEqual(375);
+  }
+}
+
+async function setzDich(handy: Page, name: string) {
+  await handy.goto(`/modul/spiele/tisch?code=${code}`);
+  const platz = handy.getByRole("form", { name: "Platz nehmen" });
+  await platz.getByLabel("Dein Name").fill(name);
+  await platz.getByRole("button", { name: "Platz nehmen" }).click();
+}
+
+/** Wählt die Spielart. Die Leiste oben klebt und deckt den Umschalter zu,
+ * wenn Playwright ihn an den oberen Rand rollt - deshalb erst nach oben. */
+async function spielart(handy: Page, name: string) {
+  await handy.evaluate(() => window.scrollTo(0, 0));
+  await handy
+    .getByRole("radiogroup", { name: "Spielart" })
+    .getByText(name, { exact: true })
+    .click();
+  await expect(handy.getByRole("radio", { name })).toBeChecked();
+}
+
+/** Wer eine laufende Partie mitspielt, gibt auf (mit Rückfrage). */
+async function gibAuf(handy: Page, knopf = "Aufgeben") {
+  await handy.getByRole("button", { name: knopf, exact: true }).click();
+  const frage = handy.getByRole("alertdialog");
+  await frage.getByRole("button", { name: /Aufgeben|Beenden|Aufdecken/ }).click();
+}
 
 test.afterAll(async () => {
   for (const k of kontexte) await k.close();
@@ -133,9 +170,128 @@ test.describe("Ein Spieleabend", () => {
   });
 
   test("bei 375 px scrollt kein Handy seitwärts", async () => {
-    for (const handy of [aaron, lisa]) {
-      const breite = await handy.evaluate(() => document.documentElement.scrollWidth);
-      expect(breite).toBeLessThanOrEqual(375);
+    await ohneSeitwaerts(aaron, lisa);
+  });
+
+  test("ein Dritter setzt sich dazu und schaut beim Duell nur zu", async () => {
+    await setzDich(tom, "Tom");
+    await expect(
+      tom.getByText(/Du schaust zu - diese Partie spielen Aaron und Lisa/),
+    ).toBeVisible();
+    await expect(tom.getByRole("group", { name: "Schachbrett" })).toBeVisible();
+    await expect(tom.getByRole("button", { name: "Aufgeben", exact: true })).toHaveCount(
+      0,
+    );
+    // Ein Zuschauer kann nichts antippen.
+    await expect(tom.getByRole("button", { name: /^e7:/ })).toHaveCount(0);
+    await expect(aaron.getByRole("list", { name: "Am Tisch" })).toContainText("Tom");
+    await expect(aaron.getByRole("list", { name: "Am Tisch" })).toContainText(
+      "schaut zu",
+    );
+  });
+
+  test("Kunterbunt: ein Doppeltipp legt oder zieht nur einmal", async () => {
+    const [weiss] = await reihenfolge();
+    await gibAuf(weiss);
+    await aaron.getByRole("button", { name: /^Kunterbunt/ }).click();
+    await expect(tafel.getByRole("img", { name: /^Stapel:/ })).toBeVisible();
+
+    const [dran, anderer] = await reihenfolge();
+    const hand = dran.getByRole("group", { name: "Deine Hand" });
+    await expect(hand.getByRole("button")).toHaveCount(7);
+    // Die Karten des anderen kommen nicht an.
+    await expect(anderer.getByRole("img", { name: /: 7 Karten$/ })).toBeVisible();
+
+    const frei = hand.locator("button:enabled").filter({ hasNotText: /✱|\+4/ });
+    if ((await frei.count()) > 0) {
+      await frei.first().dblclick();
+      await expect(hand.getByRole("button")).toHaveCount(6);
+    } else {
+      await dran.getByRole("button", { name: "Karte ziehen" }).dblclick();
+      await expect(hand.getByRole("button")).toHaveCount(8);
     }
+    await ohneSeitwaerts(aaron, lisa, tom);
+  });
+
+  test("neu laden mitten in der Partie behält Platz und Hand", async () => {
+    const vorher = await lisa
+      .getByRole("group", { name: "Deine Hand" })
+      .getByRole("button")
+      .count();
+    await lisa.reload();
+    await expect(
+      lisa.getByRole("group", { name: "Deine Hand" }).getByRole("button"),
+    ).toHaveCount(vorher);
+    await expect(lisa.getByRole("list", { name: "Am Tisch" })).toContainText("du");
+  });
+
+  test("allein: Tom spielt Minenfeld, die anderen schauen zu", async () => {
+    await gibAuf(aaron);
+    // Nach dem Aufgeben ist keine Karte mehr antippbar - auch nicht beim Sieger.
+    await expect(lisa.getByText("Du bist dran")).toBeHidden();
+    await expect(
+      lisa.getByRole("group", { name: "Deine Hand" }).locator("button:enabled"),
+    ).toHaveCount(0);
+    await spielart(tom, "Allein");
+    await tom.getByRole("button", { name: /^Minenfeld/ }).click();
+    await expect(tom.getByText(/das erste Feld ist immer sicher/)).toBeVisible();
+    await tom.getByRole("button", { name: /^Zeile 5, Spalte 5\b/ }).click();
+    await expect(tom.getByText(/das erste Feld ist immer sicher/)).toBeHidden();
+    // Das erste Feld ist aufgedeckt - und ein zweiter Tipp darauf geht nicht.
+    const erstes = tom.getByRole("button", { name: /^Zeile 5, Spalte 5\b/ });
+    await expect(erstes).not.toHaveAccessibleName(/verdeckt/);
+    await expect(erstes).toBeDisabled();
+
+    await expect(
+      aaron.getByText(/Du schaust zu - diese Partie spielen Tom/),
+    ).toBeVisible();
+    await expect(aaron.getByRole("button", { name: /^Zeile 1, Spalte 1\b/ })).toHaveCount(
+      0,
+    );
+    await ohneSeitwaerts(tom);
+
+    await gibAuf(tom, "Spiel beenden");
+    await expect(tom.getByText("Nicht geschafft")).toBeVisible();
+  });
+
+  test("zu viert: Schiffe im Team, und wer geht, lässt sein Team verlieren", async () => {
+    await expect(aaron.getByRole("radio", { name: "2 gegen 2" })).toBeVisible();
+    await spielart(aaron, "2 gegen 2");
+    await expect(aaron.getByRole("button", { name: /^Schiffe im Team/ })).toBeDisabled();
+    await expect(aaron.getByText(/fehlt noch eine Person/)).toBeVisible();
+
+    await setzDich(mia, "Mia");
+    await expect(aaron.getByRole("button", { name: /^Schiffe im Team/ })).toBeEnabled();
+    await aaron.getByRole("button", { name: /^Schiffe im Team/ }).click();
+
+    // Tom stellt für Team 1 auf - Aaron sieht dieselbe Flotte und meldet bereit.
+    await tom.getByRole("button", { name: "Zufällig aufstellen" }).click();
+    await expect(aaron.getByRole("button", { name: "Bereit" })).toBeEnabled();
+    await aaron.getByRole("button", { name: "Bereit" }).click();
+    await mia.getByRole("button", { name: "Zufällig aufstellen" }).click();
+    await lisa.getByRole("button", { name: "Bereit" }).click();
+
+    const handys = [aaron, lisa, tom, mia];
+    const schuetze = async () => {
+      for (const h of handys) if (await h.getByText("Du schießt").isVisible()) return h;
+      return null;
+    };
+    await expect.poll(schuetze).not.toBeNull();
+    const wer = (await schuetze())!;
+    const partner = handys[(handys.indexOf(wer) + 2) % 4]!;
+    await expect(partner.getByText(/schießt für euer Team/)).toBeVisible();
+
+    await mia.getByRole("button", { name: "Tisch verlassen" }).click();
+    await mia.getByRole("alertdialog").getByRole("button", { name: "Verlassen" }).click();
+    await expect(aaron.getByText("Dein Team gewinnt!")).toBeVisible();
+    await expect(lisa.getByText("Aaron & Tom gewinnen")).toBeVisible();
+    await ohneSeitwaerts(aaron, lisa, tom);
+  });
+
+  test("Grenzsteine passen auch auf 375 px", async () => {
+    await spielart(lisa, "Duell");
+    await lisa.getByRole("button", { name: /^Grenzsteine/ }).click();
+    await expect(aaron.getByRole("group", { name: "Grenzsteine" })).toBeVisible();
+    await ohneSeitwaerts(aaron, lisa, tom);
   });
 });

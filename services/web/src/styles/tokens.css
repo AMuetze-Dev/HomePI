@@ -140,6 +140,19 @@
   --draht-weiss: #f4f4f6;
   --draht-schwarz: #1d1d22;
   --draht-gruen: #2f9e55;
+  /* Farbkarten (Kunterbunt, Blindflug, Expedition ...): kräftig wie
+   * bedruckter Karton, in beiden Themen gleich. Jede Farbe trägt zusätzlich
+   * ein eigenes Zeichen - die Farbe allein sagt bei Farbsehschwäche nichts. */
+  --kartenfarbe-rot: #c8312b;
+  --kartenfarbe-gelb: #e9b20e;
+  --kartenfarbe-gruen: #23905a;
+  --kartenfarbe-blau: #2462c4;
+  --kartenfarbe-weiss: #eef0f4;
+  --kartenfarbe-orange: #e5741c;
+  --kartenfarbe-lila: #7b4bc4;
+  --kartenfarbe-bunt: #24242b;
+  --kartenfarbe-schrift: #ffffff;
+  --kartenfarbe-schrift-hell: #1d1d22;
 
   /* -------------------------------------------------------------- Signale
    * Entsättigt: sie sollen etwas mitteilen, nicht um Aufmerksamkeit kämpfen.

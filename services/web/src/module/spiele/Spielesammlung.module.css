@@ -142,3 +142,10 @@ button.kachel:not(:disabled):active {
   inset-inline-end: var(--raum-2);
   translate: 0 -50%;
 }
+
+/* Warum eine Kachel gerade nicht geht - lesbar, nicht nur ausgegraut. */
+.grund {
+  color: var(--signal-warnung);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}

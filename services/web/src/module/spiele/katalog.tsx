@@ -1,6 +1,23 @@
 import type { ComponentType } from "react";
 
+import { MinenSpieler, MinenTafel } from "./allein/MinenSpieler";
+import { PatienceSpieler, PatienceTafel } from "./allein/PatienceSpieler";
 import type { PartieSicht, Zug } from "./api";
+import { FlugSpieler } from "./blindflug/FlugSpieler";
+import { FlugTafel } from "./blindflug/FlugTafel";
+import { ExpSpieler } from "./expedition/ExpSpieler";
+import { ExpTafel } from "./expedition/ExpTafel";
+import { GrenzSpieler } from "./grenzsteine/GrenzSpieler";
+import { GrenzTafel } from "./grenzsteine/GrenzTafel";
+import { BuntSpieler } from "./kunterbunt/BuntSpieler";
+import { BuntTafel } from "./kunterbunt/BuntTafel";
+import { StichSpieler } from "./stichauftrag/StichSpieler";
+import { StichTafel } from "./stichauftrag/StichTafel";
+import { TeamSchiffeSpieler, TeamSchiffeTafel } from "./teams/TeamSchiffe";
+import { RennSpieler } from "./wettlauf/RennSpieler";
+import { RennTafel } from "./wettlauf/RennTafel";
+import { WortRennSpieler } from "./wettlauf/WortRennSpieler";
+import { WortRennTafel } from "./wettlauf/WortRennTafel";
 import { BackgammonSpieler } from "./backgammon/BackgammonSpieler";
 import { BackgammonTafel } from "./backgammon/BackgammonTafel";
 import { CodeSpieler } from "./code/CodeSpieler";
@@ -103,6 +120,17 @@ const ANSICHTEN: Record<PartieSicht["spiel"], Ansichten> = {
   wortduell: { Spieler: WortSpieler, Tafel: WortTafel },
   kennen: { Spieler: KennenSpieler, Tafel: KennenTafel },
   entschaerfen: { Spieler: BombeSpieler, Tafel: BombeTafel },
+  kunterbunt: { Spieler: BuntSpieler, Tafel: BuntTafel },
+  expedition: { Spieler: ExpSpieler, Tafel: ExpTafel },
+  grenzsteine: { Spieler: GrenzSpieler, Tafel: GrenzTafel },
+  sudokurennen: { Spieler: RennSpieler, Tafel: RennTafel },
+  /** Auch das Tageswort - es ist ein Wortrennen mit dem Wort des Tages. */
+  wortrennen: { Spieler: WortRennSpieler, Tafel: WortRennTafel },
+  blindflug: { Spieler: FlugSpieler, Tafel: FlugTafel },
+  stichauftrag: { Spieler: StichSpieler, Tafel: StichTafel },
+  minenfeld: { Spieler: MinenSpieler, Tafel: MinenTafel },
+  patience: { Spieler: PatienceSpieler, Tafel: PatienceTafel },
+  teamschiffe: { Spieler: TeamSchiffeSpieler, Tafel: TeamSchiffeTafel },
 };
 
 export function SpielerAnsicht(props: SpielerProps<PartieSicht>) {

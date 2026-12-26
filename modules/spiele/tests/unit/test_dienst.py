@@ -51,11 +51,12 @@ def test_wer_kommt_bekommt_den_ersten_freien_platz() -> None:
     assert dienst.freier_sitz([None, None]) == 1
     assert dienst.freier_sitz(["Aaron", None]) == 2
     assert dienst.freier_sitz([None, "Lisa"]) == 1
+    assert dienst.freier_sitz(["Aaron", "Lisa", None, None]) == 3
 
 
 def test_ein_voller_tisch_nimmt_niemanden_mehr() -> None:
     with pytest.raises(dienst.TischVoll):
-        dienst.freier_sitz(["Aaron", "Lisa"])
+        dienst.freier_sitz(["Aaron", "Lisa", "Tom", "Mia"])
 
 
 def test_derselbe_name_zweimal_ist_verwirrend() -> None:
@@ -110,30 +111,30 @@ def test_teamwork_steht_nicht_mehr_in_der_beschreibung() -> None:
 
 def test_eine_partie_beginnt_erst_wenn_beide_da_sind() -> None:
     with pytest.raises(Regelverstoss, match="zwei"):
-        dienst.neue_partie("schiffe", None, beide_da=False, zufall=zufall())
+        dienst.neue_partie("schiffe", None, besetzt={1}, zufall=zufall())
 
 
 def test_unbekanntes_spiel() -> None:
     with pytest.raises(dienst.SpielUnbekannt):
-        dienst.neue_partie("mikado", None, beide_da=True, zufall=zufall())
+        dienst.neue_partie("mikado", None, besetzt={1, 2}, zufall=zufall())
 
 
 def test_waehrend_einer_partie_wird_kein_neues_spiel_gewaehlt() -> None:
-    laufend = dienst.neue_partie("schiffe", None, beide_da=True, zufall=zufall())
+    laufend = dienst.neue_partie("schiffe", None, besetzt={1, 2}, zufall=zufall())
     with pytest.raises(Regelverstoss, match="läuft"):
-        dienst.neue_partie("schiffe", laufend, beide_da=True, zufall=zufall())
+        dienst.neue_partie("schiffe", laufend, besetzt={1, 2}, zufall=zufall())
 
 
 def test_der_beginner_wechselt_von_partie_zu_partie() -> None:
-    erste = dienst.neue_partie("schiffe", None, beide_da=True, zufall=zufall())
+    erste = dienst.neue_partie("schiffe", None, besetzt={1, 2}, zufall=zufall())
     vorbei = dienst.aufgeben(erste, 1)
-    zweite = dienst.neue_partie("schiffe", vorbei, beide_da=True, zufall=zufall())
+    zweite = dienst.neue_partie("schiffe", vorbei, besetzt={1, 2}, zufall=zufall())
     assert zweite.beginner == 3 - erste.beginner
     assert zweite.nummer == erste.nummer + 1
 
 
 def test_aufgeben_beendet_die_partie_zugunsten_des_anderen() -> None:
-    partie = dienst.neue_partie("schiffe", None, beide_da=True, zufall=zufall())
+    partie = dienst.neue_partie("schiffe", None, besetzt={1, 2}, zufall=zufall())
     vorbei = dienst.aufgeben(partie, 2)
     ergebnis = dienst.ergebnis(vorbei)
     assert ergebnis is not None
@@ -145,7 +146,7 @@ def test_aufgeben_beendet_die_partie_zugunsten_des_anderen() -> None:
 
 
 def test_ziehen_geht_an_die_regeln_des_spiels() -> None:
-    partie = dienst.neue_partie("schiffe", None, beide_da=True, zufall=zufall())
+    partie = dienst.neue_partie("schiffe", None, besetzt={1, 2}, zufall=zufall())
     weiter = dienst.ziehen(partie, 1, {"art": "zufall"}, zufall())
     assert weiter.zustand != partie.zustand
     with pytest.raises(Regelverstoss):
@@ -153,14 +154,14 @@ def test_ziehen_geht_an_die_regeln_des_spiels() -> None:
 
 
 def test_wer_nicht_am_zug_ist_wird_abgelehnt_bevor_das_spiel_es_sieht() -> None:
-    partie = dienst.neue_partie("schiffe", None, beide_da=True, zufall=zufall())
+    partie = dienst.neue_partie("schiffe", None, besetzt={1, 2}, zufall=zufall())
     vorbei = dienst.aufgeben(partie, 1)
     with pytest.raises(Regelverstoss, match="vorbei"):
         dienst.ziehen(vorbei, 1, {"art": "zufall"}, zufall())
 
 
 def test_ein_ergebnis_wird_genau_einmal_abgerechnet() -> None:
-    partie = dienst.neue_partie("schiffe", None, beide_da=True, zufall=zufall())
+    partie = dienst.neue_partie("schiffe", None, besetzt={1, 2}, zufall=zufall())
     assert not dienst.abzurechnen(partie)
     vorbei = dienst.aufgeben(partie, 1)
     assert dienst.abzurechnen(vorbei)
@@ -168,7 +169,7 @@ def test_ein_ergebnis_wird_genau_einmal_abgerechnet() -> None:
 
 
 def test_die_sicht_kommt_vom_spiel() -> None:
-    partie = dienst.neue_partie("schiffe", None, beide_da=True, zufall=zufall())
+    partie = dienst.neue_partie("schiffe", None, besetzt={1, 2}, zufall=zufall())
     assert dienst.sicht(partie, None).spiel == "schiffe"
 
 
@@ -193,7 +194,7 @@ def test_bilanz_ohne_zwei_namen_ist_leer() -> None:
 
 
 def test_gemeinsam_aufgeben_deckt_auf_und_zaehlt_nicht_in_der_bilanz() -> None:
-    partie = dienst.neue_partie("sudoku", None, beide_da=True, zufall=random.Random(1))
+    partie = dienst.neue_partie("sudoku", None, besetzt={1, 2}, zufall=random.Random(1))
     vorbei = dienst.aufgeben(partie, 1)
     ergebnis = dienst.ergebnis(vorbei)
     assert ergebnis is not None
@@ -201,3 +202,105 @@ def test_gemeinsam_aufgeben_deckt_auf_und_zaehlt_nicht_in_der_bilanz() -> None:
     assert ergebnis.gewinner is None
     assert not dienst.abzurechnen(vorbei)
     assert dienst.sicht(vorbei, 1).loesung is not None  # type: ignore[attr-defined]
+
+
+# --------------------------------------------------- Allein, Teams, Tage
+
+
+def test_allein_spielt_wer_waehlt_auch_ohne_zweiten() -> None:
+    partie = dienst.neue_partie("minenfeld", None, besetzt={2}, waehler=2, zufall=zufall())
+    assert partie.beginner == 2
+    assert dienst.am_zug(partie) == frozenset({2})
+    assert dienst.spielt_mit(partie, 2) and not dienst.spielt_mit(partie, 1)
+    with pytest.raises(Regelverstoss, match="zu"):
+        dienst.ziehen(partie, 1, {"art": "aufdecken", "feld": 0}, zufall())
+    vorbei = dienst.aufgeben(partie, 2)
+    ergebnis = dienst.ergebnis(vorbei)
+    assert ergebnis is not None and ergebnis.gemeinsam and not ergebnis.geschafft
+    assert not dienst.abzurechnen(vorbei)
+
+
+def test_zuschauer_koennen_ein_allein_spiel_nicht_aufgeben() -> None:
+    partie = dienst.neue_partie("patience", None, besetzt={1, 2}, waehler=1, zufall=zufall())
+    with pytest.raises(Regelverstoss, match="zu"):
+        dienst.aufgeben(partie, 2)
+
+
+def test_teams_brauchen_vier() -> None:
+    with pytest.raises(Regelverstoss, match="vier"):
+        dienst.neue_partie("teamschiffe", None, besetzt={1, 2, 3}, zufall=zufall())
+    partie = dienst.neue_partie("teamschiffe", None, besetzt={1, 2, 3, 4}, zufall=zufall())
+    assert all(dienst.spielt_mit(partie, p) for p in (1, 2, 3, 4))
+    vorbei = dienst.aufgeben(partie, 3)
+    ergebnis = dienst.ergebnis(vorbei)
+    assert ergebnis is not None and ergebnis.gewinner == 2  # Team 2
+    assert not dienst.abzurechnen(vorbei)  # die Bilanz ist zwischen zwei Namen
+
+
+def test_wer_bei_einem_duell_dritter_ist_schaut_zu() -> None:
+    partie = dienst.neue_partie("vier", None, besetzt={1, 2, 3}, zufall=zufall())
+    assert not dienst.spielt_mit(partie, 3)
+    with pytest.raises(Regelverstoss, match="zu"):
+        dienst.ziehen(partie, 3, {"art": "einwurf", "spalte": 0}, zufall())
+    with pytest.raises(Regelverstoss, match="zu"):
+        dienst.aufgeben(partie, 3)
+    # Er sieht, was die Tafel sieht.
+    assert dienst.sicht(partie, 3) == dienst.sicht(partie, None)
+
+
+def test_duelle_brauchen_platz_eins_und_zwei() -> None:
+    with pytest.raises(Regelverstoss, match="zwei"):
+        dienst.neue_partie("vier", None, besetzt={1, 3}, zufall=zufall())
+
+
+def test_tagesgebundene_spiele_sind_am_selben_tag_gleich() -> None:
+    heute = dt.date(2026, 12, 26)
+    a = dienst.neue_partie("tageswort", None, besetzt={1, 2}, zufall=random.Random(1), heute=heute)
+    b = dienst.neue_partie("tageswort", None, besetzt={1, 2}, zufall=random.Random(2), heute=heute)
+    morgen = dienst.neue_partie(
+        "tageswort",
+        None,
+        besetzt={1, 2},
+        zufall=random.Random(1),
+        heute=heute + dt.timedelta(days=1),
+    )
+    assert a.zustand["wort"] == b.zustand["wort"]
+    tage = {
+        dienst.neue_partie(
+            "tageswort",
+            None,
+            besetzt={1, 2},
+            zufall=random.Random(1),
+            heute=heute + dt.timedelta(days=n),
+        ).zustand["wort"]
+        for n in range(10)
+    }
+    assert morgen.zustand["wort"] in tage and len(tage) > 1
+
+
+@pytest.mark.parametrize("kennung", list(dienst.SPIELE))
+def test_jedes_spiel_beginnt_und_zeigt_jedem_platz_eine_sicht(kennung: str) -> None:
+    """Rauchtest über alle Spiele: anlegen, jede Sicht bauen, aufgeben."""
+    spiel = dienst.SPIELE[kennung]
+    besetzt = {1, 2, 3, 4} if spiel.modus == "teams" else {1, 2}
+    partie = dienst.neue_partie(kennung, None, besetzt=besetzt, zufall=random.Random(5))
+    for sitz in (None, 1, 2, 3, 4):
+        assert dienst.sicht(partie, sitz).model_dump()["spiel"]
+    vorbei = dienst.aufgeben(partie, partie.beginner)
+    assert dienst.ergebnis(vorbei) is not None
+
+
+@pytest.mark.parametrize("kennung", list(dienst.SPIELE))
+def test_nach_dem_aufgeben_ist_niemand_mehr_dran(kennung: str) -> None:
+    """Die Regeln wissen nichts vom Aufgeben - die Sicht darf trotzdem
+    niemanden mehr ziehen lassen, sonst tippt man auf Karten einer
+    beendeten Partie."""
+    spiel = dienst.SPIELE[kennung]
+    besetzt = {1, 2, 3, 4} if spiel.modus == "teams" else {1, 2}
+    partie = dienst.neue_partie(kennung, None, besetzt=besetzt, zufall=random.Random(5))
+    vorbei = dienst.aufgeben(partie, partie.beginner)
+    for sitz in (None, 1, 2):
+        daten = dienst.sicht(vorbei, sitz).model_dump()
+        assert daten.get("dran") is None, (kennung, sitz)
+        assert not daten.get("am_zug"), (kennung, sitz)
+        assert daten.get("schuetze") is None, (kennung, sitz)

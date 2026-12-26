@@ -68,6 +68,9 @@ class Spiel[Z: BaseModel](ABC):
     #: Duell, gemeinsam gegen das Spiel, später allein oder 2 gegen 2.
     modus: ClassVar[Modus] = "duell"
     familie: ClassVar[Familie]
+    #: Das Spiel ist an den Tag gebunden: Der Dienst mischt mit dem Datum,
+    #: heute bekommen alle dasselbe Rätsel.
+    tagesgebunden: ClassVar[bool] = False
     #: Das Spiel braucht die Uhr: Der Dienst gibt jedem Zug ``jetzt`` mit
     #: (ISO-Zeitpunkt, vom Server - was der Browser schickt, wird ersetzt).
     zeitgebunden: ClassVar[bool] = False
