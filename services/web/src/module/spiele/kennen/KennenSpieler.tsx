@@ -42,7 +42,8 @@ export function KennenSpieler({ sicht, sitz, namen, ziehe }: SpielerProps<Kennen
   const [selbst, setSelbst] = useState<number | null>(null);
   const [tipp, setTipp] = useState<number | null>(null);
   const [runde, setRunde] = useState(sicht.runde);
-  const anderer = namen[2 - sitz] ?? "Dein Gegenüber";
+  const partner = sicht.partner[sitz - 1] ?? 3 - sitz;
+  const anderer = namen[partner - 1] ?? "Dein Gegenüber";
   const meine = sicht.antworten[sitz - 1];
 
   // Neue Frage: Auswahl zurücksetzen - ohne Effekt, beim Rendern.
@@ -77,7 +78,11 @@ export function KennenSpieler({ sicht, sitz, namen, ziehe }: SpielerProps<Kennen
       ) : meine ? (
         <p className={brett.auftrag}>
           Du: {sicht.optionen[meine[0]]} - Tipp für {anderer}: {sicht.optionen[meine[1]]}.
-          {sicht.beantwortet[2 - sitz] ? "" : ` Warte auf ${anderer} …`}
+          {sicht.beantwortet.every(Boolean)
+            ? ""
+            : ` Warte auf ${
+                namen.filter((_, i) => !sicht.beantwortet[i]).join(", ") || "die anderen"
+              } …`}
         </p>
       ) : (
         <>

@@ -1350,3 +1350,16 @@ BILDANLEITUNG.teambunt = [
   },
   ...BILDANLEITUNG.kunterbunt!,
 ];
+BILDANLEITUNG.kennenpaare = [
+  {
+    titel: "Zwei Paare",
+    text: "Platz 1 und 3 sind ein Paar, Platz 2 und 4 das andere. Du tippst, was dein Partner antwortet. Jeder Treffer zählt fürs Paar.",
+    bild: (
+      <Brett
+        beschreibung="Zwei Paare: die Steine eines Paares haben dieselbe Farbe"
+        zeilen={["abab"]}
+      />
+    ),
+  },
+  ...BILDANLEITUNG.kennen!,
+];

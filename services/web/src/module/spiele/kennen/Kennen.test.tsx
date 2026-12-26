@@ -19,6 +19,7 @@ function kennen(rest: Partial<KennenSicht> = {}): KennenSicht {
     beantwortet: [false, false],
     antworten: [null, null],
     punkte: [1, 2],
+    partner: [2, 1],
     ...rest,
   };
 }
@@ -81,5 +82,59 @@ describe("Wer kennt wen besser auf der Tafel", () => {
     render(<KennenTafel sicht={kennen({ beantwortet: [true, false] })} namen={NAMEN} />);
     expect(screen.getByText("Aaron: hat geantwortet ✓")).toBeInTheDocument();
     expect(screen.getByText("Lisa: überlegt …")).toBeInTheDocument();
+  });
+});
+
+describe("Paar gegen Paar", () => {
+  const VIER = ["Aaron", "Lisa", "Tom", "Mia"];
+  const paare = (rest: Partial<KennenSicht> = {}) =>
+    kennen({
+      beantwortet: [false, false, false, false],
+      antworten: [null, null, null, null],
+      punkte: [1, 0, 2, 1],
+      partner: [3, 4, 1, 2],
+      ...rest,
+    });
+
+  it("tippt den Partner, nicht den Nachbarn", () => {
+    render(<KennenSpieler sicht={paare()} sitz={2} namen={VIER} ziehe={vi.fn()} />);
+    expect(screen.getByRole("group", { name: "Was antwortet Mia?" })).toBeInTheDocument();
+  });
+
+  it("nennt, auf wen noch gewartet wird", () => {
+    render(
+      <KennenSpieler
+        sicht={paare({
+          beantwortet: [true, false, true, false],
+          antworten: [[0, 1], null, null, null],
+        })}
+        sitz={1}
+        namen={VIER}
+        ziehe={vi.fn()}
+      />,
+    );
+    expect(screen.getByText(/Warte auf Lisa, Mia/)).toBeInTheDocument();
+  });
+
+  it("deckt alle vier auf und zählt je Paar", () => {
+    render(
+      <KennenTafel
+        sicht={paare({
+          phase: "aufgedeckt",
+          beantwortet: [true, true, true, true],
+          antworten: [
+            [0, 1],
+            [0, 0],
+            [1, 0],
+            [1, 1],
+          ],
+        })}
+        namen={VIER}
+      />,
+    );
+    const liste = within(screen.getByRole("list", { name: "Aufgedeckt" }));
+    expect(liste.getAllByRole("listitem")).toHaveLength(4);
+    expect(liste.getByText(/Tipp für Tom: Meer - richtig/)).toBeInTheDocument();
+    expect(screen.getByText("Aaron & Tom 3 · Lisa & Mia 1")).toBeInTheDocument();
   });
 });

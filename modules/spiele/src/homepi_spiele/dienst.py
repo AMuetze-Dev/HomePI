@@ -49,7 +49,7 @@ from .regeln.halma import HALMA
 from .regeln.hex import HEX
 from .regeln.kaesekaestchen import KAESE
 from .regeln.kalaha import KALAHA
-from .regeln.kennen import KENNEN
+from .regeln.kennen import KENNEN, PAARE
 from .regeln.kreuzwort import KREUZWORT
 from .regeln.kunterbunt import KUNTERBUNT, TEAMBUNT
 from .regeln.maumau import MAUMAU
@@ -122,6 +122,7 @@ SPIELE: dict[str, Spiel[Any]] = {
         TEAMSCHIFFE,
         *TEAMBRETTER,
         TEAMBUNT,
+        PAARE,
     )
 }
 

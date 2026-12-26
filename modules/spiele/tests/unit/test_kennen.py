@@ -72,3 +72,40 @@ def test_nach_der_letzten_runde_gewinnt_wer_mehr_richtig_getippt_hat() -> None:
     assert ergebnis is not None
     assert ergebnis.gewinner == 1
     assert ergebnis.grund == f"{RUNDEN} zu {RUNDEN - 1} richtige Tipps"
+
+
+# ------------------------------------------------------ Paar gegen Paar
+
+from homepi_spiele.regeln.kennen import PAARE  # noqa: E402
+
+
+def test_paar_gegen_paar_jeder_tippt_seinen_partner() -> None:
+    z = PAARE.neu(1, random.Random(5))
+    assert PAARE.modus == "teams"
+    assert PAARE.am_zug(z) == {1, 2, 3, 4}
+    # 1 und 3 sind ein Paar, 2 und 4 das andere.
+    z = PAARE.ziehen(z, 1, {"art": "antworten", "selbst": 0, "tipp": 1}, random.Random(1))
+    z = PAARE.ziehen(z, 3, {"art": "antworten", "selbst": 1, "tipp": 0}, random.Random(1))
+    z = PAARE.ziehen(z, 2, {"art": "antworten", "selbst": 0, "tipp": 0}, random.Random(1))
+    assert z.phase == "fragen" and PAARE.am_zug(z) == {4}
+    assert PAARE.sicht(z, 1).antworten == [[0, 1], None, None, None]
+    z = PAARE.ziehen(z, 4, {"art": "antworten", "selbst": 1, "tipp": 1}, random.Random(1))
+    assert z.phase == "aufgedeckt"
+    # 1 tippt 3 richtig, 3 tippt 1 richtig; 2 tippt 4 falsch, 4 tippt 2 falsch.
+    assert z.punkte == [1, 0, 1, 0]
+    assert PAARE.sicht(z, None).partner == [3, 4, 1, 2]
+
+
+def test_paar_gegen_paar_gewinnt_das_paar_mit_mehr_treffern() -> None:
+    z = PAARE.neu(1, random.Random(5))
+    for runde in range(RUNDEN):
+        for sitz in (1, 2, 3, 4):
+            tipp = 0 if sitz in (1, 3) else 1
+            z = PAARE.ziehen(
+                z, sitz, {"art": "antworten", "selbst": 0, "tipp": tipp}, random.Random(1)
+            )
+        if runde < RUNDEN - 1:
+            z = PAARE.ziehen(z, 2, {"art": "weiter"}, random.Random(1))
+    ergebnis = PAARE.ergebnis(z)
+    assert ergebnis is not None and ergebnis.gewinner == 1
+    assert ergebnis.grund == "20 zu 0 richtige Tipps"

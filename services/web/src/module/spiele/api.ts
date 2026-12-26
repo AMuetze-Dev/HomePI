@@ -546,6 +546,8 @@ export interface KennenSicht {
   /** Je Platz [eigene Antwort, Tipp] - die eigene sofort, beide nach dem Aufdecken. */
   antworten: ([number, number] | null)[];
   punkte: number[];
+  /** Je Platz, wessen Antwort er tippt. */
+  partner: number[];
 }
 
 export interface BombenModul {
