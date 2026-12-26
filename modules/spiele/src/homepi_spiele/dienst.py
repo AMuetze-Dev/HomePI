@@ -79,6 +79,7 @@ from .regeln.viergewinnt import VIER
 from .regeln.wettlauf import SUDOKU_RENNEN, TAGESWORT, WORTRENNEN
 from .regeln.wortduell import WORTDUELL
 from .regeln.wuerfelpoker import WUERFELPOKER
+from .regeln.zusammen import FLUCHT, LOTSE
 
 #: Alle Spiele, in der Reihenfolge der Auswahl.
 SPIELE: dict[str, Spiel[Any]] = {
@@ -122,6 +123,8 @@ SPIELE: dict[str, Spiel[Any]] = {
         STICH,
         PATIENCE_ZUSAMMEN,
         NONOGRAMM_ZUSAMMEN,
+        LOTSE,
+        FLUCHT,
         MINENFELD,
         PATIENCE,
         PYRAMIDE,

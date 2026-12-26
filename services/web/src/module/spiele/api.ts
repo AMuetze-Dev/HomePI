@@ -899,6 +899,40 @@ export interface SchiebeSicht {
   richtig: number;
 }
 
+/** Lotse: einer steuert blind, der andere sieht die Riffe. */
+export interface LotsenSicht {
+  spiel: "lotse";
+  rolle: "steuer" | "lotse" | null;
+  steuer: number;
+  lotse: number;
+  breite: number;
+  /** Für den Lotsen alle, sonst nur die schon getroffenen. */
+  riffe: number[];
+  boot: number;
+  hafen: number;
+  spur: number[];
+  schrammen: number;
+  schrammen_max: number;
+  zuege: number;
+  /** Das letzte Zeichen des Lotsen und eine laufende Nummer. */
+  zeichen: [string, number] | null;
+}
+
+/** Flucht: das Wasser steigt, beide müssen zum Turm. */
+export interface FluchtSicht {
+  spiel: "flucht";
+  breite: number;
+  felder: ("land" | "nass" | "wasser" | "damm" | "turm")[];
+  figuren: number[];
+  turm: number;
+  dran: number | null;
+  aktionen: number;
+  aktionen_max: number;
+  saecke: number[];
+  gerettet: boolean[];
+  runde: number;
+}
+
 // ---------------------------------------------------------------- 2 gegen 2
 
 export interface TeamSchiffeSicht {
@@ -918,6 +952,8 @@ export type PartieSicht =
   | NonoSicht
   | SteckSicht
   | SchiebeSicht
+  | LotsenSicht
+  | FluchtSicht
   | SchiffeSicht
   | VierSicht
   | SchachSicht

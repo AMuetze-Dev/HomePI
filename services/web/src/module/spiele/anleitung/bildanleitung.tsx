@@ -1542,3 +1542,69 @@ BILDANLEITUNG.schiebepuzzle = [
   },
 ];
 BILDANLEITUNG.schiebepuzzleklein = BILDANLEITUNG.schiebepuzzle;
+BILDANLEITUNG.lotse = [
+  {
+    titel: "Zwei Rollen",
+    text: "Wer die Partie beginnt, steuert das Boot - ohne die Riffe zu sehen. Der Lotse sieht sie alle und sagt an oder schickt Pfeile.",
+    bild: (
+      <Brett
+        beschreibung="Das Boot unten links, der Hafen oben rechts, dazwischen Riffe"
+        zeilen={[
+          ["", "", "▲", "⚓"],
+          ["", "▲", "", ""],
+          ["", "", "", "▲"],
+          ["⛵", "", "", ""],
+        ]}
+      />
+    ),
+  },
+  {
+    titel: "Drei Schrammen",
+    text: "Läuft das Boot auf ein Riff, bekommt es eine Schramme und bleibt stehen. Nach drei Schrammen sinkt es. Für die nächste Fahrt tauscht ihr die Rollen.",
+    bild: (
+      <Brett
+        beschreibung="Ein Boot vor einem Riff"
+        zeilen={[["⛵", "▲"]]}
+        marken={[".x"]}
+      />
+    ),
+  },
+];
+BILDANLEITUNG.flucht = [
+  {
+    titel: "Zum Turm",
+    text: "Ihr startet unten links, der Turm steht oben rechts. Wer dran ist, hat zwei Aktionen: einen Schritt auf ein Nachbarfeld oder einen Sandsack.",
+    bild: (
+      <Brett
+        beschreibung="Zwei Figuren unten links, der Turm oben rechts"
+        zeilen={[
+          [".", ".", "🗼"],
+          [".", ".", "."],
+          ["a", "b", "."],
+        ]}
+      />
+    ),
+  },
+  {
+    titel: "Das Wasser steigt",
+    text: "Nach jedem Zug werden nasse Felder überflutet und neue werden nass. Ein Sandsack hält ein Feld für immer trocken. Wer überflutet wird, ertrinkt - dann habt ihr beide verloren.",
+    bild: (
+      <Nebeneinander
+        teile={[
+          {
+            bild: <Brett beschreibung="Ein nasses Feld" zeilen={[["~"]]} />,
+            unter: "nass",
+          },
+          {
+            bild: <Brett beschreibung="Ein überflutetes Feld" zeilen={["#"]} />,
+            unter: "Wasser",
+          },
+          {
+            bild: <Brett beschreibung="Ein Sandsack" zeilen={[["▦"]]} />,
+            unter: "Sandsack",
+          },
+        ]}
+      />
+    ),
+  },
+];
