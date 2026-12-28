@@ -74,7 +74,9 @@ describe("Bildanleitung", () => {
         unmount();
       }
     }
-  });
+    // Rund 250 Bilder, jedes für sich gerendert - in der vollen Suite
+    // dauert das länger als die üblichen fünf Sekunden.
+  }, 30_000);
 });
 
 describe("Brett", () => {

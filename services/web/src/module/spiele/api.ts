@@ -1103,7 +1103,173 @@ export interface QuizTagSicht {
   am_zug: number[];
 }
 
+/** Wer etwas getan hat und was - die Zeile unter dem Spiel. */
+export type Letztes = [number, string] | null;
+
+export interface SeilAufgabe {
+  text: string;
+  sicherung: boolean;
+  wuerfel: (number | null)[];
+  erfuellt: boolean | null;
+}
+
+export interface SeilSicht {
+  spiel: "seilschaft";
+  etappe: number;
+  etappen: number;
+  abschnitt: string;
+  hoehe: number;
+  ziel: number;
+  seile: number;
+  haken: number;
+  aufgaben: SeilAufgabe[];
+  meine: (number | null)[] | null;
+  offen: number[];
+  dran: number | null;
+  phase: "legen" | "auswertung";
+  letztes: { wer: number | null; satz: string } | null;
+  am_zug: number[];
+}
+
+export interface TaktSicht {
+  spiel: "gleichtakt";
+  stufe: number;
+  stufen: number;
+  leben: number;
+  meine: number[] | null;
+  karten: number[];
+  ablage: number[];
+  bereit: boolean[];
+  phase: "bereit" | "spielen";
+  fehler: { wer: number; karte: number; verworfen: number[] } | null;
+  geschafft: number | null;
+  am_zug: number[];
+}
+
+export interface MaexAufgedeckt {
+  ansager: number;
+  ansage: number;
+  wurf: number[] | null;
+  verlierer: number;
+  leben: number;
+  grund: string;
+}
+
+export interface MaexSicht {
+  spiel: "maexchen";
+  leben: number[];
+  dran: number | null;
+  phase: "ansagen" | "entscheiden";
+  ansage: number | null;
+  ansager: number | null;
+  mein_wurf: number[] | null;
+  moeglich: number[];
+  letzte: MaexAufgedeckt | null;
+  am_zug: number[];
+}
+
+export interface SchockHand {
+  wuerfel: number[];
+  wuerfe: number;
+}
+
+export interface SchockSicht {
+  spiel: "schocken";
+  mitte: number;
+  deckel: number[];
+  vorlage: number;
+  dran: number | null;
+  wuerfel: number[];
+  wuerfe: number;
+  grenze: number;
+  name: string | null;
+  erste: SchockHand | null;
+  erste_name: string | null;
+  letzte: {
+    haende: SchockHand[];
+    namen: string[];
+    gewinner: number;
+    deckel: number;
+  } | null;
+  am_zug: number[];
+}
+
+export interface ZankSicht {
+  spiel: "zankstapel";
+  hand: string[] | null;
+  karten: number[];
+  vorrat_oben: (string | null)[];
+  vorrat: number[];
+  ablagen: { oben: string | null; anzahl: number }[][];
+  bau: { oben: string | null; wert: number }[];
+  stapel: number;
+  dran: number | null;
+  letztes: Letztes;
+  am_zug: number[];
+}
+
+export type Ware = "safran" | "seide" | "tee" | "salz" | "wolle";
+
+export interface BasarSicht {
+  spiel: "basar";
+  markt: Ware[];
+  hand: Ware[] | null;
+  karten: number[];
+  muenzen: number[];
+  preise: Record<Ware, number[]>;
+  stapel: number;
+  dran: number | null;
+  letztes: Letztes;
+  am_zug: number[];
+}
+
+export interface StadtZelle {
+  wort: string;
+  punkte: number;
+  gestrichen: boolean;
+  falsch: boolean;
+}
+
+export interface StadtSicht {
+  spiel: "stadtland";
+  plaetze: number;
+  kategorien: string[];
+  buchstabe: string;
+  runde: number;
+  runden: number;
+  phase: "schreiben" | "werten";
+  stopp_um: string | null;
+  abgegeben: boolean[];
+  meine: string[] | null;
+  tabelle: StadtZelle[][];
+  punkte: number[];
+  am_zug: number[];
+}
+
+export interface LudoSicht {
+  spiel: "ludo";
+  plaetze: number;
+  farben: number[];
+  figuren: (number[] | null)[];
+  dran: number | null;
+  farbe: number | null;
+  wurf: number | null;
+  phase: "wuerfeln" | "ziehen";
+  ziele: Record<string, number>;
+  versuche: number;
+  letztes: Letztes;
+  am_zug: number[];
+}
+
 export type PartieSicht =
+  | SeilSicht
+  | TaktSicht
+  | MaexSicht
+  | SchockSicht
+  | ZankSicht
+  | BasarSicht
+  | StadtSicht
+  | LudoSicht
   | QuizTagSicht
   | BJSicht
   | HoldemSicht

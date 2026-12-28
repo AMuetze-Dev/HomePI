@@ -1,0 +1,243 @@
+/* Seilschaft, Gleichtakt, Mäxchen, Schocken, Zankstapel, Basar. */
+
+.wuerfelreihe {
+  display: grid;
+  grid-template-columns: repeat(var(--anzahl, 4), minmax(0, 3.75rem));
+  gap: var(--raum-2);
+}
+
+.wuerfelreihe[data-anzahl="2"] {
+  --anzahl: 2;
+}
+
+.wuerfelreihe[data-anzahl="3"] {
+  --anzahl: 3;
+}
+
+.klein {
+  display: inline-grid;
+  inline-size: 2.25rem;
+  vertical-align: middle;
+}
+
+.leer {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  inline-size: 2.25rem;
+  border: 2px dashed var(--farbe-rand-stark);
+  border-radius: var(--rundung-md);
+  color: var(--farbe-text-leise);
+  font-size: var(--text-sm);
+}
+
+/* Seilschaft: die Aufgaben der Etappe. */
+.aufgaben {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
+  gap: var(--raum-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.aufgabe {
+  display: grid;
+  gap: var(--raum-2);
+  align-content: start;
+  padding: var(--raum-3);
+  border: 2px solid var(--farbe-rand);
+  border-radius: var(--rundung-md);
+  background: var(--farbe-flaeche-erhoben);
+  color: inherit;
+  font: inherit;
+  text-align: start;
+}
+
+.aufgabe[data-sicherung] {
+  border-color: var(--signal-warnung);
+}
+
+.aufgabe[data-erfuellt="ja"] {
+  border-color: var(--signal-gut);
+  background: var(--signal-gut-flaeche);
+}
+
+.aufgabe[data-erfuellt="nein"] {
+  border-color: var(--signal-fehler);
+  background: var(--signal-fehler-flaeche);
+}
+
+button.aufgabe:not(:disabled) {
+  cursor: pointer;
+  border-color: var(--farbe-akzent);
+  box-shadow: 0 0 0 3px var(--farbe-akzent-fuellung);
+}
+
+.aufgabentext {
+  font-weight: var(--gewicht-halbfett);
+}
+
+.marke {
+  justify-self: start;
+  padding: 0 var(--raum-2);
+  border-radius: var(--rundung-voll);
+  background: var(--signal-warnung-flaeche);
+  color: var(--signal-warnung);
+  font-size: var(--text-xs);
+  font-weight: var(--gewicht-halbfett);
+}
+
+.paar {
+  display: flex;
+  gap: var(--raum-2);
+  align-items: center;
+}
+
+.leiste {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--raum-2) var(--raum-4);
+  align-items: center;
+}
+
+.fortschritt {
+  inline-size: 100%;
+  block-size: 0.75rem;
+  border-radius: var(--rundung-voll);
+  background: var(--farbe-flaeche-gedaempft);
+  overflow: hidden;
+}
+
+.fortschritt > span {
+  display: block;
+  block-size: 100%;
+  border-radius: inherit;
+  background: var(--signal-gut);
+}
+
+/* Gleichtakt: große Zahlen. */
+.zahlkarte {
+  display: grid;
+  place-items: center;
+  min-inline-size: 3.5rem;
+  padding: var(--raum-3) var(--raum-2);
+  border: 1px solid var(--farbe-rand);
+  border-radius: var(--rundung-md);
+  background: var(--farbe-flaeche-erhoben);
+  font-size: var(--text-2xl);
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--gewicht-fett);
+}
+
+.zahlkarte[data-gross] {
+  min-inline-size: 6rem;
+  padding: var(--raum-6) var(--raum-4);
+  font-size: var(--text-4xl);
+}
+
+.zahlkarte[data-weg] {
+  color: var(--farbe-text-leise);
+  text-decoration: line-through;
+}
+
+/* Mäxchen: die möglichen Ansagen. */
+.ansagen {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(4.5rem, 1fr));
+  gap: var(--raum-2);
+}
+
+/* Zankstapel und Basar: Reihen von Stapeln. */
+.stapelreihe {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--raum-2);
+  align-items: flex-end;
+}
+
+.stapel {
+  display: grid;
+  gap: var(--raum-1);
+  justify-items: center;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+}
+
+button.stapel:not(:disabled) {
+  cursor: pointer;
+}
+
+.stapel[data-gewaehlt] > :first-child {
+  outline: 3px solid var(--farbe-akzent);
+  outline-offset: 2px;
+  border-radius: var(--rundung-md);
+}
+
+button.stapel:not(:disabled) > :first-child {
+  box-shadow: 0 0 0 3px var(--farbe-akzent-fuellung);
+  border-radius: var(--rundung-md);
+}
+
+.platzhalter {
+  display: grid;
+  place-items: center;
+  inline-size: 3.25rem;
+  aspect-ratio: 5 / 7;
+  border: 2px dashed var(--farbe-rand-stark);
+  border-radius: var(--rundung-md);
+  color: var(--farbe-text-leise);
+  font-size: var(--text-xs);
+}
+
+.ware {
+  display: grid;
+  gap: var(--raum-1);
+  place-items: center;
+  inline-size: 4.25rem;
+  padding: var(--raum-2) var(--raum-1);
+  border: 2px solid var(--farbe-rand);
+  border-radius: var(--rundung-md);
+  background: var(--farbe-flaeche-erhoben);
+  color: inherit;
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: var(--gewicht-halbfett);
+}
+
+.ware > span:first-child {
+  font-size: var(--text-2xl);
+  line-height: 1;
+}
+
+button.ware:not(:disabled) {
+  cursor: pointer;
+}
+
+.ware[data-gewaehlt] {
+  border-color: var(--farbe-akzent);
+  box-shadow: 0 0 0 3px var(--farbe-akzent-fuellung);
+}
+
+.preise {
+  display: grid;
+  gap: var(--raum-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--text-sm);
+}
+
+.preise li {
+  display: flex;
+  gap: var(--raum-2);
+  align-items: baseline;
+}
+
+.preise li > :first-child {
+  min-inline-size: 5rem;
+  font-weight: var(--gewicht-halbfett);
+}

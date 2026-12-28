@@ -14,6 +14,7 @@ from pydantic import BaseModel, Field
 from .regeln import Familie, Modus
 from .regeln.allein import AlleinSicht
 from .regeln.backgammon import BackgammonSicht
+from .regeln.basar import BasarSicht
 from .regeln.blackjack import BJSicht
 from .regeln.blindflug import FlugSicht
 from .regeln.codeknacker import CodeSicht
@@ -22,6 +23,7 @@ from .regeln.einzel import MinenSicht, PatienceSicht
 from .regeln.entschaerfen import BombenSicht
 from .regeln.expedition import ExpSicht
 from .regeln.fuenf import FuenfSicht
+from .regeln.gleichtakt import TaktSicht
 from .regeln.go import GoSicht
 from .regeln.grenzsteine import GrenzSicht
 from .regeln.halma import HalmaSicht
@@ -32,6 +34,8 @@ from .regeln.kalaha import KalahaSicht
 from .regeln.kennen import KennenSicht
 from .regeln.kreuzwort import KreuzSicht
 from .regeln.kunterbunt import BuntSicht
+from .regeln.ludo import LudoSicht
+from .regeln.maexchen import MaexSicht
 from .regeln.maumau import MauSicht
 from .regeln.memory import MemorySicht
 from .regeln.muehle import MuehleSicht
@@ -43,9 +47,12 @@ from .regeln.reversi import ReversiSicht
 from .regeln.romme import RommeSicht
 from .regeln.schach import SchachSicht
 from .regeln.schiffe import SchiffeSicht
+from .regeln.schocken import SchockSicht
 from .regeln.schwimmen import SchwimmSicht
 from .regeln.sechsundsechzig import SechsSicht
+from .regeln.seilschaft import SeilSicht
 from .regeln.solitaer import PyramidenSicht, ZellenSicht
+from .regeln.stadtland import StadtSicht
 from .regeln.stichauftrag import StichSicht
 from .regeln.sudoku import SudokuSicht
 from .regeln.tagesduell import TagesSicht
@@ -58,6 +65,7 @@ from .regeln.wettlauf import RennSicht, WortRennSicht
 from .regeln.whist import WhistSicht
 from .regeln.wortduell import WortSicht
 from .regeln.wuerfelpoker import PokerSicht
+from .regeln.zankstapel import ZankSicht
 from .regeln.zusammen import FluchtSicht, LotsenSicht
 
 PartieSicht = Annotated[
@@ -114,7 +122,15 @@ PartieSicht = Annotated[
     | BJSicht
     | HoldemSicht
     | HTSicht
-    | QuizTagSicht,
+    | QuizTagSicht
+    | SeilSicht
+    | TaktSicht
+    | MaexSicht
+    | SchockSicht
+    | ZankSicht
+    | BasarSicht
+    | StadtSicht
+    | LudoSicht,
     Field(discriminator="spiel"),
 ]
 

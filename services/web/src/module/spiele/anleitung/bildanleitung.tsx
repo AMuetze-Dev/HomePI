@@ -1994,3 +1994,378 @@ BILDANLEITUNG.nonogrammtag = [desTages("zeit"), ...BILDANLEITUNG.nonogramm];
 BILDANLEITUNG.kreuzworttag = [desTages("zeit"), ...BILDANLEITUNG.kreuzwort!];
 BILDANLEITUNG.codetag = [desTages("zuege"), ...BILDANLEITUNG.code!];
 BILDANLEITUNG.schiebetag = [desTages("zuege"), ...BILDANLEITUNG.schiebepuzzle];
+
+BILDANLEITUNG.seilschaft = [
+  {
+    titel: "Vier Würfel, nur für dich",
+    text: "Jede Etappe würfelt jeder vier Würfel. Deine siehst nur du auf deinem Handy - die des anderen kennst du nicht. Auf der Tafel stehen vier Aufgaben, eine davon ist die Sicherung.",
+    bild: (
+      <Nebeneinander
+        teile={[
+          { bild: <Wuerfel augen={[2, 5, 3, 6]} />, unter: "deine Würfel" },
+          {
+            bild: (
+              <Tafel
+                beschreibung="Vier Aufgaben: Summe genau 7, Pasch, Summe höchstens 5 als Sicherung, Summe mindestens 9"
+                zeilen={[
+                  ["Summe genau 7", ""],
+                  ["Pasch", ""],
+                  ["Summe höchstens 5", "Sicherung"],
+                  ["Summe mindestens 9", ""],
+                ]}
+              />
+            ),
+            unter: "die Aufgaben",
+          },
+        ]}
+      />
+    ),
+  },
+  {
+    titel: "Abwechselnd legen - ohne Worte",
+    text: "Wer dran ist, legt einen Würfel offen an eine Aufgabe. Jede Aufgabe braucht einen Würfel von jedem. Geredet wird dabei nicht: Was du legst, ist deine einzige Nachricht. Legst du eine 2 an „Summe genau 7“, weiß der andere: Er braucht eine 5.",
+    bild: (
+      <Nebeneinander
+        teile={[
+          { bild: <Wuerfel augen={[2]} />, unter: "du legst" },
+          { bild: <Wuerfel augen={[5]} />, unter: "der andere ergänzt" },
+          {
+            bild: (
+              <Tafel
+                beschreibung="Summe genau 7 erfüllt"
+                zeilen={[["2 + 5", "✓ 7", "gut"]]}
+              />
+            ),
+            unter: "geschafft",
+          },
+        ]}
+      />
+    ),
+  },
+  {
+    titel: "Seillängen und Seile",
+    text: "Liegen alle acht Würfel, zählt die Etappe: Jede erfüllte Aufgabe bringt eine Seillänge. Hält die Sicherung nicht, reißt eines von drei Seilen. Mit 18 Seillängen nach sieben Etappen seid ihr oben - ohne Seil ist die Tour vorbei.",
+    bild: (
+      <Tafel
+        beschreibung="Etappe gewertet: drei Aufgaben geschafft, die Sicherung hat gehalten"
+        zeilen={[
+          ["Summe genau 7", "✓", "gut"],
+          ["Pasch", "✗", "schlecht"],
+          ["Summe höchstens 5 (Sicherung)", "✓", "gut"],
+          ["Summe mindestens 9", "✓", "gut"],
+          ["Seillängen", "+3"],
+        ]}
+      />
+    ),
+  },
+  {
+    titel: "Haken und Pausen",
+    text: "Drei Haken hat die Seilschaft zusammen. Ein Haken dreht einen deiner Würfel um ein Auge weiter oder zurück - aus der 4 wird eine 5. Zwischen den Etappen dürft ihr euch absprechen.",
+    bild: (
+      <Nebeneinander
+        teile={[
+          { bild: <Wuerfel augen={[4]} />, unter: "vorher" },
+          { bild: <Wuerfel augen={[5]} />, unter: "mit Haken" },
+        ]}
+      />
+    ),
+  },
+];
+
+BILDANLEITUNG.gleichtakt = [
+  {
+    titel: "Aufsteigend, ohne Worte",
+    text: "Jeder hat Karten von 1 bis 100. Zusammen legt ihr alle auf einen Stapel - von klein nach groß, ohne Reihenfolge und ohne zu reden. Wer glaubt, seine kleinste Karte ist jetzt dran, legt sie.",
+    bild: (
+      <Tafel
+        beschreibung="Gelegt wurden 12, 37 und 58 - aufsteigend"
+        zeilen={[
+          ["Du", "12", "gut"],
+          ["der andere", "37", "gut"],
+          ["Du", "58", "gut"],
+        ]}
+      />
+    ),
+  },
+  {
+    titel: "Zu früh gelegt",
+    text: "Legst du die 58, und der andere hatte noch die 41, kostet das ein Leben. Alle kleineren Karten fliegen raus, dann geht es weiter. Drei Leben habt ihr am Anfang.",
+    bild: (
+      <Tafel
+        beschreibung="58 gelegt, aber 41 lag noch beim anderen"
+        zeilen={[
+          ["Du legst", "58"],
+          ["der andere hatte", "41", "schlecht"],
+          ["Leben", "−1", "schlecht"],
+        ]}
+      />
+    ),
+  },
+  {
+    titel: "Stufe um Stufe",
+    text: "In Stufe 1 hat jeder eine Karte, in Stufe 2 zwei - bis Stufe 8. Jede Stufe beginnt, wenn beide „Bereit“ gedrückt haben. Nach Stufe 3 und 6 gibt es ein Leben dazu.",
+    bild: (
+      <Tafel
+        beschreibung="Stufe 1 eine Karte, Stufe 2 zwei Karten, Stufe 8 acht Karten"
+        zeilen={[
+          ["Stufe 1", "1 Karte"],
+          ["Stufe 2", "2 Karten"],
+          ["…", ""],
+          ["Stufe 8", "8 Karten"],
+        ]}
+      />
+    ),
+  },
+];
+
+BILDANLEITUNG.maexchen = [
+  {
+    titel: "Was ein Wurf heißt",
+    text: "Zwei Würfel, der höhere ist der Zehner: 5 und 3 ist 53. Am kleinsten ist 31, dann 32 bis 65. Darüber stehen die Pasche von 11 bis 66, ganz oben 21 - das Mäxchen.",
+    bild: (
+      <Nebeneinander
+        teile={[
+          { bild: <Wuerfel augen={[3, 1]} />, unter: "31 - kleinster" },
+          { bild: <Wuerfel augen={[5, 3]} />, unter: "53" },
+          { bild: <Wuerfel augen={[4, 4]} />, unter: "Pasch 4" },
+          { bild: <Wuerfel augen={[2, 1]} />, unter: "Mäxchen" },
+        ]}
+      />
+    ),
+  },
+  {
+    titel: "Ansagen - ehrlich oder nicht",
+    text: "Dein Handy ist der Becher: Nur du siehst, was du gewürfelt hast. Sag einen Wurf an, der höher ist als der vorige. Ob er stimmt, weißt nur du.",
+    bild: (
+      <Nebeneinander
+        teile={[
+          { bild: <Wuerfel augen={[4, 2]} />, unter: "im Becher: 42" },
+          {
+            bild: <Tafel beschreibung="Angesagt: 54" zeilen={[["angesagt", "54"]]} />,
+            unter: "geflunkert",
+          },
+        ]}
+      />
+    ),
+  },
+  {
+    titel: "Glauben oder aufdecken",
+    text: "Glaubst du, würfelst du selbst und musst noch höher ansagen. Deckst du auf und es lag mindestens das Angesagte im Becher, verlierst du ein Leben - sonst der, der geflunkert hat. Ein echtes Mäxchen aufdecken kostet zwei Leben.",
+    bild: (
+      <Tafel
+        beschreibung="Angesagt 54, darunter lag 42: der Ansager verliert ein Leben"
+        zeilen={[
+          ["angesagt", "54"],
+          ["im Becher", "42"],
+          ["Ansager", "−1 Leben", "schlecht"],
+        ]}
+      />
+    ),
+  },
+];
+
+BILDANLEITUNG.schocken = [
+  {
+    titel: "Drei Würfe, Würfel liegen lassen",
+    text: "Wer anfängt, würfelt bis zu dreimal mit drei Würfeln und darf zwischendurch Würfel liegen lassen. So oft er gewürfelt hat, so oft darf danach auch der andere.",
+    bild: <Wuerfel augen={[1, 1, 4]} gehalten={[0, 1]} />,
+  },
+  {
+    titel: "Was gewinnt",
+    text: "Am besten ist Schock aus (drei Einsen), dann Schock (zwei Einsen und eine Zahl), General (drei gleiche) und Straße (drei in Folge). Sonst zählt die Zahl, der höchste Würfel vorn: 6, 4, 2 ist 642.",
+    bild: (
+      <Tafel
+        beschreibung="Die Würfe von hoch nach tief und wie viele Deckel sie bringen"
+        zeilen={[
+          ["Schock aus · 1-1-1", "alles"],
+          ["Schock 5 · 1-1-5", "5 Deckel"],
+          ["General · 4-4-4", "3 Deckel"],
+          ["Straße · 3-4-5", "2 Deckel"],
+          ["Zahl · 6-4-2", "1 Deckel"],
+        ]}
+      />
+    ),
+  },
+  {
+    titel: "Deckel bekommen",
+    text: "Der Verlierer der Runde bekommt so viele Deckel, wie der Wurf des Gewinners wert ist - erst aus der Mitte, dann vom Gewinner. Wer alle dreizehn hat, verliert. Gleich hoch: Wer weniger Würfe brauchte, gewinnt.",
+    bild: (
+      <Tafel
+        beschreibung="Du gewinnst mit General, der andere bekommt drei Deckel"
+        zeilen={[
+          ["Du · General 4", "gewinnt", "gut"],
+          ["der andere · 652", "+3 Deckel", "schlecht"],
+        ]}
+      />
+    ),
+  },
+];
+
+BILDANLEITUNG.zankstapel = [
+  {
+    titel: "Den Vorrat loswerden",
+    text: "Jeder hat einen Vorrat von fünfzehn Karten, die oberste liegt offen. Wer seinen Vorrat zuerst los ist, gewinnt. Dazu gibt es fünf Handkarten und vier eigene Ablagen.",
+    bild: (
+      <Nebeneinander
+        teile={[
+          { bild: <Karten karten={["herz-7"]} />, unter: "Vorrat oben" },
+          {
+            bild: <Karten karten={[null, null, null, null, null]} />,
+            unter: "fünf Handkarten",
+          },
+        ]}
+      />
+    ),
+  },
+  {
+    titel: "Von Ass bis Dame",
+    text: "In der Mitte baut ihr bis zu vier Stapel auf, jeder fängt mit einem Ass an und geht bis zur Dame - die Farbe ist egal. Der König passt überall. Ein voller Stapel wandert zurück in den Stapel.",
+    bild: (
+      <Nebeneinander
+        teile={[
+          { bild: <Karten karten={["pik-A", "herz-2", "karo-3"]} />, unter: "aufwärts" },
+          { bild: <Karten karten={["kreuz-K"]} />, unter: "passt als 4" },
+        ]}
+      />
+    ),
+  },
+  {
+    titel: "Dein Zug",
+    text: "Leg an die Stapel, so viel du kannst: aus der Hand, vom Vorrat oder von deinen Ablagen. Ist die Hand leer, gibt es fünf neue. Zum Schluss legst du eine Handkarte auf eine deiner Ablagen - dann ist der andere dran.",
+    bild: (
+      <Nebeneinander
+        teile={[
+          { bild: <Karten karten={["karo-5"]} />, unter: "an den Stapel" },
+          { bild: <Karten karten={["pik-9"]} />, unter: "auf die Ablage" },
+        ]}
+      />
+    ),
+  },
+];
+
+BILDANLEITUNG.basar = [
+  {
+    titel: "Markt und Hand",
+    text: "Fünf Waren liegen auf dem Markt, fünf hast du auf der Hand - höchstens sieben. Wer dran ist, nimmt eine Ware, tauscht zwei oder mehr gegen ebenso viele vom Markt, oder verkauft.",
+    bild: (
+      <Tafel
+        beschreibung="Auf dem Markt: Safran, Tee, Tee, Salz, Wolle"
+        zeilen={[["Markt", "🌸 🍵 🍵 🧂 🧶"]]}
+      />
+    ),
+  },
+  {
+    titel: "Wer zuerst verkauft",
+    text: "Verkaufen heißt: Karten einer Ware ablegen. Jede bringt den vordersten Preis der Leiste, und die Leiste wird kürzer. Wer zuerst Tee verkauft, bekommt 5, 4, 3 - wer danach kommt, nur noch 3, 2, 1.",
+    bild: (
+      <Tafel
+        beschreibung="Die Preise für Tee: 5, 4, 3, 3, 2, 1"
+        zeilen={[
+          ["Tee", "5 · 4 · 3 · 3 · 2 · 1"],
+          ["3 Tee verkauft", "5 + 4 + 3 + 2 Bonus = 14", "gut"],
+        ]}
+      />
+    ),
+  },
+  {
+    titel: "Bonus und Schluss",
+    text: "Ab drei Karten auf einmal gibt es Bonus: 2, bei vier 4, ab fünf 6 Münzen. Safran und Seide gehen nur zu zweit oder mehr. Schluss ist, wenn der Markt leer bleibt oder drei Waren ausverkauft sind - mehr Münzen gewinnen.",
+    bild: (
+      <Tafel
+        beschreibung="Bonus für drei, vier und fünf Karten"
+        zeilen={[
+          ["3 Karten", "+2"],
+          ["4 Karten", "+4"],
+          ["5 Karten", "+6"],
+        ]}
+      />
+    ),
+  },
+];
+
+BILDANLEITUNG.stadtland = [
+  {
+    titel: "Ein Buchstabe, sechs Spalten",
+    text: "Die Tafel zeigt einen Buchstaben. Schreib zu Stadt, Land, Fluss, Name, Tier und Beruf je ein Wort, das damit anfängt. Fertig? Abgeben - dann haben die anderen noch zwanzig Sekunden.",
+    bild: (
+      <Tafel
+        beschreibung="Buchstabe B: Berlin, Belgien, Bode, Bernd, Bär, Bäcker"
+        zeilen={[
+          ["Stadt", "Berlin"],
+          ["Land", "Belgien"],
+          ["Fluss", "Bode"],
+          ["Name", "Bernd"],
+          ["Tier", "Bär"],
+          ["Beruf", "Bäcker"],
+        ]}
+      />
+    ),
+  },
+  {
+    titel: "Punkte",
+    text: "Ein Wort, das sonst keiner hat: 10 Punkte. Dasselbe wie ein anderer: 5. Als Einziger überhaupt etwas in der Spalte: 20. Beim Werten dürft ihr Wörter streichen, die nicht gelten.",
+    bild: (
+      <Tafel
+        beschreibung="Berlin bei beiden 5 Punkte, Belgien 10, Bode allein 20"
+        zeilen={[
+          ["Berlin · Berlin", "5 und 5"],
+          ["Belgien · Brasilien", "10 und 10"],
+          ["Bode · –", "20", "gut"],
+        ]}
+      />
+    ),
+  },
+];
+BILDANLEITUNG.stadtlandteam = [
+  {
+    titel: "Zu viert",
+    text: "Platz 1 und 3 spielen gegen 2 und 4. Jeder schreibt auf seinem eigenen Handy, am Ende zählt das Team zusammen. Schreibt ihr im Team dasselbe Wort, gibt es auch nur 5.",
+    bild: (
+      <Tafel
+        beschreibung="Team 1 und Team 2 zählen ihre Punkte zusammen"
+        zeilen={[
+          ["Team 1", "Platz 1 + Platz 3"],
+          ["Team 2", "Platz 2 + Platz 4"],
+        ]}
+      />
+    ),
+  },
+  ...BILDANLEITUNG.stadtland,
+];
+
+BILDANLEITUNG.ludo = [
+  {
+    titel: "Raus mit der 6",
+    text: "Alle Figuren warten im Haus. Nur mit einer 6 kommt eine aufs Startfeld - und nach einer 6 würfelst du noch einmal. Ist keine Figur draußen, hast du drei Versuche.",
+    bild: <Wuerfel augen={[6]} />,
+  },
+  {
+    titel: "Laufen und rauswerfen",
+    text: "Zieh eine Figur so viele Felder weiter, wie der Würfel zeigt. Landest du auf einer fremden Figur, muss sie zurück ins Haus. Auf ein Feld mit einer eigenen Figur darfst du nicht.",
+    bild: (
+      <Brett
+        beschreibung="Eine rote Figur zieht drei Felder und wirft die blaue raus"
+        zeilen={["a..b."]}
+        marken={["...x."]}
+      />
+    ),
+  },
+  {
+    titel: "Ins Ziel",
+    text: "Einmal herum, dann geht es in die vier Zielfelder deiner Farbe - nur mit genauer Zahl, und dort wird nicht übersprungen. Wer zuerst alle vier im Ziel hat, gewinnt.",
+    bild: <Brett beschreibung="Vier Zielfelder, zwei schon besetzt" zeilen={["..aa"]} />,
+  },
+];
+BILDANLEITUNG.teamludo = [
+  {
+    titel: "2 gegen 2",
+    text: "Platz 1 und 3 spielen gegen 2 und 4, gewürfelt wird reihum. Die Figuren deines Partners kannst du nicht schlagen. Bist du fertig, würfelst du für deinen Partner weiter.",
+    bild: (
+      <Brett
+        beschreibung="Zwei Teams: die Steine eines Teams haben dieselbe Farbe"
+        zeilen={["abab"]}
+      />
+    ),
+  },
+  ...BILDANLEITUNG.ludo,
+];

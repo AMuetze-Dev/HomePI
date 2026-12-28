@@ -23,6 +23,18 @@
   border-color: var(--reihe-2);
 }
 
+.platz[data-platz="3"] {
+  border-color: var(--reihe-3);
+}
+
+.platz[data-platz="4"] {
+  border-color: var(--reihe-4);
+}
+
+.stand:has(> :nth-child(3)) {
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+}
+
 .wer {
   overflow: hidden;
   font-weight: var(--gewicht-halbfett);
