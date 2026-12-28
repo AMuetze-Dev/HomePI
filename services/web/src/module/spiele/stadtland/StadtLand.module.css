@@ -1,0 +1,93 @@
+/* Stadt, Land, Fluss: der Buchstabe groß, die Felder untereinander. */
+
+.kopf {
+  display: flex;
+  gap: var(--raum-4);
+  align-items: center;
+}
+
+.buchstabe {
+  display: grid;
+  place-items: center;
+  inline-size: 4rem;
+  aspect-ratio: 1;
+  border-radius: var(--rundung-lg);
+  background: var(--farbe-aktion);
+  color: var(--farbe-aktion-schrift);
+  font-size: var(--text-3xl);
+  font-weight: var(--gewicht-fett);
+}
+
+.uhr {
+  margin: 0;
+  color: var(--signal-warnung);
+  font-size: var(--text-xl);
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--gewicht-fett);
+}
+
+.formular {
+  display: grid;
+  gap: var(--raum-2);
+}
+
+.zeile {
+  display: grid;
+  grid-template-columns: 4.5rem 1fr;
+  gap: var(--raum-2);
+  align-items: center;
+  font-weight: var(--gewicht-halbfett);
+}
+
+.rollen {
+  overflow-x: auto;
+}
+
+.tabelle {
+  inline-size: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+}
+
+.tabelle th,
+.tabelle td {
+  padding: var(--raum-2);
+  border-block-end: 1px solid var(--farbe-linie);
+  text-align: start;
+  vertical-align: top;
+}
+
+.tabelle td {
+  min-inline-size: 6rem;
+}
+
+.tabelle td[data-null] .wort {
+  color: var(--farbe-text-leise);
+}
+
+.wort {
+  display: block;
+  font-weight: var(--gewicht-halbfett);
+  overflow-wrap: anywhere;
+}
+
+.wort[data-gestrichen] {
+  text-decoration: line-through;
+}
+
+.punkte {
+  display: block;
+  color: var(--farbe-text-gedaempft);
+  font-variant-numeric: tabular-nums;
+}
+
+.streichen {
+  min-block-size: 2.75rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--farbe-akzent-schrift);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}

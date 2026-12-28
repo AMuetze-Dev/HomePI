@@ -36,6 +36,7 @@ from .regeln.allein import (
     WORT_ALLEIN,
 )
 from .regeln.backgammon import BACKGAMMON
+from .regeln.basar import BASAR
 from .regeln.blackjack import BLACKJACK
 from .regeln.blindflug import BLINDFLUG
 from .regeln.codeknacker import CODE
@@ -44,6 +45,7 @@ from .regeln.einzel import MINENFELD, PATIENCE, PATIENCE_ZUSAMMEN
 from .regeln.entschaerfen import ENTSCHAERFEN
 from .regeln.expedition import EXPEDITION
 from .regeln.fuenf import FUENF
+from .regeln.gleichtakt import GLEICHTAKT
 from .regeln.go import GO
 from .regeln.grenzsteine import GRENZE
 from .regeln.halma import HALMA
@@ -54,6 +56,8 @@ from .regeln.kalaha import KALAHA
 from .regeln.kennen import KENNEN, PAARE
 from .regeln.kreuzwort import KREUZWORT
 from .regeln.kunterbunt import KUNTERBUNT, TEAMBUNT
+from .regeln.ludo import LUDO, TEAMLUDO
+from .regeln.maexchen import MAEXCHEN_SPIEL
 from .regeln.maumau import MAUMAU
 from .regeln.memory import MEMORY, MEMORY_ALLEIN, MEMORY_KLEIN
 from .regeln.muehle import MUEHLE
@@ -71,9 +75,12 @@ from .regeln.reversi import REVERSI
 from .regeln.romme import ROMME
 from .regeln.schach import SCHACH
 from .regeln.schiffe import SCHIFFE
+from .regeln.schocken import SCHOCKEN
 from .regeln.schwimmen import SCHWIMMEN
 from .regeln.sechsundsechzig import SECHSUNDSECHZIG
+from .regeln.seilschaft import SEILSCHAFT
 from .regeln.solitaer import FREIE_ZELLEN, PYRAMIDE
+from .regeln.stadtland import STADTLAND, STADTLAND_TEAM
 from .regeln.stichauftrag import STICH
 from .regeln.sudoku import SUDOKU
 from .regeln.tagesduell import TAGESDUELLE
@@ -86,6 +93,7 @@ from .regeln.wettlauf import SUDOKU_RENNEN, TAGESWORT, WORTRENNEN
 from .regeln.whist import WHIST
 from .regeln.wortduell import WORTDUELL
 from .regeln.wuerfelpoker import WUERFELPOKER
+from .regeln.zankstapel import ZANKSTAPEL
 from .regeln.zusammen import FLUCHT, LOTSE
 
 #: Alle Spiele, in der Reihenfolge der Auswahl.
@@ -103,6 +111,7 @@ _ALLE: tuple[Spiel[Any], ...] = (
     CODE,
     NEBEL,
     BACKGAMMON,
+    LUDO,
     TATORT,
     SUDOKU,
     KREUZWORT,
@@ -113,6 +122,10 @@ _ALLE: tuple[Spiel[Any], ...] = (
     BLACKJACK,
     POKER,
     HOEHER,
+    MAEXCHEN_SPIEL,
+    SCHOCKEN,
+    ZANKSTAPEL,
+    BASAR,
     SCHWIMMEN,
     SECHSUNDSECHZIG,
     ROMME,
@@ -124,11 +137,14 @@ _ALLE: tuple[Spiel[Any], ...] = (
     KUNTERBUNT,
     EXPEDITION,
     GRENZE,
+    STADTLAND,
     SUDOKU_RENNEN,
     WORTRENNEN,
     TAGESWORT,
     QUIZTAG,
     *TAGESDUELLE,
+    SEILSCHAFT,
+    GLEICHTAKT,
     BLINDFLUG,
     STICH,
     PATIENCE_ZUSAMMEN,
@@ -154,6 +170,8 @@ _ALLE: tuple[Spiel[Any], ...] = (
     TEAMSCHIFFE,
     *TEAMBRETTER,
     TEAMBUNT,
+    TEAMLUDO,
+    STADTLAND_TEAM,
     TANDEM,
     PAARE,
     WHIST,

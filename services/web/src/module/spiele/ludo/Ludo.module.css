@@ -1,0 +1,130 @@
+/* Ludo: ein Kreuz aus Feldern, vier Häuser in den Ecken. */
+
+.brett {
+  display: grid;
+  grid-template-columns: repeat(11, 1fr);
+  grid-template-rows: repeat(11, 1fr);
+  gap: 2px;
+  inline-size: 100%;
+  max-inline-size: 30rem;
+  aspect-ratio: 1;
+}
+
+.feld {
+  position: relative;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--farbe-rand-stark);
+  border-radius: 50%;
+  background: var(--farbe-flaeche-erhoben);
+}
+
+.feld[data-farbe="0"] {
+  background: color-mix(
+    in srgb,
+    var(--kartenfarbe-rot) 30%,
+    var(--farbe-flaeche-erhoben)
+  );
+}
+
+.feld[data-farbe="1"] {
+  background: color-mix(
+    in srgb,
+    var(--kartenfarbe-gelb) 35%,
+    var(--farbe-flaeche-erhoben)
+  );
+}
+
+.feld[data-farbe="2"] {
+  background: color-mix(
+    in srgb,
+    var(--kartenfarbe-gruen) 30%,
+    var(--farbe-flaeche-erhoben)
+  );
+}
+
+.feld[data-farbe="3"] {
+  background: color-mix(
+    in srgb,
+    var(--kartenfarbe-blau) 30%,
+    var(--farbe-flaeche-erhoben)
+  );
+}
+
+.feld[data-leer] {
+  opacity: 0.35;
+}
+
+.figur {
+  z-index: 1;
+  inline-size: 80%;
+  aspect-ratio: 1;
+  padding: 0;
+  border: 2px solid var(--ton-50);
+  border-radius: 50%;
+  box-shadow: 0 1px 3px color-mix(in srgb, var(--ton-950) 45%, transparent);
+}
+
+.figur[data-farbe="0"] {
+  background: var(--kartenfarbe-rot);
+}
+
+.figur[data-farbe="1"] {
+  background: var(--kartenfarbe-gelb);
+}
+
+.figur[data-farbe="2"] {
+  background: var(--kartenfarbe-gruen);
+}
+
+.figur[data-farbe="3"] {
+  background: var(--kartenfarbe-blau);
+}
+
+button.figur:not(:disabled) {
+  cursor: pointer;
+  outline: 3px solid var(--farbe-text);
+  outline-offset: 1px;
+  animation: hueppen 900ms ease-in-out infinite alternate;
+}
+
+@keyframes hueppen {
+  to {
+    transform: translateY(-12%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  button.figur:not(:disabled) {
+    animation: none;
+  }
+}
+
+.marke {
+  display: inline-block;
+  inline-size: 0.9em;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  vertical-align: -0.1em;
+}
+
+.marke[data-farbe="0"] {
+  background: var(--kartenfarbe-rot);
+}
+
+.marke[data-farbe="1"] {
+  background: var(--kartenfarbe-gelb);
+}
+
+.marke[data-farbe="2"] {
+  background: var(--kartenfarbe-gruen);
+}
+
+.marke[data-farbe="3"] {
+  background: var(--kartenfarbe-blau);
+}
+
+.wurf {
+  display: inline-block;
+  inline-size: 3rem;
+}

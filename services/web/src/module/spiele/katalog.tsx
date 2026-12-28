@@ -49,6 +49,14 @@ import { QuizTagSpieler, QuizTagTafel } from "./tag/QuizTag";
 import { BJSpieler, BJTafel } from "./zocken/Blackjack";
 import { HoldemSpieler, HoldemTafel } from "./zocken/Holdem";
 import { HTSpieler, HTTafel } from "./zocken/HoeherTiefer";
+import { BasarSpieler, BasarTafel } from "./zocken/Basar";
+import { MaexSpieler, MaexTafel } from "./zocken/Maexchen";
+import { SchockSpieler, SchockTafel } from "./zocken/Schocken";
+import { SeilSpieler, SeilTafel } from "./zocken/Seilschaft";
+import { TaktSpieler, TaktTafel } from "./zocken/Gleichtakt";
+import { ZankSpieler, ZankTafel } from "./zocken/Zankstapel";
+import { LudoSpieler, LudoTafel } from "./ludo/Ludo";
+import { StadtSpieler, StadtTafel } from "./stadtland/StadtLand";
 import { MemorySpieler, MemoryTafel } from "./memory/MemorySpieler";
 import { MauTafel } from "./maumau/MauTafel";
 import { MuehleSpieler } from "./muehle/MuehleSpieler";
@@ -158,6 +166,15 @@ const ANSICHTEN: Record<PartieSicht["spiel"], Ansichten> = {
   quiztag: { Spieler: QuizTagSpieler, Tafel: QuizTagTafel },
   poker: { Spieler: HoldemSpieler, Tafel: HoldemTafel },
   hoehertiefer: { Spieler: HTSpieler, Tafel: HTTafel },
+  seilschaft: { Spieler: SeilSpieler, Tafel: SeilTafel },
+  gleichtakt: { Spieler: TaktSpieler, Tafel: TaktTafel },
+  maexchen: { Spieler: MaexSpieler, Tafel: MaexTafel },
+  schocken: { Spieler: SchockSpieler, Tafel: SchockTafel },
+  zankstapel: { Spieler: ZankSpieler, Tafel: ZankTafel },
+  basar: { Spieler: BasarSpieler, Tafel: BasarTafel },
+  /** Auch zu viert - die Sicht sagt, wie viele Plätze es sind. */
+  stadtland: { Spieler: StadtSpieler, Tafel: StadtTafel },
+  ludo: { Spieler: LudoSpieler, Tafel: LudoTafel },
   schwimmen: { Spieler: SchwimmSpieler, Tafel: SchwimmTafel },
   sechsundsechzig: { Spieler: SechsSpieler, Tafel: SechsTafel },
   romme: { Spieler: RommeSpieler, Tafel: RommeTafel },

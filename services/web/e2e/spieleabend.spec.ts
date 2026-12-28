@@ -75,6 +75,9 @@ async function setzDich(handy: Page, name: string) {
 /** Wählt die Spielart. Die Leiste oben klebt und deckt den Umschalter zu,
  * wenn Playwright ihn an den oberen Rand rollt - deshalb erst nach oben. */
 async function spielart(handy: Page, name: string) {
+  // Schon gewählt: nicht noch einmal klicken - eine laufende Uhr in der
+  // Partie darüber lässt die lange Seite sonst nie ruhig genug stehen.
+  if (await handy.getByRole("radio", { name }).isChecked()) return;
   await handy.evaluate(() => window.scrollTo(0, 0));
   await handy
     .getByRole("radiogroup", { name: "Spielart" })
@@ -353,6 +356,8 @@ test.describe("Ein Spieleabend", () => {
   });
 
   test("Blackjack: beide setzen, stehen, die Bank deckt auf", async () => {
+    // Die Seite trägt inzwischen viele Spiele; das Setzen dauert am Handy.
+    test.slow();
     await gibAuf(aaron);
     await spielart(aaron, "Duell");
     await aaron.getByRole("button", { name: /^Blackjack/ }).click();
@@ -402,6 +407,85 @@ test.describe("Ein Spieleabend", () => {
     await expect(aaron.getByRole("button", { name: "Antworten" })).toBeVisible();
     await expect(lisa.getByText("spielt gerade")).toBeVisible();
     await expect(lisa.getByText(/^Frage 1 von 3/)).toHaveCount(0);
+    await ohneSeitwaerts(aaron, lisa);
+  });
+  test("Seilschaft: verdeckte Würfel, offen an die Aufgabe gelegt", async () => {
+    await gibAuf(aaron);
+    await spielart(aaron, "Teamwork");
+    await aaron.getByRole("button", { name: /^Seilschaft/ }).click();
+    await expect(tafel.getByRole("list", { name: "Aufgaben" })).toBeVisible();
+    const zuerst = (await aaron
+      .getByText("Du bist dran: Tipp einen deiner Würfel an.")
+      .isVisible())
+      ? aaron
+      : lisa;
+    await zuerst
+      .getByRole("button", { name: /^Dein Würfel: \d$/ })
+      .first()
+      .click();
+    await zuerst
+      .getByRole("button", { name: /legen$/ })
+      .first()
+      .click();
+    // Der gelegte Würfel ist offen - auf der Tafel und beim anderen.
+    await expect(tafel.getByRole("img", { name: /^(Aaron|Lisa): \d$/ })).toBeVisible();
+    await expect(zuerst.getByText(/legt - kein Wort!$/)).toBeVisible();
+    await ohneSeitwaerts(aaron, lisa);
+  });
+
+  test("Mäxchen: verdeckt ansagen, der andere deckt auf", async () => {
+    await gibAuf(aaron, "Lösung aufdecken");
+    await spielart(lisa, "Duell");
+    await lisa.getByRole("button", { name: /^Mäxchen/ }).click();
+    const becher = (handy: Page) =>
+      handy.getByRole("region", { name: "Unter deinem Becher" });
+    await expect
+      .poll(async () => (await becher(aaron).count()) + (await becher(lisa).count()))
+      .toBe(1);
+    const [ansager, anderer] = (await becher(aaron).isVisible())
+      ? [aaron, lisa]
+      : [lisa, aaron];
+    await expect(becher(anderer)).toHaveCount(0);
+    await ansager
+      .getByRole("group", { name: "Ansagen" })
+      .getByRole("button")
+      .first()
+      .click();
+    await anderer.getByRole("button", { name: "Aufdecken" }).click();
+    await expect(tafel.getByRole("region", { name: "Letzte Runde" })).toBeVisible();
+    await ohneSeitwaerts(aaron, lisa);
+  });
+
+  test("Stadt, Land, Fluss: abgeben und gemeinsam werten", async () => {
+    await gibAuf(lisa);
+    await spielart(aaron, "Duell");
+    await aaron.getByRole("button", { name: /^Stadt, Land, Fluss/ }).click();
+    const buchstabe = (await tafel
+      .getByLabel(/^Buchstabe /)
+      .getAttribute("aria-label"))!.slice(-1);
+    await aaron.getByRole("textbox", { name: "Stadt" }).fill(`${buchstabe}aaronstadt`);
+    await lisa.getByRole("textbox", { name: "Stadt" }).fill(`${buchstabe}aaronstadt`);
+    await lisa.getByRole("textbox", { name: "Tier" }).fill(`${buchstabe}lisatier`);
+    await aaron.getByRole("button", { name: "Fertig - Stopp!" }).click();
+    await expect(lisa.getByRole("timer")).toBeVisible();
+    await lisa.getByRole("button", { name: "Abgeben" }).click();
+    await expect(tafel.getByRole("table")).toBeVisible();
+    // Dasselbe Wort: 5 für beide; allein in der Spalte: 20.
+    await expect(tafel.getByRole("listitem", { name: "Aaron: 5 Punkte" })).toBeVisible();
+    await expect(tafel.getByRole("listitem", { name: "Lisa: 25 Punkte" })).toBeVisible();
+    await ohneSeitwaerts(aaron, lisa);
+  });
+
+  test("Ludo: würfeln, das Brett passt aufs Handy", async () => {
+    await gibAuf(aaron);
+    await spielart(aaron, "Duell");
+    await aaron.getByRole("button", { name: /^Ludo/ }).click();
+    await expect(tafel.getByRole("group", { name: "Ludo-Brett" })).toBeVisible();
+    const zuerst = (await aaron.getByRole("button", { name: "Würfeln" }).isVisible())
+      ? aaron
+      : lisa;
+    await zuerst.getByRole("button", { name: "Würfeln" }).click();
+    await expect(zuerst.getByText(/würfelt eine \d/)).toBeVisible();
     await ohneSeitwaerts(aaron, lisa);
   });
 });
