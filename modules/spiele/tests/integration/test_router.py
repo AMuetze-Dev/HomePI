@@ -593,3 +593,20 @@ async def test_der_abend_zaehlt_nur_diesen_tisch(geraet: Geraete) -> None:
         assert vorher["abend"]["partien"] == 0
         nach = (await b.post(f"/spiele/tische/{code}/aufgeben")).json()
         assert nach["abend"]["partien"] == 1 and nach["abend"]["siege"] == [1, 0]
+
+
+async def test_spiel_des_tages_jeder_spielt_sein_eigenes(geraet: Geraete) -> None:
+    async with geraet() as a, geraet() as b:
+        spiele = (await a.get("/spiele/")).json()["spiele"]
+        tages = {s["kennung"] for s in spiele if s["tagesgebunden"]}
+        assert {"tageswort", "memorytag", "sudokutag", "codetag"} <= tages
+        code, stand = await tisch_mit(a, b, "memorytag")
+        assert stand["partie"]["innen"] is None
+        stand = await zug(a, code, art="los")
+        assert stand["partie"]["innen"]["spiel"] == "memory"
+        assert stand["partie"]["gestartet"] == [True, False]
+        stand = await zug(a, code, art="aufdecken", feld=0)
+        assert stand["partie"]["innen"]["offen"] == [0]
+        anders = (await b.get(f"/spiele/tische/{code}")).json()
+        assert anders["partie"]["innen"] is None
+        assert sorted(anders["am_zug"]) == [1, 2]

@@ -326,4 +326,29 @@ test.describe("Ein Spieleabend", () => {
     await expect(aaron.getByRole("group", { name: "Grenzsteine" })).toBeVisible();
     await ohneSeitwaerts(aaron, lisa, tom);
   });
+
+  test("Memory des Tages: jeder spielt sein eigenes, die offene Karte leuchtet", async () => {
+    await gibAuf(lisa);
+    await spielart(aaron, "Duell");
+    await expect(aaron.getByRole("heading", { name: /Spiele des Tages/ })).toBeVisible();
+    await aaron.getByRole("button", { name: /^Memory des Tages/ }).click();
+    await expect(lisa.getByRole("button", { name: "Los", exact: true })).toBeVisible();
+
+    await aaron.getByRole("button", { name: "Los", exact: true }).click();
+    const karten = aaron.getByRole("group", { name: "Memory-Karten" });
+    await karten.getByRole("button", { name: "Karte 1: verdeckt" }).click();
+    await expect(
+      karten.getByRole("button", { name: /^Karte 1: .+, aufgedeckt$/ }),
+    ).toBeVisible();
+    await expect(aaron.getByRole("timer")).toBeVisible();
+
+    // Lisa sieht, dass Aaron spielt - sein Brett nicht.
+    await expect(lisa.getByText("spielt gerade")).toBeVisible();
+    await expect(lisa.getByRole("group", { name: "Memory-Karten" })).toHaveCount(0);
+    await ohneSeitwaerts(aaron, lisa);
+    await karten.getByRole("button", { name: "Karte 2: verdeckt" }).click();
+    await expect(
+      karten.getByRole("button", { name: /^Karte 2: .+, aufgedeckt$|^Karte 2: [^,]+$/ }),
+    ).toBeVisible();
+  });
 });

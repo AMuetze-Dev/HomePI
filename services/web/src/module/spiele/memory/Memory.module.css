@@ -33,9 +33,37 @@
   transform: translateY(-2px);
 }
 
+/* Gerade aufgedeckt: deutlich hervorgehoben - auch auf dem Handy dessen,
+   der zuschaut, und auf dem Fernseher. Angehoben, kräftiger Rahmen, Schein. */
 .karte[data-frisch] {
+  z-index: 1;
+  border-width: 4px;
   border-color: var(--farbe-akzent);
-  box-shadow: 0 0 0 2px var(--farbe-akzent);
+  background: color-mix(in srgb, var(--farbe-akzent) 22%, var(--farbe-flaeche-erhoben));
+  box-shadow:
+    0 0 0 4px color-mix(in srgb, var(--farbe-akzent) 45%, transparent),
+    0 10px 24px color-mix(in srgb, var(--ton-900) 35%, transparent);
+  transform: translateY(-4px) scale(1.06);
+  animation: aufdecken 280ms ease-out;
+}
+
+/* Zwei offen, die nicht passen: warnfarben, bis weitergetippt wird. */
+.karte[data-frisch][data-daneben] {
+  border-color: var(--signal-warnung);
+  background: color-mix(in srgb, var(--signal-warnung) 22%, var(--farbe-flaeche-erhoben));
+  box-shadow:
+    0 0 0 4px color-mix(in srgb, var(--signal-warnung) 45%, transparent),
+    0 10px 24px color-mix(in srgb, var(--ton-900) 35%, transparent);
+}
+
+@keyframes aufdecken {
+  from {
+    transform: rotateY(90deg) scale(1);
+  }
+
+  to {
+    transform: translateY(-4px) scale(1.06);
+  }
 }
 
 .karte[data-besitzer="1"] {
@@ -102,5 +130,10 @@
 @media (prefers-reduced-motion: reduce) {
   .karte {
     transition: none;
+  }
+
+  .karte[data-frisch] {
+    animation: none;
+    transform: none;
   }
 }

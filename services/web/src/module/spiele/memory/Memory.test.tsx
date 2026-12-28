@@ -50,7 +50,9 @@ describe("Memory am Handy", () => {
         ziehe={vi.fn()}
       />,
     );
-    expect(karten().getByRole("button", { name: "Karte 6: Apfel" })).toBeDisabled();
+    expect(
+      karten().getByRole("button", { name: "Karte 6: Apfel, aufgedeckt" }),
+    ).toBeDisabled();
     expect(
       karten().getByRole("button", { name: "Karte 1: Hund, gefunden von Lisa" }),
     ).toBeDisabled();
@@ -70,7 +72,9 @@ describe("Memory am Handy", () => {
       />,
     );
     expect(screen.getByText("Passt nicht - merk sie dir.")).toBeInTheDocument();
-    expect(karten().getByRole("button", { name: "Karte 1: Bär" })).toBeEnabled();
+    expect(
+      karten().getByRole("button", { name: "Karte 1: Bär, aufgedeckt" }),
+    ).toBeEnabled();
   });
 
   it("wartet, solange der andere dran ist", () => {

@@ -2,7 +2,15 @@ import type { ComponentType } from "react";
 
 import { MinenSpieler, MinenTafel } from "./allein/MinenSpieler";
 import { PatienceSpieler, PatienceTafel } from "./allein/PatienceSpieler";
-import type { AlleinSicht, PartieSicht, TeamBrettSicht, Tischsicht, Zug } from "./api";
+import type {
+  AlleinSicht,
+  PartieSicht,
+  TagesSicht,
+  TeamBrettSicht,
+  Tischsicht,
+  Zug,
+} from "./api";
+import brett from "./Brettspiel.module.css";
 import { teamVon } from "./plaetze";
 import { teamName } from "./teams/teams";
 import { FlugSpieler } from "./blindflug/FlugSpieler";
@@ -57,6 +65,7 @@ import { RommeSpieler } from "./romme/RommeSpieler";
 import { RommeTafel } from "./romme/RommeTafel";
 import { BombeSpieler } from "./bombe/BombeSpieler";
 import { BombeTafel } from "./bombe/BombeTafel";
+import { TagesStart, Tageswertung } from "./tag/Tageswertung";
 import { RateSpieler, RateTafel } from "./party/Raten";
 import { WhistSpieler, WhistTafel } from "./whist/Whist";
 import { FluchtSpieler, FluchtTafel } from "./zusammen/Flucht";
@@ -237,7 +246,40 @@ function TeamBrettTafel({ sicht, namen }: TafelProps<TeamBrettSicht>) {
   return <Ansicht sicht={sicht.innen} namen={[teamName(namen, 1), teamName(namen, 2)]} />;
 }
 
+/**
+ * Spiel des Tages: Vor dem Los nur der Stand und der Knopf, danach das
+ * eigene Rätsel - als Allein-Spiel, denn jeder spielt seine eigene Kopie.
+ */
+function TagesSpieler({ sicht, sitz, namen, ziehe }: SpielerProps<TagesSicht>) {
+  return (
+    <div className={brett.spiel}>
+      <Tageswertung sicht={sicht} sitz={sitz} namen={namen} />
+      {sicht.innen === null ? (
+        <TagesStart sicht={sicht} sitz={sitz} namen={namen} ziehe={ziehe} />
+      ) : (
+        <SpielerAnsicht
+          sicht={sicht.innen}
+          sitz={1}
+          namen={[namen[sitz - 1] ?? "Du", ""]}
+          ziehe={ziehe}
+          allein
+        />
+      )}
+    </div>
+  );
+}
+
+function TagesTafel({ sicht, namen }: TafelProps<TagesSicht>) {
+  return (
+    <div className={brett.tafel}>
+      <p className={brett.auftrag}>Jeder spielt auf dem eigenen Handy - wann er will.</p>
+      <Tageswertung sicht={sicht} sitz={null} namen={namen} />
+    </div>
+  );
+}
+
 export function SpielerAnsicht({ sicht, ...rest }: SpielerProps<Tischsicht>) {
+  if (sicht.spiel === "tagesduell") return <TagesSpieler {...rest} sicht={sicht} />;
   if (sicht.spiel === "allein") return <AlleinSpieler {...rest} sicht={sicht} />;
   if (sicht.spiel === "teambrett") return <TeamBrettSpieler {...rest} sicht={sicht} />;
   const Ansicht = ANSICHTEN[sicht.spiel].Spieler as ComponentType<
@@ -247,6 +289,7 @@ export function SpielerAnsicht({ sicht, ...rest }: SpielerProps<Tischsicht>) {
 }
 
 export function TafelAnsicht({ sicht, namen }: TafelProps<Tischsicht>) {
+  if (sicht.spiel === "tagesduell") return <TagesTafel sicht={sicht} namen={namen} />;
   if (sicht.spiel === "allein") return <AlleinTafel sicht={sicht} namen={namen} />;
   if (sicht.spiel === "teambrett") return <TeamBrettTafel sicht={sicht} namen={namen} />;
   const Ansicht = ANSICHTEN[sicht.spiel].Tafel as ComponentType<TafelProps<PartieSicht>>;

@@ -19,6 +19,7 @@ function Karten({
   onTipp?: (feld: number) => void;
 }) {
   const offen = new Set(sicht.offen);
+  const daneben = sicht.offen.length === 2;
   return (
     <Feldbrett
       name="Memory-Karten"
@@ -41,8 +42,12 @@ function Karten({
             ? `, gefunden von ${namen[besitzer - 1] ?? `Spieler ${besitzer}`}`
             : "";
         return {
-          zustand: `${bild.name}${von}`,
-          daten: { besitzer: besitzer || undefined, frisch: offen.has(i) },
+          zustand: `${bild.name}${offen.has(i) ? ", aufgedeckt" : ""}${von}`,
+          daten: {
+            besitzer: besitzer || undefined,
+            frisch: offen.has(i),
+            daneben: daneben && offen.has(i),
+          },
           inhalt: (
             <span className={stil.bild} aria-hidden="true">
               {bild.zeichen}

@@ -1,0 +1,46 @@
+.wertung {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--raum-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.zeile {
+  display: grid;
+  gap: var(--raum-1);
+  min-inline-size: 0;
+  padding: var(--raum-2) var(--raum-3);
+  border-inline-start: 4px solid var(--reihe-1);
+  border-radius: var(--rundung-sm);
+  background: var(--farbe-flaeche-gedaempft);
+}
+
+.zeile[data-platz="2"] {
+  border-color: var(--reihe-2);
+}
+
+.wer {
+  overflow: hidden;
+  font-weight: var(--gewicht-halbfett);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.stand {
+  color: var(--farbe-text-gedaempft);
+  font-variant-numeric: tabular-nums;
+}
+
+.zeile[data-fertig] .stand {
+  color: var(--farbe-text);
+  font-size: var(--text-lg);
+  font-weight: var(--gewicht-fett);
+}
+
+.vorgelegt {
+  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: var(--gewicht-fett);
+}

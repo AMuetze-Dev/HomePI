@@ -274,6 +274,7 @@ async def uebersicht() -> Uebersicht:
                 gemeinsam=s.gemeinsam,
                 modus=s.modus,
                 familie=s.familie,
+                tagesgebunden=s.tagesgebunden,
             )
             for s in dienst.SPIELE.values()
         ]

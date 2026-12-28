@@ -89,7 +89,7 @@ function Familiengruppe({
   gesperrt,
   grund,
 }: {
-  familie: (typeof FAMILIEN)[number];
+  familie: { wort: string };
   spiele: SpielInfo[];
   onWahl: ((kennung: string) => void) | undefined;
   gesperrt: boolean;
@@ -152,6 +152,9 @@ export function Spielesammlung({
   if (!modus) return null;
   const imModus = spiele.filter((s) => s.modus === modus.wert);
   const losbar = imModus.some((s) => grund(s) === null);
+  // Spiele des Tages zuerst: dasselbe Rätsel für beide, gespielt, wann jeder will.
+  const heute = imModus.filter((s) => s.tagesgebunden);
+  const sonst = imModus.filter((s) => !s.tagesgebunden);
 
   function waehle(wert: Modus) {
     setGewaehlt(wert);
@@ -184,8 +187,17 @@ export function Spielesammlung({
           </Knopf>
         )}
       </div>
+      {heute.length > 0 && (
+        <Familiengruppe
+          familie={{ wort: "Spiele des Tages" }}
+          spiele={heute}
+          onWahl={onWahl}
+          gesperrt={gesperrt}
+          grund={grund}
+        />
+      )}
       {FAMILIEN.map((f) => {
-        const liste = imModus.filter((s) => s.familie === f.wert);
+        const liste = sonst.filter((s) => s.familie === f.wert);
         return liste.length > 0 ? (
           <Familiengruppe
             key={f.wert}
