@@ -1,4 +1,5 @@
 import { schnittstelle } from "../../api/schnittstelle";
+import type { OeffentlicheFrage } from "../quiz/api";
 
 /**
  * Zugriff auf das eigene Backend.
@@ -1012,7 +1013,101 @@ export interface TeamSchiffeSicht {
   schuetze: number | null;
 }
 
+export type BJStatus = "setzt" | "spielt" | "steht" | "ueber" | "blackjack";
+
+export interface BJSicht {
+  spiel: "blackjack";
+  /** Die zweite Karte der Bank ist `null`, solange gespielt wird. */
+  bank: (string | null)[];
+  bank_wert: number | null;
+  haende: string[][];
+  werte: number[];
+  einsatz: number[];
+  status: BJStatus[];
+  chips: number[];
+  gewinn: number[];
+  phase: "setzen" | "spielen" | "auswertung";
+  runde: number;
+  runden: number;
+  /** Die Einsätze, die dieses Gerät setzen kann. */
+  einsaetze: number[];
+  am_zug: number[];
+  darf_doppeln: boolean;
+}
+
+export interface HoldemAusgang {
+  gewinner: number | null;
+  pott: number;
+  /** Aufgedeckt - beim Aussteigen zeigt der Sieger nichts. */
+  gezeigt: boolean;
+  haende: string[];
+  grund: string;
+}
+
+export interface HoldemSicht {
+  spiel: "poker";
+  /** Je Platz zwei Karten; die des anderen sind `null`, bis aufgedeckt wird. */
+  haende: (string | null)[][];
+  board: string[];
+  stapel_chips: number[];
+  setzt: number[];
+  pott: number;
+  strasse: "preflop" | "flop" | "turn" | "river" | "aus";
+  knopf: number;
+  blinds: number[];
+  hand: number;
+  haende_max: number;
+  aktion: string[];
+  am_zug: number[];
+  meine_hand: string | null;
+  zu_zahlen: number;
+  min_auf: number;
+  max_auf: number;
+  ausgang: HoldemAusgang | null;
+}
+
+export type Richtung = "hoeher" | "tiefer";
+
+export interface HTSicht {
+  spiel: "hoehertiefer";
+  offen: string;
+  punkte: number[];
+  runde: number;
+  runden: number;
+  getippt: boolean[];
+  mein_tipp: Richtung | null;
+  letzte: { vorher: string; karte: string; tipps: Richtung[]; richtig: boolean[] } | null;
+  am_zug: number[];
+}
+
+export interface QuizTagRueckblick {
+  frage: OeffentlicheFrage;
+  meine: string;
+  /** `null` bei der Schätzung, solange der andere nicht fertig ist. */
+  richtig: boolean | null;
+  andere: string | null;
+  andere_richtig: boolean | null;
+}
+
+export interface QuizTagSicht {
+  spiel: "quiztag";
+  quelle: "ki" | "vorrat";
+  anzahl: number;
+  stand: ("offen" | "laeuft" | "fertig")[];
+  start: string | null;
+  dauer: (number | null)[];
+  /** Die offene Frage - genau in der Form einer Quizfrage. */
+  frage: OeffentlicheFrage | null;
+  punkte: number[] | null;
+  auswertung: QuizTagRueckblick[];
+  am_zug: number[];
+}
+
 export type PartieSicht =
+  | QuizTagSicht
+  | BJSicht
+  | HoldemSicht
+  | HTSicht
   | MemorySicht
   | TandemSicht
   | PyramidenSicht

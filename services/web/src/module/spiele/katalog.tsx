@@ -45,6 +45,10 @@ import { KreuzTafel } from "./kreuz/KreuzTafel";
 import { KalahaSpieler } from "./kalaha/KalahaSpieler";
 import { KalahaTafel } from "./kalaha/KalahaTafel";
 import { MauSpieler } from "./maumau/MauSpieler";
+import { QuizTagSpieler, QuizTagTafel } from "./tag/QuizTag";
+import { BJSpieler, BJTafel } from "./zocken/Blackjack";
+import { HoldemSpieler, HoldemTafel } from "./zocken/Holdem";
+import { HTSpieler, HTTafel } from "./zocken/HoeherTiefer";
 import { MemorySpieler, MemoryTafel } from "./memory/MemorySpieler";
 import { MauTafel } from "./maumau/MauTafel";
 import { MuehleSpieler } from "./muehle/MuehleSpieler";
@@ -150,6 +154,10 @@ const ANSICHTEN: Record<PartieSicht["spiel"], Ansichten> = {
   hex: { Spieler: HexSpieler, Tafel: HexTafel },
   go: { Spieler: GoSpieler, Tafel: GoTafel },
   maumau: { Spieler: MauSpieler, Tafel: MauTafel },
+  blackjack: { Spieler: BJSpieler, Tafel: BJTafel },
+  quiztag: { Spieler: QuizTagSpieler, Tafel: QuizTagTafel },
+  poker: { Spieler: HoldemSpieler, Tafel: HoldemTafel },
+  hoehertiefer: { Spieler: HTSpieler, Tafel: HTTafel },
   schwimmen: { Spieler: SchwimmSpieler, Tafel: SchwimmTafel },
   sechsundsechzig: { Spieler: SechsSpieler, Tafel: SechsTafel },
   romme: { Spieler: RommeSpieler, Tafel: RommeTafel },

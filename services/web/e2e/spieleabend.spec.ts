@@ -351,4 +351,57 @@ test.describe("Ein Spieleabend", () => {
       karten.getByRole("button", { name: /^Karte 2: .+, aufgedeckt$|^Karte 2: [^,]+$/ }),
     ).toBeVisible();
   });
+
+  test("Blackjack: beide setzen, stehen, die Bank deckt auf", async () => {
+    await gibAuf(aaron);
+    await spielart(aaron, "Duell");
+    await aaron.getByRole("button", { name: /^Blackjack/ }).click();
+    await aaron.getByRole("button", { name: "10 setzen" }).click();
+    await lisa.getByRole("button", { name: "20 setzen" }).click();
+    for (const handy of [aaron, lisa]) {
+      await expect(handy.getByRole("group", { name: "Deine Hand" })).toBeVisible();
+      const stehen = handy.getByRole("button", { name: "Stehen" });
+      if (await stehen.isVisible()) await stehen.click();
+    }
+    await expect(aaron.getByText(/^Bank hat \d+/)).toBeVisible();
+    await expect(tafel.getByRole("list", { name: "Chips" })).toBeVisible();
+    await ohneSeitwaerts(aaron, lisa);
+  });
+
+  test("Poker: mitgehen, checken - dann kommt der Flop", async () => {
+    await gibAuf(lisa);
+    await spielart(lisa, "Duell");
+    await lisa.getByRole("button", { name: /^Poker/ }).click();
+    for (const handy of [aaron, lisa]) {
+      await expect(handy.getByRole("status", { name: "Pott 15" })).toBeVisible();
+    }
+    const [zuerst, dann] = (await aaron
+      .getByRole("button", { name: "Mitgehen (5)" })
+      .isVisible())
+      ? [aaron, lisa]
+      : [lisa, aaron];
+    // Die Karten des anderen bleiben zu.
+    await expect(
+      zuerst.getByRole("img", { name: "verdeckte Karte" }).first(),
+    ).toBeVisible();
+    await zuerst.getByRole("button", { name: "Mitgehen (5)" }).click();
+    await dann.getByRole("button", { name: "Checken" }).click();
+    await expect(tafel.getByText(/^Flop · Hand 1 von 16/)).toBeVisible();
+    await expect(tafel.getByRole("group", { name: "Karten in der Mitte" })).toBeVisible();
+    await ohneSeitwaerts(aaron, lisa);
+  });
+
+  test("Quiz des Tages: Los, und die erste Frage sieht nur, wer spielt", async () => {
+    await gibAuf(aaron);
+    await spielart(aaron, "Duell");
+    await aaron.getByRole("button", { name: /^Quiz des Tages/ }).click();
+    // Ohne Gemini-Schlüssel kommen die Fragen aus dem Vorrat.
+    await expect(lisa.getByText("Heute aus dem eingebauten Fragenvorrat.")).toBeVisible();
+    await aaron.getByRole("button", { name: "Los", exact: true }).click();
+    await expect(aaron.getByText(/^Frage 1 von 3/)).toBeVisible();
+    await expect(aaron.getByRole("button", { name: "Antworten" })).toBeVisible();
+    await expect(lisa.getByText("spielt gerade")).toBeVisible();
+    await expect(lisa.getByText(/^Frage 1 von 3/)).toHaveCount(0);
+    await ohneSeitwaerts(aaron, lisa);
+  });
 });

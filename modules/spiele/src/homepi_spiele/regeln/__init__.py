@@ -74,6 +74,9 @@ class Spiel[Z: BaseModel](ABC):
     #: Das Spiel braucht die Uhr: Der Dienst gibt jedem Zug ``jetzt`` mit
     #: (ISO-Zeitpunkt, vom Server - was der Browser schickt, wird ersetzt).
     zeitgebunden: ClassVar[bool] = False
+    #: Das Spiel bekommt etwas aus der Datenbank mit - etwa die Fragen des
+    #: Tages. Der Router holt es, ``neu_mit`` bekommt es; ohne bleibt ``neu``.
+    vorgabe: ClassVar[str | None] = None
 
     @property
     def gemeinsam(self) -> bool:
@@ -82,6 +85,10 @@ class Spiel[Z: BaseModel](ABC):
 
     @abstractmethod
     def neu(self, beginner: int, zufall: random.Random) -> Z: ...
+
+    def neu_mit(self, beginner: int, zufall: random.Random, vorgabe: Any) -> Z:
+        """Wie ``neu``, mit dem, was ``vorgabe`` aus der Datenbank verlangt."""
+        return self.neu(beginner, zufall)
 
     @abstractmethod
     def ziehen(self, zustand: Z, sitz: int, zug: Mapping[str, Any], zufall: random.Random) -> Z:

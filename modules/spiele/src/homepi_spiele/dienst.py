@@ -36,6 +36,7 @@ from .regeln.allein import (
     WORT_ALLEIN,
 )
 from .regeln.backgammon import BACKGAMMON
+from .regeln.blackjack import BLACKJACK
 from .regeln.blindflug import BLINDFLUG
 from .regeln.codeknacker import CODE
 from .regeln.dame import DAME
@@ -47,6 +48,7 @@ from .regeln.go import GO
 from .regeln.grenzsteine import GRENZE
 from .regeln.halma import HALMA
 from .regeln.hex import HEX
+from .regeln.hoehertiefer import HOEHER
 from .regeln.kaesekaestchen import KAESE
 from .regeln.kalaha import KALAHA
 from .regeln.kennen import KENNEN, PAARE
@@ -57,6 +59,7 @@ from .regeln.memory import MEMORY, MEMORY_ALLEIN, MEMORY_KLEIN
 from .regeln.muehle import MUEHLE
 from .regeln.nebel import NEBEL
 from .regeln.party import BEGRIFFE, BEGRIFFE_ZU_ZWEIT, ZEICHNEN, ZEICHNEN_ZU_ZWEIT
+from .regeln.poker import POKER
 from .regeln.raetsel import (
     NONOGRAMM,
     NONOGRAMM_ZUSAMMEN,
@@ -74,6 +77,7 @@ from .regeln.solitaer import FREIE_ZELLEN, PYRAMIDE
 from .regeln.stichauftrag import STICH
 from .regeln.sudoku import SUDOKU
 from .regeln.tagesduell import TAGESDUELLE
+from .regeln.tagesquiz import QUIZTAG
 from .regeln.tandem import TANDEM
 from .regeln.tatort import TATORT
 from .regeln.teams import TEAMBRETTER, TEAMSCHIFFE, team
@@ -106,6 +110,9 @@ _ALLE: tuple[Spiel[Any], ...] = (
     HEX,
     GO,
     MAUMAU,
+    BLACKJACK,
+    POKER,
+    HOEHER,
     SCHWIMMEN,
     SECHSUNDSECHZIG,
     ROMME,
@@ -120,6 +127,7 @@ _ALLE: tuple[Spiel[Any], ...] = (
     SUDOKU_RENNEN,
     WORTRENNEN,
     TAGESWORT,
+    QUIZTAG,
     *TAGESDUELLE,
     BLINDFLUG,
     STICH,
@@ -328,6 +336,7 @@ def neue_partie(
     zufall: random.Random,
     waehler: int = 1,
     heute: dt.date | None = None,
+    vorgabe: Any = None,
 ) -> Partie:
     """``besetzt``: die Plaetze, an denen jemand sitzt. ``waehler`` spielt ein
     Allein-Spiel selbst. ``heute`` macht tagesgebundene Spiele fuer alle
@@ -357,7 +366,9 @@ def neue_partie(
         beginner = gegner(team(letzter)) if letzter is not None else zufall.choice((1, 2))
     if spiel.tagesgebunden and heute is not None:
         zufall = random.Random(f"{kennung}-{heute.isoformat()}")
-    zustand = spiel.neu(beginner, zufall)
+    zustand = (
+        spiel.neu_mit(beginner, zufall, vorgabe) if spiel.vorgabe else spiel.neu(beginner, zufall)
+    )
     return Partie(
         spiel=kennung,
         zustand=zustand.model_dump(mode="json"),

@@ -1,0 +1,92 @@
+/* Blackjack, Poker, Höher oder tiefer: ein Tisch mit Chips und Karten. */
+
+.stand {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--raum-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.platz {
+  display: grid;
+  gap: var(--raum-1);
+  min-inline-size: 0;
+  padding: var(--raum-2) var(--raum-3);
+  border-inline-start: 4px solid var(--reihe-1);
+  border-radius: var(--rundung-sm);
+  background: var(--farbe-flaeche-gedaempft);
+}
+
+.platz[data-platz="2"] {
+  border-color: var(--reihe-2);
+}
+
+.wer {
+  overflow: hidden;
+  font-weight: var(--gewicht-halbfett);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.zahl {
+  font-size: var(--text-xl);
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--gewicht-fett);
+}
+
+.leise {
+  color: var(--farbe-text-gedaempft);
+  font-size: var(--text-sm);
+}
+
+.bereich {
+  display: grid;
+  gap: var(--raum-2);
+  justify-items: start;
+}
+
+.titel {
+  margin: 0;
+  color: var(--farbe-text-gedaempft);
+  font-size: var(--text-sm);
+  font-weight: var(--gewicht-halbfett);
+}
+
+.gross {
+  margin: 0;
+  font-size: var(--text-xl);
+  font-weight: var(--gewicht-fett);
+}
+
+.plus {
+  color: var(--signal-gut);
+}
+
+.minus {
+  color: var(--signal-fehler);
+}
+
+.mitte {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--raum-2);
+  align-items: center;
+}
+
+.pott {
+  padding: var(--raum-1) var(--raum-3);
+  border-radius: var(--rundung-voll);
+  background: var(--signal-warnung-flaeche);
+  color: var(--signal-warnung);
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--gewicht-fett);
+}
+
+.tipps {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--raum-3);
+  inline-size: 100%;
+}

@@ -1,6 +1,6 @@
 """Tabellen der Spiele.
 
-Drei Tabellen - ``homepi schema anlegen`` legt fehlende ohne Migration an
+Vier Tabellen - ``homepi schema anlegen`` legt fehlende ohne Migration an
 (vor dem Ausrollen auf dem Pi, siehe docs/05-workflow.md). Platz 3 und 4
 (2 gegen 2) stehen in einer eigenen Tabelle, damit ``spiele_tische`` keine
 neue Spalte braucht.
@@ -13,7 +13,15 @@ import uuid
 from typing import Any
 
 from homepi_core import Base, ZeitstempelMixin
-from sqlalchemy import DateTime, ForeignKey, SmallInteger, String, UniqueConstraint, func
+from sqlalchemy import (
+    Date,
+    DateTime,
+    ForeignKey,
+    SmallInteger,
+    String,
+    UniqueConstraint,
+    func,
+)
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -77,5 +85,21 @@ class Ablage(Base):
     gewinner: Mapped[int | None] = mapped_column(SmallInteger, nullable=True)
     grund: Mapped[str] = mapped_column(String(100), nullable=False, default="")
     beendet: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+
+class Tagesfrage(Base):
+    """Die Fragen für das Quiz eines Tages, von Gemini auf Vorrat erzeugt.
+
+    Einmal im Monat wird für die nächsten Wochen nachgelegt; was hier fehlt,
+    kommt beim Spielen aus dem eingebauten Vorrat.
+    """
+
+    __tablename__ = "spiele_tagesfragen"
+
+    datum: Mapped[dt.date] = mapped_column(Date, primary_key=True)
+    fragen: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, nullable=False)
+    erzeugt: Mapped[dt.datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )

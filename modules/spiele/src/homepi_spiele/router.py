@@ -410,13 +410,19 @@ async def spiel_waehlen(
     tisch = await speicher.tisch_mit_code(sitzung, dienst.normalisiere_code(code), sperren=True)
     plaetze = await _plaetze(sitzung, tisch)
     sitz = _brauche_sitz(plaetze, request)
+    heute = _jetzt().astimezone(ZEITZONE).date()
+    vorgabe = None
+    gewaehlt = dienst.SPIELE.get(daten.spiel)
+    if gewaehlt is not None and gewaehlt.vorgabe == "tagesfragen":
+        vorgabe = await speicher.tagesfragen(sitzung, heute)
     partie = dienst.neue_partie(
         daten.spiel,
         _partie(tisch),
         besetzt=plaetze.besetzt(),
         waehler=sitz,
         zufall=_zufall(),
-        heute=_jetzt().astimezone(ZEITZONE).date(),
+        heute=heute,
+        vorgabe=vorgabe,
     )
     tisch.partie = partie.model_dump(mode="json")
     _melden(hintergrund, tisch)

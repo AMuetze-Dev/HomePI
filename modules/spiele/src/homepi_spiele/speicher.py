@@ -4,11 +4,13 @@ from __future__ import annotations
 
 import datetime as dt
 
+from homepi_core.fremddienste import speicher as fremddienste
 from sqlalchemy import delete, func, or_, select
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from . import dienst
-from .modelle import Ablage, Platz, Tisch
+from .modelle import Ablage, Platz, Tagesfrage, Tisch
 
 
 async def tisch_mit_code(sitzung: AsyncSession, code: str, *, sperren: bool = False) -> Tisch:
@@ -99,3 +101,51 @@ async def abend(sitzung: AsyncSession, tisch: Tisch) -> list[dienst.Abgelegt]:
         dienst.Abgelegt(spiel=z.spiel, namen=(z.name1, z.name2), gewinner=z.gewinner)
         for z in zeilen
     ]
+
+
+# ------------------------------------------------------ Quiz des Tages
+
+#: Eigener Eintrag in "Schlüssel & Dienste"; leer gilt der der Geschichten.
+SCHLUESSEL = "SPIELE_GEMINI_SCHLUESSEL"
+ERSATZ = "KINDERZIMMER_GEMINI_SCHLUESSEL"
+
+
+async def schluessel(sitzung: AsyncSession) -> str:
+    werte = await fremddienste.werte(sitzung, (SCHLUESSEL, ERSATZ))
+    return (werte.get(SCHLUESSEL, "").strip() or werte.get(ERSATZ, "")).strip()
+
+
+async def tagesfragen(sitzung: AsyncSession, datum: dt.date) -> dict[str, object] | None:
+    """Die Vorgabe fuer das Spiel - oder ``None``, dann nimmt es den Vorrat."""
+    zeile = await sitzung.get(Tagesfrage, datum)
+    return {"fragen": zeile.fragen, "quelle": "ki"} if zeile is not None else None
+
+
+async def tage_mit_fragen(sitzung: AsyncSession, ab: dt.date, bis: dt.date) -> set[dt.date]:
+    ergebnis = await sitzung.scalars(
+        select(Tagesfrage.datum).where(Tagesfrage.datum >= ab, Tagesfrage.datum <= bis)
+    )
+    return set(ergebnis.all())
+
+
+async def letzte_fragen(sitzung: AsyncSession, anzahl: int) -> list[str]:
+    """Die Texte der juengsten Fragen - damit Gemini sich nicht wiederholt."""
+    zeilen = await sitzung.scalars(
+        select(Tagesfrage).order_by(Tagesfrage.datum.desc()).limit(max(1, anzahl // 3))
+    )
+    return [str(f.get("frage", "")) for z in zeilen for f in z.fragen][:anzahl]
+
+
+async def speichere_tagesfragen(
+    sitzung: AsyncSession, fragen: dict[dt.date, list[dict[str, object]]]
+) -> None:
+    for datum, liste in fragen.items():
+        await sitzung.execute(
+            insert(Tagesfrage)
+            .values(datum=datum, fragen=liste)
+            .on_conflict_do_nothing(index_elements=[Tagesfrage.datum])
+        )
+
+
+async def alte_tagesfragen_loeschen(sitzung: AsyncSession, vor: dt.date) -> None:
+    await sitzung.execute(delete(Tagesfrage).where(Tagesfrage.datum < vor))
