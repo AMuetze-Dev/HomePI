@@ -152,8 +152,15 @@ export function Spielesammlung({
   if (!modus) return null;
   const imModus = spiele.filter((s) => s.modus === modus.wert);
   const losbar = imModus.some((s) => grund(s) === null);
-  // Spiele des Tages zuerst: dasselbe Rätsel für beide, gespielt, wann jeder will.
-  const heute = imModus.filter((s) => s.tagesgebunden);
+  // Spiele des Tages zuerst: dasselbe Rätsel für beide, gespielt, wann jeder
+  // will - deshalb auch unter „Allein", wer sie mittags für sich spielt.
+  const heute = (
+    modus.wert === "einzel"
+      ? spiele.filter(
+          (s) => s.tagesgebunden && (s.modus === "einzel" || s.modus === "duell"),
+        )
+      : imModus.filter((s) => s.tagesgebunden)
+  ).sort((a, b) => Number(a.modus === "einzel") - Number(b.modus === "einzel"));
   const sonst = imModus.filter((s) => !s.tagesgebunden);
 
   function waehle(wert: Modus) {

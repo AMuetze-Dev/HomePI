@@ -398,9 +398,11 @@ async def test_sudoku_gemeinsam_und_aufgeloest_ohne_bilanz(geraet: Geraete) -> N
         assert aufgeloest["bilanz"]["partien"] == 0
 
 
-async def tisch_mit(a: AsyncClient, b: AsyncClient, spiel: str) -> tuple[str, dict[str, Any]]:
-    code = (await a.post("/spiele/tische", json={"name": "Aaron"})).json()["code"]
-    await b.post(f"/spiele/tische/{code}/beitreten", json={"name": "Lisa"})
+async def tisch_mit(
+    a: AsyncClient, b: AsyncClient, spiel: str, namen: tuple[str, str] = ("Aaron", "Lisa")
+) -> tuple[str, dict[str, Any]]:
+    code = (await a.post("/spiele/tische", json={"name": namen[0]})).json()["code"]
+    await b.post(f"/spiele/tische/{code}/beitreten", json={"name": namen[1]})
     partie = (await a.post(f"/spiele/tische/{code}/spiel", json={"spiel": spiel})).json()
     return code, partie
 
@@ -573,8 +575,9 @@ async def test_blindflug_die_eigenen_karten_kommen_nie_beim_eigenen_handy_an(
 async def test_tageswort_an_zwei_tischen_dasselbe_wort(geraet: Geraete) -> None:
     woerter = []
     async with geraet() as a, geraet() as b, geraet() as c, geraet() as d:
-        for x, y in ((a, b), (c, d)):
-            code, partie = await tisch_mit(x, y, "tageswort")
+        # Andere Namen am zweiten Tisch - dieselben brächten ihr Spiel mit.
+        for x, y, namen in ((a, b, ("Aaron", "Lisa")), (c, d, ("Mira", "Ole"))):
+            code, partie = await tisch_mit(x, y, "tageswort", namen)
             assert partie["partie"]["wort"] is None
             for spieler in (x, y):
                 for wort in ("XXXXX", "YYYYY", "ZZZZZ", "QQQQQ", "JJJJJ", "VVVVV"):
@@ -610,6 +613,62 @@ async def test_spiel_des_tages_jeder_spielt_sein_eigenes(geraet: Geraete) -> Non
         anders = (await b.get(f"/spiele/tische/{code}")).json()
         assert anders["partie"]["innen"] is None
         assert sorted(anders["am_zug"]) == [1, 2]
+
+
+FALSCH = ("XXXXX", "YYYYY", "ZZZZZ", "QQQQQ", "JJJJJ", "VVVVV")
+
+
+async def allein_tageswort(c: AsyncClient, name: str) -> str:
+    """Mittags allein: Tisch auf, Tageswort, sechs Fehlversuche."""
+    code = (await c.post("/spiele/tische", json={"name": name})).json()["code"]
+    gewaehlt = await c.post(f"/spiele/tische/{code}/spiel", json={"spiel": "tageswort"})
+    assert gewaehlt.status_code == 200, gewaehlt.text
+    for wort in FALSCH:
+        await zug(c, code, art="raten", wort=wort)
+    return code
+
+
+async def test_spiel_des_tages_allein_spielen_abends_vergleichen(geraet: Geraete) -> None:
+    async with geraet() as aaron, geraet() as lisa:
+        mittags = await allein_tageswort(aaron, "Aaron")
+        offen = await stand(aaron, mittags)
+        # Lisa fehlt noch - die Partie wartet, ohne den Tisch festzuhalten.
+        assert offen["ergebnis"] is None and offen["partie"]["fertig"] == [True, False]
+        weiter = await aaron.post(f"/spiele/tische/{mittags}/spiel", json={"spiel": "sudokutag"})
+        assert weiter.status_code == 200, weiter.text
+        verlassen = await aaron.post(f"/spiele/tische/{mittags}/verlassen")
+        assert verlassen.status_code == 200, verlassen.text
+
+        await allein_tageswort(lisa, "lisa")
+
+        # Abends an einem Tisch: Der Vergleich steht sofort da.
+        abends, partie = await tisch_mit(aaron, lisa, "tageswort")
+        assert partie["ergebnis"] is not None, partie
+        assert partie["partie"]["fertig"] == [True, True]
+        assert partie["partie"]["wort"]
+        assert partie["abend"]["partien"] == 1
+        # Noch einmal gewählt: dasselbe Ergebnis, aber nicht doppelt gezählt.
+        nochmal = await aaron.post(f"/spiele/tische/{abends}/spiel", json={"spiel": "tageswort"})
+        assert nochmal.json()["abend"]["partien"] == 1
+
+
+async def test_wer_spaeter_dazukommt_bringt_sein_spiel_des_tages_mit(geraet: Geraete) -> None:
+    async with geraet() as aaron, geraet() as lisa:
+        await allein_tageswort(lisa, "Lisa")
+        code = (await aaron.post("/spiele/tische", json={"name": "Aaron"})).json()["code"]
+        await aaron.post(f"/spiele/tische/{code}/spiel", json={"spiel": "tageswort"})
+        for wort in FALSCH:
+            await zug(aaron, code, art="raten", wort=wort)
+        dazu = await lisa.post(f"/spiele/tische/{code}/beitreten", json={"name": "Lisa"})
+        assert dazu.json()["ergebnis"] is not None
+        assert dazu.json()["abend"]["partien"] == 1
+
+
+async def test_ein_spiel_des_tages_gibt_man_nicht_auf(geraet: Geraete) -> None:
+    async with geraet() as a, geraet() as b:
+        code, _ = await tisch_mit(a, b, "memorytag")
+        antwort = await a.post(f"/spiele/tische/{code}/aufgeben")
+        assert antwort.status_code == 409
 
 
 class _Gemini:

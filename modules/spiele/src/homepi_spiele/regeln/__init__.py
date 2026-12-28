@@ -113,6 +113,18 @@ class Spiel[Z: BaseModel](ABC):
     def laden(self, daten: Mapping[str, Any]) -> Z:
         return self.zustand_typ.model_validate(daten)  # type: ignore[return-value]
 
+    # -- Nur für Spiele des Tages: Jeder spielt seinen Teil, wann er will -
+    #    auch an einem anderen Tisch. Der Dienst hebt ihn unter dem Namen auf.
+
+    def tagesteil(self, zustand: Z, sitz: int) -> dict[str, Any] | None:
+        """Was ``sitz`` von diesem Spiel schon gespielt hat - ``None``, solange
+        er nicht angefangen hat."""
+        raise NotImplementedError(f"{self.kennung} ist kein Spiel des Tages.")
+
+    def mit_tagesteil(self, zustand: Z, sitz: int, teil: Mapping[str, Any]) -> Z:
+        """Setzt einen aufgehobenen Teil auf ``sitz`` ein."""
+        raise NotImplementedError(f"{self.kennung} ist kein Spiel des Tages.")
+
 
 def lies_zug[Zug](adapter: TypeAdapter[Zug], zug: Mapping[str, Any]) -> Zug:
     """Ein Zug aus dem Netz, gegen sein Modell geprueft. Was nicht passt, ist

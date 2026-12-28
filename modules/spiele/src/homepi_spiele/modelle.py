@@ -1,6 +1,6 @@
 """Tabellen der Spiele.
 
-Vier Tabellen - ``homepi schema anlegen`` legt fehlende ohne Migration an
+Fuenf Tabellen - ``homepi schema anlegen`` legt fehlende ohne Migration an
 (vor dem Ausrollen auf dem Pi, siehe docs/05-workflow.md). Platz 3 und 4
 (2 gegen 2) stehen in einer eigenen Tabelle, damit ``spiele_tische`` keine
 neue Spalte braucht.
@@ -86,6 +86,22 @@ class Ablage(Base):
     grund: Mapped[str] = mapped_column(String(100), nullable=False, default="")
     beendet: Mapped[dt.datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+
+class Tagesteil(Base):
+    """Was jemand von einem Spiel des Tages gespielt hat - unter seinem Namen,
+    damit er es mittags allein spielen und abends am Tisch vergleichen kann.
+    Der Name steht kleingeschrieben: „Lisa" und „lisa" sind dieselbe."""
+
+    __tablename__ = "spiele_tagesteile"
+
+    datum: Mapped[dt.date] = mapped_column(Date, primary_key=True)
+    spiel: Mapped[str] = mapped_column(String(20), primary_key=True)
+    name: Mapped[str] = mapped_column(String(30), primary_key=True)
+    teil: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
+    geaendert: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
     )
 
 

@@ -286,6 +286,8 @@ def test_jedes_spiel_beginnt_und_zeigt_jedem_platz_eine_sicht(kennung: str) -> N
     partie = dienst.neue_partie(kennung, None, besetzt=besetzt, zufall=random.Random(5))
     for sitz in (None, 1, 2, 3, 4):
         assert dienst.sicht(partie, sitz).model_dump()["spiel"]
+    if dienst.ist_tagesspiel(kennung):
+        return
     vorbei = dienst.aufgeben(partie, partie.beginner)
     assert dienst.ergebnis(vorbei) is not None
 
@@ -295,6 +297,8 @@ def test_nach_dem_aufgeben_ist_niemand_mehr_dran(kennung: str) -> None:
     """Die Regeln wissen nichts vom Aufgeben - die Sicht darf trotzdem
     niemanden mehr ziehen lassen, sonst tippt man auf Karten einer
     beendeten Partie."""
+    if dienst.ist_tagesspiel(kennung):
+        pytest.skip("Ein Spiel des Tages gibt man nicht auf - siehe test_tagesteile.")
     spiel = dienst.SPIELE[kennung]
     besetzt = {1, 2, 3, 4} if spiel.modus == "teams" else {1, 2}
     partie = dienst.neue_partie(kennung, None, besetzt=besetzt, zufall=random.Random(5))

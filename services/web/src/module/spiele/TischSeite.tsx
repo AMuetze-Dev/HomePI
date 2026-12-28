@@ -31,6 +31,7 @@ import { SpielerAnsicht, TafelAnsicht } from "./katalog";
 import {
   abendSatz,
   hinderungsgrund,
+  istTagesspiel,
   paarDa,
   spieltMit,
   tischVoll,
@@ -189,6 +190,9 @@ export function TischSeite() {
 
   const mit = spieltMit(stand);
   const paar = paarDa(stand);
+  // Ein Spiel des Tages hält nichts fest: Der eigene Teil ist aufgehoben,
+  // verglichen wird abends am gemeinsamen Tisch.
+  const tagesspiel = istTagesspiel(spiele?.find((s) => s.kennung === stand.spiel));
 
   async function aufgeben() {
     const frage =
@@ -220,7 +224,7 @@ export function TischSeite() {
   }
 
   async function verlassen() {
-    const kostet = laeuft && mit;
+    const kostet = laeuft && mit && !tagesspiel;
     const ja = await bestaetige({
       titel: "Tisch verlassen?",
       text: kostet
@@ -241,6 +245,7 @@ export function TischSeite() {
   const titel = stand.partie ? spielTitel(spiele, stand.spiel) : "Spieltisch";
   const abend = abendSatz(stand);
   const revanche =
+    !tagesspiel &&
     stand.partie !== null &&
     stand.modus !== null &&
     hinderungsgrund(stand.modus, stand) === null;
@@ -315,7 +320,14 @@ export function TischSeite() {
                 </Hinweis>
               )}
 
-              {laeuft && mit && (
+              {laeuft && mit && tagesspiel && !paar && (
+                <Hinweis ton="neutral">
+                  Dein Ergebnis ist aufgehoben. Abends setzt ihr euch an einen Tisch und
+                  wählt dieses Spiel - dann seht ihr, wer besser war.
+                </Hinweis>
+              )}
+
+              {laeuft && mit && !tagesspiel && (
                 <Knopfzeile>
                   <Knopf auspraegung="leise" groesse="sm" onClick={() => void aufgeben()}>
                     {stand.modus === "einzel"
@@ -329,9 +341,15 @@ export function TischSeite() {
             </div>
           )}
 
-          {!laeuft && (
+          {(!laeuft || (tagesspiel && mit)) && (
             <Abschnitt
-              titel={stand.partie ? "Nächste Partie" : "Was spielen wir?"}
+              titel={
+                laeuft
+                  ? "Anderes Spiel"
+                  : stand.partie
+                    ? "Nächste Partie"
+                    : "Was spielen wir?"
+              }
               id="spiele-wahl"
             >
               {revanche && stand.spiel && (
@@ -352,7 +370,7 @@ export function TischSeite() {
                   spiele={spiele}
                   gesperrt={arbeitet}
                   vorschlag={paar ? "duell" : "einzel"}
-                  grund={(s) => hinderungsgrund(s.modus, stand)}
+                  grund={(s) => hinderungsgrund(s.modus, stand, s.tagesgebunden)}
                   onWahl={(k) => void los(() => waehleSpiel(stand.code, k))}
                   onZufall={zufall}
                 />

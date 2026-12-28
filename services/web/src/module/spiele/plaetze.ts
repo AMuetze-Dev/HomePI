@@ -34,9 +34,22 @@ export function spieltMit(stand: Tischstand): boolean {
   return stand.mein_sitz !== null && stand.spieler.includes(stand.mein_sitz);
 }
 
-/** Warum ein Spiel gerade nicht geht - `null`, wenn es geht. */
-export function hinderungsgrund(modus: Modus, stand: Tischstand): string | null {
+/** Ein Spiel des Tages zum Vergleichen: Jeder spielt es für sich, auch allein. */
+export function istTagesspiel(spiel: SpielInfo | undefined): boolean {
+  return Boolean(spiel?.tagesgebunden) && spiel?.modus !== "einzel";
+}
+
+/**
+ * Warum ein Spiel gerade nicht geht - `null`, wenn es geht. Ein Spiel des
+ * Tages spielt jeder für sich; verglichen wird später am gemeinsamen Tisch.
+ */
+export function hinderungsgrund(
+  modus: Modus,
+  stand: Tischstand,
+  tagesgebunden = false,
+): string | null {
   if (modus === "einzel") return null;
+  if (tagesgebunden && modus !== "teams") return null;
   if (modus === "teams") {
     const fehlen = PLAETZE - besetzt(stand).length;
     if (fehlen <= 0) return null;
@@ -59,7 +72,7 @@ export function zufallsSpiel(
   zufall: () => number = Math.random,
 ): SpielInfo | null {
   const moeglich = spiele.filter(
-    (s) => s.modus === modus && hinderungsgrund(s.modus, stand) === null,
+    (s) => s.modus === modus && hinderungsgrund(s.modus, stand, s.tagesgebunden) === null,
   );
   const ohneLetztes = moeglich.filter((s) => s.kennung !== stand.spiel);
   const auswahl = ohneLetztes.length > 0 ? ohneLetztes : moeglich;

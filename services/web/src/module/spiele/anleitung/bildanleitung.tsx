@@ -1975,14 +1975,19 @@ function desTages(wertung: "zeit" | "zuege") {
     titel: "Dasselbe Rätsel für beide",
     text:
       wertung === "zeit"
-        ? "Heute bekommt ihr beide dasselbe Rätsel. Jeder spielt, wann er will. Erst nach „Los“ siehst du es, und deine Uhr läuft - die kürzere Zeit gewinnt."
-        : "Heute bekommt ihr beide dasselbe Rätsel. Jeder spielt, wann er will. Erst nach „Los“ siehst du es - wer weniger Züge braucht, gewinnt.",
+        ? "Heute bekommt ihr beide dasselbe Rätsel. Jeder spielt, wann er will - auch allein. Erst nach „Los“ siehst du es, und deine Uhr läuft - die kürzere Zeit gewinnt. Abends am gemeinsamen Tisch steht der Vergleich."
+        : "Heute bekommt ihr beide dasselbe Rätsel. Jeder spielt, wann er will - auch allein. Erst nach „Los“ siehst du es - wer weniger Züge braucht, gewinnt. Abends am gemeinsamen Tisch steht der Vergleich.",
     bild: (
       <Tafel
-        beschreibung="Aaron hat morgens gespielt, Lisa spielt abends"
+        beschreibung="Aaron hat mittags allein gespielt, Lisa nachmittags - abends steht der Vergleich"
         zeilen={[
-          ["Aaron, morgens", wertung === "zeit" ? "✓ 1:40" : "✓ 7 Züge"],
-          ["Lisa, abends", "spielt gerade"],
+          ["Aaron, mittags allein", wertung === "zeit" ? "✓ 1:40" : "✓ 7 Züge"],
+          ["Lisa, nachmittags", wertung === "zeit" ? "✓ 1:25" : "✓ 9 Züge"],
+          [
+            "Abends am Tisch",
+            wertung === "zeit" ? "Lisa gewinnt" : "Aaron gewinnt",
+            "gut",
+          ],
         ]}
       />
     ),
