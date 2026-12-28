@@ -41,6 +41,15 @@ class TagesZustand(BaseModel):
     zuege: list[int] = [0, 0]
 
 
+class TagesTeil(BaseModel):
+    """Was ein Platz gespielt hat - aufgehoben unter seinem Namen."""
+
+    innen: dict[str, Any]
+    start: dt.datetime | None
+    ende: dt.datetime | None
+    zuege: int
+
+
 class TagesSicht(BaseModel):
     spiel: Literal["tagesduell"] = "tagesduell"
     kennung: str
@@ -142,6 +151,26 @@ class _Tagesduell(Spiel[TagesZustand]):
     def aufloesen(self, zustand: TagesZustand) -> TagesZustand:
         return zustand
 
+    def tagesteil(self, zustand: TagesZustand, sitz: int) -> dict[str, Any] | None:
+        i = sitz - 1
+        if zustand.start[i] is None:
+            return None
+        return TagesTeil(
+            innen=zustand.innen[i],
+            start=zustand.start[i],
+            ende=zustand.ende[i],
+            zuege=zustand.zuege[i],
+        ).model_dump(mode="json")
+
+    def mit_tagesteil(
+        self, zustand: TagesZustand, sitz: int, teil: Mapping[str, Any]
+    ) -> TagesZustand:
+        t = TagesTeil.model_validate(teil)
+        z = zustand.model_copy(deep=True)
+        i = sitz - 1
+        z.innen[i], z.start[i], z.ende[i], z.zuege[i] = t.innen, t.start, t.ende, t.zuege
+        return z
+
     def sicht(self, zustand: TagesZustand, sitz: int | None) -> TagesSicht:
         eigene = [self._eigenes(zustand, s) for s in (1, 2)]
         fertig = [e is not None for e in eigene]
@@ -178,7 +207,10 @@ class _MemoryTagInnen(_Memory):
     ablauf: ClassVar[tuple[str, ...]] = ()
 
 
-_HEUTE = "Heute bekommt ihr beide dasselbe Rätsel. Spiel, wann du willst - der Tisch wartet."
+_HEUTE = (
+    "Heute bekommt ihr beide dasselbe Rätsel. Spiel, wann du willst - auch allein. "
+    "Abends wählt ihr es am gemeinsamen Tisch und seht, wer besser war."
+)
 _UHR = "Erst wenn du auf Los tippst, siehst du es, und deine Uhr läuft. Die kürzere Zeit gewinnt."
 _ZUEGE = "Erst wenn du auf Los tippst, siehst du es. Wer weniger Züge braucht, gewinnt."
 

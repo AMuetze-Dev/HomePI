@@ -254,8 +254,45 @@ async def _abrechnen(sitzung: DbSitzung, tisch: Tisch, partie: dienst.Partie) ->
         return partie
     ergebnis = dienst.ergebnis(partie)
     assert ergebnis is not None
+    if dienst.ist_tagesspiel(partie.spiel) and tisch.name1 and tisch.name2:
+        # Den Vergleich des Tages gibt es einmal - eine Revanche wählt ihn
+        # nur noch einmal aus, sie zählt nicht doppelt.
+        mitternacht = dt.datetime.combine(_heute(), dt.time(), tzinfo=ZEITZONE)
+        if await speicher.heute_schon_abgelegt(
+            sitzung, partie.spiel, tisch.name1, tisch.name2, mitternacht
+        ):
+            return dienst.abgerechnet(partie)
     await speicher.ablegen(sitzung, tisch, partie.spiel, ergebnis.gewinner, ergebnis.grund)
     return dienst.abgerechnet(partie)
+
+
+def _heute() -> dt.date:
+    return _jetzt().astimezone(ZEITZONE).date()
+
+
+async def _tagesteile_holen(
+    sitzung: DbSitzung, plaetze: _Plaetze, partie: dienst.Partie
+) -> dienst.Partie:
+    """Ein Spiel des Tages: Was die beiden am Tisch heute schon gespielt
+    haben, auch anderswo, kommt auf ihre Plätze."""
+    if not dienst.tagesteil_gilt(partie, _heute()):
+        return partie
+    namen = {s: n.casefold() for s in (1, 2) if (n := plaetze.name(s))}
+    gespeichert = await speicher.tagesteile(sitzung, _heute(), partie.spiel, namen.values())
+    teile = {s: gespeichert[n] for s, n in namen.items() if n in gespeichert}
+    return dienst.tagesteile_einsetzen(partie, teile) if teile else partie
+
+
+async def _tagesteile_sichern(sitzung: DbSitzung, plaetze: _Plaetze, partie: dienst.Partie) -> None:
+    if not dienst.tagesteil_gilt(partie, _heute()):
+        return
+    for sitz in (1, 2):
+        name = plaetze.name(sitz)
+        teil = dienst.tagesteil(partie, sitz)
+        if name and teil is not None:
+            await speicher.speichere_tagesteil(
+                sitzung, _heute(), partie.spiel, name.casefold(), teil
+            )
 
 
 # ================================================================== Routen
@@ -370,6 +407,9 @@ async def beitreten(
         name = dienst.pruefe_neuer_name(daten.name, plaetze.namen())
         sitz = dienst.freier_sitz(plaetze.namen())
     _setze(sitzung, plaetze, sitz, name, token, jetzt)
+    if (partie := _partie(tisch)) is not None:
+        partie = await _tagesteile_holen(sitzung, plaetze, partie)
+        tisch.partie = (await _abrechnen(sitzung, tisch, partie)).model_dump(mode="json")
     await sitzung.flush()
     _setze_cookie(antwort, tisch.code, token, einstellungen)
     _melden(hintergrund, tisch)
@@ -389,7 +429,12 @@ async def verlassen(
     sitz = _brauche_sitz(plaetze, request)
     partie = _partie(tisch)
     # Wer mitspielt und geht, gibt auf. Wer nur zuschaut, geht einfach.
-    if partie is not None and dienst.ergebnis(partie) is None and dienst.spielt_mit(partie, sitz):
+    if (
+        partie is not None
+        and dienst.ergebnis(partie) is None
+        and dienst.spielt_mit(partie, sitz)
+        and not dienst.ist_tagesspiel(partie.spiel)
+    ):
         tisch.partie = (await _abrechnen(sitzung, tisch, dienst.aufgeben(partie, sitz))).model_dump(
             mode="json"
         )
@@ -410,7 +455,7 @@ async def spiel_waehlen(
     tisch = await speicher.tisch_mit_code(sitzung, dienst.normalisiere_code(code), sperren=True)
     plaetze = await _plaetze(sitzung, tisch)
     sitz = _brauche_sitz(plaetze, request)
-    heute = _jetzt().astimezone(ZEITZONE).date()
+    heute = _heute()
     vorgabe = None
     gewaehlt = dienst.SPIELE.get(daten.spiel)
     if gewaehlt is not None and gewaehlt.vorgabe == "tagesfragen":
@@ -424,7 +469,8 @@ async def spiel_waehlen(
         heute=heute,
         vorgabe=vorgabe,
     )
-    tisch.partie = partie.model_dump(mode="json")
+    partie = await _tagesteile_holen(sitzung, plaetze, partie)
+    tisch.partie = (await _abrechnen(sitzung, tisch, partie)).model_dump(mode="json")
     _melden(hintergrund, tisch)
     return await _stand(sitzung, plaetze, sitz)
 
@@ -443,9 +489,10 @@ async def zug(
     partie = _partie(tisch)
     if partie is None:
         raise Regelverstoss("Es läuft keine Partie - erst ein Spiel wählen.")
-    partie = await _abrechnen(
-        sitzung, tisch, dienst.ziehen(partie, sitz, daten, _zufall(), _jetzt())
-    )
+    partie = await _tagesteile_holen(sitzung, plaetze, partie)
+    partie = dienst.ziehen(partie, sitz, daten, _zufall(), _jetzt())
+    await _tagesteile_sichern(sitzung, plaetze, partie)
+    partie = await _abrechnen(sitzung, tisch, partie)
     tisch.partie = partie.model_dump(mode="json")
     _melden(hintergrund, tisch)
     return await _stand(sitzung, plaetze, sitz)

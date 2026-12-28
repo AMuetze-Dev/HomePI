@@ -293,6 +293,8 @@ class Partie(BaseModel):
     aufgegeben: int | None = None
     #: Das Ergebnis ist in der Bilanz - nicht noch einmal ablegen.
     abgerechnet: bool = False
+    #: Bei einem Spiel des Tages: von welchem Tag das Rätsel ist.
+    tag: dt.date | None = None
 
 
 def _spiel(kennung: str) -> Spiel[Any]:
@@ -371,9 +373,12 @@ def neue_partie(
                     f"Für 2 gegen 2 braucht es vier am Tisch - es fehlen noch {fehlen}."
                 )
         case _:
-            if not {1, 2} <= da:
+            # Ein Spiel des Tages spielt jeder für sich, wann er will - der
+            # andere kommt später dazu, an diesem Tisch oder einem anderen.
+            if not ist_tagesspiel(kennung) and not {1, 2} <= da:
                 raise Regelverstoss("Gespielt wird zu zweit - es fehlt noch jemand am Tisch.")
-    if vorige is not None and ergebnis(vorige) is None:
+    # Ein offenes Spiel des Tages hält nichts fest: Jeder Teil ist aufgehoben.
+    if vorige is not None and ergebnis(vorige) is None and not _ist_tagesspiel(vorige):
         raise Regelverstoss("Es läuft noch eine Partie. Erst zu Ende spielen oder aufgeben.")
     if spiel.modus == "einzel":
         beginner = waehler
@@ -392,7 +397,45 @@ def neue_partie(
         zustand=zustand.model_dump(mode="json"),
         beginner=beginner,
         nummer=vorige.nummer + 1 if vorige is not None else 1,
+        tag=heute if ist_tagesspiel(kennung) else None,
     )
+
+
+# ------------------------------------------------------- Spiele des Tages
+
+
+def ist_tagesspiel(kennung: str) -> bool:
+    """Ein Spiel des Tages zum Vergleichen - allein gegen das Rätsel des Tages
+    zählt nicht, dort gibt es niemanden zum Vergleich."""
+    spiel = _spiel(kennung)
+    return spiel.tagesgebunden and spiel.modus != "einzel"
+
+
+def _ist_tagesspiel(partie: Partie) -> bool:
+    return ist_tagesspiel(partie.spiel)
+
+
+def tagesteil_gilt(partie: Partie, heute: dt.date) -> bool:
+    """Gehört diese Partie zu den Spielen von heute? Nur dann wird ihr Teil
+    aufgehoben und ein aufgehobener eingesetzt."""
+    return _ist_tagesspiel(partie) and partie.tag == heute
+
+
+def tagesteil(partie: Partie, sitz: int) -> dict[str, Any] | None:
+    """Was ``sitz`` vom Spiel des Tages schon gespielt hat."""
+    spiel = _spiel(partie.spiel)
+    return spiel.tagesteil(spiel.laden(partie.zustand), sitz)
+
+
+def tagesteile_einsetzen(partie: Partie, teile: Mapping[int, Mapping[str, Any]]) -> Partie:
+    """Setzt aufgehobene Teile ein. Der aufgehobene gilt, auch wenn hier
+    schon angefangen wurde: Jeder Zug an jedem Tisch hebt seinen Teil auf,
+    was hier steht, ist also höchstens älter."""
+    spiel = _spiel(partie.spiel)
+    zustand = spiel.laden(partie.zustand)
+    for sitz, teil in teile.items():
+        zustand = spiel.mit_tagesteil(zustand, sitz, teil)
+    return partie.model_copy(update={"zustand": zustand.model_dump(mode="json")})
 
 
 def ziehen(
@@ -420,6 +463,11 @@ def aufgeben(partie: Partie, sitz: int) -> Partie:
         raise Regelverstoss("Die Partie ist schon vorbei.")
     _pruefe_mitspieler(partie, sitz)
     spiel = _spiel(partie.spiel)
+    if ist_tagesspiel(partie.spiel):
+        raise Regelverstoss(
+            "Ein Spiel des Tages gibt man nicht auf - wähl einfach ein anderes, "
+            "dein Stand bleibt aufgehoben."
+        )
     zustand = partie.zustand
     if _ohne_gegner(spiel):
         zustand = spiel.aufloesen(spiel.laden(zustand)).model_dump(mode="json")

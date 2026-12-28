@@ -38,6 +38,12 @@ describe("Plätze am Tisch", () => {
     expect(paarDa(allein)).toBe(false);
   });
 
+  it("ein Spiel des Tages geht auch allein - 2 gegen 2 nicht", () => {
+    const allein = tisch({ sitze: sitze("Aaron") });
+    expect(hinderungsgrund("duell", allein, true)).toBeNull();
+    expect(hinderungsgrund("teams", allein, true)).not.toBeNull();
+  });
+
   it("wer auf Platz 2 sitzt, während 1 frei ist, hat kein Paar", () => {
     // Aaron ist gegangen, Lisa und Tom sitzen noch: Duelle gehen nicht.
     const stand = tisch({ sitze: sitze(null, "Lisa", "Tom") });

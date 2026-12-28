@@ -357,6 +357,18 @@ const VIER: Sitz[] = [
   { nummer: 4, name: "Mia", verbunden: true },
 ];
 
+const MEMORY_TAG: api.SpielInfo = {
+  kennung: "memorytag",
+  titel: "Memory des Tages",
+  beschreibung: "Zwölf Paare, dieselben für beide.",
+  ziel: "Schneller sein als der andere.",
+  ablauf: ["Spiel, wann du willst.", "Abends vergleicht ihr."],
+  gemeinsam: false,
+  modus: "duell",
+  familie: "raten",
+  tagesgebunden: true,
+};
+
 const ALLEIN: Sitz[] = [
   { nummer: 1, name: "Aaron", verbunden: true },
   { nummer: 2, name: null, verbunden: false },
@@ -383,6 +395,60 @@ describe("Allein, zu viert und als Zuschauer", () => {
     expect(duell).toHaveTextContent("zwei am Tisch");
     // Die Einladung bleibt dabei sichtbar.
     expect(screen.getByText(/oder spiel solange allein/)).toBeInTheDocument();
+  });
+
+  it("allein: ein Spiel des Tages geht auch ohne den zweiten", async () => {
+    vi.spyOn(api, "ladeSpiele").mockResolvedValue({ spiele: [...SPIELE, MEMORY_TAG] });
+    vi.spyOn(api, "ladeTisch").mockResolvedValue(tisch({ sitze: ALLEIN }));
+    const waehle = vi
+      .spyOn(api, "waehleSpiel")
+      .mockResolvedValue(tisch({ sitze: ALLEIN }));
+    zeige("/modul/spiele/tisch?code=ABC23", "tisch");
+
+    // Schon unter „Allein" steht es oben - und lässt sich wählen.
+    const tagesspiele = await screen.findByRole("region", { name: /Spiele des Tages/ });
+    await userEvent.click(
+      within(tagesspiele).getByRole("button", { name: /^Memory des Tages/ }),
+    );
+    expect(waehle).toHaveBeenCalledWith("ABC23", "memorytag");
+    await userEvent.click(screen.getByRole("radio", { name: "Duell" }));
+    expect(screen.getByRole("button", { name: /^Memory des Tages/ })).toBeEnabled();
+  });
+
+  it("ein Spiel des Tages hält den Tisch nicht fest und gibt man nicht auf", async () => {
+    vi.spyOn(api, "ladeSpiele").mockResolvedValue({ spiele: [...SPIELE, MEMORY_TAG] });
+    vi.spyOn(api, "ladeTisch").mockResolvedValue(
+      tisch({
+        sitze: ALLEIN,
+        spiel: "memorytag",
+        modus: "duell",
+        spieler: [1, 2],
+        am_zug: [2],
+        partie: {
+          spiel: "tagesduell",
+          kennung: "memorytag",
+          wertung: "zeit",
+          innen: null,
+          start: "2026-12-28T12:00:00+00:00",
+          gestartet: [true, false],
+          fertig: [true, false],
+          geschafft: [true, null],
+          dauer: [95, null],
+          zuege: [24, null],
+        },
+      }),
+    );
+    zeige("/modul/spiele/tisch?code=ABC23", "tisch");
+
+    expect(await screen.findByText(/Dein Ergebnis ist aufgehoben/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Aufgeben" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Revanche" })).toBeNull();
+    // Weiter mit einem anderen Spiel - ohne aufzugeben.
+    expect(screen.getByRole("heading", { name: "Anderes Spiel" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Minenfeld/ })).toBeEnabled();
+    await userEvent.click(screen.getByRole("button", { name: "Tisch verlassen" }));
+    const dialog = await screen.findByRole("alertdialog", { name: "Tisch verlassen?" });
+    expect(dialog).toHaveTextContent("Dein Platz wird frei.");
   });
 
   it("2 gegen 2 sagt, wie viele noch fehlen", async () => {

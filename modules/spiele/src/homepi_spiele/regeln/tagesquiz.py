@@ -304,6 +304,14 @@ class QuizZustand(BaseModel):
     antworten: list[list[Antwort]] = [[], []]
 
 
+class QuizTeil(BaseModel):
+    """Was ein Platz gespielt hat - aufgehoben unter seinem Namen."""
+
+    start: dt.datetime | None
+    ende: dt.datetime | None
+    antworten: list[Antwort]
+
+
 class FrageSicht(BaseModel):
     """Genau die Form einer Quizfrage - das Handy nimmt dieselbe Eingabe."""
 
@@ -397,7 +405,8 @@ class Quiztag(Spiel[QuizZustand]):
     ziel: ClassVar[str] = "Mehr Fragen richtig beantworten als der andere - oder schneller."
     ablauf: ClassVar[tuple[str, ...]] = (
         "Jeden Tag gibt es drei neue Fragen, für euch beide dieselben.",
-        "Tippe auf Los, wann du willst - dann läuft deine Uhr.",
+        "Tippe auf Los, wann du willst, auch allein - dann läuft deine Uhr.",
+        "Abends wählt ihr das Quiz am gemeinsamen Tisch und seht, wer mehr wusste.",
         "Auswählen, schätzen, sortieren oder zuordnen: Jede richtige Antwort gibt einen Punkt.",
         "Bei der Schätzfrage bekommt den Punkt, wer näher dran ist.",
         "Wer mehr Punkte hat, gewinnt. Gleich viele: die kürzere Zeit.",
@@ -450,6 +459,23 @@ class Quiztag(Spiel[QuizZustand]):
         if start is None or ende is None:
             return None
         return round((ende - start).total_seconds())
+
+    def tagesteil(self, zustand: QuizZustand, sitz: int) -> dict[str, Any] | None:
+        i = sitz - 1
+        if zustand.start[i] is None:
+            return None
+        return QuizTeil(
+            start=zustand.start[i], ende=zustand.ende[i], antworten=zustand.antworten[i]
+        ).model_dump(mode="json")
+
+    def mit_tagesteil(
+        self, zustand: QuizZustand, sitz: int, teil: Mapping[str, Any]
+    ) -> QuizZustand:
+        t = QuizTeil.model_validate(teil)
+        z = zustand.model_copy(deep=True)
+        i = sitz - 1
+        z.start[i], z.ende[i], z.antworten[i] = t.start, t.ende, t.antworten
+        return z
 
     def ergebnis(self, zustand: QuizZustand) -> Ergebnis | None:
         if not (self._fertig(zustand, 1) and self._fertig(zustand, 2)):

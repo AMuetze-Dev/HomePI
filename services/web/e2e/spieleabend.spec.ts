@@ -358,7 +358,10 @@ test.describe("Ein Spieleabend", () => {
   test("Blackjack: beide setzen, stehen, die Bank deckt auf", async () => {
     // Die Seite trägt inzwischen viele Spiele; das Setzen dauert am Handy.
     test.slow();
-    await gibAuf(aaron);
+    // Memory des Tages läuft noch - es hält den Tisch nicht fest.
+    await expect(
+      aaron.getByRole("button", { name: "Aufgeben", exact: true }),
+    ).toHaveCount(0);
     await spielart(aaron, "Duell");
     await aaron.getByRole("button", { name: /^Blackjack/ }).click();
     await aaron.getByRole("button", { name: "10 setzen" }).click();
@@ -404,13 +407,14 @@ test.describe("Ein Spieleabend", () => {
     await expect(lisa.getByText("Heute aus dem eingebauten Fragenvorrat.")).toBeVisible();
     await aaron.getByRole("button", { name: "Los", exact: true }).click();
     await expect(aaron.getByText(/^Frage 1 von 3/)).toBeVisible();
-    await expect(aaron.getByRole("button", { name: "Antworten" })).toBeVisible();
+    await expect(
+      aaron.getByRole("button", { name: "Antworten", exact: true }),
+    ).toBeVisible();
     await expect(lisa.getByText("spielt gerade")).toBeVisible();
     await expect(lisa.getByText(/^Frage 1 von 3/)).toHaveCount(0);
     await ohneSeitwaerts(aaron, lisa);
   });
   test("Seilschaft: verdeckte Würfel, offen an die Aufgabe gelegt", async () => {
-    await gibAuf(aaron);
     await spielart(aaron, "Teamwork");
     await aaron.getByRole("button", { name: /^Seilschaft/ }).click();
     await expect(tafel.getByRole("list", { name: "Aufgaben" })).toBeVisible();
@@ -487,5 +491,38 @@ test.describe("Ein Spieleabend", () => {
     await zuerst.getByRole("button", { name: "Würfeln" }).click();
     await expect(zuerst.getByText(/würfelt eine \d/)).toBeVisible();
     await ohneSeitwaerts(aaron, lisa);
+  });
+
+  test("allein: ein Spiel des Tages mittags anfangen, der Stand bleibt", async ({
+    browser,
+  }) => {
+    const ole = await geraet(browser, 375, 812);
+    await ole.goto("/modul/spiele/start");
+    const neu = ole.getByRole("form", { name: "Neuer Tisch" });
+    await neu.getByLabel("Dein Name").fill("Ole");
+    await neu.getByRole("button", { name: "Tisch aufmachen" }).click();
+    await spielart(ole, "Allein");
+    const heute = ole.getByRole("region", { name: /Spiele des Tages/ });
+    await heute.getByRole("button", { name: /^Memory des Tages/ }).click();
+    await ole.getByRole("button", { name: "Los", exact: true }).click();
+    const karten = ole.getByRole("group", { name: "Memory-Karten" });
+    await karten.getByRole("button", { name: "Karte 1: verdeckt" }).click();
+    await expect(ole.getByText(/Dein Ergebnis ist aufgehoben/)).toBeVisible();
+    await expect(ole.getByRole("button", { name: "Aufgeben", exact: true })).toHaveCount(
+      0,
+    );
+
+    // Zwischendurch etwas anderes - danach geht es weiter, wo Ole war.
+    await ole.getByRole("button", { name: /^Minenfeld/ }).click();
+    await expect(ole.getByText(/das erste Feld ist immer sicher/)).toBeVisible();
+    await gibAuf(ole, "Spiel beenden");
+    await spielart(ole, "Allein");
+    await ole
+      .getByRole("region", { name: /Spiele des Tages/ })
+      .getByRole("button", { name: /^Memory des Tages/ })
+      .click();
+    await expect(ole.getByRole("group", { name: "Memory-Karten" })).toBeVisible();
+    await expect(ole.getByRole("button", { name: "Los", exact: true })).toHaveCount(0);
+    await ohneSeitwaerts(ole);
   });
 });

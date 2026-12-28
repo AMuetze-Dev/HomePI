@@ -262,12 +262,33 @@ class Tageswort(Wortrennen):
     ziel: ClassVar[str] = "Das Wort des Tages mit weniger Versuchen erraten als der andere."
     ablauf: ClassVar[tuple[str, ...]] = (
         "Heute gibt es für euch beide dasselbe Wort aus fünf Buchstaben.",
-        "Rate, wann du willst - der Tisch wartet. Sechs Versuche.",
+        "Rate, wann du willst - auch allein. Abends am gemeinsamen Tisch seht ihr den Vergleich.",
+        "Sechs Versuche.",
         "Grün: richtig an dieser Stelle. Gelb: kommt vor, steht woanders. Grau: kommt nicht vor.",
         "Wer weniger Versuche braucht, gewinnt. Das Tempo zählt nicht.",
     )
     tagesgebunden: ClassVar[bool] = True
     nach_versuchen: ClassVar[bool] = True
+
+    def tagesteil(self, zustand: WortRennZustand, sitz: int) -> dict[str, Any] | None:
+        versuche = zustand.versuche[sitz - 1]
+        if not versuche:
+            return None
+        return WortTeil(versuche=versuche, erraten=sitz in zustand.erraten).model_dump(mode="json")
+
+    def mit_tagesteil(
+        self, zustand: WortRennZustand, sitz: int, teil: Mapping[str, Any]
+    ) -> WortRennZustand:
+        t = WortTeil.model_validate(teil)
+        z = zustand.model_copy(deep=True)
+        z.versuche[sitz - 1] = t.versuche
+        z.erraten = [s for s in z.erraten if s != sitz] + ([sitz] if t.erraten else [])
+        return z
+
+
+class WortTeil(BaseModel):
+    versuche: list[Versuch]
+    erraten: bool
 
 
 SUDOKU_RENNEN = SudokuRennen()

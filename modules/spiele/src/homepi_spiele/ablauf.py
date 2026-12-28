@@ -65,6 +65,8 @@ async def _regelmaessig(kontext: ServiceContext) -> None:
     heute = dt.datetime.now(ZEITZONE).date()
     async with kontext.require_db().session() as sitzung:
         await nachlegen(sitzung, heute)
+        # Spiele des Tages vergleicht man am selben Abend - eine Woche reicht.
+        await speicher.alte_tagesteile_loeschen(sitzung, heute - dt.timedelta(days=7))
 
 
 NACHLEGEN = Aufgabe(name="spiele-tagesfragen", alle=TAKT, ausfuehren=_regelmaessig)

@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import datetime as dt
+from collections.abc import Collection
+from typing import Any
 
 from homepi_core.fremddienste import speicher as fremddienste
 from sqlalchemy import delete, func, or_, select
@@ -10,7 +12,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from . import dienst
-from .modelle import Ablage, Platz, Tagesfrage, Tisch
+from .modelle import Ablage, Platz, Tagesfrage, Tagesteil, Tisch
 
 
 async def tisch_mit_code(sitzung: AsyncSession, code: str, *, sperren: bool = False) -> Tisch:
@@ -145,6 +147,48 @@ async def speichere_tagesfragen(
             .values(datum=datum, fragen=liste)
             .on_conflict_do_nothing(index_elements=[Tagesfrage.datum])
         )
+
+
+async def tagesteile(
+    sitzung: AsyncSession, datum: dt.date, spiel: str, namen: Collection[str]
+) -> dict[str, dict[str, Any]]:
+    """Die aufgehobenen Teile dieser Namen - je kleingeschriebenem Namen."""
+    if not namen:
+        return {}
+    zeilen = await sitzung.scalars(
+        select(Tagesteil).where(
+            Tagesteil.datum == datum, Tagesteil.spiel == spiel, Tagesteil.name.in_(namen)
+        )
+    )
+    return {z.name: z.teil for z in zeilen}
+
+
+async def speichere_tagesteil(
+    sitzung: AsyncSession, datum: dt.date, spiel: str, name: str, teil: dict[str, Any]
+) -> None:
+    befehl = insert(Tagesteil).values(datum=datum, spiel=spiel, name=name, teil=teil)
+    await sitzung.execute(
+        befehl.on_conflict_do_update(
+            index_elements=[Tagesteil.datum, Tagesteil.spiel, Tagesteil.name],
+            set_={"teil": befehl.excluded.teil, "geaendert": func.now()},
+        )
+    )
+
+
+async def heute_schon_abgelegt(
+    sitzung: AsyncSession, spiel: str, a: str, b: str, seit: dt.datetime
+) -> bool:
+    """Steht der Vergleich dieses Spiels des Tages zwischen den beiden schon in
+    der Bilanz? Dann zählt eine Revanche nicht noch einmal."""
+    paar = {a.casefold(), b.casefold()}
+    zeilen = await sitzung.execute(
+        select(Ablage.name1, Ablage.name2).where(Ablage.spiel == spiel, Ablage.beendet >= seit)
+    )
+    return any({x.casefold(), y.casefold()} == paar for x, y in zeilen.all())
+
+
+async def alte_tagesteile_loeschen(sitzung: AsyncSession, vor: dt.date) -> None:
+    await sitzung.execute(delete(Tagesteil).where(Tagesteil.datum < vor))
 
 
 async def alte_tagesfragen_loeschen(sitzung: AsyncSession, vor: dt.date) -> None:
