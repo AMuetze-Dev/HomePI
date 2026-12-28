@@ -1716,3 +1716,27 @@ const ZEICHNEN_BILD = [
 ];
 BILDANLEITUNG.zeichnen = ZEICHNEN_BILD;
 BILDANLEITUNG.zeichnenzwei = ZEICHNEN_BILD;
+function desTages(wertung: "zeit" | "zuege") {
+  return {
+    titel: "Dasselbe Rätsel für beide",
+    text:
+      wertung === "zeit"
+        ? "Heute bekommt ihr beide dasselbe Rätsel. Jeder spielt, wann er will. Erst nach „Los“ siehst du es, und deine Uhr läuft - die kürzere Zeit gewinnt."
+        : "Heute bekommt ihr beide dasselbe Rätsel. Jeder spielt, wann er will. Erst nach „Los“ siehst du es - wer weniger Züge braucht, gewinnt.",
+    bild: (
+      <Tafel
+        beschreibung="Aaron hat morgens gespielt, Lisa spielt abends"
+        zeilen={[
+          ["Aaron, morgens", wertung === "zeit" ? "✓ 1:40" : "✓ 7 Züge"],
+          ["Lisa, abends", "spielt gerade"],
+        ]}
+      />
+    ),
+  };
+}
+BILDANLEITUNG.memorytag = [desTages("zeit"), ...BILDANLEITUNG.memory!];
+BILDANLEITUNG.sudokutag = [desTages("zeit"), ...BILDANLEITUNG.sudoku!];
+BILDANLEITUNG.nonogrammtag = [desTages("zeit"), ...BILDANLEITUNG.nonogramm];
+BILDANLEITUNG.kreuzworttag = [desTages("zeit"), ...BILDANLEITUNG.kreuzwort!];
+BILDANLEITUNG.codetag = [desTages("zuege"), ...BILDANLEITUNG.code!];
+BILDANLEITUNG.schiebetag = [desTages("zuege"), ...BILDANLEITUNG.schiebepuzzle];

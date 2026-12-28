@@ -27,6 +27,8 @@ export interface SpielInfo {
   gemeinsam: boolean;
   modus: Modus;
   familie: Familie;
+  /** Dasselbe Rätsel für beide, jeden Tag ein neues - steht zuerst. */
+  tagesgebunden?: boolean;
 }
 
 export interface Sitz {
@@ -784,7 +786,27 @@ export interface TeamBrettSicht {
 }
 
 /** Was am Tisch laufen kann: ein Spiel, oder ein Rahmen um eines. */
-export type Tischsicht = PartieSicht | AlleinSicht | TeamBrettSicht;
+/**
+ * Spiel des Tages: dasselbe Rätsel für beide, jeder spielt sein eigenes,
+ * wann er will. Gewertet wird die Zeit ab Los oder die Zahl der Züge.
+ */
+export interface TagesSicht {
+  spiel: "tagesduell";
+  kennung: string;
+  wertung: "zeit" | "zuege";
+  /** Die eigene Sicht des Rätsels - erst nach dem Los, nie die des anderen. */
+  innen: PartieSicht | AlleinSicht | null;
+  /** Wann die eigene Uhr anlief. */
+  start: string | null;
+  gestartet: boolean[];
+  fertig: boolean[];
+  geschafft: (boolean | null)[];
+  /** Sekunden ab Los, sobald einer fertig ist. */
+  dauer: (number | null)[];
+  zuege: (number | null)[];
+}
+
+export type Tischsicht = PartieSicht | AlleinSicht | TeamBrettSicht | TagesSicht;
 
 // ----------------------------------------------------------------- Memory
 

@@ -45,6 +45,7 @@ from .regeln.sechsundsechzig import SechsSicht
 from .regeln.solitaer import PyramidenSicht, ZellenSicht
 from .regeln.stichauftrag import StichSicht
 from .regeln.sudoku import SudokuSicht
+from .regeln.tagesduell import TagesSicht
 from .regeln.tandem import TandemSicht
 from .regeln.tatort import TatortSicht
 from .regeln.teams import TeamBrettSicht, TeamSchiffeSicht
@@ -104,7 +105,8 @@ PartieSicht = Annotated[
     | LotsenSicht
     | FluchtSicht
     | WhistSicht
-    | RateSicht,
+    | RateSicht
+    | TagesSicht,
     Field(discriminator="spiel"),
 ]
 
@@ -121,6 +123,8 @@ class SpielInfo(BaseModel):
     #: Nach diesen beiden gruppiert die Übersicht.
     modus: Modus
     familie: Familie
+    #: Dasselbe Rätsel für alle, jeden Tag ein neues - die Übersicht zeigt es zuerst.
+    tagesgebunden: bool = False
 
 
 class Uebersicht(BaseModel):
