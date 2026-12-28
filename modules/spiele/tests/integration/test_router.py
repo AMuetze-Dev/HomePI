@@ -610,3 +610,92 @@ async def test_spiel_des_tages_jeder_spielt_sein_eigenes(geraet: Geraete) -> Non
         anders = (await b.get(f"/spiele/tische/{code}")).json()
         assert anders["partie"]["innen"] is None
         assert sorted(anders["am_zug"]) == [1, 2]
+
+
+class _Gemini:
+    """Steht fuer ki.Dienste: liefert je Anfrage so viele Tage wie verlangt."""
+
+    def __init__(self, schluessel: str) -> None:
+        self.anfragen: list[str] = []
+        _Gemini.zuletzt = self
+
+    zuletzt: _Gemini | None = None
+
+    async def __aenter__(self) -> _Gemini:
+        return self
+
+    async def __aexit__(self, *_: object) -> None:
+        return None
+
+    async def fragen(self, auftrag: str) -> Any:
+        from homepi_spiele.tagesfragen import KiAntwort
+
+        self.anfragen.append(auftrag)
+        tage = int(auftrag.split("Fragen fuer ")[1].split(" Tage")[0])
+        tag = {
+            "fragen": [
+                {
+                    "typ": "auswahl",
+                    "kategorie": "Erdkunde",
+                    "frage": f"Welcher Fluss fließt durch Köln? ({len(self.anfragen)})",
+                    "optionen": ["Rhein", "Elbe", "Main", "Weser"],
+                    "richtig": 0,
+                },
+                {
+                    "typ": "schaetzung",
+                    "kategorie": "Bauwerke",
+                    "frage": "Wie hoch ist der Kölner Dom?",
+                    "loesung": 157,
+                    "minimum": 50,
+                    "maximum": 400,
+                    "einheit": "m",
+                },
+                {
+                    "typ": "sortieren",
+                    "kategorie": "Tiere",
+                    "frage": "Sortiere von klein nach groß.",
+                    "elemente": ["Maus", "Katze", "Pferd"],
+                },
+            ]
+        }
+        return KiAntwort.model_validate({"tage": [tag] * tage})
+
+
+async def test_quiz_des_tages_mit_fragen_von_gemini(
+    geraet: Geraete, app: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import datetime as dt
+
+    from homepi_spiele import ablauf, tagesfragen
+
+    heute = dt.datetime.now(ablauf.ZEITZONE).date()
+    monkeypatch.setattr(ablauf, "verbinde", _Gemini)
+    async with app.state.homepi.require_db().session() as sitzung:
+        # Ohne Schluessel fragt niemand Gemini.
+        monkeypatch.delenv("SPIELE_GEMINI_SCHLUESSEL", raising=False)
+        monkeypatch.delenv("KINDERZIMMER_GEMINI_SCHLUESSEL", raising=False)
+        assert await ablauf.nachlegen(sitzung, heute) == 0
+        monkeypatch.setenv("SPIELE_GEMINI_SCHLUESSEL", "test")
+        assert await ablauf.nachlegen(sitzung, heute) == tagesfragen.VORRAT_TAGE
+        assert _Gemini.zuletzt is not None and len(_Gemini.zuletzt.anfragen) == 4
+        # Was schon gestellt ist, steht im naechsten Auftrag.
+        assert "(1)" in _Gemini.zuletzt.anfragen[1]
+        # Der Vorrat reicht: keine weitere Anfrage.
+        assert await ablauf.nachlegen(sitzung, heute) == 0
+        await sitzung.commit()
+
+    async with geraet() as a, geraet() as b:
+        code, stand = await tisch_mit(a, b, "quiztag")
+        assert stand["partie"]["quelle"] == "ki" and stand["partie"]["frage"] is None
+        stand = await zug(a, code, art="los")
+        frage = stand["partie"]["frage"]
+        assert frage["typ"] == "auswahl" and frage["text"].startswith("Welcher Fluss")
+        assert frage["loesung"] is None
+        rhein = frage["optionen"].index("Rhein")
+        stand = await zug(a, code, art="antwort", nummer=1, antwort={"auswahl": [rhein]})
+        assert stand["partie"]["frage"]["typ"] == "schaetzung"
+        anders = (await b.get(f"/spiele/tische/{code}")).json()
+        assert anders["partie"]["frage"] is None and anders["partie"]["stand"] == [
+            "laeuft",
+            "offen",
+        ]

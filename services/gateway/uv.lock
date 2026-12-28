@@ -1095,12 +1095,14 @@ version = "0.1.0"
 source = { editable = "../../modules/spiele" }
 dependencies = [
     { name = "homepi-core" },
+    { name = "httpx" },
     { name = "tzdata" },
 ]
 
 [package.metadata]
 requires-dist = [
     { name = "homepi-core", editable = "../../packages/homepi-core" },
+    { name = "httpx", specifier = ">=0.28" },
     { name = "tzdata", specifier = ">=2026.6" },
 ]
 

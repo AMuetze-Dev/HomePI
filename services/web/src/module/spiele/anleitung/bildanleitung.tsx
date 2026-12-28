@@ -884,6 +884,260 @@ export const BILDANLEITUNG: Record<string, Bildschritt[]> = {
     },
   ],
 
+  quiztag: [
+    {
+      titel: "Drei Fragen für euch beide",
+      text: "Jeden Tag gibt es drei neue Fragen - für dich und den anderen dieselben, so wie beim Quiz: eine zum Auswählen, eine zum Schätzen und eine zum Sortieren oder Zuordnen. Wann ihr spielt, ist egal. Erst mit Los siehst du die Fragen, dann läuft deine Uhr.",
+      bild: (
+        <Tafel
+          beschreibung="Die drei Fragen eines Tages: auswählen, schätzen, sortieren"
+          zeilen={[
+            ["1. Auswählen", "Welcher Fluss fließt durch Köln?"],
+            ["2. Schätzen", "Wie hoch ist der Kölner Dom?"],
+            ["3. Sortieren", "Maus, Pferd, Katze - von klein nach groß"],
+          ]}
+        />
+      ),
+    },
+    {
+      titel: "Wer gewinnt",
+      text: "Jede richtige Antwort ist ein Punkt. Bei der Schätzfrage bekommt den Punkt, wer näher dran ist - das steht fest, sobald ihr beide gespielt habt. Wer mehr Punkte hat, gewinnt; bei Gleichstand die kürzere Zeit. Danach siehst du, was der andere geantwortet hat.",
+      bild: (
+        <Tafel
+          beschreibung="Beide haben zwei richtig, Lisa war schneller und gewinnt"
+          zeilen={[
+            ["Kölner Dom (157 m)", "du 150 m - näher dran", "gut"],
+            ["Du", "2 richtig · 1:20"],
+            ["Lisa", "2 richtig · 0:55 - gewinnt", "gut"],
+          ]}
+        />
+      ),
+    },
+  ],
+
+  blackjack: [
+    {
+      titel: "Was die Karten zählen",
+      text: "Zwei bis Zehn zählen, was draufsteht. Bube, Dame und König zählen 10. Das Ass zählt 11 - oder 1, wenn du sonst über 21 kämst. Ass und eine Zehnerkarte als erste zwei Karten sind ein Black Jack.",
+      bild: (
+        <Nebeneinander
+          teile={[
+            { bild: <Karten karten={["herz-K", "pik-7"]} />, unter: "17" },
+            { bild: <Karten karten={["karo-A", "kreuz-6"]} />, unter: "17 oder 7" },
+            { bild: <Karten karten={["herz-A", "pik-B"]} />, unter: "Black Jack" },
+          ]}
+        />
+      ),
+    },
+    {
+      titel: "Setzen, dann Karten",
+      text: "Jeder setzt 10, 20 oder 50 Chips und bekommt zwei Karten. Von der Bank siehst du nur eine. Jetzt entscheidest du: Karte (noch eine ziehen) oder Stehen (aufhören). Mit 16 gegen eine Zehn der Bank lohnt sich meist noch eine.",
+      bild: (
+        <Nebeneinander
+          teile={[
+            { bild: <Karten karten={["herz-10", null]} />, unter: "Bank zeigt 10" },
+            {
+              bild: <Karten karten={["pik-9", "karo-7"]} />,
+              unter: "du: 16 - noch eine?",
+            },
+          ]}
+        />
+      ),
+    },
+    {
+      titel: "Über 21 ist verloren",
+      text: "Wer über 21 kommt, hat seinen Einsatz sofort verloren - egal, was die Bank hat. Verdoppeln geht nur mit den ersten zwei Karten: doppelter Einsatz, genau eine Karte mehr. Am besten bei 10 oder 11.",
+      bild: (
+        <Nebeneinander
+          teile={[
+            {
+              bild: <Karten karten={["herz-K", "pik-6", "karo-8"]} />,
+              unter: "24 - verloren",
+            },
+            {
+              bild: <Karten karten={["kreuz-5", "herz-6"]} />,
+              unter: "11 - verdoppeln!",
+            },
+          ]}
+        />
+      ),
+    },
+    {
+      titel: "Die Bank zieht bis 17",
+      text: "Wenn ihr beide fertig seid, deckt die Bank ihre Karte auf und zieht, bis sie mindestens 17 hat. Kommt sie dabei über 21, gewinnt jeder, der noch drin ist.",
+      bild: (
+        <Nebeneinander
+          teile={[
+            {
+              bild: <Karten karten={["herz-10", "pik-6", "karo-5"]} />,
+              unter: "Bank: 21",
+            },
+            {
+              bild: <Karten karten={["kreuz-10", "pik-4", "herz-9"]} />,
+              unter: "Bank: 23 - drüber",
+            },
+          ]}
+        />
+      ),
+    },
+    {
+      titel: "Wer gewinnt",
+      text: "Näher an 21 als die Bank: Du bekommst deinen Einsatz dazu, mit Black Jack sogar das Anderthalbfache. Gleich viel: Der Einsatz bleibt bei dir. Ihr spielt beide gegen die Bank - nach acht Runden gewinnt, wer von euch mehr Chips hat.",
+      bild: (
+        <Nebeneinander
+          teile={[
+            { bild: <Karten karten={["pik-K", "herz-9"]} />, unter: "du: 19" },
+            {
+              bild: <Karten karten={["karo-10", "kreuz-8"]} />,
+              unter: "Bank: 18 - du gewinnst",
+            },
+          ]}
+        />
+      ),
+    },
+  ],
+
+  poker: [
+    {
+      titel: "Zwei für dich, fünf für alle",
+      text: "Du bekommst zwei Karten, die nur du siehst. In die Mitte kommen nach und nach fünf, die euch beiden gehören. Am Ende zählt die beste Hand aus fünf der sieben Karten - hier ein Drilling Asse.",
+      bild: (
+        <Nebeneinander
+          teile={[
+            { bild: <Karten karten={["herz-A", "pik-A"]} />, unter: "deine Hand" },
+            {
+              bild: <Karten karten={["karo-A", "kreuz-9", "herz-4", null, null]} />,
+              unter: "die Mitte",
+            },
+          ]}
+        />
+      ),
+    },
+    {
+      titel: "Erst drei, dann eine, dann eine",
+      text: "Vor dem ersten Setzen liegt noch nichts in der Mitte. Dann kommen drei Karten (Flop), danach eine (Turn) und die letzte (River). Vor jeder neuen Karte wird gesetzt.",
+      bild: (
+        <Nebeneinander
+          teile={[
+            { bild: <Karten karten={["pik-2", "herz-9", "karo-K"]} />, unter: "Flop" },
+            { bild: <Karten karten={["kreuz-5"]} />, unter: "Turn" },
+            { bild: <Karten karten={["herz-B"]} />, unter: "River" },
+          ]}
+        />
+      ),
+    },
+    {
+      titel: "Checken, mitgehen, erhöhen, aussteigen",
+      text: "Hat noch keiner gesetzt, kannst du checken - nichts setzen und weitergeben. Hat der andere erhöht, gehst du mit (zahlst gleich viel), erhöhst selbst oder steigst aus. Wer aussteigt, verliert, was er schon gesetzt hat, und muss seine Karten nicht zeigen.",
+      bild: (
+        <Nebeneinander
+          teile={[
+            { bild: <Karten karten={[null, null]} />, unter: "Lisa erhöht auf 40" },
+            { bild: <Karten karten={["herz-K", "herz-D"]} />, unter: "du: mitgehen?" },
+          ]}
+        />
+      ),
+    },
+    {
+      titel: "Die starken Hände",
+      text: "Von oben nach unten: Royal Flush (Zehn bis Ass in einer Farbe), Straight Flush (fünf in Folge, eine Farbe), Vierling, Full House (Drilling und Paar), Flush (fünf einer Farbe). Die siehst du selten.",
+      bild: (
+        <Nebeneinander
+          teile={[
+            {
+              bild: <Karten karten={["pik-10", "pik-B", "pik-D", "pik-K", "pik-A"]} />,
+              unter: "Royal Flush",
+            },
+            {
+              bild: (
+                <Karten karten={["herz-9", "pik-9", "karo-9", "kreuz-4", "herz-4"]} />
+              ),
+              unter: "Full House",
+            },
+            {
+              bild: (
+                <Karten karten={["karo-2", "karo-7", "karo-9", "karo-B", "karo-K"]} />
+              ),
+              unter: "Flush",
+            },
+          ]}
+        />
+      ),
+    },
+    {
+      titel: "Die häufigen Hände",
+      text: "Weiter nach unten: Straße (fünf in Folge, Farbe egal), Drilling, Zwei Paare, Ein Paar - und ohne alles zählt die höchste Karte. Bei gleicher Hand entscheidet die höhere Karte, sonst wird der Pott geteilt.",
+      bild: (
+        <Nebeneinander
+          teile={[
+            {
+              bild: (
+                <Karten karten={["herz-5", "pik-6", "karo-7", "kreuz-8", "herz-9"]} />
+              ),
+              unter: "Straße",
+            },
+            {
+              bild: (
+                <Karten karten={["herz-B", "pik-B", "karo-4", "kreuz-4", "herz-A"]} />
+              ),
+              unter: "Zwei Paare",
+            },
+            {
+              bild: (
+                <Karten karten={["herz-D", "pik-D", "karo-3", "kreuz-7", "herz-9"]} />
+              ),
+              unter: "Ein Paar",
+            },
+          ]}
+        />
+      ),
+    },
+    {
+      titel: "Blinds, alles drin, Ende",
+      text: "Jede Hand kostet zwei Pflichteinsätze, die Blinds - sie steigen alle vier Hände. Wer alles setzt, ist alles drin: Dann wird nicht mehr gesetzt, die Karten laufen durch. Wer keine Chips mehr hat, verliert; nach 16 Händen gewinnt, wer mehr hat.",
+      bild: (
+        <Nebeneinander
+          teile={[
+            { bild: <Karten karten={[null, null]} />, unter: "kleiner Blind" },
+            { bild: <Karten karten={[null, null]} />, unter: "großer Blind" },
+          ]}
+        />
+      ),
+    },
+  ],
+
+  hoehertiefer: [
+    {
+      titel: "Höher oder tiefer?",
+      text: "Eine Karte liegt offen. Tippe, ob die nächste höher oder tiefer ist. Der andere tippt gleichzeitig - seinen Tipp siehst du erst, wenn die Karte liegt. Richtig gelegen: ein Punkt.",
+      bild: (
+        <Nebeneinander
+          teile={[
+            { bild: <Karten karten={["herz-7"]} />, unter: "liegt offen" },
+            { bild: <Karten karten={["pik-K"]} />, unter: "höher" },
+            { bild: <Karten karten={["karo-3"]} />, unter: "tiefer" },
+          ]}
+        />
+      ),
+    },
+    {
+      titel: "Ass oben, Zwei unten",
+      text: "Das Ass ist die höchste Karte, die Zwei die tiefste - die Farbe zählt nicht. Kommt eine gleich hohe Karte, bekommt keiner einen Punkt. Nach fünfzehn Karten gewinnt, wer öfter richtig lag.",
+      bild: (
+        <Nebeneinander
+          teile={[
+            { bild: <Karten karten={["kreuz-A"]} />, unter: "die höchste" },
+            { bild: <Karten karten={["herz-2"]} />, unter: "die tiefste" },
+            {
+              bild: <Karten karten={["herz-7", "pik-7"]} />,
+              unter: "gleich: kein Punkt",
+            },
+          ]}
+        />
+      ),
+    },
+  ],
+
   schwimmen: [
     {
       titel: "Zählen",

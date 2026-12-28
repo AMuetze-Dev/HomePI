@@ -2,7 +2,9 @@
 
 from homepi_core import Modul, Zugang
 
+from .ablauf import NACHLEGEN
 from .router import router
+from .zugang import FREMDDIENSTE
 
 __version__ = "0.1.0"
 
@@ -22,6 +24,8 @@ modul = Modul(
     #   Zugang.SELBST      - das Artefakt prueft Endpunkt fuer Endpunkt
     # Rechte vergeben: homepi benutzer recht <name> spiele <rolle>
     zugang=Zugang.OEFFENTLICH,
+    aufgaben=(NACHLEGEN,),
+    fremddienste=FREMDDIENSTE,
 )
 
 __all__ = ["__version__", "modul", "router"]

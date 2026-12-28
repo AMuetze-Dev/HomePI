@@ -14,6 +14,7 @@ from pydantic import BaseModel, Field
 from .regeln import Familie, Modus
 from .regeln.allein import AlleinSicht
 from .regeln.backgammon import BackgammonSicht
+from .regeln.blackjack import BJSicht
 from .regeln.blindflug import FlugSicht
 from .regeln.codeknacker import CodeSicht
 from .regeln.dame import DameSicht
@@ -25,6 +26,7 @@ from .regeln.go import GoSicht
 from .regeln.grenzsteine import GrenzSicht
 from .regeln.halma import HalmaSicht
 from .regeln.hex import HexSicht
+from .regeln.hoehertiefer import HTSicht
 from .regeln.kaesekaestchen import KaeseSicht
 from .regeln.kalaha import KalahaSicht
 from .regeln.kennen import KennenSicht
@@ -35,6 +37,7 @@ from .regeln.memory import MemorySicht
 from .regeln.muehle import MuehleSicht
 from .regeln.nebel import NebelSicht
 from .regeln.party import RateSicht
+from .regeln.poker import HoldemSicht
 from .regeln.raetsel import NonoSicht, SchiebeSicht, SteckSicht
 from .regeln.reversi import ReversiSicht
 from .regeln.romme import RommeSicht
@@ -46,6 +49,7 @@ from .regeln.solitaer import PyramidenSicht, ZellenSicht
 from .regeln.stichauftrag import StichSicht
 from .regeln.sudoku import SudokuSicht
 from .regeln.tagesduell import TagesSicht
+from .regeln.tagesquiz import QuizTagSicht
 from .regeln.tandem import TandemSicht
 from .regeln.tatort import TatortSicht
 from .regeln.teams import TeamBrettSicht, TeamSchiffeSicht
@@ -106,7 +110,11 @@ PartieSicht = Annotated[
     | FluchtSicht
     | WhistSicht
     | RateSicht
-    | TagesSicht,
+    | TagesSicht
+    | BJSicht
+    | HoldemSicht
+    | HTSicht
+    | QuizTagSicht,
     Field(discriminator="spiel"),
 ]
 
