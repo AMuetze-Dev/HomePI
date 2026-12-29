@@ -3,6 +3,7 @@
 - **Pyramide:** 28 Karten liegen als Pyramide. Weg gehen Paare, die
   zusammen 13 ergeben (Bube 11, Dame 12), ein König allein. Frei ist eine
   Karte, wenn keine mehr auf ihr liegt. Der Stapel läuft zweimal durch.
+  Ausgeteilt wird nur, was aufgeht (``machbar.py``).
 - **Freie Zellen:** alle Karten offen in acht Spalten, dazu vier Zellen
   für je eine Karte. Angelegt wird absteigend und rot-schwarz im Wechsel.
   Eine Folge wandert nur so weit, wie freie Zellen und leere Spalten
@@ -21,6 +22,7 @@ from pydantic import BaseModel, Field, TypeAdapter
 from . import Ergebnis, Regelverstoss, lies_zug
 from . import Spiel as _Spiel
 from .karten import FARBEN, farbe, rang
+from .machbar import pyramiden_weg
 
 _RANG = ("A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "B", "D", "K")
 ZIELFARBEN = ("herz", "karo", "pik", "kreuz")
@@ -141,8 +143,12 @@ class Pyramide(_Spiel[PyramidenZustand]):
     zustand_typ: ClassVar[type[BaseModel]] = PyramidenZustand
 
     def neu(self, beginner: int, zufall: random.Random) -> PyramidenZustand:
-        karten = _blatt(zufall)
-        return PyramidenZustand(spieler=beginner, pyramide=list(karten[:28]), stapel=karten[28:])
+        # Die meisten Blätter gehen nicht auf - gemischt wird, bis eines geht.
+        while True:
+            karten = _blatt(zufall)
+            pyramide: list[str | None] = list(karten[:28])
+            if pyramiden_weg(pyramide, karten[28:], durchgaenge=DURCHGAENGE) is not None:
+                return PyramidenZustand(spieler=beginner, pyramide=pyramide, stapel=karten[28:])
 
     def ergebnis(self, zustand: PyramidenZustand) -> Ergebnis | None:
         uebrig = sum(k is not None for k in zustand.pyramide)
