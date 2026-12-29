@@ -18,8 +18,8 @@ from typing import Any, ClassVar, Literal
 
 from pydantic import BaseModel
 
-from . import Ergebnis, Regelverstoss, Spiel
-from .codeknacker import CODE, FARBEN, LAENGE, CodeZustand, _geknackt
+from . import Ergebnis, Regelverstoss, Spiel, Stufe
+from .codeknacker import CODE, CodeZustand, _geknackt
 from .codeknacker import VERSUCHE as CODE_VERSUCHE
 from .kreuzwort import KREUZWORT, KreuzZustand
 from .sudoku import SUDOKU
@@ -69,7 +69,11 @@ class _Allein(Spiel[AlleinZustand]):
         return self.innen.laden(zustand.innen)
 
     def neu(self, beginner: int, zufall: random.Random) -> AlleinZustand:
-        innen = self.vorbereiten(self.innen.neu(INNEN, zufall), zufall)
+        return self.neu_auf("mittel", beginner, zufall)
+
+    def neu_auf(self, stufe: Stufe, beginner: int, zufall: random.Random) -> AlleinZustand:
+        # Die Stufe ist die des Spiels dahinter - ohne eigene bleibt es dessen ``neu``.
+        innen = self.vorbereiten(self.innen.neu_auf(stufe, INNEN, zufall), zufall)
         return AlleinZustand(spieler=beginner, innen=innen.model_dump(mode="json"))
 
     def ergebnis(self, zustand: AlleinZustand) -> Ergebnis | None:
@@ -116,6 +120,7 @@ class SudokuAllein(_Allein):
     titel: ClassVar[str] = "Sudoku allein"
     familie = "raten"
     innen = SUDOKU
+    stufen = SUDOKU.stufen
     beschreibung: ClassVar[str] = "Das Zahlenrätsel für dich allein - in Ruhe, ohne Uhr."
     ziel: ClassVar[str] = SUDOKU.ziel
     ablauf: ClassVar[tuple[str, ...]] = SUDOKU.ablauf
@@ -191,10 +196,14 @@ class CodeAllein(_Allein):
     titel: ClassVar[str] = "Codeknacker allein"
     familie = "raten"
     innen = CODE
-    beschreibung: ClassVar[str] = "Vier Farben sind versteckt - knack den Code in zehn Versuchen."
+    stufen = CODE.stufen
+    beschreibung: ClassVar[str] = "Ein Farbcode ist versteckt - knack ihn in zehn Versuchen."
     ziel: ClassVar[str] = "Den versteckten Code mit möglichst wenigen Versuchen knacken."
     ablauf: ClassVar[tuple[str, ...]] = (
-        "Das Spiel hat vier Farben in fester Reihenfolge versteckt - doppelt ist erlaubt.",
+        (
+            "Das Spiel hat einen Code aus Farben in fester Reihenfolge versteckt - "
+            "doppelt ist erlaubt."
+        ),
         (
             "Schwarz heißt: richtige Farbe am richtigen Platz. Weiß: Die Farbe kommt vor, "
             "steht aber woanders."
@@ -204,13 +213,13 @@ class CodeAllein(_Allein):
 
     def vorbereiten(self, innen: Any, zufall: random.Random) -> Any:
         z: CodeZustand = innen
-        z.codes = [[zufall.randrange(FARBEN) for _ in range(LAENGE)] for _ in (1, 2)]
+        z.codes = [[zufall.randrange(z.farben) for _ in range(z.laenge)] for _ in (1, 2)]
         return z
 
     def fertig(self, innen: Any) -> Ergebnis | None:
         z: CodeZustand = innen
         eigene = z.versuche[INNEN - 1]
-        n = _geknackt(eigene)
+        n = _geknackt(eigene, z.laenge)
         if n is not None:
             return Ergebnis(
                 gewinner=None,

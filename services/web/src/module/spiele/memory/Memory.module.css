@@ -1,13 +1,16 @@
 /* Memory: große Karten mit kräftigem Rücken, aufgedeckt ein Bild, das die
    halbe Karte füllt. Gefundene Paare tragen die Farbe ihres Finders. */
 
+/* Das Brett ist der Container, nach dem sich die Bilder richten - nicht
+   jede Karte. Ein Container je Karte zwang den Browser bei jedem Aufdecken,
+   alle offenen Bilder neu zu setzen: auf dem Handy mehrere Sekunden. */
 .brett {
+  container-type: inline-size;
   gap: var(--raum-2);
   aspect-ratio: auto;
 }
 
 .karte {
-  container-type: inline-size;
   border: 2px solid var(--farbe-rand);
   border-radius: var(--rundung-md);
   background: var(--farbe-flaeche-erhoben);
@@ -79,7 +82,10 @@
 }
 
 .bild {
-  font-size: 58cqi;
+  /* Gut die Hälfte einer Karte: Brettbreite ohne Fugen, durch die Spalten. */
+  font-size: calc(
+    (100cqi - (var(--spalten) - 1) * var(--raum-2)) / var(--spalten) * 0.58
+  );
   line-height: 1;
 }
 

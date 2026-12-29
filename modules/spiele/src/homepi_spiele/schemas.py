@@ -11,7 +11,7 @@ from typing import Annotated
 
 from pydantic import BaseModel, Field
 
-from .regeln import Familie, Modus
+from .regeln import Familie, Modus, Stufe
 from .regeln.allein import AlleinSicht
 from .regeln.backgammon import BackgammonSicht
 from .regeln.basar import BasarSicht
@@ -135,6 +135,12 @@ PartieSicht = Annotated[
 ]
 
 
+class StufeInfo(BaseModel):
+    wert: Stufe
+    #: Was die Stufe ausmacht, in einem Satz: "38 Zahlen stehen schon da."
+    text: str
+
+
 class SpielInfo(BaseModel):
     kennung: str
     titel: str
@@ -149,6 +155,8 @@ class SpielInfo(BaseModel):
     familie: Familie
     #: Dasselbe Rätsel für alle, jeden Tag ein neues - die Übersicht zeigt es zuerst.
     tagesgebunden: bool = False
+    #: Leicht, mittel, schwer - leer, wo es nichts einzustellen gibt.
+    stufen: list[StufeInfo] = []
 
 
 class Uebersicht(BaseModel):
@@ -170,6 +178,8 @@ class Beitreten(BaseModel):
 
 class SpielWaehlen(BaseModel):
     spiel: str = Field(max_length=20)
+    #: Nur für Spiele mit Stufen; ohne Angabe mittel.
+    stufe: Stufe | None = None
 
 
 class SitzAusgabe(BaseModel):
@@ -203,6 +213,8 @@ class Tischstand(BaseModel):
     gemeinsam: bool
     #: Die Spielart der laufenden Partie.
     modus: Modus | None = None
+    #: Wie schwer die laufende Partie ist - nur, wo es Stufen gibt.
+    stufe: Stufe | None = None
     #: Wer bei der laufenden Partie mitspielt; die anderen schauen zu.
     spieler: list[int] = []
     partie_nummer: int

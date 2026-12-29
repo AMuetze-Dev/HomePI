@@ -16,6 +16,15 @@ export type Modus = "einzel" | "duell" | "gemeinsam" | "teams";
 /** Welche Art Spiel - die zweite Ebene. */
 export type Familie = "brett" | "karten" | "raten";
 
+/** Wie schwer ein Rätsel ist, das der Computer legt. */
+export type Stufe = "leicht" | "mittel" | "schwer";
+
+export interface StufeInfo {
+  wert: Stufe;
+  /** Was die Stufe ausmacht, in einem Satz. */
+  text: string;
+}
+
 export interface SpielInfo {
   kennung: string;
   titel: string;
@@ -30,6 +39,8 @@ export interface SpielInfo {
   familie: Familie;
   /** Dasselbe Rätsel für beide, jeden Tag ein neues - steht zuerst. */
   tagesgebunden?: boolean;
+  /** Leicht, mittel, schwer - fehlt, wo es nichts einzustellen gibt. */
+  stufen?: StufeInfo[];
 }
 
 export interface Sitz {
@@ -1332,6 +1343,8 @@ export interface Tischstand {
   gemeinsam: boolean;
   /** Die Spielart der laufenden Partie. */
   modus: Modus | null;
+  /** Wie schwer die laufende Partie ist - nur, wo es Stufen gibt. */
+  stufe?: Stufe | null;
   /** Wer bei der laufenden Partie mitspielt - die anderen schauen zu. */
   spieler: number[];
   partie_nummer: number;
@@ -1377,8 +1390,12 @@ export function verlasseTisch(code: string): Promise<Tischstand> {
   return sende("POST", `${tisch(code)}/verlassen`);
 }
 
-export function waehleSpiel(code: string, spiel: string): Promise<Tischstand> {
-  return sende("POST", `${tisch(code)}/spiel`, { spiel });
+export function waehleSpiel(
+  code: string,
+  spiel: string,
+  stufe?: Stufe,
+): Promise<Tischstand> {
+  return sende("POST", `${tisch(code)}/spiel`, stufe ? { spiel, stufe } : { spiel });
 }
 
 export function ziehe(code: string, zug: Zug): Promise<Tischstand> {

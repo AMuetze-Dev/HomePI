@@ -25,6 +25,7 @@ import {
   verlasseTisch,
   waehleSpiel,
   ziehe,
+  type Stufe,
   type Tischstand,
 } from "./api";
 import { SpielerAnsicht, TafelAnsicht } from "./katalog";
@@ -41,6 +42,7 @@ import stil from "./Spiele.module.css";
 import { spielTitel, useSpiele } from "./spielinfo";
 import { Anleitung } from "./Anleitung";
 import { Spielesammlung } from "./Spielesammlung";
+import { gemerkteStufe, stufenName, useStufenwahl } from "./Stufenwahl";
 import { ErgebnisBanner, Sitze } from "./Teile";
 import { NAMENSLAENGE, useSpielername } from "./useSpielername";
 import { bilanzSatz, namenVon, tischAdresse, useTisch } from "./useTisch";
@@ -151,6 +153,7 @@ export function TischSeite() {
   const [fehler, setFehler] = useState("");
   const [arbeitet, setArbeitet] = useState(false);
   const [bestaetige, dialog] = useBestaetigung();
+  const [frageStufe, stufenDialog] = useStufenwahl();
   const laeuft =
     abruf.phase === "fertig" && abruf.stand.partie !== null && !abruf.stand.ergebnis;
   useWachhalten(laeuft);
@@ -238,7 +241,19 @@ export function TischSeite() {
 
   function zufall(modus: Parameters<typeof hinderungsgrund>[0]) {
     const spiel = spiele ? zufallsSpiel(spiele, stand, modus) : null;
-    if (spiel) void los(() => waehleSpiel(stand.code, spiel.kennung));
+    if (spiel) starte(spiel.kennung, gemerkteStufe(spiel.kennung));
+  }
+
+  /** Ohne Stufe entscheidet der Server: mittel, wo es Stufen gibt. */
+  function starte(kennung: string, stufe?: Stufe | null) {
+    void los(() =>
+      stufe ? waehleSpiel(stand.code, kennung, stufe) : waehleSpiel(stand.code, kennung),
+    );
+  }
+
+  async function waehle(kennung: string) {
+    const stufe = await frageStufe(spiele?.find((s) => s.kennung === kennung));
+    if (stufe !== null) starte(kennung, stufe);
   }
 
   const namen = namenVon(stand);
@@ -267,6 +282,11 @@ export function TischSeite() {
         <div className={stil.tischKopf}>
           <Sitze stand={stand} />
           {abend && <p className={stil.leise}>{abend}</p>}
+          {stand.partie && stand.stufe && (
+            <p className={stil.leise}>
+              Schwierigkeit: {stufenName(stand.stufe).toLowerCase()}
+            </p>
+          )}
           {getrennt && (
             <Hinweis ton="warnung">
               Keine Verbindung - der Stand kommt, sobald das Netz wieder da ist.
@@ -357,9 +377,7 @@ export function TischSeite() {
                   <Spielknopf
                     groesse="md"
                     disabled={arbeitet}
-                    onClick={() =>
-                      void los(() => waehleSpiel(stand.code, stand.spiel ?? ""))
-                    }
+                    onClick={() => starte(stand.spiel ?? "", stand.stufe)}
                   >
                     Revanche
                   </Spielknopf>
@@ -371,7 +389,7 @@ export function TischSeite() {
                   gesperrt={arbeitet}
                   vorschlag={paar ? "duell" : "einzel"}
                   grund={(s) => hinderungsgrund(s.modus, stand, s.tagesgebunden)}
-                  onWahl={(k) => void los(() => waehleSpiel(stand.code, k))}
+                  onWahl={(k) => void waehle(k)}
                   onZufall={zufall}
                 />
               )}
@@ -403,6 +421,7 @@ export function TischSeite() {
         </div>
       </div>
       {dialog}
+      {stufenDialog}
     </Tafel>
   );
 }

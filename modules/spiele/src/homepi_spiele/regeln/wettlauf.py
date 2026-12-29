@@ -20,8 +20,9 @@ from typing import Any, ClassVar, Literal
 
 from pydantic import BaseModel, Field, TypeAdapter
 
-from . import Ergebnis, Regelverstoss, Spiel, lies_zug
-from .sudoku import raetsel
+from . import Ergebnis, Regelverstoss, Spiel, Stufe, lies_zug
+from .sudoku import STUFEN_TEXT as SUDOKU_STUFEN
+from .sudoku import VORGABEN, raetsel
 from .wortduell import LAENGE, VERSUCHE, Versuch, bewerte
 from .wortduell import _normal as normal
 
@@ -99,9 +100,13 @@ class SudokuRennen(Spiel[RennZustand]):
         "Wer zuerst alles richtig hat, gewinnt.",
     )
     zustand_typ: ClassVar[type[BaseModel]] = RennZustand
+    stufen = SUDOKU_STUFEN
 
     def neu(self, beginner: int, zufall: random.Random) -> RennZustand:
-        vorgabe, loesung = raetsel(zufall)
+        return self.neu_auf("mittel", beginner, zufall)
+
+    def neu_auf(self, stufe: Stufe, beginner: int, zufall: random.Random) -> RennZustand:
+        vorgabe, loesung = raetsel(zufall, VORGABEN[stufe])
         return RennZustand(vorgabe=vorgabe, loesung=loesung, eintraege=[[0] * 81, [0] * 81])
 
     def ergebnis(self, zustand: RennZustand) -> Ergebnis | None:

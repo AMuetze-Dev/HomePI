@@ -20,10 +20,17 @@ from typing import Any, ClassVar, Literal
 
 from pydantic import BaseModel, Field, TypeAdapter
 
-from . import Ergebnis, Regelverstoss, Spiel, lies_zug
+from . import Ergebnis, Regelverstoss, Spiel, Stufe, lies_zug
 
 #: Bis hierhin werden Zahlen weggenommen, solange die Loesung eindeutig bleibt.
 VORGABEN_ZIEL = 28
+#: Je Stufe: so viele Zahlen bleiben stehen. 0 heisst: so wenige wie moeglich.
+VORGABEN: dict[Stufe, int] = {"leicht": 38, "mittel": VORGABEN_ZIEL, "schwer": 0}
+STUFEN_TEXT: dict[Stufe, str] = {
+    "leicht": "38 Zahlen stehen schon da.",
+    "mittel": "28 Zahlen stehen da - der Klassiker.",
+    "schwer": "So wenige Zahlen wie möglich, meist um die 24.",
+}
 
 _ZEILE = [i // 9 for i in range(81)]
 _SPALTE = [i % 9 for i in range(81)]
@@ -96,13 +103,13 @@ def loesungen(
     return gefunden
 
 
-def raetsel(zufall: random.Random) -> tuple[list[int], list[int]]:
+def raetsel(zufall: random.Random, ziel: int = VORGABEN_ZIEL) -> tuple[list[int], list[int]]:
     voll = loesungen([0] * 81, 1, zufall)[0]
     gitter = list(voll)
     reihenfolge = list(range(81))
     zufall.shuffle(reihenfolge)
     for i in reihenfolge:
-        if sum(1 for v in gitter if v) <= VORGABEN_ZIEL:
+        if sum(1 for v in gitter if v) <= ziel:
             break
         alt = gitter[i]
         gitter[i] = 0
@@ -178,9 +185,13 @@ class Sudoku(Spiel[SudokuZustand]):
     )
     zustand_typ: ClassVar[type[BaseModel]] = SudokuZustand
     modus = "gemeinsam"
+    stufen = STUFEN_TEXT
 
     def neu(self, beginner: int, zufall: random.Random) -> SudokuZustand:
-        vorgabe, loesung = raetsel(zufall)
+        return self.neu_auf("mittel", beginner, zufall)
+
+    def neu_auf(self, stufe: Stufe, beginner: int, zufall: random.Random) -> SudokuZustand:
+        vorgabe, loesung = raetsel(zufall, VORGABEN[stufe])
         return SudokuZustand(
             vorgabe=vorgabe,
             loesung=loesung,

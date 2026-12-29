@@ -23,11 +23,17 @@ from typing import Any, ClassVar, Literal
 
 from pydantic import BaseModel, Field, TypeAdapter
 
-from . import Ergebnis, Regelverstoss, Spiel, gegner, lies_zug
+from . import Ergebnis, Regelverstoss, Spiel, Stufe, gegner, lies_zug
 
 FARBEN = 6
 LAENGE = 4
 VERSUCHE = 10
+#: Je Stufe: aus wie vielen Farben, wie viele Stellen.
+GROESSEN: dict[Stufe, tuple[int, int]] = {
+    "leicht": (4, 4),
+    "mittel": (FARBEN, LAENGE),
+    "schwer": (FARBEN, 5),
+}
 
 Code = list[int]
 
@@ -43,11 +49,13 @@ class CodeZustand(BaseModel):
     #: ``versuche[p]``: was Platz p+1 geraten hat - auf den Code des anderen.
     versuche: list[list[Versuch]]
     beginner: int
+    farben: int = FARBEN
+    laenge: int = LAENGE
 
 
 class CodeZug(BaseModel):
     art: Literal["verstecken", "raten"]
-    code: list[int] = Field(min_length=LAENGE, max_length=LAENGE)
+    code: list[int] = Field(min_length=1, max_length=8)
 
 
 _ZUG: TypeAdapter[CodeZug] = TypeAdapter(CodeZug)
@@ -75,21 +83,21 @@ def bewerte(geheim: Code, versuch: Code) -> tuple[int, int]:
     return schwarz, gemeinsam - schwarz
 
 
-def _geknackt(versuche: list[Versuch]) -> int | None:
+def _geknackt(versuche: list[Versuch], laenge: int) -> int | None:
     for i, v in enumerate(versuche, start=1):
-        if v.schwarz == LAENGE:
+        if v.schwarz == laenge:
             return i
     return None
 
 
 def _grenze(z: CodeZustand, sitz: int) -> int:
-    anderer = _geknackt(z.versuche[gegner(sitz) - 1])
+    anderer = _geknackt(z.versuche[gegner(sitz) - 1], z.laenge)
     return min(VERSUCHE, anderer) if anderer is not None else VERSUCHE
 
 
 def _raet_noch(z: CodeZustand, sitz: int) -> bool:
     eigene = z.versuche[sitz - 1]
-    return _geknackt(eigene) is None and len(eigene) < _grenze(z, sitz)
+    return _geknackt(eigene, z.laenge) is None and len(eigene) < _grenze(z, sitz)
 
 
 def _phase(z: CodeZustand) -> Literal["verstecken", "raten", "ende"]:
@@ -104,12 +112,12 @@ class Codeknacker(Spiel[CodeZustand]):
     kennung: ClassVar[str] = "code"
     titel: ClassVar[str] = "Codeknacker"
     familie = "raten"
-    beschreibung: ClassVar[str] = "Vier Farben verstecken, den Code des anderen schneller knacken."
+    beschreibung: ClassVar[str] = "Farben verstecken, den Code des anderen schneller knacken."
     ziel: ClassVar[str] = "Den Code des anderen mit weniger Versuchen knacken."
     ablauf: ClassVar[tuple[str, ...]] = (
         (
-            "Jeder versteckt vier Farben in fester Reihenfolge - sechs stehen zur Wahl, "
-            "doppelt ist erlaubt."
+            "Jeder versteckt einen Code aus Farben in fester Reihenfolge - wie viele "
+            "Stellen und Farben, sagt die Schwierigkeit. Doppelt ist erlaubt."
         ),
         (
             "Dann rät jeder in seinem Tempo. Schwarz heißt: richtige Farbe am richtigen "
@@ -122,15 +130,26 @@ class Codeknacker(Spiel[CodeZustand]):
         "Nach zehn Versuchen ist Schluss.",
     )
     zustand_typ: ClassVar[type[BaseModel]] = CodeZustand
+    stufen: ClassVar[Mapping[Stufe, str]] = {
+        "leicht": "Vier Farben zur Wahl, vier Stellen.",
+        "mittel": "Sechs Farben, vier Stellen - der Klassiker.",
+        "schwer": "Sechs Farben, fünf Stellen.",
+    }
 
     def neu(self, beginner: int, zufall: random.Random) -> CodeZustand:
-        return CodeZustand(codes=[None, None], versuche=[[], []], beginner=beginner)
+        return self.neu_auf("mittel", beginner, zufall)
+
+    def neu_auf(self, stufe: Stufe, beginner: int, zufall: random.Random) -> CodeZustand:
+        farben, laenge = GROESSEN[stufe]
+        return CodeZustand(
+            codes=[None, None], versuche=[[], []], beginner=beginner, farben=farben, laenge=laenge
+        )
 
     def ergebnis(self, zustand: CodeZustand) -> Ergebnis | None:
         if _phase(zustand) != "ende":
             return None
-        a = _geknackt(zustand.versuche[0])
-        b = _geknackt(zustand.versuche[1])
+        a = _geknackt(zustand.versuche[0], zustand.laenge)
+        b = _geknackt(zustand.versuche[1], zustand.laenge)
         if a is None and b is None:
             return Ergebnis(gewinner=None, grund="Keiner hat geknackt")
         if a == b:
@@ -151,7 +170,9 @@ class Codeknacker(Spiel[CodeZustand]):
         self, zustand: CodeZustand, sitz: int, zug: Mapping[str, Any], zufall: random.Random
     ) -> CodeZustand:
         z_ = lies_zug(_ZUG, zug)
-        if any(not 0 <= farbe < FARBEN for farbe in z_.code):
+        if len(z_.code) != zustand.laenge:
+            raise Regelverstoss(f"Ein Code hat hier {zustand.laenge} Stellen.")
+        if any(not 0 <= farbe < zustand.farben for farbe in z_.code):
             raise Regelverstoss("Diese Farbe gibt es nicht.")
         phase = _phase(zustand)
         if phase == "ende":
@@ -175,6 +196,8 @@ class Codeknacker(Spiel[CodeZustand]):
     def sicht(self, zustand: CodeZustand, sitz: int | None) -> CodeSicht:
         phase = _phase(zustand)
         return CodeSicht(
+            farben=zustand.farben,
+            laenge=zustand.laenge,
             phase=phase,
             eigener_code=zustand.codes[sitz - 1] if sitz is not None else None,
             codes=[

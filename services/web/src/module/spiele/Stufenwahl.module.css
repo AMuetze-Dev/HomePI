@@ -1,0 +1,70 @@
+/* Wie schwer: drei große Flächen untereinander, die vorgeschlagene betont.
+   Die Farbe sagt die Stufe nur zusätzlich - der Name steht immer da. */
+.stufen {
+  display: grid;
+  gap: var(--raum-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.stufe {
+  display: grid;
+  gap: var(--raum-1);
+  inline-size: 100%;
+  min-block-size: 3.5rem;
+  padding: var(--raum-3);
+  border: 1px solid var(--farbe-rand);
+  border-inline-start-width: 4px;
+  border-radius: var(--rundung-lg);
+  background: var(--farbe-flaeche-erhoben);
+  color: var(--farbe-text);
+  text-align: start;
+  transition:
+    border-color var(--dauer-schnell) var(--verlauf),
+    box-shadow var(--dauer-schnell) var(--verlauf);
+}
+
+.stufe[data-stufe="leicht"] {
+  border-inline-start-color: var(--signal-gut);
+}
+
+.stufe[data-stufe="mittel"] {
+  border-inline-start-color: var(--signal-warnung);
+}
+
+.stufe[data-stufe="schwer"] {
+  border-inline-start-color: var(--signal-fehler);
+}
+
+.stufe:hover {
+  border-color: var(--farbe-akzent);
+  box-shadow: var(--schatten-sm);
+}
+
+.stufe[data-vorschlag] {
+  background: color-mix(in srgb, var(--farbe-akzent) 8%, var(--farbe-flaeche-erhoben));
+}
+
+.kopf {
+  display: flex;
+  align-items: center;
+  gap: var(--raum-2);
+}
+
+.name {
+  font-weight: var(--gewicht-halbfett);
+}
+
+.zuletzt {
+  padding: 0 var(--raum-2);
+  border-radius: var(--rundung-voll);
+  background: var(--farbe-flaeche-gedaempft);
+  color: var(--farbe-text-gedaempft);
+  font-size: var(--text-xs);
+}
+
+.text {
+  color: var(--farbe-text-gedaempft);
+  font-size: var(--text-sm);
+}

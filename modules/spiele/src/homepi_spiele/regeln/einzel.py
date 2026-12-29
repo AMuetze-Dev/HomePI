@@ -4,7 +4,7 @@ Wer am Tisch ein Allein-Spiel wählt, spielt es selbst (``neu`` bekommt
 dessen Platz als ``beginner``). Der andere, falls da, und die Tafel schauen
 zu. Ergebnisse sind „geschafft" oder nicht - sie zählen nicht in der Bilanz.
 
-- **Minenfeld:** 9 mal 9 Felder, 10 Minen. Der erste Klick ist immer sicher.
+- **Minenfeld:** je nach Stufe 8 mal 8 bis 12 mal 12 Felder. Der erste Klick ist immer sicher.
 - **Patience:** sieben Reihen, absteigend und abwechselnd rot-schwarz
   anlegen, alle Karten nach Farbe von Ass bis König auf die Ziele.
 """
@@ -17,24 +17,30 @@ from typing import Any, ClassVar, Literal
 
 from pydantic import BaseModel, Field, TypeAdapter
 
-from . import Ergebnis, Modus, Regelverstoss, lies_zug
+from . import Ergebnis, Modus, Regelverstoss, Stufe, lies_zug
 from . import Spiel as _Spiel
 from .karten import FARBEN, farbe, rang
 
 SEITE = 9
 MINEN = 10
+#: Je Stufe: Seitenlänge und Zahl der Minen.
+MINENFELDER: dict[Stufe, tuple[int, int]] = {
+    "leicht": (8, 8),
+    "mittel": (SEITE, MINEN),
+    "schwer": (12, 25),
+}
 
 #: Spielrang der Patience: Ass ist 1, König 13.
 _RANG = ("A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "B", "D", "K")
 
 
-def nachbarn(feld: int) -> list[int]:
-    z, s = divmod(feld, SEITE)
+def nachbarn(feld: int, seite: int = SEITE) -> list[int]:
+    z, s = divmod(feld, seite)
     return [
-        nz * SEITE + ns
+        nz * seite + ns
         for nz in range(z - 1, z + 2)
         for ns in range(s - 1, s + 2)
-        if 0 <= nz < SEITE and 0 <= ns < SEITE and (nz, ns) != (z, s)
+        if 0 <= nz < seite and 0 <= ns < seite and (nz, ns) != (z, s)
     ]
 
 
@@ -54,11 +60,14 @@ class MinenZustand(BaseModel):
     fahnen: list[bool] = Field(default_factory=lambda: [False] * SEITE * SEITE)
     explodiert: int | None = None
     aufgegeben: bool = False
+    seite: int = SEITE
+    #: Wie viele Minen gelegt werden - ``minen`` ist bis zum ersten Klick leer.
+    anzahl: int = MINEN
 
 
 class FeldZug(BaseModel):
     art: Literal["aufdecken", "fahne"]
-    feld: int = Field(ge=0, lt=SEITE * SEITE)
+    feld: int = Field(ge=0)
 
 
 _MINEN_ZUG: TypeAdapter[FeldZug] = TypeAdapter(FeldZug)
@@ -77,7 +86,7 @@ class MinenSicht(BaseModel):
 
 def _zahl(z: MinenZustand, feld: int) -> int:
     minen = set(z.minen)
-    return sum(1 for n in nachbarn(feld) if n in minen)
+    return sum(1 for n in nachbarn(feld, z.seite) if n in minen)
 
 
 class Minenfeld(_Spiel[MinenZustand]):
@@ -95,15 +104,31 @@ class Minenfeld(_Spiel[MinenZustand]):
     )
     zustand_typ: ClassVar[type[BaseModel]] = MinenZustand
 
+    stufen: ClassVar[Mapping[Stufe, str]] = {
+        "leicht": "8 mal 8 Felder, 8 Minen.",
+        "mittel": "9 mal 9 Felder, 10 Minen.",
+        "schwer": "12 mal 12 Felder, 25 Minen.",
+    }
+
     def neu(self, beginner: int, zufall: random.Random) -> MinenZustand:
-        return MinenZustand(spieler=beginner)
+        return self.neu_auf("mittel", beginner, zufall)
+
+    def neu_auf(self, stufe: Stufe, beginner: int, zufall: random.Random) -> MinenZustand:
+        seite, anzahl = MINENFELDER[stufe]
+        return MinenZustand(
+            spieler=beginner,
+            seite=seite,
+            anzahl=anzahl,
+            offen=[False] * seite * seite,
+            fahnen=[False] * seite * seite,
+        )
 
     def ergebnis(self, zustand: MinenZustand) -> Ergebnis | None:
         if zustand.aufgegeben:
             return Ergebnis(gewinner=None, grund="Aufgegeben", gemeinsam=True)
         if zustand.explodiert is not None:
             return Ergebnis(gewinner=None, grund="Auf eine Mine getreten", gemeinsam=True)
-        if zustand.minen and sum(zustand.offen) == SEITE * SEITE - MINEN:
+        if zustand.minen and sum(zustand.offen) == zustand.seite**2 - zustand.anzahl:
             return Ergebnis(
                 gewinner=None, grund="Alle Minen umgangen", gemeinsam=True, geschafft=True
             )
@@ -124,6 +149,8 @@ class Minenfeld(_Spiel[MinenZustand]):
         _pruefe_spieler(zustand.spieler, sitz)
         z = zustand.model_copy(deep=True)
         feld = gelesen.feld
+        if feld >= len(z.offen):
+            raise Regelverstoss("Dieses Feld gibt es nicht.")
         if z.offen[feld]:
             raise Regelverstoss("Das Feld ist schon offen.")
         if gelesen.art == "fahne":
@@ -132,9 +159,9 @@ class Minenfeld(_Spiel[MinenZustand]):
         if z.fahnen[feld]:
             raise Regelverstoss("Da steht eine Fahne - erst wegnehmen.")
         if not z.minen:
-            sicher = {feld, *nachbarn(feld)}
+            sicher = {feld, *nachbarn(feld, z.seite)}
             z.minen = sorted(
-                zufall.sample([i for i in range(SEITE * SEITE) if i not in sicher], MINEN)
+                zufall.sample([i for i in range(z.seite**2) if i not in sicher], z.anzahl)
             )
         if feld in z.minen:
             z.explodiert = feld
@@ -147,14 +174,14 @@ class Minenfeld(_Spiel[MinenZustand]):
             z.offen[i] = True
             z.fahnen[i] = False
             if _zahl(z, i) == 0:
-                offen.extend(n for n in nachbarn(i) if not z.offen[n])
+                offen.extend(n for n in nachbarn(i, z.seite) if not z.offen[n])
         return z
 
     def sicht(self, zustand: MinenZustand, sitz: int | None) -> MinenSicht:
         vorbei = self.ergebnis(zustand) is not None
         minen = set(zustand.minen)
         felder: list[str] = []
-        for i in range(SEITE * SEITE):
+        for i in range(zustand.seite**2):
             if zustand.offen[i]:
                 felder.append(str(_zahl(zustand, i)))
             elif vorbei and i == zustand.explodiert:
@@ -166,6 +193,8 @@ class Minenfeld(_Spiel[MinenZustand]):
             else:
                 felder.append("")
         return MinenSicht(
+            seite=zustand.seite,
+            minen=zustand.anzahl,
             spieler=zustand.spieler,
             felder=felder,
             fahnen=sum(zustand.fahnen),

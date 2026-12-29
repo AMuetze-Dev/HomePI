@@ -27,7 +27,7 @@ from typing import Any
 from homepi_core import ServiceError
 from pydantic import BaseModel
 
-from .regeln import Ergebnis, Regelverstoss, Spiel, gegner
+from .regeln import Ergebnis, Regelverstoss, Spiel, Stufe, gegner
 from .regeln.allein import (
     CODE_ALLEIN,
     KREUZWORT_ALLEIN,
@@ -295,6 +295,8 @@ class Partie(BaseModel):
     abgerechnet: bool = False
     #: Bei einem Spiel des Tages: von welchem Tag das Rätsel ist.
     tag: dt.date | None = None
+    #: Wie schwer - nur bei Spielen, die Stufen kennen.
+    stufe: Stufe | None = None
 
 
 def _spiel(kennung: str) -> Spiel[Any]:
@@ -357,11 +359,17 @@ def neue_partie(
     waehler: int = 1,
     heute: dt.date | None = None,
     vorgabe: Any = None,
+    stufe: Stufe | None = None,
 ) -> Partie:
     """``besetzt``: die Plaetze, an denen jemand sitzt. ``waehler`` spielt ein
     Allein-Spiel selbst. ``heute`` macht tagesgebundene Spiele fuer alle
-    gleich - gemischt wird dann mit dem Datum, nicht mit dem Zufall."""
+    gleich - gemischt wird dann mit dem Datum, nicht mit dem Zufall.
+    ``stufe`` gilt nur, wo das Spiel Stufen kennt; ohne ist es mittel."""
     spiel = _spiel(kennung)
+    if stufe is not None and not spiel.stufen:
+        raise Regelverstoss(f"{spiel.titel} hat keine Schwierigkeit zum Einstellen.")
+    if spiel.stufen:
+        stufe = stufe or "mittel"
     da = set(besetzt)
     match spiel.modus:
         case "einzel":
@@ -389,15 +397,19 @@ def neue_partie(
         beginner = gegner(team(letzter)) if letzter is not None else zufall.choice((1, 2))
     if spiel.tagesgebunden and heute is not None:
         zufall = random.Random(f"{kennung}-{heute.isoformat()}")
-    zustand = (
-        spiel.neu_mit(beginner, zufall, vorgabe) if spiel.vorgabe else spiel.neu(beginner, zufall)
-    )
+    if spiel.vorgabe:
+        zustand = spiel.neu_mit(beginner, zufall, vorgabe)
+    elif stufe is not None:
+        zustand = spiel.neu_auf(stufe, beginner, zufall)
+    else:
+        zustand = spiel.neu(beginner, zufall)
     return Partie(
         spiel=kennung,
         zustand=zustand.model_dump(mode="json"),
         beginner=beginner,
         nummer=vorige.nummer + 1 if vorige is not None else 1,
         tag=heute if ist_tagesspiel(kennung) else None,
+        stufe=stufe,
     )
 
 
