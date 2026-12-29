@@ -54,6 +54,10 @@ Modus = Literal["einzel", "duell", "gemeinsam", "teams"]
 #: Welche Art Spiel - die zweite Ebene der Übersicht.
 Familie = Literal["brett", "karten", "raten"]
 
+#: Wie schwer ein Rätsel ist, das der Computer legt. Ohne Angabe: mittel.
+Stufe = Literal["leicht", "mittel", "schwer"]
+STUFEN: tuple[Stufe, ...] = ("leicht", "mittel", "schwer")
+
 
 class Spiel[Z: BaseModel](ABC):
     kennung: ClassVar[str]
@@ -77,6 +81,10 @@ class Spiel[Z: BaseModel](ABC):
     #: Das Spiel bekommt etwas aus der Datenbank mit - etwa die Fragen des
     #: Tages. Der Router holt es, ``neu_mit`` bekommt es; ohne bleibt ``neu``.
     vorgabe: ClassVar[str | None] = None
+    #: Je Stufe in einem Satz, was sie ausmacht: "38 Zahlen stehen schon da".
+    #: Leer heißt: Hier gibt es nichts einzustellen - zwei Menschen spielen
+    #: gegeneinander, oder das Rätsel ist für alle gleich.
+    stufen: ClassVar[Mapping[Stufe, str]] = {}
 
     @property
     def gemeinsam(self) -> bool:
@@ -85,6 +93,11 @@ class Spiel[Z: BaseModel](ABC):
 
     @abstractmethod
     def neu(self, beginner: int, zufall: random.Random) -> Z: ...
+
+    def neu_auf(self, stufe: Stufe, beginner: int, zufall: random.Random) -> Z:
+        """Wie ``neu``, auf einer Stufe. Wer ``stufen`` nennt, legt hier fest,
+        was sie bedeuten; ``neu`` ist dann die mittlere."""
+        return self.neu(beginner, zufall)
 
     def neu_mit(self, beginner: int, zufall: random.Random, vorgabe: Any) -> Z:
         """Wie ``neu``, mit dem, was ``vorgabe`` aus der Datenbank verlangt."""

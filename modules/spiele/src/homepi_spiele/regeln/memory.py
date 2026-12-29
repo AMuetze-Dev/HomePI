@@ -5,9 +5,9 @@ die Oberfläche. Wer zwei gleiche aufdeckt, behält sie und ist noch einmal
 dran. Passen sie nicht, bleiben beide offen liegen, bis der Nächste tippt -
 so sieht jeder in Ruhe, was da lag, und niemand muss auf eine Uhr warten.
 
-- **Memory:** 36 Karten, gegeneinander. Wer mehr Paare hat, gewinnt.
+- **Memory:** 16, 36 oder 48 Karten, gegeneinander. Wer mehr Paare hat, gewinnt.
 - **Kleines Memory:** 16 Karten - für Kinder und für zwischendurch.
-- **Memory allein:** 36 Karten, gezählt werden die Züge.
+- **Memory allein:** ebenso groß, gezählt werden die Züge.
 """
 
 from __future__ import annotations
@@ -18,10 +18,18 @@ from typing import Any, ClassVar, Literal
 
 from pydantic import BaseModel, Field, TypeAdapter
 
-from . import Ergebnis, Regelverstoss, Spiel, gegner, lies_zug
+from . import Ergebnis, Regelverstoss, Spiel, Stufe, gegner, lies_zug
 
 #: So viele Bilder kennt die Oberfläche - mehr Paare gibt es nicht.
 MOTIVE = 24
+
+#: Je Stufe: Paare und Spalten.
+GROESSEN: dict[Stufe, tuple[int, int]] = {"leicht": (8, 4), "mittel": (18, 6), "schwer": (24, 6)}
+STUFEN_TEXT: dict[Stufe, str] = {
+    "leicht": "16 Karten - schnell gespielt.",
+    "mittel": "36 Karten.",
+    "schwer": "48 Karten - alle Bilder, die es gibt.",
+}
 
 
 class MemoryZustand(BaseModel):
@@ -68,11 +76,21 @@ class _Memory(Spiel[MemoryZustand]):
     spalten: ClassVar[int]
 
     def neu(self, beginner: int, zufall: random.Random) -> MemoryZustand:
-        motive = zufall.sample(range(MOTIVE), self.paare)
+        return self._legen(self.paare, self.spalten, beginner, zufall)
+
+    def neu_auf(self, stufe: Stufe, beginner: int, zufall: random.Random) -> MemoryZustand:
+        if not self.stufen:
+            return self.neu(beginner, zufall)
+        return self._legen(*GROESSEN[stufe], beginner, zufall)
+
+    def _legen(
+        self, paare: int, spalten: int, beginner: int, zufall: random.Random
+    ) -> MemoryZustand:
+        motive = zufall.sample(range(MOTIVE), paare)
         karten = motive * 2
         zufall.shuffle(karten)
         return MemoryZustand(
-            spalten=self.spalten,
+            spalten=spalten,
             karten=karten,
             besitzer=[0] * len(karten),
             dran=beginner,
@@ -171,6 +189,7 @@ class Memory(_Memory):
     modus = "duell"
     paare: ClassVar[int] = 18
     spalten: ClassVar[int] = 6
+    stufen = STUFEN_TEXT
     beschreibung: ClassVar[str] = "Paare aufdecken und merken, wo was lag. Ganz ohne Lesen."
     ziel: ClassVar[str] = "Mehr Paare finden als der andere."
     ablauf: ClassVar[tuple[str, ...]] = (
@@ -199,8 +218,9 @@ class MemoryAllein(_Memory):
     modus = "einzel"
     paare: ClassVar[int] = 18
     spalten: ClassVar[int] = 6
+    stufen = STUFEN_TEXT
     beschreibung: ClassVar[str] = "Alle Paare finden - in möglichst wenigen Zügen."
-    ziel: ClassVar[str] = "Alle 18 Paare mit möglichst wenigen Zügen finden."
+    ziel: ClassVar[str] = "Alle Paare mit möglichst wenigen Zügen finden."
     ablauf: ClassVar[tuple[str, ...]] = (
         *_ABLAUF,
         "Gezählt wird jedes Mal, wenn du zwei Karten aufdeckst.",

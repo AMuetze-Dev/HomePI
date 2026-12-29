@@ -269,7 +269,14 @@ test.describe("Ein Spieleabend", () => {
     ).toHaveCount(0);
     await spielart(tom, "Allein");
     await tom.getByRole("button", { name: /^Minenfeld/ }).click();
+    // Ein Rätsel vom Computer: erst die Frage, wie schwer.
+    const wieSchwer = tom.getByRole("dialog", { name: "Minenfeld - wie schwer?" });
+    await wieSchwer.getByRole("button", { name: /^Schwer/ }).click();
     await expect(tom.getByText(/das erste Feld ist immer sicher/)).toBeVisible();
+    await expect(tom.getByText("Schwierigkeit: schwer")).toBeVisible();
+    await expect(
+      tom.getByRole("button", { name: /^Zeile 12, Spalte 12\b/ }),
+    ).toBeVisible();
     await tom.getByRole("button", { name: /^Zeile 5, Spalte 5\b/ }).click();
     await expect(tom.getByText(/das erste Feld ist immer sicher/)).toBeHidden();
     // Das erste Feld ist aufgedeckt - und ein zweiter Tipp darauf geht nicht.
@@ -514,6 +521,7 @@ test.describe("Ein Spieleabend", () => {
 
     // Zwischendurch etwas anderes - danach geht es weiter, wo Ole war.
     await ole.getByRole("button", { name: /^Minenfeld/ }).click();
+    await ole.getByRole("button", { name: /^Leicht/ }).click();
     await expect(ole.getByText(/das erste Feld ist immer sicher/)).toBeVisible();
     await gibAuf(ole, "Spiel beenden");
     await spielart(ole, "Allein");

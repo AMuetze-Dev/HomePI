@@ -758,3 +758,24 @@ async def test_quiz_des_tages_mit_fragen_von_gemini(
             "laeuft",
             "offen",
         ]
+
+
+async def test_wie_schwer_waehlt_wer_das_spiel_waehlt(geraet: Geraete) -> None:
+    async with geraet() as c:
+        spiele = {s["kennung"]: s for s in (await c.get("/spiele/")).json()["spiele"]}
+        assert [s["wert"] for s in spiele["minenfeld"]["stufen"]] == ["leicht", "mittel", "schwer"]
+        assert spiele["schach"]["stufen"] == []
+        code = (await c.post("/spiele/tische", json={"name": "Aaron"})).json()["code"]
+        gewaehlt = await c.post(
+            f"/spiele/tische/{code}/spiel", json={"spiel": "minenfeld", "stufe": "schwer"}
+        )
+        assert gewaehlt.status_code == 200, gewaehlt.text
+        assert gewaehlt.json()["stufe"] == "schwer"
+        assert gewaehlt.json()["partie"]["seite"] == 12
+        # Ohne Stufen gibt es nichts einzustellen - das sagt der Server wörtlich.
+        await c.post(f"/spiele/tische/{code}/aufgeben")
+        falsch = await c.post(
+            f"/spiele/tische/{code}/spiel", json={"spiel": "patience", "stufe": "leicht"}
+        )
+        assert falsch.status_code == 409
+        assert "Schwierigkeit" in falsch.json()["detail"]

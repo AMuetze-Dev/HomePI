@@ -32,6 +32,7 @@ from .schemas import (
     SitzAusgabe,
     SpielInfo,
     SpielWaehlen,
+    StufeInfo,
     TischAnlegen,
     Tischstand,
     Uebersicht,
@@ -230,6 +231,7 @@ async def _stand(sitzung: DbSitzung, plaetze: _Plaetze, sitz: int | None) -> Tis
         spiel=partie.spiel if partie is not None else None,
         gemeinsam=dienst.gemeinsam(partie.spiel) if partie is not None else False,
         modus=dienst.SPIELE[partie.spiel].modus if partie is not None else None,
+        stufe=partie.stufe if partie is not None else None,
         spieler=sorted(dienst.spieler(partie)) if partie is not None else [],
         partie_nummer=partie.nummer if partie is not None else 0,
         partie=dienst.sicht(partie, sitz) if partie is not None else None,  # type: ignore[arg-type]
@@ -312,6 +314,7 @@ async def uebersicht() -> Uebersicht:
                 modus=s.modus,
                 familie=s.familie,
                 tagesgebunden=s.tagesgebunden,
+                stufen=[StufeInfo(wert=w, text=t) for w, t in s.stufen.items()],
             )
             for s in dienst.SPIELE.values()
         ]
@@ -468,6 +471,7 @@ async def spiel_waehlen(
         zufall=_zufall(),
         heute=heute,
         vorgabe=vorgabe,
+        stufe=daten.stufe,
     )
     partie = await _tagesteile_holen(sitzung, plaetze, partie)
     tisch.partie = (await _abrechnen(sitzung, tisch, partie)).model_dump(mode="json")

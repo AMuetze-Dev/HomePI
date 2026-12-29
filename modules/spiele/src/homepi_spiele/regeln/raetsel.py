@@ -19,7 +19,7 @@ from typing import Any, ClassVar, Literal
 
 from pydantic import BaseModel, Field, TypeAdapter
 
-from . import Ergebnis, Modus, Regelverstoss, lies_zug
+from . import Ergebnis, Modus, Regelverstoss, Stufe, lies_zug
 from . import Spiel as _Spiel
 
 
@@ -33,6 +33,9 @@ def _pruefe_spieler(spieler: int | None, sitz: int) -> None:
 SEITE = 10
 #: Wie viele Felder ungefähr gefüllt sind - dichter heißt leichter.
 DICHTE = 0.6
+#: Je Stufe die Seitenlänge des Bildes.
+NONO_SEITEN: dict[Stufe, int] = {"leicht": 7, "mittel": SEITE, "schwer": 15}
+SCHIEBE_SEITEN: dict[Stufe, int] = {"leicht": 3, "mittel": 4, "schwer": 5}
 
 
 def hinweise(linie: list[int]) -> list[int]:
@@ -92,12 +95,12 @@ def loese(zeilen: list[list[int]], spalten: list[list[int]]) -> list[int] | None
     return None if -1 in feld else feld
 
 
-def _raetsel(zufall: random.Random) -> list[int]:
+def _raetsel(zufall: random.Random, seite: int = SEITE) -> list[int]:
     """Ein zufälliges Bild, das sich ohne Raten lösen lässt."""
     while True:
-        bild = [1 if zufall.random() < DICHTE else 0 for _ in range(SEITE * SEITE)]
-        zeilen = [hinweise(bild[y * SEITE : (y + 1) * SEITE]) for y in range(SEITE)]
-        spalten = [hinweise(bild[x::SEITE]) for x in range(SEITE)]
+        bild = [1 if zufall.random() < DICHTE else 0 for _ in range(seite * seite)]
+        zeilen = [hinweise(bild[y * seite : (y + 1) * seite]) for y in range(seite)]
+        spalten = [hinweise(bild[x::seite]) for x in range(seite)]
         if loese(zeilen, spalten) == bild:
             return bild
 
@@ -155,11 +158,22 @@ class Nonogramm(_Spiel[NonoZustand]):
         "Raten musst du nie - jedes Bild lässt sich allein aus den Zahlen schließen.",
     )
     zustand_typ: ClassVar[type[BaseModel]] = NonoZustand
+    stufen: ClassVar[Mapping[Stufe, str]] = {
+        "leicht": "7 mal 7 Felder.",
+        "mittel": "10 mal 10 Felder.",
+        "schwer": "15 mal 15 Felder - für lange Abende.",
+    }
 
     def neu(self, beginner: int, zufall: random.Random) -> NonoZustand:
-        loesung = _raetsel(zufall)
+        return self.neu_auf("mittel", beginner, zufall)
+
+    def neu_auf(self, stufe: Stufe, beginner: int, zufall: random.Random) -> NonoZustand:
+        seite = NONO_SEITEN[stufe]
+        loesung = _raetsel(zufall, seite)
         spieler = None if self.modus == "gemeinsam" else beginner
-        return NonoZustand(spieler=spieler, loesung=loesung, felder=[0] * len(loesung))
+        return NonoZustand(
+            spieler=spieler, breite=seite, hoehe=seite, loesung=loesung, felder=[0] * len(loesung)
+        )
 
     def ergebnis(self, zustand: NonoZustand) -> Ergebnis | None:
         if all(
@@ -420,7 +434,12 @@ class Schiebepuzzle(_Spiel[SchiebeZustand]):
     familie = "brett"
     modus: ClassVar[Modus] = "einzel"
     seite: ClassVar[int] = 4
-    beschreibung: ClassVar[str] = "Fünfzehn Steine, eine Lücke - schieben, bis alles stimmt."
+    stufen: ClassVar[Mapping[Stufe, str]] = {
+        "leicht": "3 mal 3 - acht Steine.",
+        "mittel": "4 mal 4 - fünfzehn Steine.",
+        "schwer": "5 mal 5 - vierundzwanzig Steine.",
+    }
+    beschreibung: ClassVar[str] = "Steine und eine Lücke - schieben, bis alles stimmt."
     ziel: ClassVar[str] = "Die Zahlen der Reihe nach legen, die Lücke unten rechts."
     ablauf: ClassVar[tuple[str, ...]] = (
         "Tipp einen Stein in derselben Reihe oder Spalte wie die Lücke an.",
@@ -430,15 +449,23 @@ class Schiebepuzzle(_Spiel[SchiebeZustand]):
     zustand_typ: ClassVar[type[BaseModel]] = SchiebeZustand
 
     def neu(self, beginner: int, zufall: random.Random) -> SchiebeZustand:
-        n = self.seite * self.seite
+        return self._mischen(self.seite, beginner, zufall)
+
+    def neu_auf(self, stufe: Stufe, beginner: int, zufall: random.Random) -> SchiebeZustand:
+        if not self.stufen:
+            return self.neu(beginner, zufall)
+        return self._mischen(SCHIEBE_SEITEN[stufe], beginner, zufall)
+
+    def _mischen(self, seite: int, beginner: int, zufall: random.Random) -> SchiebeZustand:
+        n = seite * seite
         geloest = [*range(1, n), 0]
         felder = list(geloest)
         # Mischen mit erlaubten Zügen - so bleibt es lösbar.
-        for _ in range(60 * self.seite):
-            felder = _schiebe(felder, self.seite, zufall.choice(_schiebbar(felder, self.seite)))
+        for _ in range(60 * seite):
+            felder = _schiebe(felder, seite, zufall.choice(_schiebbar(felder, seite)))
         if felder == geloest:
-            felder = _schiebe(felder, self.seite, _schiebbar(felder, self.seite)[0])
-        return SchiebeZustand(spieler=beginner, seite=self.seite, felder=felder)
+            felder = _schiebe(felder, seite, _schiebbar(felder, seite)[0])
+        return SchiebeZustand(spieler=beginner, seite=seite, felder=felder)
 
     def ergebnis(self, zustand: SchiebeZustand) -> Ergebnis | None:
         if zustand.felder == [*range(1, len(zustand.felder)), 0]:
@@ -485,6 +512,7 @@ class SchiebepuzzleKlein(Schiebepuzzle):
     kennung: ClassVar[str] = "schiebepuzzleklein"
     titel: ClassVar[str] = "Schiebepuzzle klein"
     seite: ClassVar[int] = 3
+    stufen: ClassVar[Mapping[Stufe, str]] = {}
     beschreibung: ClassVar[str] = "Acht Steine, eine Lücke - zum Warmwerden."
     ablauf: ClassVar[tuple[str, ...]] = Schiebepuzzle.ablauf
 

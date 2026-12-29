@@ -639,3 +639,94 @@ describe("Tafel", () => {
     expect(screen.getByRole("dialog", { name: "Schiffe versenken" })).toBeVisible();
   });
 });
+
+const MINEN_MIT_STUFEN: api.SpielInfo = {
+  kennung: "minenfeld",
+  titel: "Minenfeld",
+  beschreibung: "Alle Felder aufdecken, ohne eine Mine zu treffen.",
+  ziel: "Jedes Feld ohne Mine aufdecken.",
+  ablauf: ["Tipp ein Feld an."],
+  gemeinsam: false,
+  modus: "einzel",
+  familie: "raten",
+  stufen: [
+    { wert: "leicht", text: "8 mal 8 Felder, 8 Minen." },
+    { wert: "mittel", text: "9 mal 9 Felder, 10 Minen." },
+    { wert: "schwer", text: "12 mal 12 Felder, 25 Minen." },
+  ],
+};
+
+describe("Wie schwer", () => {
+  beforeEach(() => {
+    sessionStorage.clear();
+    localStorage.clear();
+    vi.spyOn(api, "ladeSpiele").mockResolvedValue({
+      spiele: [...SPIELE.filter((s) => s.kennung !== "minenfeld"), MINEN_MIT_STUFEN],
+    });
+  });
+
+  it("fragt bei einem Rätsel mit Stufen, wie schwer es sein soll", async () => {
+    vi.spyOn(api, "ladeTisch").mockResolvedValue(tisch({ sitze: ALLEIN }));
+    const waehle = vi
+      .spyOn(api, "waehleSpiel")
+      .mockResolvedValue(tisch({ sitze: ALLEIN }));
+    zeige("/modul/spiele/tisch?code=ABC23", "tisch");
+
+    await userEvent.click(await screen.findByRole("button", { name: /^Minenfeld/ }));
+    const dialog = screen.getByRole("dialog", { name: "Minenfeld - wie schwer?" });
+    expect(waehle).not.toHaveBeenCalled();
+    expect(within(dialog).getByText("12 mal 12 Felder, 25 Minen.")).toBeVisible();
+    await userEvent.click(within(dialog).getByRole("button", { name: /^Schwer/ }));
+    expect(waehle).toHaveBeenCalledWith("ABC23", "minenfeld", "schwer");
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("schließen heißt: doch nicht spielen", async () => {
+    vi.spyOn(api, "ladeTisch").mockResolvedValue(tisch({ sitze: ALLEIN }));
+    const waehle = vi.spyOn(api, "waehleSpiel");
+    zeige("/modul/spiele/tisch?code=ABC23", "tisch");
+
+    await userEvent.click(await screen.findByRole("button", { name: /^Minenfeld/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Schließen" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(waehle).not.toHaveBeenCalled();
+  });
+
+  it("merkt sich die letzte Stufe je Spiel und bietet sie zuerst an", async () => {
+    vi.spyOn(api, "ladeTisch").mockResolvedValue(tisch({ sitze: ALLEIN }));
+    vi.spyOn(api, "waehleSpiel").mockResolvedValue(tisch({ sitze: ALLEIN }));
+    zeige("/modul/spiele/tisch?code=ABC23", "tisch");
+
+    await userEvent.click(await screen.findByRole("button", { name: /^Minenfeld/ }));
+    await userEvent.click(screen.getByRole("button", { name: /^Leicht/ }));
+    await userEvent.click(screen.getByRole("button", { name: /^Minenfeld/ }));
+    const dialog = screen.getByRole("dialog", { name: "Minenfeld - wie schwer?" });
+    expect(within(dialog).getByRole("button", { name: /^Leicht/ })).toHaveFocus();
+    expect(within(dialog).getByRole("button", { name: /^Leicht/ })).toHaveTextContent(
+      "zuletzt",
+    );
+  });
+
+  it("zeigt, wie schwer die laufende Partie ist, und die Revanche bleibt so schwer", async () => {
+    vi.spyOn(api, "ladeTisch").mockResolvedValue(
+      tisch({
+        spiel: "schiffe",
+        stufe: "schwer",
+        partie_nummer: 1,
+        partie: schiffe({ phase: "ende", bereit: [true, true] }),
+        ergebnis: {
+          gewinner: 2,
+          grund: "Ganze Flotte versenkt",
+          gemeinsam: false,
+          geschafft: false,
+        },
+      }),
+    );
+    const waehle = vi.spyOn(api, "waehleSpiel").mockResolvedValue(tisch());
+    zeige("/modul/spiele/tisch?code=ABC23", "tisch");
+
+    expect(await screen.findByText("Schwierigkeit: schwer")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Revanche" }));
+    expect(waehle).toHaveBeenCalledWith("ABC23", "schiffe", "schwer");
+  });
+});
