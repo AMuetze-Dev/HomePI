@@ -7,6 +7,7 @@ zu. Ergebnisse sind „geschafft" oder nicht - sie zählen nicht in der Bilanz.
 - **Minenfeld:** je nach Stufe 8 mal 8 bis 12 mal 12 Felder. Der erste Klick ist immer sicher.
 - **Patience:** sieben Reihen, absteigend und abwechselnd rot-schwarz
   anlegen, alle Karten nach Farbe von Ass bis König auf die Ziele.
+  Ausgeteilt wird nur, was aufgeht (``machbar.py``).
 """
 
 from __future__ import annotations
@@ -20,6 +21,7 @@ from pydantic import BaseModel, Field, TypeAdapter
 from . import Ergebnis, Modus, Regelverstoss, Stufe, lies_zug
 from . import Spiel as _Spiel
 from .karten import FARBEN, farbe, rang
+from .machbar import patience_weg
 
 SEITE = 9
 MINEN = 10
@@ -273,18 +275,22 @@ class Patience(_Spiel[PatienceZustand]):
     zustand_typ: ClassVar[type[BaseModel]] = PatienceZustand
 
     def neu(self, beginner: int, zufall: random.Random) -> PatienceZustand:
-        karten = [f"{f}-{r}" for f in FARBEN for r in _RANG]
-        zufall.shuffle(karten)
-        reihen: list[list[str]] = []
-        for n in range(1, 8):
-            reihen.append([karten.pop() for _ in range(n)])
-        return PatienceZustand(
-            spieler=beginner,
-            stapel=karten,
-            reihen=reihen,
-            verdeckt=[n - 1 for n in range(1, 8)],
-            ziele={f: [] for f in ("herz", "karo", "pik", "kreuz")},
-        )
+        # Etwa jedes siebte Blatt geht nicht auf - gemischt wird, bis eines geht.
+        while True:
+            karten = [f"{f}-{r}" for f in FARBEN for r in _RANG]
+            zufall.shuffle(karten)
+            reihen: list[list[str]] = []
+            for n in range(1, 8):
+                reihen.append([karten.pop() for _ in range(n)])
+            verdeckt = [n - 1 for n in range(1, 8)]
+            if patience_weg(reihen, verdeckt, karten) is not None:
+                return PatienceZustand(
+                    spieler=beginner,
+                    stapel=karten,
+                    reihen=reihen,
+                    verdeckt=verdeckt,
+                    ziele={f: [] for f in ("herz", "karo", "pik", "kreuz")},
+                )
 
     def ergebnis(self, zustand: PatienceZustand) -> Ergebnis | None:
         if all(len(v) == len(_RANG) for v in zustand.ziele.values()):

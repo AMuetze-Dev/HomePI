@@ -53,6 +53,7 @@ src/homepi_spiele/
   regeln/blindflug.py  gemeinsam - eigene Karten verdeckt, Hinweise an den Partner
   regeln/stichauftrag.py gemeinsam - Stiche nach Aufträgen, einmal melden
   regeln/einzel.py     allein - Minenfeld, Patience
+  regeln/machbar.py    Löser: Pyramide und Patience teilen nur aus, was aufgeht
   regeln/teams.py      2 gegen 2 - Schiffe im Team
   dienst.py            Tisch, Plätze, Partie, Bilanz - rein
   speicher.py          I/O, entscheidet nichts
