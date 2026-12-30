@@ -510,6 +510,18 @@ class TestBuzzer:
         assert dienst.buzzer_dran([("a", "falsch")]) is None
         assert dienst.buzzer_dran([]) is None
 
+    def test_falsch_gebuzzert_gibt_allen_anderen_einen_punkt(self) -> None:
+        a, b, c = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
+        assert dienst.buzzer_trost(b, [a, b, c], {}) == [a, c]
+        assert dienst.buzzer_trost(a, [a], {}) == []
+
+    def test_trostpunkt_je_team_nur_einmal(self) -> None:
+        # Ein Team zaehlt die Summe - je Mitglied ein Punkt belohnte Groesse.
+        a, b, c, d, solo = (uuid.uuid4() for _ in range(5))
+        rot, blau = uuid.uuid4(), uuid.uuid4()
+        team_von = {a: rot, b: rot, c: blau, d: blau}
+        assert dienst.buzzer_trost(a, [a, b, c, d, solo], team_von) == [c, solo]
+
     def test_vor_der_freigabe_zaehlt_kein_druck(self) -> None:
         with pytest.raises(dienst.AntwortNichtMoeglich, match="noch nicht freigegeben"):
             dienst.pruefe_buzzer_erlaubt(

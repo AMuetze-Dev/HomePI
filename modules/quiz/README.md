@@ -132,7 +132,7 @@ Spezifikation und die zwei, die der Battle.Net-Editor zusätzlich kannte:
 | Zahl          | Zahlfeld                      | innerhalb der Toleranz                           |
 | Schätzfrage   | Schieberegler                 | wer am nächsten liegt (bei Gleichstand alle)     |
 | Auswahl       | eine oder mehrere Optionen    | +1 je richtige, −1 je falsche, nie unter 0       |
-| Buzzer        | großer Knopf, sobald frei     | Leitung: richtig, oder falsch und der Nächste    |
+| Buzzer        | großer Knopf, sobald frei     | Leitung; falsch gibt allen anderen +1             |
 | Bildfrage     | Bild + Textfeld               | wie Freitext, ohne Lösung von Hand               |
 | Bild antippen | Tipp ins Bild                 | innerhalb eines Zielkreises                      |
 | Sortieren     | Liste mit ↑/↓                 | anteilig nach richtigen Plätzen                  |
@@ -184,6 +184,9 @@ Die Leitung legt je Runde Teams an. Ab dann wählt jeder neue Spieler beim
 Beitritt eines; vor dem Start darf er selbst wechseln, danach setzt nur die
 Leitung um. Ein Team zählt die **Summe** seiner Mitglieder, und beim Buzzer
 drückt jedes Team einmal. Ohne Teams spielt jeder für sich.
+
+Wer falsch buzzert, schenkt **allen anderen einen Punkt** - bei jedem falschen
+Druck. Mit Teams bekommt ihn jedes andere Team einmal (`dienst.buzzer_trost`).
 
 ## Beitritt schließen
 
@@ -257,7 +260,7 @@ bisher hinten lag:
   darf erst, wenn die Leitung den Buzzer von Hand freigibt - also wenn auch
   das langsamste Handy die Frage hat. Vorher weist der Server jeden Druck ab.
   Ein Timer läuft ab der Freigabe. "Buzzer sperren und neu ansetzen" verwirft
-  alle Drücke und macht wieder zu. Frei ist der Buzzer genau dann, wenn es
+  alle Drücke und die dabei vergebenen Punkte und macht wieder zu. Frei ist der Buzzer genau dann, wenn es
   einen Eintrag in `quiz_buzzerstarts` gibt.
 - **Buzzer werten.** Das Handy misst, wie lange es vom Freiwerden des Buzzers
   (mit Bild: frühestens ab dem Moment, in dem das Bild zu sehen ist) bis zum

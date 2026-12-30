@@ -804,8 +804,15 @@ function Buzzer({
       <p role="status" className={stil.buzzerstatus}>
         {stand.phase === "offen" ? status : "Der Buzzer ist gesperrt."}
       </p>
+      <Trostpunkt punkte={ich?.buzzer_trost} />
     </div>
   );
+}
+
+/** Jemand lag falsch: Der Punkt für alle anderen soll nicht still kommen. */
+function Trostpunkt({ punkte = 0 }: { punkte: number | undefined }) {
+  if (punkte <= 0) return null;
+  return <Hinweis ton="gut">Falsch gebuzzert: +{punkte} für dich</Hinweis>;
 }
 
 function Ergebnis({ stand, bild }: { stand: Rundenstand; bild: string | null }) {
@@ -839,6 +846,7 @@ function Ergebnis({ stand, bild }: { stand: Rundenstand; bild: string | null }) 
     <div className={stil.ergebnis}>
       {frage?.loesung && <Loesungszeile frage={frage} wert={antwort?.wert} bild={bild} />}
       {urteil}
+      <Trostpunkt punkte={ich?.buzzer_trost} />
       {eigene && (
         <p className={stil.loesung}>
           <span className={stil.nebensache}>Deine Antwort</span>

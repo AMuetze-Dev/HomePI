@@ -598,13 +598,29 @@ async def test_buzzer_reihenfolge_und_urteil(client: AsyncClient, spieler: Spiel
             ("Anna", "wartet"),
         ]
         assert (await cleo.get(f"/quiz/runden/{code}")).json()["buzzer"] == "Anna"
+        # Ben lag falsch: Alle anderen haben sofort einen Punkt, auch Cleo,
+        # die gar nicht gedrueckt hat - und jeder sieht es auf dem Handy.
+        assert {s["name"]: s["punkte"] for s in stand["spieler"]} == {
+            "Anna": 1,
+            "Ben": 0,
+            "Cleo": 1,
+        }
+        assert (await cleo.get(f"/quiz/runden/{code}")).json()["ich"]["buzzer_trost"] == 1
+        assert (await ben.get(f"/quiz/runden/{code}")).json()["ich"]["buzzer_trost"] == 0
 
         stand = await _steuern(client, runde["id"], "buzzer", richtig=True)
         assert stand["phase"] == "aufgeloest"
         assert {s["name"]: s["punkte"] for s in stand["spieler"]} == {
-            "Anna": 3,
+            "Anna": 4,
             "Ben": 0,
-            "Cleo": 0,
+            "Cleo": 1,
+        }
+        # Auch Statistik und Bloecke rechnen den Punkt zu dieser Frage.
+        tafel = (await cleo.get(f"/quiz/runden/{code}", params={"tafel": "1"})).json()
+        assert {p["name"]: p["punkte"] for p in tafel["bloecke"][0]["rangliste"]} == {
+            "Anna": 4,
+            "Cleo": 1,
+            "Ben": 0,
         }
 
         nochmal = await client.post(f"/quiz/leitung/{runde['id']}/buzzer", json={"richtig": True})
@@ -622,6 +638,26 @@ async def test_buzzer_zuruecksetzen(client: AsyncClient, spieler: Spielerfabrik)
         assert stand["buzzer"] == []
         await _steuern(client, runde["id"], "buzzer/freigeben", timer=False)
         assert (await anna.post(f"/quiz/runden/{runde['code']}/buzzer")).status_code == 200
+
+
+async def test_buzzer_neu_ansetzen_nimmt_die_punkte_der_anderen_zurueck(
+    client: AsyncClient, spieler: Spielerfabrik
+) -> None:
+    runde = await _runde(client, await _katalog(client, BUZZER))
+    async with spieler() as anna, spieler() as ben:
+        await _beitreten(anna, runde["code"], "Anna")
+        await _beitreten(ben, runde["code"], "Ben")
+        await _frage_oeffnen(client, runde["id"])
+        await _steuern(client, runde["id"], "buzzer/freigeben", timer=False)
+        await anna.post(f"/quiz/runden/{runde['code']}/buzzer")
+        await ben.post(f"/quiz/runden/{runde['code']}/buzzer")
+        await _steuern(client, runde["id"], "buzzer", richtig=False)
+        # Auch der Zweite liegt daneben: Jetzt bekommt Anna ihren Punkt.
+        stand = await _steuern(client, runde["id"], "buzzer", richtig=False)
+        assert [s["punkte"] for s in stand["spieler"]] == [1, 1]
+        # Verklickt? Neu ansetzen raeumt alles weg, auch diese Punkte.
+        stand = await _steuern(client, runde["id"], "buzzer/zuruecksetzen")
+        assert [s["punkte"] for s in stand["spieler"]] == [0, 0]
 
 
 async def test_urteil_ohne_buzzer(client: AsyncClient) -> None:

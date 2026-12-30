@@ -796,6 +796,8 @@ class Ich(BaseModel):
     #: Platz in der Buzzer-Reihenfolge, 1 ist dran. None: nicht gedrueckt.
     buzzer_position: int | None
     buzzer_urteil: Literal["wartet", "richtig", "falsch"] | None
+    #: Punkte bei dieser Frage, weil andere falsch gebuzzert haben.
+    buzzer_trost: int = 0
     team: str | None = None
     joker: JokerMeins = Field(default_factory=JokerMeins)
     zusammenfassung: Zusammenfassung | None = None

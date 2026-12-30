@@ -349,9 +349,15 @@ async def _buzzerlage(sitzung: DbSitzung, runde_id: uuid.UUID, frage_id: uuid.UU
     return Buzzerlage(reihe, wertung, warten, start)
 
 
+def _trostgrund(frage_id: uuid.UUID) -> str:
+    return f"buzzer:{frage_id}"
+
+
 async def _buzzer_zumachen(sitzung: DbSitzung, runde: Runde, frage_id: uuid.UUID) -> None:
-    """Alles auf Anfang: keine Druecke, keine Freigabe, keine laufende Uhr."""
+    """Alles auf Anfang: keine Druecke, keine Freigabe, keine laufende Uhr -
+    und keine Punkte aus Urteilen, die damit nicht mehr gelten."""
     await speicher.buzzer_loeschen(sitzung, runde.id, frage_id)
+    await speicher.korrekturen_loeschen(sitzung, runde.id, _trostgrund(frage_id))
     await speicher.buzzerstart_loeschen(sitzung, runde.id, frage_id)
     runde.frist = None
 
@@ -690,7 +696,7 @@ async def _wertung(
         schluessel = (str(d.frage_id), d.spieler_id)
         punkte[schluessel] += d.punkte or 0
         buzzer[schluessel] = d.urteil
-    for k in await speicher.joker_korrekturen(sitzung, runde.id):
+    for k in await speicher.frage_korrekturen(sitzung, runde.id):
         teile = k.grund.split(":")
         if len(teile) > 1:
             punkte[(teile[1], k.spieler_id)] += k.punkte
@@ -1097,6 +1103,17 @@ async def _rundenstand(
         position = next(
             (i for i, (sid, _) in enumerate(druecke, start=1) if sid == spieler.id), None
         )
+        mein_team = lage.team_von.get(spieler.id)
+        trost = 0
+        if aktuell is not None and aktuell[1].daten.typ == "buzzer":
+            # Mit Teams steht der Punkt bei einem Mitglied, gehoert aber allen.
+            bekommen = await speicher.trostpunkte(sitzung, runde.id, _trostgrund(aktuell[1].id))
+            trost = sum(
+                punkte
+                for wer_bekam, punkte in bekommen.items()
+                if wer_bekam == spieler.id
+                or (mein_team is not None and lage.team_von.get(wer_bekam) == mein_team)
+            )
         ich = Ich(
             name=spieler.name,
             punkte=mein.punkte,
@@ -1104,6 +1121,7 @@ async def _rundenstand(
             antwort=antwort,
             buzzer_position=position,
             buzzer_urteil=druecke[position - 1][1] if position else None,  # type: ignore[arg-type]
+            buzzer_trost=trost,
             team=_team_des(lage, spieler.id),
             joker=await _joker_meins(
                 sitzung,
@@ -2664,8 +2682,14 @@ async def buzzer_urteil(runde_id: uuid.UUID, daten: BuzzerUrteil, sitzung: DbSit
         _erledigen(runde, frage.id)
     else:
         # Der Naechste in der Reihe ist dran; wer noch nicht gedrueckt hat,
-        # darf es jetzt noch.
+        # darf es jetzt noch. Alle anderen bekommen einen Punkt.
         dran.urteil, dran.punkte = "falsch", 0
+        leute = [s.id for s in await speicher.spieler_der_runde(sitzung, runde.id)]
+        team_von = await speicher.mitgliedschaften(sitzung, runde.id)
+        for spieler_id in dienst.buzzer_trost(dran.spieler_id, leute, team_von):
+            await speicher.korrektur_anlegen(
+                sitzung, runde.id, spieler_id, dienst.TROSTPUNKTE, _trostgrund(frage.id)
+            )
         await sitzung.flush()
         _wecken_nach(runde.id, (await _buzzerlage(sitzung, runde.id, frage.id)).wartezeit_ms)
     await speicher.speichern(sitzung, runde)

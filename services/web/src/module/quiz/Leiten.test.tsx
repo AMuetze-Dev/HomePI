@@ -574,6 +574,10 @@ describe("Dashboard", () => {
     dashboard();
 
     expect(await screen.findByText(/ist dran/)).toHaveTextContent("Anna ist dran");
+    // Damit niemand den Punkt zusätzlich von Hand gibt.
+    expect(
+      screen.getByText("Bei „Falsch“ bekommen alle anderen automatisch 1 Punkt."),
+    ).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Falsch - nächster" }));
     expect(steuern).toHaveBeenCalledWith("r1", { art: "buzzer", richtig: false });
     await userEvent.click(screen.getByRole("button", { name: "Richtig" }));

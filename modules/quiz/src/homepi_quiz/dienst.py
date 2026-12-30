@@ -802,6 +802,31 @@ def buzzer_dran[K: Hashable](druecke: Sequence[tuple[K, Urteil]]) -> K | None:
     return next((spieler for spieler, urteil in druecke if urteil == "wartet"), None)
 
 
+#: Was alle anderen bekommen, wenn jemand falsch gebuzzert hat.
+TROSTPUNKTE = 1
+
+
+def buzzer_trost(
+    falsch: uuid.UUID,
+    leute: Iterable[uuid.UUID],
+    team_von: Mapping[uuid.UUID, uuid.UUID],
+) -> list[uuid.UUID]:
+    """Wem ein falscher Druck einen Punkt bringt: allen anderen.
+
+    Mit Teams bekommt ihn jedes andere Team einmal, gutgeschrieben beim
+    ersten Mitglied - ein Team zaehlt die Summe, und ein Punkt je Kopf
+    belohnte das groesste. Das eigene Team geht leer aus.
+    """
+    bedient: set[uuid.UUID] = {team_von.get(falsch, falsch)}
+    wer: list[uuid.UUID] = []
+    for spieler_id in leute:
+        partei = team_von.get(spieler_id, spieler_id)
+        if partei not in bedient:
+            bedient.add(partei)
+            wer.append(spieler_id)
+    return wer
+
+
 #: So viel Netz gleicht der Buzzer hoechstens aus. Reicht fuer ein Handy im
 #: Keller mit einer Sekunde Laufzeit hin und zurueck; mehr waere eine
 #: Einladung, mit einem manipulierten Handy jeden zu schlagen.

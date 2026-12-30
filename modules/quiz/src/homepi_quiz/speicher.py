@@ -21,6 +21,7 @@ from sqlalchemy import (
     func,
     literal,
     literal_column,
+    or_,
     select,
     true,
     union_all,
@@ -1020,15 +1021,29 @@ async def tafel_freimachen(sitzung: AsyncSession, runde_id: uuid.UUID) -> None:
     )
 
 
-async def joker_korrekturen(sitzung: AsyncSession, runde_id: uuid.UUID) -> list[Korrektur]:
-    """Was Wette und Duell gebracht haben - je Frage, am Grund erkennbar."""
+async def frage_korrekturen(sitzung: AsyncSession, runde_id: uuid.UUID) -> list[Korrektur]:
+    """Korrekturen, die zu einer Frage gehoeren - am Grund erkennbar: Wette
+    und Duell ("joker:<frage>:...") und falsche Drucke ("buzzer:<frage>")."""
     return list(
         await sitzung.scalars(
             select(Korrektur).where(
-                Korrektur.runde_id == runde_id, Korrektur.grund.startswith("joker:")
+                Korrektur.runde_id == runde_id,
+                or_(Korrektur.grund.startswith("joker:"), Korrektur.grund.startswith("buzzer:")),
             )
         )
     )
+
+
+async def trostpunkte(
+    sitzung: AsyncSession, runde_id: uuid.UUID, grund: str
+) -> dict[uuid.UUID, int]:
+    """Wer bei einer Buzzerfrage durch falsche Antworten anderer bekam."""
+    ergebnis = await sitzung.execute(
+        select(Korrektur.spieler_id, func.sum(Korrektur.punkte))
+        .where(Korrektur.runde_id == runde_id, Korrektur.grund == grund)
+        .group_by(Korrektur.spieler_id)
+    )
+    return {spieler_id: int(summe) for spieler_id, summe in ergebnis.all()}
 
 
 async def jokereinsaetze(sitzung: AsyncSession, runde_id: uuid.UUID) -> list[Jokereinsatz]:

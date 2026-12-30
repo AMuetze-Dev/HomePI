@@ -1101,6 +1101,11 @@ function BuzzerReihe({
           />
         </div>
       )}
+      {darf && !zu && s.phase !== "aufgeloest" && (
+        <p className={stil.nebensache}>
+          Bei „Falsch“ bekommen alle anderen automatisch 1 Punkt.
+        </p>
+      )}
       {s.buzzer.length > 0 && (
         <ol className={stil.buzzerliste} aria-label="Buzzer-Reihenfolge">
           {s.buzzer.map((b) => (

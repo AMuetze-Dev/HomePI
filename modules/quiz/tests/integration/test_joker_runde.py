@@ -261,7 +261,9 @@ async def test_zweite_chance_und_gluecksrad(client: AsyncClient, spieler: Spiele
         assert rad["ich"]["joker"]["verfuegbar"] == ["doppelt", "zweite_chance"]
         await abend.antwort("Anna", auswahl=[0])
         await client.post(f"/quiz/leitung/{abend.rid}/aufloesen")
-        assert (await abend.punkte())["Anna"] == 4
+        # 4 fuer die Frage und 1, weil Ben falsch gebuzzert hat - den behaelt sie
+        # auch, wenn er danach seine zweite Chance nimmt.
+        assert (await abend.punkte())["Anna"] == 5
 
 
 async def test_wissens_joker_je_fragetyp(client: AsyncClient, spieler: Spielerfabrik) -> None:

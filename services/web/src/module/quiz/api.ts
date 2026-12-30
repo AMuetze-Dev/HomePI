@@ -398,6 +398,8 @@ export interface Ich {
   antwort: EigeneAntwort | null;
   buzzer_position: number | null;
   buzzer_urteil: Urteil | null;
+  /** Punkte bei dieser Frage, weil andere falsch gebuzzert haben. */
+  buzzer_trost?: number;
   team: string | null;
   joker: JokerMeins;
   zusammenfassung?: Zusammenfassung | null;

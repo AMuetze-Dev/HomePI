@@ -241,6 +241,35 @@ describe("Buzzer bei schlechtem Netz", () => {
     expect(screen.queryByText(/Du bist dran/)).not.toBeInTheDocument();
   });
 
+  it("zeigt den Punkt, den eine falsche Antwort anderer bringt", async () => {
+    vi.spyOn(api, "ladeRundenstand").mockResolvedValue(
+      rundenstand({
+        frage: buzzerfrage,
+        ich: { ...rundenstand().ich!, buzzer_trost: 2 },
+      }),
+    );
+    handy();
+    expect(await screen.findByText("Falsch gebuzzert: +2 für dich")).toBeInTheDocument();
+  });
+
+  it("der Punkt steht auch nach dem Auflösen da - und ohne ihn nichts", async () => {
+    const laden = vi.spyOn(api, "ladeRundenstand").mockResolvedValue(
+      rundenstand({
+        phase: "aufgeloest",
+        frage: buzzerfrage,
+        ich: { ...rundenstand().ich!, buzzer_trost: 1 },
+      }),
+    );
+    const { unmount } = handy();
+    expect(await screen.findByText("Falsch gebuzzert: +1 für dich")).toBeInTheDocument();
+    unmount();
+
+    laden.mockResolvedValue(rundenstand({ phase: "aufgeloest", frage: buzzerfrage }));
+    handy();
+    expect(await screen.findByText("Diese Frage ist entschieden.")).toBeInTheDocument();
+    expect(screen.queryByText(/Falsch gebuzzert/)).not.toBeInTheDocument();
+  });
+
   it("ohne Vorrat kommt das Bild klein, nicht in voller Größe", async () => {
     vi.spyOn(api, "ladeRundenstand").mockResolvedValue(
       rundenstand({
