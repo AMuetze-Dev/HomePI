@@ -141,6 +141,16 @@ export function Start() {
               <KnopfWeg to="/modul/spiele/tafel">Tafel öffnen</KnopfWeg>
             </Knopfzeile>
           </Abschnitt>
+
+          <Abschnitt titel="Spiele des Tages" id="spiele-heute">
+            <p className={stil.leise}>
+              Jeder spielt dasselbe Rätsel, wann er will - die Rangliste zeigt, wer heute
+              vorn liegt.
+            </p>
+            <Knopfzeile>
+              <KnopfWeg to="/modul/spiele/heute">Rangliste des Tages</KnopfWeg>
+            </Knopfzeile>
+          </Abschnitt>
         </div>
 
         {spiele && spiele.length > 0 && (

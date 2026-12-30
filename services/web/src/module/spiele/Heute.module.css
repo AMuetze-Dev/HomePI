@@ -1,0 +1,67 @@
+.blaettern {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--raum-2);
+}
+
+.regel {
+  margin: 0 0 var(--raum-4);
+  color: var(--farbe-text-gedaempft);
+}
+
+.laden {
+  display: grid;
+  gap: var(--raum-3);
+}
+
+/* Am Handy untereinander, am Rechner so viele nebeneinander, wie passen. */
+.raster {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr));
+  gap: var(--raum-6);
+  align-items: start;
+}
+
+.liste {
+  display: grid;
+  gap: var(--raum-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.zeile {
+  display: grid;
+  grid-template-columns: 2ch minmax(0, 1fr) auto;
+  gap: var(--raum-3);
+  align-items: baseline;
+  padding: var(--raum-2) var(--raum-3);
+  border-inline-start: 4px solid transparent;
+  border-radius: var(--rundung-sm);
+  background: var(--farbe-flaeche-gedaempft);
+}
+
+.zeile[data-erster] {
+  border-color: var(--signal-gut);
+}
+
+.zeile[data-offen] {
+  color: var(--farbe-text-gedaempft);
+}
+
+.platz {
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--gewicht-halbfett);
+}
+
+.name {
+  overflow: hidden;
+  font-weight: var(--gewicht-halbfett);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wert {
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}

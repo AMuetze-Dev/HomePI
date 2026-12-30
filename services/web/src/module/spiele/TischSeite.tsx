@@ -341,9 +341,16 @@ export function TischSeite() {
               )}
 
               {laeuft && mit && tagesspiel && !paar && (
-                <Hinweis ton="neutral">
-                  Dein Ergebnis ist aufgehoben. Abends setzt ihr euch an einen Tisch und
-                  wählt dieses Spiel - dann seht ihr, wer besser war.
+                <Hinweis
+                  ton="neutral"
+                  aktion={
+                    <KnopfWeg to="/modul/spiele/heute" groesse="sm">
+                      Rangliste des Tages
+                    </KnopfWeg>
+                  }
+                >
+                  Dein Ergebnis ist aufgehoben. Wie die anderen abgeschnitten haben, steht
+                  in der Rangliste des Tages - egal, an welchem Tisch sie gespielt haben.
                 </Hinweis>
               )}
 

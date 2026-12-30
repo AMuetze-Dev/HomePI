@@ -85,6 +85,8 @@ export const OBERFLAECHEN: readonly ModulOberflaeche[] = [
       },
       // Für den Fernseher: beide Felder nebeneinander, so breit es geht.
       { id: "tafel", wort: "Tafel", breite: "voll", eigenerTitel: true },
+      // Die Rangliste der Spiele des Tages - am Handy, über alle Tische.
+      { id: "heute", wort: "Heute", breite: "weit", eigenerTitel: true },
     ],
   },
   {
