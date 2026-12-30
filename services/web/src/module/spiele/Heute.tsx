@@ -162,7 +162,7 @@ export function Heute() {
                 <li
                   key={g.name}
                   className={stil.zeile}
-                  data-erster={g.platz === 1 || undefined}
+                  data-erster={(g.platz === 1 && g.punkte > 0) || undefined}
                 >
                   <span className={stil.platz}>{g.platz}.</span>
                   <span className={stil.name}>{g.name}</span>
@@ -179,7 +179,7 @@ export function Heute() {
                   <li
                     key={e.name}
                     className={stil.zeile}
-                    data-erster={e.platz === 1 || undefined}
+                    data-erster={(e.platz === 1 && e.geschafft) || undefined}
                     data-offen={e.platz === null || undefined}
                   >
                     <span className={stil.platz}>
