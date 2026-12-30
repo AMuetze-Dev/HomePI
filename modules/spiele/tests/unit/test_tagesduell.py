@@ -1,7 +1,8 @@
 """Spiele des Tages: dasselbe Rätsel für beide, jeder spielt, wann er will.
 
-Gezählt wird die eigene Zeit ab „Los" - oder die Züge. Vor dem Los sieht
-man nichts vom Rätsel, sonst könnte man in Ruhe vorausdenken.
+Gezählt werden die Züge; die eigene Zeit ab „Los" entscheidet erst bei
+gleich vielen. Vor dem Los sieht man nichts vom Rätsel, sonst könnte man
+in Ruhe vorausdenken.
 """
 
 from __future__ import annotations
@@ -17,7 +18,8 @@ from homepi_spiele.regeln import Regelverstoss
 from homepi_spiele.regeln.tagesduell import (
     CODE_TAG,
     MEMORY_TAG,
-    SCHIEBE_TAG,
+    NONOGRAMM_TAG,
+    SUDOKU_TAG,
     TAGESDUELLE,
     TagesZustand,
 )
@@ -78,10 +80,13 @@ def test_jeder_spielt_sein_eigenes_brett() -> None:
     z = zug(MEMORY_TAG, MEMORY_TAG.neu(1, random.Random(1)), 1, 0, art="los")
     z = zug(MEMORY_TAG, z, 1, 1, art="aufdecken", feld=0)
     assert z.innen[0]["offen"] == [0] and z.innen[1]["offen"] == []
+    # Ein Zug ist erst das Paar.
+    assert z.zuege == [0, 0]
+    z = zug(MEMORY_TAG, z, 1, 2, art="aufdecken", feld=1)
     assert z.zuege == [1, 0]
 
 
-def test_die_schnellere_zeit_gewinnt() -> None:
+def test_bei_gleich_vielen_zuegen_gewinnt_die_schnellere_zeit() -> None:
     z = MEMORY_TAG.neu(1, random.Random(1))
     # Aaron morgens, langsam ...
     z = zug(MEMORY_TAG, z, 1, 0, art="los")
@@ -95,7 +100,7 @@ def test_die_schnellere_zeit_gewinnt() -> None:
     z = memory_loesen(z, 2, 36_000, 60)
     ergebnis = MEMORY_TAG.ergebnis(z)
     assert ergebnis is not None and ergebnis.gewinner == 2
-    assert ergebnis.grund == "1:00 gegen 1:40"
+    assert ergebnis.grund == "12 Züge · 1:00 gegen 12 Züge · 1:40"
     assert MEMORY_TAG.sicht(z, None).innen is None
 
 
@@ -108,9 +113,8 @@ def test_gleich_schnell_ist_unentschieden() -> None:
     assert ergebnis is not None and ergebnis.gewinner is None
 
 
-def test_nach_zuegen_zaehlen_die_wenigeren() -> None:
+def test_weniger_zuege_schlagen_die_schnellere_zeit() -> None:
     z = CODE_TAG.neu(1, random.Random(4))
-    assert CODE_TAG.wertung == "zuege" and SCHIEBE_TAG.wertung == "zuege"
     code = z.innen[0]["innen"]["codes"][1]
     falsch = [(code[0] + 1) % 6, *code[1:]]
     z = zug(CODE_TAG, z, 1, 0, art="los")
@@ -120,7 +124,7 @@ def test_nach_zuegen_zaehlen_die_wenigeren() -> None:
     z = zug(CODE_TAG, z, 2, 99, art="raten", code=code)
     ergebnis = CODE_TAG.ergebnis(z)
     assert ergebnis is not None and ergebnis.gewinner == 2
-    assert ergebnis.grund == "1 gegen 2 Züge"
+    assert ergebnis.grund == "1 Zug · 1:30 gegen 2 Züge · 0:02"
 
 
 def test_wer_es_nicht_schafft_verliert() -> None:
@@ -145,6 +149,25 @@ def test_jedes_startet_und_zeigt_sein_raetsel(spiel: Any) -> None:
     z = spiel.neu(2, random.Random(7))
     z = zug(spiel, z, 2, 0, art="los")
     sicht = spiel.sicht(z, 2)
-    assert sicht.innen is not None and sicht.wertung in ("zeit", "zuege")
+    assert sicht.innen is not None
     with pytest.raises(Regelverstoss, match="schon"):
         zug(spiel, z, 2, 1, art="los")
+
+
+def test_eine_notiz_im_sudoku_ist_kein_zug() -> None:
+    z = zug(SUDOKU_TAG, SUDOKU_TAG.neu(1, random.Random(3)), 1, 0, art="los")
+    leer = z.innen[0]["innen"]["vorgabe"].index(0)
+    z = zug(SUDOKU_TAG, z, 1, 1, art="notiz", feld=leer, zahl=4)
+    assert z.zuege == [0, 0]
+    z = zug(SUDOKU_TAG, z, 1, 2, art="eintragen", feld=leer, zahl=4)
+    assert z.zuege == [1, 0]
+
+
+def test_ein_kreuz_im_nonogramm_ist_kein_zug() -> None:
+    z = zug(NONOGRAMM_TAG, NONOGRAMM_TAG.neu(1, random.Random(3)), 1, 0, art="los")
+    z = zug(NONOGRAMM_TAG, z, 1, 1, art="setzen", feld=0, wert="kreuz")
+    z = zug(NONOGRAMM_TAG, z, 1, 2, art="setzen", feld=0, wert="leer")
+    assert z.zuege == [0, 0]
+    z = zug(NONOGRAMM_TAG, z, 1, 3, art="setzen", feld=0, wert="voll")
+    z = zug(NONOGRAMM_TAG, z, 1, 4, art="setzen", feld=0, wert="leer")
+    assert z.zuege == [2, 0]

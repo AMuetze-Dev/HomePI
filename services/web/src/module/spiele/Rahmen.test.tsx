@@ -427,7 +427,6 @@ describe("Allein, zu viert und als Zuschauer", () => {
         partie: {
           spiel: "tagesduell",
           kennung: "memorytag",
-          wertung: "zeit",
           innen: null,
           start: "2026-12-28T12:00:00+00:00",
           gestartet: [true, false],
@@ -441,6 +440,11 @@ describe("Allein, zu viert und als Zuschauer", () => {
     zeige("/modul/spiele/tisch?code=ABC23", "tisch");
 
     expect(await screen.findByText(/Dein Ergebnis ist aufgehoben/)).toBeInTheDocument();
+    // Der Vergleich mit allen, auch ohne gemeinsamen Tisch.
+    expect(screen.getByRole("link", { name: "Rangliste des Tages" })).toHaveAttribute(
+      "href",
+      "/modul/spiele/heute",
+    );
     expect(screen.queryByRole("button", { name: "Aufgeben" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Revanche" })).toBeNull();
     // Weiter mit einem anderen Spiel - ohne aufzugeben.

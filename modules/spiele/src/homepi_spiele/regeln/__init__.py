@@ -19,7 +19,7 @@ from __future__ import annotations
 
 import random
 from abc import ABC, abstractmethod
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from typing import Any, ClassVar, Literal
 
@@ -41,6 +41,29 @@ class Ergebnis:
     #: Zusammen gegen das Raetsel - dann zaehlt nur, ob es geschafft ist.
     gemeinsam: bool = False
     geschafft: bool = False
+
+
+@dataclass(frozen=True, slots=True)
+class Tageswert:
+    """Was einer im Spiel des Tages erreicht hat - für die Rangliste aller.
+
+    Verglichen wird in dieser Reihenfolge: fertig vor laufend, geschafft vor
+    gescheitert, weniger ``fehler``, dann weniger Sekunden. Die Zeit ist nur
+    die Verfeinerung, wenn alles andere gleich ist."""
+
+    fertig: bool
+    geschafft: bool = False
+    #: Was zählt und wo weniger besser ist: Züge, Versuche, falsche Antworten.
+    fehler: int = 0
+    #: Ab Los bis fertig. ``None``, wo das Spiel keine Uhr hat.
+    sekunden: float | None = None
+    #: So steht es in der Liste: "14 Züge · 2:07".
+    text: str = ""
+
+    def rang(self) -> tuple[bool, bool, int, int]:
+        """Kleiner ist besser. Sekunden ganz - Bruchteile sind keine Leistung."""
+        sekunden = round(self.sekunden) if self.sekunden is not None else 0
+        return (not self.fertig, not self.geschafft, self.fehler, sekunden)
 
 
 def gegner(sitz: int) -> int:
@@ -136,6 +159,14 @@ class Spiel[Z: BaseModel](ABC):
 
     def mit_tagesteil(self, zustand: Z, sitz: int, teil: Mapping[str, Any]) -> Z:
         """Setzt einen aufgehobenen Teil auf ``sitz`` ein."""
+        raise NotImplementedError(f"{self.kennung} ist kein Spiel des Tages.")
+
+    def tageswerte(
+        self, teile: Mapping[str, Mapping[str, Any]], raetsel: Callable[[], Z]
+    ) -> dict[str, Tageswert]:
+        """Je Name, was er mit seinem Teil erreicht hat - für die Rangliste
+        über alle Tische. ``raetsel`` legt das Rätsel des Tages, falls ein
+        Spiel es zum Werten braucht; die meisten haben alles im Teil."""
         raise NotImplementedError(f"{self.kennung} ist kein Spiel des Tages.")
 
 

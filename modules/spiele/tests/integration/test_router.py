@@ -779,3 +779,29 @@ async def test_wie_schwer_waehlt_wer_das_spiel_waehlt(geraet: Geraete) -> None:
         )
         assert falsch.status_code == 409
         assert "Schwierigkeit" in falsch.json()["detail"]
+
+
+async def test_die_rangliste_des_tages_kennt_alle_tische(geraet: Geraete) -> None:
+    async with geraet() as aaron, geraet() as lisa, geraet() as fremd:
+        leer = await fremd.get("/spiele/tagesrangliste")
+        assert leer.status_code == 200, leer.text
+        assert leer.json()["spiele"] == []
+
+        # Jeder an seinem eigenen Tisch, keiner sieht den anderen.
+        await allein_tageswort(aaron, "Aaron")
+        code = (await lisa.post("/spiele/tische", json={"name": "Lisa"})).json()["code"]
+        await lisa.post(f"/spiele/tische/{code}/spiel", json={"spiel": "tageswort"})
+        await zug(lisa, code, art="raten", wort="XXXXX")
+
+        # Ein Gerät ohne Tisch sieht trotzdem, wer heute wie weit ist.
+        liste = (await fremd.get("/spiele/tagesrangliste")).json()
+        assert [s["kennung"] for s in liste["spiele"]] == ["tageswort"]
+        zeilen = {e["name"]: e for e in liste["spiele"][0]["eintraege"]}
+        assert zeilen["Aaron"]["text"] == "nicht erraten" and zeilen["Aaron"]["platz"] == 1
+        assert zeilen["Lisa"]["text"] == "spielt noch" and zeilen["Lisa"]["platz"] is None
+        assert [g["name"] for g in liste["gesamt"]] == ["Aaron", "Lisa"]
+
+        gestern = await fremd.get("/spiele/tagesrangliste", params={"datum": "2020-01-01"})
+        assert gestern.status_code == 200 and gestern.json()["spiele"] == []
+        kaputt = await fremd.get("/spiele/tagesrangliste", params={"datum": "gestern"})
+        assert kaputt.status_code == 422

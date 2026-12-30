@@ -532,5 +532,14 @@ test.describe("Ein Spieleabend", () => {
     await expect(ole.getByRole("group", { name: "Memory-Karten" })).toBeVisible();
     await expect(ole.getByRole("button", { name: "Los", exact: true })).toHaveCount(0);
     await ohneSeitwaerts(ole);
+
+    // Die Rangliste des Tages kennt Ole - ohne gemeinsamen Tisch.
+    await ole.getByRole("link", { name: "Rangliste des Tages" }).click();
+    const memory = ole.getByRole("list", { name: "Memory des Tages" });
+    await expect(memory.getByRole("listitem").filter({ hasText: "Ole" })).toContainText(
+      "spielt noch",
+    );
+    await expect(ole.getByRole("list", { name: "Gesamt" })).toContainText("Ole");
+    await ohneSeitwaerts(ole);
   });
 });

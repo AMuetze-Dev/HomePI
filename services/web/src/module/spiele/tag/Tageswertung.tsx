@@ -9,12 +9,12 @@ function name(p: number, namen: string[]) {
   return namen[p - 1] || `Platz ${p}`;
 }
 
-/** Was einer heute erreicht hat - so, wie es gewertet wird. */
+/** Was einer heute erreicht hat - so, wie es gewertet wird: erst die
+ *  Züge, bei gleich vielen die Zeit. */
 function leistung(sicht: TagesSicht, p: number): string {
   const i = p - 1;
   if (sicht.geschafft[i] === false) return "nicht geschafft";
-  if (sicht.wertung === "zeit") return uhrzeit(sicht.dauer[i] ?? 0);
-  return zuege(sicht.zuege[i] ?? 0);
+  return `${zuege(sicht.zuege[i] ?? 0)} · ${uhrzeit(sicht.dauer[i] ?? 0)}`;
 }
 
 /**
@@ -40,8 +40,7 @@ export function Tageswertung({
         const ich = p === sitz;
         let stand: string;
         if (sicht.fertig[i]) stand = leistung(sicht, p);
-        else if (ich && laeuft && sicht.wertung === "zeit")
-          stand = uhrzeit(verstrichen ?? 0);
+        else if (ich && laeuft) stand = uhrzeit(verstrichen ?? 0);
         else if (sicht.gestartet[i]) stand = ich ? "läuft" : "spielt gerade";
         else stand = "noch nicht gespielt";
         return (
@@ -52,10 +51,7 @@ export function Tageswertung({
             data-fertig={sicht.fertig[i] || undefined}
           >
             <span className={stil.wer}>{ich ? "Du" : name(p, namen)}</span>
-            <span
-              className={stil.stand}
-              role={ich && laeuft && sicht.wertung === "zeit" ? "timer" : undefined}
-            >
+            <span className={stil.stand} role={ich && laeuft ? "timer" : undefined}>
               {sicht.fertig[i] && sicht.geschafft[i] ? "✓ " : ""}
               {stand}
             </span>
@@ -88,9 +84,8 @@ export function TagesStart({
   return (
     <>
       <p className={brett.auftrag}>
-        {sicht.wertung === "zeit"
-          ? "Sobald du auf Los tippst, siehst du das Rätsel - und deine Uhr läuft. Die kürzere Zeit gewinnt."
-          : "Sobald du auf Los tippst, siehst du das Rätsel. Wer weniger Züge braucht, gewinnt."}
+        Sobald du auf Los tippst, siehst du das Rätsel - und deine Uhr läuft. Weniger Züge
+        gewinnen, bei gleich vielen die kürzere Zeit.
       </p>
       {vorgelegt && <p className={stil.vorgelegt}>{vorgelegt}</p>}
       <Knopfzeile>
