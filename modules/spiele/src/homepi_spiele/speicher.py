@@ -163,6 +163,17 @@ async def tagesteile(
     return {z.name: z.teil for z in zeilen}
 
 
+async def alle_tagesteile(
+    sitzung: AsyncSession, datum: dt.date
+) -> dict[str, dict[str, dict[str, Any]]]:
+    """Alles, was an diesem Tag gespielt wurde - je Spiel und Name."""
+    zeilen = await sitzung.scalars(select(Tagesteil).where(Tagesteil.datum == datum))
+    teile: dict[str, dict[str, dict[str, Any]]] = {}
+    for z in zeilen:
+        teile.setdefault(z.spiel, {})[z.name] = z.teil
+    return teile
+
+
 async def speichere_tagesteil(
     sitzung: AsyncSession, datum: dt.date, spiel: str, name: str, teil: dict[str, Any]
 ) -> None:

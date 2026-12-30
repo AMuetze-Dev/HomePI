@@ -1970,35 +1970,28 @@ const ZEICHNEN_BILD = [
 ];
 BILDANLEITUNG.zeichnen = ZEICHNEN_BILD;
 BILDANLEITUNG.zeichnenzwei = ZEICHNEN_BILD;
-function desTages(wertung: "zeit" | "zuege") {
+function desTages() {
   return {
-    titel: "Dasselbe Rätsel für beide",
-    text:
-      wertung === "zeit"
-        ? "Heute bekommt ihr beide dasselbe Rätsel. Jeder spielt, wann er will - auch allein. Erst nach „Los“ siehst du es, und deine Uhr läuft - die kürzere Zeit gewinnt. Abends am gemeinsamen Tisch steht der Vergleich."
-        : "Heute bekommt ihr beide dasselbe Rätsel. Jeder spielt, wann er will - auch allein. Erst nach „Los“ siehst du es - wer weniger Züge braucht, gewinnt. Abends am gemeinsamen Tisch steht der Vergleich.",
+    titel: "Dasselbe Rätsel für alle",
+    text: "Heute bekommt jeder dasselbe Rätsel. Jeder spielt, wann er will - auch allein. Erst nach „Los“ siehst du es, und deine Uhr läuft. Weniger Züge gewinnen, bei gleich vielen die kürzere Zeit. Unter „Heute“ steht die Rangliste aller, die gespielt haben.",
     bild: (
       <Tafel
-        beschreibung="Aaron hat mittags allein gespielt, Lisa nachmittags - abends steht der Vergleich"
+        beschreibung="Aaron und Lisa haben an verschiedenen Tischen gespielt - die Rangliste zeigt beide"
         zeilen={[
-          ["Aaron, mittags allein", wertung === "zeit" ? "✓ 1:40" : "✓ 7 Züge"],
-          ["Lisa, nachmittags", wertung === "zeit" ? "✓ 1:25" : "✓ 9 Züge"],
-          [
-            "Abends am Tisch",
-            wertung === "zeit" ? "Lisa gewinnt" : "Aaron gewinnt",
-            "gut",
-          ],
+          ["1. Lisa", "✓ 12 Züge · 1:25", "gut"],
+          ["2. Aaron", "✓ 12 Züge · 1:40"],
+          ["3. Mia", "✓ 15 Züge · 0:58"],
         ]}
       />
     ),
   };
 }
-BILDANLEITUNG.memorytag = [desTages("zeit"), ...BILDANLEITUNG.memory!];
-BILDANLEITUNG.sudokutag = [desTages("zeit"), ...BILDANLEITUNG.sudoku!];
-BILDANLEITUNG.nonogrammtag = [desTages("zeit"), ...BILDANLEITUNG.nonogramm];
-BILDANLEITUNG.kreuzworttag = [desTages("zeit"), ...BILDANLEITUNG.kreuzwort!];
-BILDANLEITUNG.codetag = [desTages("zuege"), ...BILDANLEITUNG.code!];
-BILDANLEITUNG.schiebetag = [desTages("zuege"), ...BILDANLEITUNG.schiebepuzzle];
+BILDANLEITUNG.memorytag = [desTages(), ...BILDANLEITUNG.memory!];
+BILDANLEITUNG.sudokutag = [desTages(), ...BILDANLEITUNG.sudoku!];
+BILDANLEITUNG.nonogrammtag = [desTages(), ...BILDANLEITUNG.nonogramm];
+BILDANLEITUNG.kreuzworttag = [desTages(), ...BILDANLEITUNG.kreuzwort!];
+BILDANLEITUNG.codetag = [desTages(), ...BILDANLEITUNG.code!];
+BILDANLEITUNG.schiebetag = [desTages(), ...BILDANLEITUNG.schiebepuzzle];
 
 BILDANLEITUNG.seilschaft = [
   {

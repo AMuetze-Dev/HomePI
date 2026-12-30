@@ -24,6 +24,8 @@ from homepi_core.kanal import Weckkanal, ereignisse
 
 from . import dienst, speicher
 from .modelle import Platz, Tisch
+from .rangliste import Tagesrangliste
+from .rangliste import tagesrangliste as rangliste_des_tages
 from .regeln import Regelverstoss
 from .schemas import (
     Beitreten,
@@ -319,6 +321,21 @@ async def uebersicht() -> Uebersicht:
             for s in dienst.SPIELE.values()
         ]
     )
+
+
+@router.get("/tagesrangliste", summary="Wer heute die Spiele des Tages wie gespielt hat")
+async def tagesrangliste(sitzung: DbSitzung, datum: dt.date | None = None) -> Tagesrangliste:
+    """Über alle Tische, ohne Platz und ohne Cookie: Wer allein spielt,
+    sieht hier den Vergleich mit allen anderen. Aufgehoben sind die
+    letzten sieben Tage."""
+    tag = datum or _heute()
+    teile = await speicher.alle_tagesteile(sitzung, tag)
+    vorgaben: dict[str, Any] = {}
+    for kennung in teile:
+        spiel = dienst.SPIELE.get(kennung)
+        if spiel is not None and spiel.vorgabe == "tagesfragen":
+            vorgaben[kennung] = await speicher.tagesfragen(sitzung, tag)
+    return rangliste_des_tages(tag, teile, vorgaben)
 
 
 @router.post(

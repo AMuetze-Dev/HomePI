@@ -27,7 +27,6 @@ function tag(rest: Partial<TagesSicht> = {}): TagesSicht {
   return {
     spiel: "tagesduell",
     kennung: "memorytag",
-    wertung: "zeit",
     innen: null,
     start: null,
     gestartet: [false, false],
@@ -56,9 +55,10 @@ describe("Spiel des Tages", () => {
         ziehe={ziehe}
       />,
     );
-    expect(screen.getByText("Aaron hat 1:40 vorgelegt.")).toBeInTheDocument();
+    expect(screen.getByText("Aaron hat 14 Züge · 1:40 vorgelegt.")).toBeInTheDocument();
+    expect(screen.getByText(/Weniger Züge gewinnen/)).toBeInTheDocument();
     const heute = within(screen.getByRole("list", { name: "Heute" }));
-    expect(heute.getByText("✓ 1:40")).toBeInTheDocument();
+    expect(heute.getByText("✓ 14 Züge · 1:40")).toBeInTheDocument();
     expect(heute.getByText("noch nicht gespielt")).toBeInTheDocument();
     expect(screen.queryByRole("group", { name: "Memory-Karten" })).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: "Los" }));
@@ -86,12 +86,11 @@ describe("Spiel des Tages", () => {
     expect(ziehe).toHaveBeenCalledWith({ art: "aufdecken", feld: 0 });
   });
 
-  it("nach Zügen gewertet, und wer es nicht schafft", () => {
+  it("erst die Züge, dann die Zeit - und wer es nicht schafft", () => {
     render(
       <TafelAnsicht
         sicht={tag({
           kennung: "codetag",
-          wertung: "zuege",
           gestartet: [true, true],
           fertig: [true, true],
           geschafft: [false, true],
@@ -103,7 +102,7 @@ describe("Spiel des Tages", () => {
     );
     const heute = within(screen.getByRole("list", { name: "Heute" }));
     expect(heute.getByText("nicht geschafft")).toBeInTheDocument();
-    expect(heute.getByText("✓ 4 Züge")).toBeInTheDocument();
+    expect(heute.getByText("✓ 4 Züge · 1:30")).toBeInTheDocument();
   });
 
   it("steht in der Übersicht zuerst, als eigener Abschnitt", () => {

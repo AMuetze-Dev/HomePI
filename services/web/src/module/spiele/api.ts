@@ -800,12 +800,11 @@ export interface TeamBrettSicht {
 /** Was am Tisch laufen kann: ein Spiel, oder ein Rahmen um eines. */
 /**
  * Spiel des Tages: dasselbe Rätsel für beide, jeder spielt sein eigenes,
- * wann er will. Gewertet wird die Zeit ab Los oder die Zahl der Züge.
+ * wann er will. Weniger Züge gewinnen, bei gleich vielen die kürzere Zeit.
  */
 export interface TagesSicht {
   spiel: "tagesduell";
   kennung: string;
-  wertung: "zeit" | "zuege";
   /** Die eigene Sicht des Rätsels - erst nach dem Los, nie die des anderen. */
   innen: PartieSicht | AlleinSicht | null;
   /** Wann die eigene Uhr anlief. */
@@ -1363,6 +1362,47 @@ const tisch = (code: string) => `/tische/${encodeURIComponent(code)}`;
 
 export function ladeSpiele(signal?: AbortSignal): Promise<{ spiele: SpielInfo[] }> {
   return anfrage("/", {}, signal);
+}
+
+// -------------------------------------------------------- Rangliste des Tages
+
+export interface RanglistenEintrag {
+  /** `null`: spielt noch. */
+  platz: number | null;
+  name: string;
+  /** So, wie es gewertet wird: "14 Züge · 2:07". */
+  text: string;
+  geschafft: boolean;
+}
+
+export interface Spielrang {
+  kennung: string;
+  titel: string;
+  eintraege: RanglistenEintrag[];
+}
+
+export interface Gesamtrang {
+  platz: number;
+  name: string;
+  punkte: number;
+  /** In wie vielen Spielen des Tages fertig. */
+  gespielt: number;
+}
+
+/** Alle, die an einem Tag Spiele des Tages gespielt haben - an jedem Tisch. */
+export interface Tagesrangliste {
+  /** ISO, z. B. "2026-12-29". */
+  datum: string;
+  spiele: Spielrang[];
+  gesamt: Gesamtrang[];
+}
+
+export function ladeTagesrangliste(
+  datum: string | null,
+  signal?: AbortSignal,
+): Promise<Tagesrangliste> {
+  const abfrage = datum ? `?datum=${encodeURIComponent(datum)}` : "";
+  return anfrage(`/tagesrangliste${abfrage}`, {}, signal);
 }
 
 export function legeTischAn(name: string | null): Promise<Tischstand> {

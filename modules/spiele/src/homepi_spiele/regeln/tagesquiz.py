@@ -16,12 +16,12 @@ import datetime as dt
 import math
 import random
 import string
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from typing import Annotated, Any, ClassVar, Literal
 
 from pydantic import BaseModel, Field, TypeAdapter, ValidationError, model_validator
 
-from . import Ergebnis, Regelverstoss, Spiel
+from . import Ergebnis, Regelverstoss, Spiel, Tageswert
 from .fragenvorrat import AUSWAHL, ORDNEN, SCHAETZUNG
 from .tagesduell import dauer
 
@@ -406,7 +406,7 @@ class Quiztag(Spiel[QuizZustand]):
     ablauf: ClassVar[tuple[str, ...]] = (
         "Jeden Tag gibt es drei neue Fragen, für euch beide dieselben.",
         "Tippe auf Los, wann du willst, auch allein - dann läuft deine Uhr.",
-        "Abends wählt ihr das Quiz am gemeinsamen Tisch und seht, wer mehr wusste.",
+        "Unter „Heute“ steht die Rangliste aller, die das Quiz gespielt haben.",
         "Auswählen, schätzen, sortieren oder zuordnen: Jede richtige Antwort gibt einen Punkt.",
         "Bei der Schätzfrage bekommt den Punkt, wer näher dran ist.",
         "Wer mehr Punkte hat, gewinnt. Gleich viele: die kürzere Zeit.",
@@ -476,6 +476,49 @@ class Quiztag(Spiel[QuizZustand]):
         i = sitz - 1
         z.start[i], z.ende[i], z.antworten[i] = t.start, t.ende, t.antworten
         return z
+
+    def tageswerte(
+        self, teile: Mapping[str, Mapping[str, Any]], raetsel: Callable[[], QuizZustand]
+    ) -> dict[str, Tageswert]:
+        """Die Schätzfrage gegen alle: Den Punkt bekommt, wer von allen, die
+        fertig sind, am nächsten dran ist - bei gleichem Abstand jeder davon."""
+        z = raetsel()
+        gelesen = {n: QuizTeil.model_validate(t) for n, t in teile.items()}
+        fertig = {n: t for n, t in gelesen.items() if t.start and t.ende}
+        naechste: dict[int, float] = {}
+        for i, g in enumerate(z.fragen):
+            if g.typ != "schaetzung":
+                continue
+            geschaetzt = [t.antworten[i].zahl for t in fertig.values() if i < len(t.antworten)]
+            abstaende = [abs(x - (g.loesung.zahl or 0)) for x in geschaetzt if x is not None]
+            if abstaende:
+                naechste[i] = min(abstaende)
+        werte: dict[str, Tageswert] = {}
+        for name, t in gelesen.items():
+            if t.start is None:
+                werte[name] = Tageswert(fertig=False, text="noch nicht gespielt")
+                continue
+            if t.ende is None:
+                werte[name] = Tageswert(fertig=False, text="spielt noch")
+                continue
+            richtig = 0
+            for i, g in enumerate(z.fragen):
+                if i >= len(t.antworten):
+                    continue
+                a = t.antworten[i]
+                wert = _richtig(g, a)
+                if wert is None and a.zahl is not None and i in naechste:
+                    wert = abs(a.zahl - (g.loesung.zahl or 0)) <= naechste[i]
+                richtig += bool(wert)
+            sekunden = (t.ende - t.start).total_seconds()
+            werte[name] = Tageswert(
+                fertig=True,
+                geschafft=True,
+                fehler=len(z.fragen) - richtig,
+                sekunden=sekunden,
+                text=f"{richtig} von {len(z.fragen)} richtig · {dauer(sekunden)}",
+            )
+        return werte
 
     def ergebnis(self, zustand: QuizZustand) -> Ergebnis | None:
         if not (self._fertig(zustand, 1) and self._fertig(zustand, 2)):

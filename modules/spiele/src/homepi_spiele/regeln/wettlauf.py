@@ -15,12 +15,12 @@ jeder seiner Versuche ein Hinweis.
 from __future__ import annotations
 
 import random
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from typing import Any, ClassVar, Literal
 
 from pydantic import BaseModel, Field, TypeAdapter
 
-from . import Ergebnis, Regelverstoss, Spiel, Stufe, lies_zug
+from . import Ergebnis, Regelverstoss, Spiel, Stufe, Tageswert, lies_zug
 from .sudoku import STUFEN_TEXT as SUDOKU_STUFEN
 from .sudoku import VORGABEN, raetsel
 from .wortduell import LAENGE, VERSUCHE, Versuch, bewerte
@@ -267,7 +267,7 @@ class Tageswort(Wortrennen):
     ziel: ClassVar[str] = "Das Wort des Tages mit weniger Versuchen erraten als der andere."
     ablauf: ClassVar[tuple[str, ...]] = (
         "Heute gibt es für euch beide dasselbe Wort aus fünf Buchstaben.",
-        "Rate, wann du willst - auch allein. Abends am gemeinsamen Tisch seht ihr den Vergleich.",
+        "Rate, wann du willst - auch allein. Unter „Heute“ steht die Rangliste aller.",
         "Sechs Versuche.",
         "Grün: richtig an dieser Stelle. Gelb: kommt vor, steht woanders. Grau: kommt nicht vor.",
         "Wer weniger Versuche braucht, gewinnt. Das Tempo zählt nicht.",
@@ -280,6 +280,23 @@ class Tageswort(Wortrennen):
         if not versuche:
             return None
         return WortTeil(versuche=versuche, erraten=sitz in zustand.erraten).model_dump(mode="json")
+
+    def tageswerte(
+        self, teile: Mapping[str, Mapping[str, Any]], raetsel: Callable[[], WortRennZustand]
+    ) -> dict[str, Tageswert]:
+        """Nur die Versuche zählen - das Tageswort hat keine Uhr."""
+        werte: dict[str, Tageswert] = {}
+        for name, roh in teile.items():
+            t = WortTeil.model_validate(roh)
+            n = len(t.versuche)
+            if not t.erraten and n < VERSUCHE:
+                werte[name] = Tageswert(fertig=False, text="spielt noch")
+            elif not t.erraten:
+                werte[name] = Tageswert(fertig=True, fehler=n, text="nicht erraten")
+            else:
+                text = "1 Versuch" if n == 1 else f"{n} Versuche"
+                werte[name] = Tageswert(fertig=True, geschafft=True, fehler=n, text=text)
+        return werte
 
     def mit_tagesteil(
         self, zustand: WortRennZustand, sitz: int, teil: Mapping[str, Any]
