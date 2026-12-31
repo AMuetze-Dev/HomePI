@@ -333,7 +333,7 @@ function Fragefeld({ stand, versatz }: { stand: Rundenstand; versatz: number }) 
     return (
       <div className={stil.gleich}>
         <p className={stil.kapitaelchen}>
-          Frage {frage.nummer} von {frage.anzahl}
+          Frage {frage.laufend ?? frage.nummer} von {frage.anzahl}
           {frage.kategorie && ` · ${frage.kategorie}`}
         </p>
         <p className={stil.gleichText}>Gleich geht es los …</p>
@@ -346,7 +346,7 @@ function Fragefeld({ stand, versatz }: { stand: Rundenstand; versatz: number }) 
     <div className={stil.fragebuehne}>
       <div className={stil.fragezeileOben}>
         <p className={stil.kapitaelchen}>
-          Frage {frage.nummer} von {frage.anzahl}
+          Frage {frage.laufend ?? frage.nummer} von {frage.anzahl}
           {frage.kategorie && ` · ${frage.kategorie}`}
           {` · ${frage.punkte} ${frage.punkte === 1 ? "Punkt" : "Punkte"}`}
         </p>

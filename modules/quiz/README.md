@@ -300,6 +300,22 @@ eigene Pakete (rund 17 statt 38 kB gzip für das Quiz am Handy).
   Sekunden, Auflösung, Ende. Erzeugt über Web Audio, voreingestellt aus,
   je Gerät gemerkt.
 
+## Ohne Moderator
+
+Beim Start ankreuzbar oder vor der ersten Frage umschaltbar: Wer die Runde
+startet, spielt selbst mit und hat dafür in der Spieleransicht „Quiz starten“,
+„Jetzt auflösen“, „Nächste Frage“ und „Gelten lassen“ (Tippfehler bei freien
+Antworten).
+
+- Aufgelöst wird von selbst, sobald alle abgegeben haben oder die Zeit um ist.
+  Wer sich drei Minuten nicht gemeldet hat, hält niemanden mehr auf.
+- Buzzerfragen, freie Antworten ohne hinterlegte Lösung und Fragen mit
+  fehlendem Bild fallen weg; Joker gibt es nicht.
+- Die Leitungsansicht liefert bis zum Ende weder Fragen noch Lösungen.
+- Tabelle `quiz_ohne_leitung` - neu, ohne Migration. Die letzte Abgabe sperrt
+  die Runde (`runde_sperren`), sonst sähen zwei gleichzeitige Antworten
+  einander nicht und niemand löste auf.
+
 ## Probebühne
 
 Ein ganzer Abend auf einem Bildschirm, ohne Mitspieler: vier echte

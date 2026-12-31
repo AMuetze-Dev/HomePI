@@ -53,6 +53,7 @@ import {
   schenkeJoker,
   schalteTafel,
   nimmJokerZurueck,
+  schalteOhneLeitung,
   schalteReaktionen,
   type Aktion,
   type AntwortSicht,
@@ -80,6 +81,7 @@ import {
 import { useAbgelaufen } from "./abruf";
 import { JokerEinsaetze, JokerSchenken, JokerWahl } from "./JokerTeile";
 import { useLive } from "../gemeinsam/live";
+import { OhneLeitungBuehne } from "./OhneLeitung";
 import { BlockEndeLeitung, TafelWahl } from "./TafelTeile";
 import { Symbol, SymbolKnopf } from "./Symbol";
 import { Verbindung } from "./Verbindung";
@@ -278,7 +280,9 @@ export function Dashboard({ id, zurueck }: { id: string; zurueck: () => void }) 
     s.fragen[index + 1];
   const tafel = tafelAdresse(runde.code);
   const tafelansicht = s.tafel ?? "live";
-  const lobby = s.frage === null;
+  /** Bis zum Ende: Danach darf auch hier alles stehen. */
+  const ohne = s.ohne_leitung === true && !beendet;
+  const lobby = ohne ? runde.status === "lobby" : s.frage === null;
   const qrAufTafel = qrSichtbar(tafelansicht, {
     lobby,
     beitrittOffen: runde.beitritt_offen,
@@ -318,6 +322,7 @@ export function Dashboard({ id, zurueck }: { id: string; zurueck: () => void }) 
     }
     if (tipptGerade(e.target) || document.querySelector("dialog[open]")) return;
     const taste = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+    if (ohne && [" ", "ArrowRight", "ArrowLeft", "a"].includes(taste)) return;
     if (taste === " ") {
       e.preventDefault();
       if (haupt) tu(haupt.aktion);
@@ -344,7 +349,13 @@ export function Dashboard({ id, zurueck }: { id: string; zurueck: () => void }) 
             <Symbol name="spieler" /> {s.spieler.length}
           </span>
           <span className={stil.phasePunkt} data-phase={s.phase}>
-            {beendet ? "Beendet" : zeitUm ? "Zeit um" : PHASEWORT[s.phase]}
+            {beendet
+              ? "Beendet"
+              : ohne && lobby
+                ? "Wartet auf den Start"
+                : zeitUm
+                  ? "Zeit um"
+                  : PHASEWORT[s.phase]}
           </span>
         </div>
         <nav className={stil.leisteKnoepfe} aria-label="Werkzeuge der Leitung">
@@ -403,13 +414,15 @@ export function Dashboard({ id, zurueck }: { id: string; zurueck: () => void }) 
               void handeln(() => schalteReaktionen(id, s.reaktionen_an === false))
             }
           />
-          <SymbolKnopf
-            symbol="joker"
-            name="Joker der Runde"
-            text={s.joker.length > 0 ? `Joker ${s.joker.length}` : "Joker"}
-            aktiv={s.joker.length > 0}
-            onClick={() => setFenster("joker")}
-          />
+          {!ohne && (
+            <SymbolKnopf
+              symbol="joker"
+              name="Joker der Runde"
+              text={s.joker.length > 0 ? `Joker ${s.joker.length}` : "Joker"}
+              aktiv={s.joker.length > 0}
+              onClick={() => setFenster("joker")}
+            />
+          )}
           <SymbolKnopf
             symbol="auswertung"
             name="Auswertung"
@@ -447,7 +460,7 @@ export function Dashboard({ id, zurueck }: { id: string; zurueck: () => void }) 
       )}
 
       <div className={stil.rasterflaeche}>
-        <div className={stil.dashboardRaster}>
+        <div className={stil.dashboardRaster} data-ohne-fragen={ohne || undefined}>
           {/* ---------------------------------------------------- Spieler */}
           <section className={stil.spalte} aria-label="Spieler">
             <h2 className={stil.spaltenKopf}>
@@ -519,7 +532,13 @@ export function Dashboard({ id, zurueck }: { id: string; zurueck: () => void }) 
                 }
               />
             )}
-            {frage ? (
+            {ohne ? (
+              <OhneLeitungBuehne
+                s={s}
+                umschalten={() => void handeln(() => schalteOhneLeitung(id, false))}
+                aufsHandy={() => setFenster("code")}
+              />
+            ) : frage ? (
               <Buehne
                 s={s}
                 frage={frage}
@@ -565,62 +584,72 @@ export function Dashboard({ id, zurueck }: { id: string; zurueck: () => void }) 
                     <Symbol name="start" gefuellt /> Mit Frage 1 beginnen
                   </Spielknopf>
                 )}
+                {runde.status === "lobby" && (s.ohne_leitung_fragen ?? 0) > 0 && (
+                  <Knopf
+                    auspraegung="sekundaer"
+                    onClick={() => void handeln(() => schalteOhneLeitung(id, true))}
+                  >
+                    Ohne Moderator spielen
+                  </Knopf>
+                )}
               </div>
             )}
           </section>
 
           {/* ---------------------------------------------------- Fragen */}
-          <section className={stil.spalte} aria-label="Fragen">
-            <h2 className={stil.spaltenKopf}>
-              Fragen{" "}
-              <span className={stil.nebensache}>
-                {s.beantwortet.length}/{s.fragen.length}
-              </span>
-            </h2>
-            <ol className={stil.fragenleiste}>
-              {s.fragen.map((f, i) => {
-                const aktuell = f.id === frage?.id;
-                const gespielt = s.beantwortet.includes(f.id);
-                const problem = bildProblem(f);
-                return (
-                  <li key={f.id}>
-                    <Druckflaeche
-                      className={stil.fragenknopf}
-                      aria-current={aktuell ? "true" : undefined}
-                      data-gespielt={gespielt || undefined}
-                      data-problem={problem ? true : undefined}
-                      disabled={beendet || aktuell}
-                      onClick={() => tu({ art: "frage", frage_id: f.id })}
-                      aria-label={`Frage ${i + 1} wählen: ${f.text}${problem ? " - Bild fehlt" : ""}`}
-                      title={problem ?? undefined}
-                    >
-                      <span className={stil.fragennummer}>
-                        {gespielt ? <Symbol name="haken" /> : i + 1}
-                      </span>
-                      <span className={stil.fragenzeile}>
-                        <span className={stil.fragenkurz}>{f.text}</span>
-                        <span className={stil.nebensache}>
-                          {TYPWORT[f.daten.typ]}
-                          {f.gespielt && !gespielt && (
-                            <span className={stil.gespielt}>
-                              {" "}
-                              · gespielt am {kurzdatum(f.gespielt)}
-                            </span>
-                          )}
-                          {problem && (
-                            <span className={stil.fragenwarnung}>
-                              {" "}
-                              <Symbol name="warnung" /> Bild fehlt
-                            </span>
-                          )}
+          {!ohne && (
+            <section className={stil.spalte} aria-label="Fragen">
+              <h2 className={stil.spaltenKopf}>
+                Fragen{" "}
+                <span className={stil.nebensache}>
+                  {s.beantwortet.length}/{s.fragen.length}
+                </span>
+              </h2>
+              <ol className={stil.fragenleiste}>
+                {s.fragen.map((f, i) => {
+                  const aktuell = f.id === frage?.id;
+                  const gespielt = s.beantwortet.includes(f.id);
+                  const problem = bildProblem(f);
+                  return (
+                    <li key={f.id}>
+                      <Druckflaeche
+                        className={stil.fragenknopf}
+                        aria-current={aktuell ? "true" : undefined}
+                        data-gespielt={gespielt || undefined}
+                        data-problem={problem ? true : undefined}
+                        disabled={beendet || aktuell}
+                        onClick={() => tu({ art: "frage", frage_id: f.id })}
+                        aria-label={`Frage ${i + 1} wählen: ${f.text}${problem ? " - Bild fehlt" : ""}`}
+                        title={problem ?? undefined}
+                      >
+                        <span className={stil.fragennummer}>
+                          {gespielt ? <Symbol name="haken" /> : i + 1}
                         </span>
-                      </span>
-                    </Druckflaeche>
-                  </li>
-                );
-              })}
-            </ol>
-          </section>
+                        <span className={stil.fragenzeile}>
+                          <span className={stil.fragenkurz}>{f.text}</span>
+                          <span className={stil.nebensache}>
+                            {TYPWORT[f.daten.typ]}
+                            {f.gespielt && !gespielt && (
+                              <span className={stil.gespielt}>
+                                {" "}
+                                · gespielt am {kurzdatum(f.gespielt)}
+                              </span>
+                            )}
+                            {problem && (
+                              <span className={stil.fragenwarnung}>
+                                {" "}
+                                <Symbol name="warnung" /> Bild fehlt
+                              </span>
+                            )}
+                          </span>
+                        </span>
+                      </Druckflaeche>
+                    </li>
+                  );
+                })}
+              </ol>
+            </section>
+          )}
         </div>
       </div>
 

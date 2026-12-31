@@ -904,6 +904,11 @@
   min-height: 0;
 }
 
+/* Ohne Moderator bleiben die Fragen verborgen - die dritte Spalte fällt weg. */
+.dashboardRaster[data-ohne-fragen] {
+  grid-template-columns: minmax(14rem, 19rem) minmax(0, 1fr);
+}
+
 .spalte,
 .buehne {
   display: flex;
@@ -1139,6 +1144,10 @@
   justify-content: center;
   gap: var(--raum-5);
   text-align: center;
+}
+
+.buehneLeer .steuerzeile {
+  justify-content: center;
 }
 
 .buehnenCode {
@@ -3188,6 +3197,45 @@ li[data-richtig="true"] .stimmenBalken > span {
   padding: var(--raum-2) 0;
 }
 
+.ohneLeitung {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--raum-3);
+  text-align: center;
+}
+
+.ohneLeitung:empty {
+  display: none;
+}
+
+.ohneLeitung .steuerzeile {
+  justify-content: center;
+}
+
+.strittig {
+  align-self: stretch;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  text-align: start;
+}
+
+.strittig li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--raum-1) var(--raum-3);
+  padding: var(--raum-2) 0;
+  border-bottom: 1px solid var(--farbe-linie);
+}
+
+.strittigText {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .abgabeknopf {
   flex: 0 1 22rem;
   min-height: 3rem;
@@ -3210,7 +3258,8 @@ li[data-richtig="true"] .stimmenBalken > span {
     min-height: 0;
   }
 
-  .dashboardRaster {
+  .dashboardRaster,
+  .dashboardRaster[data-ohne-fragen] {
     grid-template-columns: minmax(0, 1fr);
   }
 

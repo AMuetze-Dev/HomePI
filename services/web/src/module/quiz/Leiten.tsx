@@ -22,6 +22,8 @@ import {
   ladeFreieKataloge,
   ladeKataloge,
   ladeRunden,
+  loescheRunde,
+  schalteOhneLeitung,
   starteEigenes,
   starteRunde,
   uebernimmLeitung,
@@ -172,6 +174,7 @@ function Start({
   const [gewaehlt, setGewaehlt] = useState("");
   const [fehler, setFehler] = useState("");
   const [sendet, setSendet] = useState(false);
+  const [ohneLeitung, setOhneLeitung] = useState(false);
   const [code, setCode] = useState("");
   const [meine, setMeine] = useState<Runde[]>([]);
 
@@ -214,7 +217,17 @@ function Start({
     setFehler("");
     setSendet(true);
     try {
-      gestartet(await aktion());
+      const neu = await aktion();
+      if (ohneLeitung) {
+        try {
+          await schalteOhneLeitung(neu.runde.id, true);
+        } catch (grund) {
+          // Geht das Quiz nicht ohne Moderator, soll keine Runde übrig bleiben.
+          await loescheRunde(neu.runde.id).catch(() => undefined);
+          throw grund;
+        }
+      }
+      gestartet(neu);
     } catch (grund) {
       setFehler(meldung(grund));
     } finally {
@@ -305,6 +318,16 @@ function Start({
                 ))}
               </fieldset>
             ))}
+          <Kaestchen
+            checked={ohneLeitung}
+            onChange={(e) => setOhneLeitung(e.target.checked)}
+          >
+            <span className={stil.katalogtitel}>Ohne Moderator</span>{" "}
+            <span className={stil.nebensache}>
+              Du spielst selbst mit. Die Lösung erscheint, sobald alle abgegeben haben.
+              Buzzerfragen fallen weg.
+            </span>
+          </Kaestchen>
           <div className={stil.steuerzeile}>
             {liste.phase === "fertig" && liste.kataloge.length > 0 && (
               <Spielknopf

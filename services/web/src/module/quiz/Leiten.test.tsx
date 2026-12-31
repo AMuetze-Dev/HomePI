@@ -84,7 +84,10 @@ describe("Leiten - Start", () => {
       .getByRole("heading", { level: 1, name: "Leiten" })
       .closest("section")!;
     expect(container.contains(tafel)).toBe(true);
-    expect(tafel.querySelectorAll("svg")).toHaveLength(0);
+    // Der Haken im Kästchen gehört zum Bedienelement und zählt nicht.
+    expect(
+      tafel.querySelectorAll(":is(h1, h2, h3, button, a) svg, [role=button] svg"),
+    ).toHaveLength(0);
   });
 
   it("zeigt ohne Konto nur die freigegebenen Kataloge und startet eine Runde", async () => {

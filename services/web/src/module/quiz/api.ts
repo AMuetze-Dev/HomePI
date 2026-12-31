@@ -200,6 +200,10 @@ export interface Steuerung {
   block_ende?: BlockSicht | null;
   /** Die Frage, wie die Spieler sie sehen - zum Vorlesen, schon vor dem Zeigen. */
   vorlesen?: OeffentlicheFrage | null;
+  /** Ohne Moderator: Bis zum Ende fehlen hier Fragen, Lösungen und Antworten. */
+  ohne_leitung?: boolean;
+  /** So viele Fragen lassen sich ohne Moderator spielen. */
+  ohne_leitung_fragen?: number;
 }
 
 export interface JokerGabe {
@@ -257,7 +261,10 @@ export interface Loesung {
 }
 
 export interface OeffentlicheFrage {
+  /** Die Stelle im Katalog - auch die Kennung der Bilder im Vorrat. */
   nummer: number;
+  /** Ohne Moderator fallen Fragen weg: die Stelle unter den gespielten. */
+  laufend?: number | null;
   anzahl: number;
   kategorie: string;
   typ: Fragetyp;
@@ -405,6 +412,13 @@ export interface Ich {
   zusammenfassung?: Zusammenfassung | null;
 }
 
+/** Eine falsch gewertete freie Antwort - vielleicht nur ein Tippfehler. */
+export interface Strittig {
+  id: string;
+  name: string;
+  anzeige: string;
+}
+
 export interface Rundenstand {
   code: string;
   titel: string;
@@ -438,6 +452,13 @@ export interface Rundenstand {
   /** Nur für die Tafel geladen. */
   bloecke?: BlockSicht[];
   statistik?: StatistikSicht | null;
+  /** Ohne Moderator: Die Runde löst sich auf, sobald alle abgegeben haben. */
+  ohne_leitung?: boolean;
+  /** Die Kennung der Runde - nur auf dem Gerät, das sie gestartet hat. */
+  leitung?: string | null;
+  wartet_auf?: string[];
+  letzte_frage?: boolean;
+  strittig?: Strittig[];
 }
 
 export interface AntwortEingabe {
@@ -849,6 +870,16 @@ export function schalteTafel(rundeId: string, ansicht: Tafelansicht): Promise<St
 /** Reaktionen der Spieler zulassen oder abschalten. */
 export function schalteReaktionen(rundeId: string, an: boolean): Promise<Steuerung> {
   return sende<Steuerung>("PUT", `/leitung/${rundeId}/reaktionen`, { an });
+}
+
+/** Ohne Moderator spielen - nur vor der ersten Frage umschaltbar. */
+export function schalteOhneLeitung(rundeId: string, an: boolean): Promise<Steuerung> {
+  return sende<Steuerung>("PUT", `/leitung/${rundeId}/ohne-leitung`, { an });
+}
+
+/** Ohne Moderator: die Frage nach dieser zeigen, nach der letzten den Endstand. */
+export function geheWeiter(rundeId: string, nach: number | null): Promise<Steuerung> {
+  return sende<Steuerung>("POST", `/leitung/${rundeId}/weiter`, { nach });
 }
 
 /** Der Stream der Runde für die Leitung. */

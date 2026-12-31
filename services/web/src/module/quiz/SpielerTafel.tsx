@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 
 import { istNetzfehler, meldung } from "../../api/client";
@@ -39,6 +39,7 @@ import {
   type Entwurf,
 } from "./entwurf";
 import { Bilanz, Reaktionsleiste } from "./AbschlussTeile";
+import { OhneLeitung } from "./OhneLeitung";
 import { Rangliste } from "./Rangliste";
 import { JokerHinweise, JokerKnopf } from "./JokerTeile";
 import { gemerkteRunde, merkeRunde, vergissRunde } from "./merken";
@@ -550,8 +551,13 @@ function Spiel({
         >
           {frage?.kategorie
             ? `Kategorie: ${frage.kategorie}. Die Frage erscheint hier von selbst.`
-            : "Die Spielleitung startet die nächste Frage. Sie erscheint hier von selbst."}
+            : stand.leitung
+              ? "Starte, sobald alle da sind. Haben alle abgegeben, erscheint die Lösung."
+              : stand.ohne_leitung
+                ? "Sind alle da, geht es los. Die Frage erscheint hier von selbst."
+                : "Die Spielleitung startet die nächste Frage. Sie erscheint hier von selbst."}
         </Leerzustand>
+        <OhneLeitung stand={stand} uebernehmen={uebernehmen} />
         <Reaktionsleiste stand={stand} />
         <Rangliste plaetze={stand.rangliste} hervorheben={ich?.name} />
       </>
@@ -580,8 +586,12 @@ function Spiel({
       : null;
   const abgegeben = (ich?.antwort?.eingeloggt ?? false) && !beruehrt;
   const gemerkt = ich?.antwort != null && !abgegeben;
+  // Ohne Moderator löst die letzte Abgabe sofort auf - da soll ein Tipp
+  // daneben noch keine Abgabe sein.
   const sofort =
-    (frage.typ === "auswahl" || frage.typ === "bildauswahl") && !frage.mehrfach;
+    (frage.typ === "auswahl" || frage.typ === "bildauswahl") &&
+    !frage.mehrfach &&
+    !stand.ohne_leitung;
 
   return (
     <div className={stil.spiel}>
@@ -602,7 +612,11 @@ function Spiel({
       )}
 
       {stand.phase === "aufgeloest" ? (
-        <Ergebnis stand={stand} bild={bild} />
+        <Ergebnis
+          stand={stand}
+          bild={bild}
+          weiter={<OhneLeitung stand={stand} uebernehmen={uebernehmen} />}
+        />
       ) : frage.typ === "buzzer" ? (
         <Buzzer
           stand={stand}
@@ -670,7 +684,9 @@ function Spiel({
               )}
               {offen && gemerkt && (gesichert || !beruehrt) && !sofort && (
                 <span className={stil.nebensache} role="status">
-                  Gemerkt - zählt auch so, wenn die Zeit um ist.
+                  {stand.ohne_leitung
+                    ? "Noch nicht abgegeben - die anderen warten auf dich."
+                    : "Gemerkt - zählt auch so, wenn die Zeit um ist."}
                 </span>
               )}
               {!offen && (
@@ -689,6 +705,7 @@ function Spiel({
           {fehler}
         </Hinweis>
       )}
+      {stand.phase === "offen" && <OhneLeitung stand={stand} uebernehmen={uebernehmen} />}
       <Reaktionsleiste stand={stand} />
     </div>
   );
@@ -709,7 +726,7 @@ export function FrageKopf({ stand, versatz }: { stand: Rundenstand; versatz: num
     <div className={stil.fragekopf}>
       <div className={stil.fragemeta}>
         <span>
-          Frage {frage.nummer} von {frage.anzahl}
+          Frage {frage.laufend ?? frage.nummer} von {frage.anzahl}
         </span>
         {frage.kategorie && (
           <span className={stil.kategorie}>
@@ -815,7 +832,16 @@ function Trostpunkt({ punkte = 0 }: { punkte: number | undefined }) {
   return <Hinweis ton="gut">Falsch gebuzzert: +{punkte} für dich</Hinweis>;
 }
 
-function Ergebnis({ stand, bild }: { stand: Rundenstand; bild: string | null }) {
+function Ergebnis({
+  stand,
+  bild,
+  weiter,
+}: {
+  stand: Rundenstand;
+  bild: string | null;
+  /** Vor der Rangliste - bei vielen Mitspielern läge es sonst unter dem Bildrand. */
+  weiter: ReactNode;
+}) {
   const { frage, ich } = stand;
   const antwort = ich?.antwort;
   let urteil = <Hinweis>Du hast bei dieser Frage nicht geantwortet.</Hinweis>;
@@ -853,6 +879,7 @@ function Ergebnis({ stand, bild }: { stand: Rundenstand; bild: string | null }) 
           <span>{eigene}</span>
         </p>
       )}
+      {weiter}
       <Rangliste plaetze={stand.rangliste} hervorheben={ich?.name} />
     </div>
   );
