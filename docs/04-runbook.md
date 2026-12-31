@@ -42,6 +42,11 @@ beim nächsten Mal jemand vor derselben Handarbeit, ohne Vorlage. Wie eine
 solche Datei aussieht und in welcher Reihenfolge sie mit `homepi schema`
 zusammenspielt, steht im README dort.
 
+`make deploy-apps` ruft `homepi schema anlegen` selbst auf, mit dem
+neuen Image und **bevor** es Container ersetzt. Neue Tabellen brauchen beim
+Ausrollen deshalb keinen Handgriff; fehlt eine Spalte, hält es an, und die alte
+Fassung läuft weiter, bis die Migration eingespielt ist.
+
 **Es vergleicht Tabellen und Spalten.** Kommt in einer vorhandenen Tabelle
 eine Spalte dazu, kann `create_all` sie nicht nachtragen — der Befehl meldet
 das und endet mit Fehler statt mit „alles gut":

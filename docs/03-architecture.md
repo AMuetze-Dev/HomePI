@@ -216,7 +216,7 @@ Workflow-Datei liegt in `apps/github-workflow-example.yml`.
 Auf dem Pi bleibt dann nur:
 
 ```bash
-make deploy-apps     # pull + up -d
+make deploy-apps     # pull, fehlende Tabellen anlegen, up -d
 ```
 
 Für die Entwicklung selbst laufen Backend und Frontend lokal auf deinem Windows-Rechner

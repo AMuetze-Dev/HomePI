@@ -68,9 +68,19 @@ render:
 
 # ---------------------------------------------------------------- Deployment
 
-## deploy-apps: neue Images ziehen und Anwendungs-Container ersetzen
+## schema-apps: fehlende Tabellen anlegen, mit dem gezogenen Image
+# In einem Wegwerfcontainer, damit es VOR dem Ersetzen geht: Ein Gateway, dem
+# eine Tabelle fehlt, wird nie gesund, und dann bricht "up" ab, weil der
+# Pruefdienst auf ein gesundes Gateway wartet. Ohne Traefik-Label, sonst
+# bekaeme der Wegwerfcontainer Anfragen. Fehlt eine SPALTE, endet der Befehl
+# mit Fehler - dann laeuft die alte Fassung weiter, bis migriert ist.
+schema-apps:
+	$(DC) -f stacks/apps/docker-compose.yml run --rm -T --no-deps --label traefik.enable=false gateway homepi schema anlegen < /dev/null
+
+## deploy-apps: neue Images ziehen, Tabellen anlegen, Container ersetzen
 deploy-apps:
 	$(DC) -f stacks/apps/docker-compose.yml pull
+	@$(MAKE) --no-print-directory schema-apps
 	$(DC) -f stacks/apps/docker-compose.yml up -d --remove-orphans
 	@docker image prune -f
 
@@ -379,4 +389,4 @@ pruefdienst-zusehen:
 smoke:
 	cd services/gateway && uv run pytest -m smoke -v
 
-.PHONY: artefakt backup cert check deploy-apps dev dev-logs dev-ps dev-reset dev-stop dev-testkonto down e2e e2e-bauen e2e-hoch e2e-runter e2e-token fmt funnel help install lint-ci logs modul pg-tunnel ps psql pull quiz-probe render smoke stats tdd-api tdd-web test test-infra test-modul test-python test-web up up-apps up-core up-data up-dns up-home update verify
+.PHONY: artefakt backup cert check deploy-apps dev dev-logs dev-ps dev-reset dev-stop dev-testkonto down e2e e2e-bauen e2e-hoch e2e-runter e2e-token fmt funnel help install lint-ci logs modul pg-tunnel ps psql pull quiz-probe render schema-apps smoke stats tdd-api tdd-web test test-infra test-modul test-python test-web up up-apps up-core up-data up-dns up-home update verify

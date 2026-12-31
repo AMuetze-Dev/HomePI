@@ -10,9 +10,10 @@
 #   2. nachfragen, dann develop pushen
 #   3. warten, bis GitHub die arm64-Images gebaut hat (Workflow "Images")
 #   4. per ssh auf "homelab": git pull, dann scripts/pi-ausrollen.sh
-#      (sichern, Images ziehen, Container ersetzen, Tabellen anlegen)
+#      (sichern, Images ziehen, Tabellen anlegen, Container ersetzen)
 #
 # Migrationen aus scripts/migrationen/ spielt es NICHT ein, es nennt sie nur.
+# Fehlt der Datenbank eine Spalte, haelt der Pi an, bevor er etwas ersetzt.
 #
 # Bewusst ohne Umlaute: Windows PowerShell 5.1 liest Skripte ohne BOM als ANSI.
 
@@ -49,7 +50,7 @@ if (-not $OhnePush) {
         $neu | ForEach-Object { Write-Host "    $_" }
         if ($migrationen.Count -gt 0) {
             Write-Host ""
-            Write-Host "    ACHTUNG, neue Migrationen - danach von Hand einspielen:"
+            Write-Host "    ACHTUNG, neue Migrationen - auf dem Pi von Hand einspielen:"
             $migrationen | ForEach-Object { Write-Host "      $_" }
         }
         Write-Host ""
