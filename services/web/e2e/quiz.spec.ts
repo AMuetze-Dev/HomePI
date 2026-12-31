@@ -131,6 +131,17 @@ test.describe("Ein Quizabend", () => {
     const gast = await handy(browser);
     await gast.goto("/modul/quiz/leiten");
     await expect(gast.getByRole("radio", { name: /Kneipenquiz/ })).toBeVisible();
+
+    // Titel und Fragenzahl stehen untereinander und links - nicht mittig und
+    // aneinandergeklebt.
+    const titel = (await gast.getByText("Kneipenquiz", { exact: true }).boundingBox())!;
+    const zahl = (await gast.getByText(/^\d+ Fragen/).boundingBox())!;
+    expect(Math.abs(titel.x - zahl.x)).toBeLessThan(2);
+    const kachel = (await gast
+      .locator("label", { hasText: "Kneipenquiz" })
+      .boundingBox())!;
+    expect(titel.x - kachel.x).toBeLessThan(24);
+    expect(zahl.y).toBeGreaterThanOrEqual(titel.y + titel.height);
     await gast.close();
 
     await bereich(page, "Leiten").click();

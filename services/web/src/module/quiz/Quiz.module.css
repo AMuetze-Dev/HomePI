@@ -1476,8 +1476,7 @@
 .katalogkachel {
   position: relative;
   display: flex;
-  flex-direction: column;
-  gap: var(--raum-1);
+  align-items: flex-start;
   padding: var(--raum-3) var(--raum-4);
   border: 1px solid var(--farbe-rand);
   border-radius: var(--rundung-md);
@@ -1500,6 +1499,15 @@
   position: absolute;
   top: var(--raum-3);
   right: var(--raum-3);
+}
+
+/* Das Kästchen packt seinen Inhalt in EINE Hülle: Titel und Beschreibung
+   stehen darin, nicht direkt in der Kachel. Rechts bleibt Platz für den Punkt. */
+.katalogkachel > :last-child {
+  display: flex;
+  flex-direction: column;
+  gap: var(--raum-1);
+  padding-right: var(--raum-8);
 }
 
 .katalogkachel:has(:focus-visible) {
