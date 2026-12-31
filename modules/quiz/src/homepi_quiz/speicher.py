@@ -47,6 +47,7 @@ from .modelle import (
     Korrektur,
     Medium,
     Moderation,
+    OhneLeitung,
     Runde,
     Rundeneinstellung,
     Rundenjoker,
@@ -478,6 +479,19 @@ async def antwort(sitzung: AsyncSession, runde_id: uuid.UUID, antwort_id: uuid.U
     if eintrag is None or eintrag.runde_id != runde_id:
         raise dienst.AntwortUnbekannt("Diese Antwort gibt es in der Runde nicht.")
     return eintrag
+
+
+async def abgegeben(
+    sitzung: AsyncSession, runde_id: uuid.UUID, frage_id: uuid.UUID
+) -> set[uuid.UUID]:
+    """Wer fertig ist. Ein Entwurf zaehlt nicht."""
+    return set(
+        await sitzung.scalars(
+            select(Antwort.spieler_id).where(
+                Antwort.runde_id == runde_id, Antwort.frage_id == frage_id, Antwort.eingeloggt
+            )
+        )
+    )
 
 
 async def anzahl_antworten(sitzung: AsyncSession, runde_id: uuid.UUID, frage_id: uuid.UUID) -> int:
@@ -996,6 +1010,25 @@ async def reaktionen_setzen(sitzung: AsyncSession, runde_id: uuid.UUID, an: bool
     )
     # Der naechste get() soll den neuen Wert sehen, nicht den gemerkten.
     sitzung.expire_all()
+
+
+async def ohne_leitung(sitzung: AsyncSession, runde_id: uuid.UUID) -> bool:
+    return await sitzung.get(OhneLeitung, runde_id) is not None
+
+
+async def ohne_leitung_setzen(sitzung: AsyncSession, runde_id: uuid.UUID, an: bool) -> None:
+    eintrag = await sitzung.get(OhneLeitung, runde_id)
+    if an and eintrag is None:
+        sitzung.add(OhneLeitung(runde_id=runde_id))
+    elif not an and eintrag is not None:
+        await sitzung.delete(eintrag)
+    await sitzung.flush()
+
+
+async def runde_sperren(sitzung: AsyncSession, runde: Runde) -> None:
+    """Die Runde bis zum Commit festhalten und frisch lesen. Geben zwei
+    Handys zugleich ab, sieht das zweite so die Antwort des ersten."""
+    await sitzung.refresh(runde, with_for_update={"key_share": True})
 
 
 async def tafelansicht(sitzung: AsyncSession, runde_id: uuid.UUID) -> str:

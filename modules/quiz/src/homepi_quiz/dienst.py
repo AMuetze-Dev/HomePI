@@ -30,6 +30,7 @@ import secrets
 import unicodedata
 import uuid
 from collections.abc import Hashable, Iterable, Mapping, Sequence
+from collections.abc import Set as AbstractSet
 from dataclasses import dataclass
 from typing import TypeVar
 
@@ -402,6 +403,74 @@ def pruefe_zeigbar(frage: FrageAusgabe) -> None:
             raise AktionNichtMoeglich(
                 f"Zu Antwort {', '.join(map(str, fehlend))} fehlt noch das Bild."
             )
+
+
+# ------------------------------------------------------------- Ohne Moderator
+
+#: Wer so lange nichts von sich hoeren liess, haelt die anderen nicht mehr
+#: auf. Grosszuegig: Beim Nachdenken geht der Bildschirm gern einmal aus.
+WARTEN_AUF_ABWESENDE = dt.timedelta(minutes=3)
+
+
+def ohne_leitung_spielbar(frage: FrageAusgabe) -> bool:
+    """Ob eine Frage ohne Moderator geht: Beim Buzzer urteilt ein Mensch,
+    ebenso bei freien Antworten ohne hinterlegte Loesung."""
+    if isinstance(frage.daten, BuzzerDaten):
+        return False
+    if isinstance(frage.daten, FreitextDaten | BildDaten) and not frage.daten.loesungen:
+        return False
+    try:
+        pruefe_zeigbar(frage)
+    except AktionNichtMoeglich:
+        return False
+    return True
+
+
+def pruefe_ohne_leitung_wahl(status: Rundenstatus, *, an: bool, spielbar: int) -> None:
+    if status != "lobby":
+        raise AktionNichtMoeglich("Das geht nur vor der ersten Frage.")
+    if an and spielbar == 0:
+        raise AktionNichtMoeglich(
+            "Dieses Quiz hat keine Frage, die ohne Moderator geht. "
+            "Buzzerfragen und Fragen ohne hinterlegte Lösung brauchen einen."
+        )
+
+
+def pruefe_moderiert(ohne_leitung: bool) -> None:
+    if ohne_leitung:
+        raise AktionNichtMoeglich("Diese Runde läuft ohne Moderator.")
+
+
+def pruefe_weiter(phase: Phase, *, ohne_leitung: bool, spieler: int) -> None:
+    if not ohne_leitung:
+        raise AktionNichtMoeglich("Diese Runde hat einen Moderator.")
+    if spieler == 0:
+        raise AktionNichtMoeglich("Noch spielt niemand mit.")
+    if phase in ("offen", "gesperrt"):
+        raise AktionNichtMoeglich("Die Frage läuft noch.")
+
+
+def wartet_auf(
+    leute: Iterable[tuple[uuid.UUID, dt.datetime]],
+    abgegeben: AbstractSet[uuid.UUID],
+    jetzt: dt.datetime,
+) -> list[uuid.UUID]:
+    """Wer noch nicht abgegeben hat und noch da ist."""
+    return [
+        wer
+        for wer, zuletzt in leute
+        if wer not in abgegeben and jetzt - zuletzt <= WARTEN_AUF_ABWESENDE
+    ]
+
+
+def loest_sich_auf(
+    *, wartende: int, abgegeben: int, frist: dt.datetime | None, jetzt: dt.datetime
+) -> bool:
+    """Ohne Moderator: alle fertig oder die Zeit um. Sind alle weg und hat
+    niemand geantwortet, bleibt die Frage stehen."""
+    if frist is not None and jetzt > frist + KULANZ:
+        return True
+    return wartende == 0 and abgegeben > 0
 
 
 def frist_fuer(

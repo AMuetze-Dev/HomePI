@@ -246,6 +246,20 @@ class Runde(Base, ZeitstempelMixin):
     )
 
 
+class OhneLeitung(Base):
+    """Eine Runde ohne Moderator: Steht hier eine Zeile, loest sie sich selbst
+    auf, sobald alle abgegeben haben - und wer sie gestartet hat, spielt mit.
+
+    Eigene Tabelle aus demselben Grund wie ``Moderation``: ohne Migration.
+    """
+
+    __tablename__ = "quiz_ohne_leitung"
+
+    runde_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("quiz_runden.id", ondelete="CASCADE"), primary_key=True
+    )
+
+
 class Moderation(Base):
     """Wer eine Runde leitet, ohne Konto: der Hash seines Moderatorcodes.
 

@@ -51,7 +51,16 @@ from starlette.background import BackgroundTask, BackgroundTasks
 
 from . import abschluss, austausch, dienst, joker, speicher, statistik, urkunde, vorrat
 from .kanal import kanal
-from .modelle import Antwort, Buzzer, Buzzerwertung, Frage, Katalog, Runde, Spieler
+from .modelle import (
+    Antwort,
+    Buzzer,
+    Buzzerwertung,
+    Frage,
+    Katalog,
+    Moderation,
+    Runde,
+    Spieler,
+)
 from .schemas import (
     AntwortEingabe,
     AntwortSicht,
@@ -96,6 +105,7 @@ from .schemas import (
     KatalogDetail,
     KatalogEingabe,
     Korrektur,
+    OhneLeitungSchalter,
     Phase,
     Platz,
     Reaktion,
@@ -112,6 +122,7 @@ from .schemas import (
     SpielerSicht,
     StatistikSicht,
     Steuerung,
+    Strittig,
     TafelSchalter,
     TeamAnlegen,
     TeamPlatz,
@@ -120,6 +131,7 @@ from .schemas import (
     VerweiseEingabe,
     VerweisQuelle,
     Vorratsteil,
+    Weiter,
     Wiederkehrcode,
     ZahlDaten,
     Zeigen,
@@ -232,16 +244,26 @@ def _darf(benutzer: Benutzer | None, rolle: Rolle) -> bool:
     return benutzer is not None and darf(auth_speicher.rechte_von(benutzer), ARTEFAKT, rolle)
 
 
+def _fuehrt(
+    eintrag: Moderation | None,
+    runde_id: uuid.UUID,
+    request: Request,
+    benutzer: Benutzer | None,
+    rolle: Rolle,
+) -> bool:
+    return dienst.leitung_erlaubt(
+        mit_recht=_darf(benutzer, rolle),
+        gespeicherter_hash=eintrag.code_hash if eintrag else None,
+        token=request.cookies.get(_leitungs_cookie(runde_id)),
+    )
+
+
 def _leitung(rolle: Rolle) -> Abhaengigkeit:
     async def pruefen(
         runde_id: uuid.UUID, request: Request, sitzung: DbSitzung, benutzer: MoeglicherBenutzer
     ) -> None:
         eintrag = await speicher.moderation(sitzung, runde_id)
-        if not dienst.leitung_erlaubt(
-            mit_recht=_darf(benutzer, rolle),
-            gespeicherter_hash=eintrag.code_hash if eintrag else None,
-            token=request.cookies.get(_leitungs_cookie(runde_id)),
-        ):
+        if not _fuehrt(eintrag, runde_id, request, benutzer, rolle):
             raise dienst.LeitungVerweigert(
                 "Diese Runde leitest du nicht. Gib den Moderatorcode ein, um sie zu übernehmen."
             )
@@ -472,13 +494,17 @@ async def _gedeckelt_lesen(request: Request, pruefe: Callable[[int], None]) -> b
 class Zugriff:
     runde: Runde
     spieler: Spieler | None
+    #: Die Runde laeuft ohne Moderator, und dieses Geraet fuehrt sie.
+    leitet: bool = False
 
 
 def _cookie(code: str) -> str:
     return f"{COOKIE_PRAEFIX}{code}"
 
 
-async def hole_zugriff(code: str, request: Request, sitzung: DbSitzung) -> Zugriff:
+async def hole_zugriff(
+    code: str, request: Request, sitzung: DbSitzung, benutzer: MoeglicherBenutzer
+) -> Zugriff:
     """Die Runde zum Code und, falls das Cookie passt, der Spieler dazu."""
     runde = await speicher.runde_mit_code(sitzung, dienst.normalisiere_code(code))
     kanal.merke(runde.code, runde.id)
@@ -486,7 +512,10 @@ async def hole_zugriff(code: str, request: Request, sitzung: DbSitzung) -> Zugri
     spieler = (
         await speicher.spieler_mit_token(sitzung, runde.id, hashe_token(token)) if token else None
     )
-    return Zugriff(runde, spieler)
+    leitet = await speicher.ohne_leitung(sitzung, runde.id) and _fuehrt(
+        await speicher.moderation(sitzung, runde.id), runde.id, request, benutzer, Rolle.NUTZER
+    )
+    return Zugriff(runde, spieler, leitet)
 
 
 async def hole_spieler(zugriff: Annotated[Zugriff, Depends(hole_zugriff)]) -> Zugriff:
@@ -593,6 +622,14 @@ async def _fragen(
         )
         for e in eintraege
     ]
+
+
+async def _gespielte(sitzung: DbSitzung, runde: Runde) -> list[FrageAusgabe]:
+    """Die Fragen, die in dieser Runde drankommen."""
+    fragen = await _fragen(sitzung, runde.katalog_id)
+    if await speicher.ohne_leitung(sitzung, runde.id):
+        return [f for f in fragen if dienst.ohne_leitung_spielbar(f)]
+    return fragen
 
 
 async def _katalog_detail(sitzung: DbSitzung, katalog_id: uuid.UUID) -> KatalogDetail:
@@ -822,6 +859,11 @@ def _team_des(lage: Lage, spieler_id: object) -> str | None:
 async def _steuerung(sitzung: DbSitzung, runde: Runde) -> Steuerung:
     jetzt = _jetzt()
     fragen = await _fragen(sitzung, runde.katalog_id, gespielt=True, ausser_runde=runde.id)
+    ohne = await speicher.ohne_leitung(sitzung, runde.id)
+    spielbar = sum(1 for f in fragen if dienst.ohne_leitung_spielbar(f))
+    if ohne and runde.status != "beendet":
+        # Wer leitet, spielt mit: keine Frage, keine Loesung, keine Antworten.
+        fragen = []
     aktuell = _aktuelle(fragen, runde)
     lage = await _lage(sitzung, runde)
     leute, plaetze = lage.leute, lage.plaetze
@@ -917,6 +959,8 @@ async def _steuerung(sitzung: DbSitzung, runde: Runde) -> Steuerung:
         reaktionen_an=await speicher.reaktionen_an(sitzung, runde.id),
         tafel=cast(Any, await speicher.tafelansicht(sitzung, runde.id)),
         block_ende=await _block_ende(sitzung, runde, lage, fragen),
+        ohne_leitung=ohne,
+        ohne_leitung_fragen=spielbar,
     )
 
 
@@ -1054,11 +1098,12 @@ async def _joker_meins(
     )
 
 
-async def _rundenstand(
-    sitzung: DbSitzung, runde: Runde, spieler: Spieler | None, *, tafel: bool = False
-) -> Rundenstand:
-    fragen = await _fragen(sitzung, runde.katalog_id)
-    aktuell = _aktuelle(fragen, runde)
+async def _rundenstand(sitzung: DbSitzung, zugriff: Zugriff, *, tafel: bool = False) -> Rundenstand:
+    runde, spieler = zugriff.runde, zugriff.spieler
+    alle = await _fragen(sitzung, runde.katalog_id)
+    ohne = await speicher.ohne_leitung(sitzung, runde.id)
+    fragen = [f for f in alle if dienst.ohne_leitung_spielbar(f)] if ohne else alle
+    aktuell = _aktuelle(alle, runde)
     lage = await _lage(sitzung, runde)
     plaetze = lage.plaetze
     phase = _phase(runde)
@@ -1073,6 +1118,8 @@ async def _rundenstand(
     if aktuell is not None:
         index, frage = aktuell
         sicht = dienst.oeffentliche_frage(frage, index, len(fragen), phase)
+        if ohne:
+            sicht.laufend = next((i for i, f in enumerate(fragen, 1) if f.id == frage.id), None)
         if phase == "aufgeloest":
             sicht.verteilung = dienst.verteilung(
                 frage.daten, [e.wert for e in await speicher.antworten(sitzung, runde.id, frage.id)]
@@ -1170,7 +1217,92 @@ async def _rundenstand(
         tafel=cast(Any, await speicher.tafelansicht(sitzung, runde.id)),
         block_ende=await _block_ende(sitzung, runde, lage, fragen),
         **(await _tafeldaten(sitzung, runde, lage, fragen) if tafel else {}),
+        **(await _ohne_leitung_daten(sitzung, zugriff, lage, fragen) if ohne else {}),
     )
+
+
+async def _ohne_leitung_daten(
+    sitzung: DbSitzung, zugriff: Zugriff, lage: Lage, fragen: list[FrageAusgabe]
+) -> dict[str, Any]:
+    """Was eine Runde ohne Moderator zusaetzlich braucht."""
+    runde = zugriff.runde
+    warten: list[uuid.UUID] = []
+    strittig: list[Strittig] = []
+    if runde.frage_id is not None and runde.phase == "offen":
+        warten = await _wartende(sitzung, runde, runde.frage_id, lage.leute)
+    frage = next((f for f in fragen if f.id == runde.frage_id), None)
+    if (
+        zugriff.leitet
+        and frage is not None
+        and runde.phase == "aufgeloest"
+        and isinstance(frage.daten, FreitextDaten | BildDaten)
+    ):
+        namen = {s.id: s.name for s in lage.leute}
+        strittig = [
+            Strittig(
+                id=a.id,
+                name=namen.get(a.spieler_id, "?"),
+                anzeige=dienst.anzeige(frage.daten, a.wert, frage.id),
+            )
+            for a in await speicher.antworten(sitzung, runde.id, frage.id)
+            if a.richtig is False
+        ]
+    return {
+        "ohne_leitung": True,
+        "leitung": runde.id if zugriff.leitet else None,
+        "wartet_auf": sorted((s.name for s in lage.leute if s.id in warten), key=str.casefold),
+        "letzte_frage": frage is not None
+        and all(str(f.id) in runde.erledigt or f.id == frage.id for f in fragen),
+        "strittig": sorted(strittig, key=lambda s: s.name.casefold()),
+    }
+
+
+async def _wartende(
+    sitzung: DbSitzung, runde: Runde, frage_id: uuid.UUID, leute: Sequence[Spieler]
+) -> list[uuid.UUID]:
+    return dienst.wartet_auf(
+        [(s.id, s.zuletzt_gesehen) for s in leute],
+        await speicher.abgegeben(sitzung, runde.id, frage_id),
+        _jetzt(),
+    )
+
+
+async def _faellig(sitzung: DbSitzung, runde: Runde) -> bool:
+    if runde.frage_id is None or runde.phase != "offen" or runde.status != "laeuft":
+        return False
+    leute = await speicher.spieler_der_runde(sitzung, runde.id)
+    return dienst.loest_sich_auf(
+        wartende=len(await _wartende(sitzung, runde, runde.frage_id, leute)),
+        abgegeben=await speicher.anzahl_antworten(sitzung, runde.id, runde.frage_id),
+        frist=runde.frist,
+        jetzt=_jetzt(),
+    )
+
+
+async def _selbst_aufloesen(sitzung: DbSitzung, runde: Runde) -> None:
+    """Ohne Moderator: aufloesen, sobald niemand mehr fehlt oder die Zeit um ist.
+
+    Kein Zeitplan-Dienst dafuer - gefragt wird bei jeder Abgabe und bei jedem
+    Blick auf den Stand, und den holt jedes Handy ohnehin alle paar Sekunden.
+    """
+    if not await speicher.ohne_leitung(sitzung, runde.id) or not await _faellig(sitzung, runde):
+        return
+    # Erst jetzt sperren: Die meisten Blicke aendern nichts.
+    await speicher.runde_sperren(sitzung, runde)
+    if not await _faellig(sitzung, runde):
+        return
+    await _aufloesen(sitzung, runde)
+    # Ein Blick auf den Stand meldet von selbst nichts - die anderen sollen
+    # die Loesung trotzdem sofort sehen.
+    _wecken_nach(runde.id, 250)
+
+
+async def _aufloesen(sitzung: DbSitzung, runde: Runde) -> None:
+    frage = await _aktuelle_frage(sitzung, runde)
+    runde.phase = dienst.naechste_phase(_status(runde), _phase(runde), "aufloesen")
+    runde.frist = None
+    await _auswerten(sitzung, runde, frage)
+    await speicher.speichern(sitzung, runde)
 
 
 async def _tafeldaten(
@@ -1253,7 +1385,7 @@ async def _urkunden(
     """Die Daten fuer die Urkunden - eine je Spieler, nach Platz."""
     if runde.status != "beendet":
         raise UrkundeNichtMoeglich("Die Urkunde gibt es am Ende der Runde.")
-    fragen = await _fragen(sitzung, runde.katalog_id)
+    fragen = await _gespielte(sitzung, runde)
     lage = await _lage(sitzung, runde)
     wertung = await _wertung(sitzung, runde, lage, fragen, je_spieler=True)
     erledigt = set(runde.erledigt)
@@ -1645,7 +1777,7 @@ async def joker_einsetzen(
         team_von=lage.team_von,
         extra=extra,
     )
-    return await _rundenstand(sitzung, runde, spieler)
+    return await _rundenstand(sitzung, zugriff)
 
 
 async def _joker_wirken(
@@ -1727,7 +1859,8 @@ async def rundenstand(
         zugriff.spieler.zuletzt_gesehen, _jetzt()
     ):
         zugriff.spieler.zuletzt_gesehen = _jetzt()
-    return await _rundenstand(sitzung, zugriff.runde, zugriff.spieler, tafel=tafel)
+    await _selbst_aufloesen(sitzung, zugriff.runde)
+    return await _rundenstand(sitzung, zugriff, tafel=tafel)
 
 
 @router.get(
@@ -1823,7 +1956,7 @@ async def beitreten(
     runde = zugriff.runde
     if zugriff.spieler is not None:
         # Schon dabei - ein zweiter Druck auf "Mitspielen" legt niemanden an.
-        return await _rundenstand(sitzung, runde, zugriff.spieler)
+        return await _rundenstand(sitzung, zugriff)
 
     dienst.pruefe_beitritt(
         _status(runde), offen=runde.beitritt_offen, wiederkehr=bool(daten.wiederkehrcode)
@@ -1855,7 +1988,7 @@ async def beitreten(
             await speicher.team_setzen(sitzung, spieler.id, daten.team_id)
 
     _setze_cookie(antwort, runde.code, token, einstellungen)
-    return await _rundenstand(sitzung, runde, spieler)
+    return await _rundenstand(sitzung, dataclasses.replace(zugriff, spieler=spieler))
 
 
 @router.put("/runden/{code}/antwort", summary="Eigene Antwort abgeben oder ändern")
@@ -1864,6 +1997,8 @@ async def antworten(
 ) -> Rundenstand:
     runde, spieler = zugriff.runde, zugriff.spieler
     assert spieler is not None
+    if await speicher.ohne_leitung(sitzung, runde.id):
+        await speicher.runde_sperren(sitzung, runde)
     frage = await _aktuelle_frage(sitzung, runde)
     hier = joker.bei_frage(await _einsaetze(sitzung, runde.id), frage.id)
     meine = joker.eigene(hier, spieler.id)
@@ -1883,7 +2018,8 @@ async def antworten(
     await speicher.antwort_speichern(
         sitzung, runde.id, frage.id, spieler.id, wert, daten.eingeloggt
     )
-    return await _rundenstand(sitzung, runde, spieler)
+    await _selbst_aufloesen(sitzung, runde)
+    return await _rundenstand(sitzung, zugriff)
 
 
 @router.post("/runden/{code}/buzzer", summary="Buzzer drücken")
@@ -1923,7 +2059,7 @@ async def buzzern(
         verstrichen_ms=verstrichen,
     )
     _wecken_nach(runde.id, (await _buzzerlage(sitzung, runde.id, frage.id)).wartezeit_ms)
-    return await _rundenstand(sitzung, runde, spieler)
+    return await _rundenstand(sitzung, zugriff)
 
 
 @router.get(
@@ -1960,7 +2096,7 @@ async def team_wechseln(
     teams = {t.id for t in await speicher.teams(sitzung, runde.id)}
     dienst.pruefe_teamwahl(teams, daten.team_id)
     await speicher.team_setzen(sitzung, spieler.id, daten.team_id)
-    return await _rundenstand(sitzung, runde, spieler)
+    return await _rundenstand(sitzung, zugriff)
 
 
 # ===================================================== mit Konto: Kataloge
@@ -2474,7 +2610,7 @@ async def meine_runden(request: Request, sitzung: DbSitzung) -> list[RundeAusgab
 
 @router.put("/leitung/{runde_id}/joker", summary="Joker der Runde wählen", dependencies=[FUEHREN])
 async def joker_waehlen(runde_id: uuid.UUID, daten: JokerWahl, sitzung: DbSitzung) -> Steuerung:
-    runde = await speicher.runde(sitzung, runde_id)
+    runde = await _moderierte(sitzung, runde_id)
     start, verdienen = joker.pruefe_pool(daten.joker, daten.verdienen)
     await speicher.rundenjoker_setzen(sitzung, runde.id, start, verdienen)
     return await _steuerung(sitzung, runde)
@@ -2488,7 +2624,7 @@ async def joker_waehlen(runde_id: uuid.UUID, daten: JokerWahl, sitzung: DbSitzun
 async def joker_schenken(
     runde_id: uuid.UUID, daten: JokerSchenken, sitzung: DbSitzung
 ) -> Steuerung:
-    runde = await speicher.runde(sitzung, runde_id)
+    runde = await _moderierte(sitzung, runde_id)
     empfaenger = await speicher.spieler(sitzung, runde.id, daten.spieler_id)
     joker.pruefe_gabe(
         daten.joker, pool=await speicher.rundenjoker(sitzung, runde.id), status=_status(runde)
@@ -2580,9 +2716,73 @@ async def runde_loeschen(runde_id: uuid.UUID, sitzung: DbSitzung) -> None:
     kanal.vergessen(runde.id)
 
 
+async def _moderierte(sitzung: DbSitzung, runde_id: uuid.UUID) -> Runde:
+    runde = await speicher.runde(sitzung, runde_id)
+    dienst.pruefe_moderiert(await speicher.ohne_leitung(sitzung, runde.id))
+    return runde
+
+
+@router.put(
+    "/leitung/{runde_id}/ohne-leitung",
+    summary="Ohne Moderator spielen: löst sich auf, wenn alle abgegeben haben",
+    dependencies=[FUEHREN],
+)
+async def ohne_leitung_schalten(
+    runde_id: uuid.UUID, daten: OhneLeitungSchalter, sitzung: DbSitzung
+) -> Steuerung:
+    runde = await speicher.runde(sitzung, runde_id)
+    fragen = await _fragen(sitzung, runde.katalog_id)
+    dienst.pruefe_ohne_leitung_wahl(
+        _status(runde),
+        an=daten.an,
+        spielbar=sum(1 for f in fragen if dienst.ohne_leitung_spielbar(f)),
+    )
+    if daten.an:
+        await speicher.rundenjoker_setzen(sitzung, runde.id, [])
+    await speicher.ohne_leitung_setzen(sitzung, runde.id, daten.an)
+    return await _steuerung(sitzung, runde)
+
+
+@router.post(
+    "/leitung/{runde_id}/weiter",
+    summary="Ohne Moderator: die nächste Frage zeigen, nach der letzten den Endstand",
+    dependencies=[FUEHREN],
+)
+async def weiter(runde_id: uuid.UUID, daten: Weiter, sitzung: DbSitzung) -> Steuerung:
+    runde = await speicher.runde(sitzung, runde_id)
+    await speicher.runde_sperren(sitzung, runde)
+    alle = await _fragen(sitzung, runde.katalog_id)
+    aktuell = _aktuelle(alle, runde)
+    ohne = await speicher.ohne_leitung(sitzung, runde.id)
+    if ohne and (daten.nach != (aktuell[0] + 1 if aktuell else None) or runde.status == "beendet"):
+        return await _steuerung(sitzung, runde)
+    dienst.pruefe_weiter(
+        _phase(runde), ohne_leitung=ohne, spieler=await speicher.anzahl_spieler(sitzung, runde.id)
+    )
+    naechste = next(
+        (f for f in alle if str(f.id) not in runde.erledigt and dienst.ohne_leitung_spielbar(f)),
+        None,
+    )
+    if naechste is None:
+        runde.status = "beendet"
+        runde.frist = None
+    else:
+        runde.status = "laeuft"
+        runde.phase = "offen"
+        runde.frage_id = naechste.id
+        runde.bild_sichtbar = naechste.hat_bild
+        runde.frist = dienst.frist_fuer(naechste.zeitlimit, True, _jetzt())
+        if runde.frist is not None:
+            # Ist die Zeit um, sollen alle nachfragen - das loest auf.
+            _wecken_nach(runde.id, _ms(runde.frist - _jetzt() + dienst.KULANZ))
+    await speicher.speichern(sitzung, runde)
+    await speicher.tafel_freimachen(sitzung, runde.id)
+    return await _steuerung(sitzung, runde)
+
+
 @router.post("/leitung/{runde_id}/frage", summary="Frage auswählen", dependencies=[FUEHREN])
 async def frage_waehlen(runde_id: uuid.UUID, daten: FrageWaehlen, sitzung: DbSitzung) -> Steuerung:
-    runde = await speicher.runde(sitzung, runde_id)
+    runde = await _moderierte(sitzung, runde_id)
     frage = await speicher.frage(sitzung, daten.frage_id)
     if frage.id not in {e.frage.id for e in await _eintraege(sitzung, runde.katalog_id)}:
         raise dienst.FrageUnbekannt("Diese Frage gehört nicht zum Katalog der Runde.")
@@ -2603,7 +2803,7 @@ async def frage_waehlen(runde_id: uuid.UUID, daten: FrageWaehlen, sitzung: DbSit
     "/leitung/{runde_id}/zeigen", summary="Frage den Spielern zeigen", dependencies=[FUEHREN]
 )
 async def zeigen(runde_id: uuid.UUID, daten: Zeigen, sitzung: DbSitzung) -> Steuerung:
-    runde = await speicher.runde(sitzung, runde_id)
+    runde = await _moderierte(sitzung, runde_id)
     frage = await _aktuelle_frage(sitzung, runde)
     runde.phase = dienst.naechste_phase(_status(runde), _phase(runde), "zeigen")
     dienst.pruefe_zeigbar(frage)
@@ -2620,7 +2820,7 @@ async def zeigen(runde_id: uuid.UUID, daten: Zeigen, sitzung: DbSitzung) -> Steu
 
 @router.post("/leitung/{runde_id}/sperren", summary="Eingabe sperren", dependencies=[FUEHREN])
 async def sperren(runde_id: uuid.UUID, sitzung: DbSitzung) -> Steuerung:
-    runde = await speicher.runde(sitzung, runde_id)
+    runde = await _moderierte(sitzung, runde_id)
     runde.phase = dienst.naechste_phase(_status(runde), _phase(runde), "sperren")
     runde.frist = None
     await speicher.speichern(sitzung, runde)
@@ -2629,7 +2829,7 @@ async def sperren(runde_id: uuid.UUID, sitzung: DbSitzung) -> Steuerung:
 
 @router.post("/leitung/{runde_id}/oeffnen", summary="Eingabe wieder öffnen", dependencies=[FUEHREN])
 async def oeffnen(runde_id: uuid.UUID, sitzung: DbSitzung) -> Steuerung:
-    runde = await speicher.runde(sitzung, runde_id)
+    runde = await _moderierte(sitzung, runde_id)
     runde.phase = dienst.naechste_phase(_status(runde), _phase(runde), "oeffnen")
     runde.frist = None
     await speicher.speichern(sitzung, runde)
@@ -2643,11 +2843,12 @@ async def oeffnen(runde_id: uuid.UUID, sitzung: DbSitzung) -> Steuerung:
 )
 async def aufloesen(runde_id: uuid.UUID, sitzung: DbSitzung) -> Steuerung:
     runde = await speicher.runde(sitzung, runde_id)
-    frage = await _aktuelle_frage(sitzung, runde)
-    runde.phase = dienst.naechste_phase(_status(runde), _phase(runde), "aufloesen")
-    runde.frist = None
-    await _auswerten(sitzung, runde, frage)
-    await speicher.speichern(sitzung, runde)
+    if await speicher.ohne_leitung(sitzung, runde.id):
+        await speicher.runde_sperren(sitzung, runde)
+        if runde.phase == "aufgeloest":
+            # Die letzte Antwort war einen Moment schneller als der Knopf.
+            return await _steuerung(sitzung, runde)
+    await _aufloesen(sitzung, runde)
     return await _steuerung(sitzung, runde)
 
 
@@ -2794,6 +2995,7 @@ async def wiederkehr(
 )
 async def spieler_entfernen(runde_id: uuid.UUID, spieler_id: uuid.UUID, sitzung: DbSitzung) -> None:
     await speicher.spieler_loeschen(sitzung, await speicher.spieler(sitzung, runde_id, spieler_id))
+    await _selbst_aufloesen(sitzung, await speicher.runde(sitzung, runde_id))
 
 
 @router.post(
@@ -2846,7 +3048,7 @@ async def team_zuweisen(
 
 
 async def _auswertung(sitzung: DbSitzung, runde: Runde) -> list[FrageAuswertung]:
-    fragen = await _fragen(sitzung, runde.katalog_id)
+    fragen = await _gespielte(sitzung, runde)
     namen = {s.id: s.name for s in await speicher.spieler_der_runde(sitzung, runde.id)}
     antworten = await speicher.alle_antworten(sitzung, runde.id)
     druecke = await speicher.alle_druecke(sitzung, runde.id)

@@ -338,6 +338,17 @@ class RundeAusgabe(BaseModel):
     beitritt_offen: bool = True
 
 
+class OhneLeitungSchalter(BaseModel):
+    an: bool
+
+
+class Weiter(BaseModel):
+    """``nach``: die Nummer der Frage, nach der es weitergehen soll, vor der
+    ersten leer. Ein doppelter Druck ueberspringt so keine Frage."""
+
+    nach: int | None = None
+
+
 class RundeStarten(BaseModel):
     katalog_id: uuid.UUID
 
@@ -605,6 +616,11 @@ class Steuerung(BaseModel):
     block_ende: BlockSicht | None = None
     #: Die Frage, wie die Spieler sie sehen - zum Vorlesen, schon vor dem Zeigen.
     vorlesen: OeffentlicheFrage | None = None
+    #: Ohne Moderator: Bis zum Ende stehen hier weder Fragen noch Loesungen -
+    #: wer leitet, spielt selbst mit.
+    ohne_leitung: bool = False
+    #: So viele Fragen lassen sich ohne Moderator spielen.
+    ohne_leitung_fragen: int = 0
 
 
 class AuswertungAntwort(BaseModel):
@@ -683,8 +699,11 @@ class OeffentlicheFrage(BaseModel):
     """Die Frage, wie Spieler und Tafel sie sehen. Ohne Loesung, solange
     nicht aufgeloest ist - und vor dem Zeigen nur Nummer und Kategorie."""
 
+    #: Die Stelle im Katalog - auch die Kennung der Bilder im Vorrat.
     nummer: int
     anzahl: int
+    #: Ohne Moderator fallen Fragen weg: die Stelle unter den gespielten.
+    laufend: int | None = None
     kategorie: str
     typ: Fragetyp
     punkte: int
@@ -803,6 +822,14 @@ class Ich(BaseModel):
     zusammenfassung: Zusammenfassung | None = None
 
 
+class Strittig(BaseModel):
+    """Eine falsch gewertete freie Antwort - die Leitung kann sie gelten lassen."""
+
+    id: uuid.UUID
+    name: str
+    anzeige: str
+
+
 class Rundenstand(BaseModel):
     code: str
     titel: str
@@ -842,6 +869,16 @@ class Rundenstand(BaseModel):
     #: Nur fuer die Tafel (``?tafel=1``) - Handys brauchen es nicht.
     bloecke: list[BlockSicht] = Field(default_factory=list)
     statistik: StatistikSicht | None = None
+    #: Die Runde laeuft ohne Moderator und loest sich selbst auf.
+    ohne_leitung: bool = False
+    #: Nur ohne Moderator und nur fuer das Geraet, das die Runde fuehrt: ihre
+    #: Kennung. Damit bekommt der eigene Mitspieler "Naechste Frage".
+    leitung: uuid.UUID | None = None
+    #: Ohne Moderator: auf wen die offene Frage noch wartet.
+    wartet_auf: list[str] = Field(default_factory=list)
+    #: Danach kommt nur noch der Endstand.
+    letzte_frage: bool = False
+    strittig: list[Strittig] = Field(default_factory=list)
 
 
 class Uebersicht(BaseModel):

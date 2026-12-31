@@ -1139,3 +1139,41 @@ class TestFairerBuzzer:
     def test_kein_urteil_solange_ausgewertet_wird(self) -> None:
         with pytest.raises(dienst.AktionNichtMoeglich, match="ausgewertet"):
             dienst.pruefe_buzzer_urteil("buzzer", "offen", None, wertet=True)
+
+
+# ------------------------------------------------------------- Ohne Moderator
+
+
+class TestOhneLeitung:
+    JETZT = dt.datetime(2026, 12, 31, 20, 0, tzinfo=dt.UTC)
+    ANNA, BEN = uuid.UUID(int=1), uuid.UUID(int=2)
+
+    def test_was_ein_mensch_werten_muss_faellt_weg(self) -> None:
+        assert not dienst.ohne_leitung_spielbar(_frage(BuzzerDaten(loesung="Ich")))
+        assert not dienst.ohne_leitung_spielbar(_frage(FreitextDaten()))
+        assert dienst.ohne_leitung_spielbar(_frage(FreitextDaten(loesungen=["Paris"])))
+
+    def test_eine_bildfrage_ohne_bild_faellt_weg(self) -> None:
+        bild = BildDaten(loesungen=["Dom"])
+        assert not dienst.ohne_leitung_spielbar(_frage(bild))
+        assert dienst.ohne_leitung_spielbar(_frage(bild, hat_bild=True))
+
+    def test_wartet_auf_anwesende_ohne_abgabe(self) -> None:
+        eben = self.JETZT - dt.timedelta(seconds=30)
+        lange = self.JETZT - dienst.WARTEN_AUF_ABWESENDE - dt.timedelta(seconds=1)
+        leute = [(self.ANNA, eben), (self.BEN, eben)]
+        assert dienst.wartet_auf(leute, {self.ANNA}, self.JETZT) == [self.BEN]
+        assert dienst.wartet_auf([(self.BEN, lange)], set(), self.JETZT) == []
+
+    def test_loest_auf_wenn_alle_fertig_oder_die_zeit_um_ist(self) -> None:
+        def auf(wartende: int, abgegeben: int, frist: dt.datetime | None = None) -> bool:
+            return dienst.loest_sich_auf(
+                wartende=wartende, abgegeben=abgegeben, frist=frist, jetzt=self.JETZT
+            )
+
+        assert auf(0, 2)
+        assert not auf(1, 1)
+        # Alle Handys aus, niemand hat geantwortet: Die Frage bleibt stehen.
+        assert not auf(0, 0)
+        assert auf(2, 0, self.JETZT - dt.timedelta(seconds=5))
+        assert not auf(2, 0, self.JETZT + dt.timedelta(seconds=5))
