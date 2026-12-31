@@ -245,10 +245,10 @@ test.describe("Der Weg einer frischen Installation", () => {
 
     await artefakt(page, /Haushaltsbuch/).click();
 
-    // Die Startfläche des Haushaltsbuchs ist der Überblick, nicht mehr der
-    // Monatsplan (8b0c0f2). Der Test prüft, DASS er ankommt - nicht wo.
+    // Die Startfläche des Haushaltsbuchs ist wieder der Monatsplan, seit der
+    // Überblick entfernt ist (f4ea164). Der Test prüft, DASS er ankommt.
     await expect(
-      page.getByRole("heading", { name: "Überblick", level: 1 }),
+      page.getByRole("heading", { name: "Monatsplan", level: 1 }),
     ).toBeVisible();
   });
 
