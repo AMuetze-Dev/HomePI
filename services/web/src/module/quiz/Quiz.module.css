@@ -2853,6 +2853,22 @@ li[data-richtig="true"] > .optionsbuchstabe {
   overflow: hidden;
 }
 
+/* Am Fernseher gehört ihr das ganze Bild: Die Hülle ist dort so groß
+   gezeichnet, dass für die letzte Antwort kein Platz bliebe. Hinaus führt
+   die Zurück-Taste der Fernbedienung. */
+:global(:root[data-geraet="fernseher"]) .buehnenbild {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: var(--ebene-schleier);
+  height: auto;
+  padding: var(--raum-4) var(--raum-8);
+  gap: var(--raum-3);
+  background: var(--farbe-grund);
+}
+
 /* Im Vollbild gibt es keine Hülle - die ganze Fläche gehört der Tafel. */
 .buehnenbild:fullscreen {
   height: 100dvh;
@@ -2950,10 +2966,23 @@ li[data-richtig="true"] > .optionsbuchstabe {
   font-size: min(calc(var(--text-4xl) * 2), 13vh);
 }
 
+/* Am Fernseher ist die Schrift schon groß - sechs Paare müssen trotzdem
+   auf einmal zu sehen sein. */
+:global(:root[data-geraet="fernseher"]) .tafeloptionen {
+  gap: var(--raum-2) var(--raum-3);
+}
+
+:global(:root[data-geraet="fernseher"]) .tafeloptionen li {
+  padding-top: var(--raum-1);
+  padding-bottom: var(--raum-1);
+}
+
 /* Wie viele eine Option gewählt haben: Zahl und eine Linie am unteren
    Rand der Option - Akzent nur als Linie, auch hier. */
 .stimmen {
   display: contents;
+  /* Nur für Browser, die contents nicht kennen - dort ist es ein Kasten. */
+  margin-left: auto;
 }
 
 .stimmenZahl {

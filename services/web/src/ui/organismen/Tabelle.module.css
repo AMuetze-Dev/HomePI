@@ -44,8 +44,7 @@
 .reihe,
 .betont,
 .leise {
-  display: grid;
-  gap: 0 var(--raum-6);
+  display: flex;
   align-items: center;
   width: 100%;
   /* 44 px Trefferflaeche: Die Reihe ist dicht, das Ziel darf es nicht sein. */
@@ -59,6 +58,14 @@
   color: inherit;
   background: none;
   transition: background var(--dauer-schnell) var(--verlauf);
+}
+
+.raster {
+  flex: 1;
+  display: grid;
+  gap: 0 var(--raum-6);
+  align-items: center;
+  min-width: 0;
 }
 
 button.reihe,
@@ -113,9 +120,7 @@ button.betont:hover {
 }
 
 /* Die erste Zelle traegt die Reihe - sie ist der Name, nach dem gesucht wird. */
-.reihe > .zelle:first-child,
-.betont > .zelle:first-child,
-.leise > .zelle:first-child {
+.raster > .zelle:first-child {
   font-size: var(--text-md);
 }
 
@@ -161,16 +166,17 @@ button.betont:hover {
   .reihe,
   .betont,
   .leise {
+    padding-block: var(--raum-4);
+  }
+
+  .raster {
     display: flex;
     flex-wrap: wrap;
     align-items: baseline;
     gap: var(--raum-1) var(--raum-2);
-    padding-block: var(--raum-4);
   }
 
-  .reihe > .zelle:first-child,
-  .betont > .zelle:first-child,
-  .leise > .zelle:first-child {
+  .raster > .zelle:first-child {
     flex-basis: 100%;
     font-size: var(--text-lg);
     letter-spacing: var(--laufweite-eng);
@@ -178,9 +184,7 @@ button.betont:hover {
 
   /* Zwischen zwei Angaben ein Mittelpunkt. Er haengt an der vorderen: Bricht
      die Zeile um, endet sie mit ihm, statt dass die naechste damit beginnt. */
-  .reihe > .zelle:not(:first-child, :last-child)::after,
-  .betont > .zelle:not(:first-child, :last-child)::after,
-  .leise > .zelle:not(:first-child, :last-child)::after {
+  .raster > .zelle:not(:first-child, :last-child)::after {
     content: "·";
     color: var(--farbe-text-leise);
   }

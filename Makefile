@@ -169,7 +169,7 @@ test-python:
 
 ## test-web: Format, Lint, Typen und Tests des Frontends
 test-web:
-	cd $(WEB) && npx prettier --check src e2e pruefungen *.ts *.js
+	cd $(WEB) && npx prettier --check src e2e pruefungen kompat *.ts *.js
 	cd $(WEB) && npx eslint .
 	cd $(WEB) && npm run typecheck
 	cd $(WEB) && npm run test:coverage

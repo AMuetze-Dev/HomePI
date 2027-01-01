@@ -6,12 +6,14 @@ import "./styles/index.css";
 
 import { App } from "./App";
 import { wendeDarstellungAn } from "./huelle/darstellung";
+import { richteFernseherEin } from "./huelle/fernseher";
 import { vorladenFuerPfad } from "./module/register";
 
 // Vor dem ersten Rendern, nicht in einem Effekt: Sonst zeigt die Seite
 // einen Wimpernschlag lang das Thema des Systems, bevor sie auf die Wahl
 // des Benutzers umspringt.
 wendeDarstellungAn();
+richteFernseherEin();
 
 // Die Oberflaeche des aufgerufenen Moduls jetzt schon holen - parallel zu
 // Anmeldung und Artefaktliste statt danach. Wer einen Quiz-Link oeffnet,

@@ -648,6 +648,34 @@ Breite. Andersherum müsste die Ausnahme das `flex: 1 1 12rem` der Kinder wieder
 aufheben — und dafür bräuchte sie dieselbe Spezifität. Diese Richtung spart den
 Kampf.
 
+## Fernseher und alte Browser
+
+Der Fernseher im Wohnzimmer bringt Chrome 63 mit und lässt sich nicht
+aktualisieren. Das normale Bundle versteht er nicht - die Seite blieb weiß.
+`npm run build` baut deshalb aus demselben Quelltext **zwei Fassungen**:
+
+| | Ziel | für |
+|---|---|---|
+| `dist/` | heutige Browser | alle, unverändert |
+| `dist/kompat/` | Chrome 63 | wer `light-dark()` nicht kennt |
+
+Ein kurzes Skript am Anfang der `index.html` schickt alte Browser hinüber; die
+Adresse bleibt dieselbe. `kompat/css.ts` übersetzt das fertige CSS - Farben
+ausgerechnet, `gap` in Flexboxen als Außenabstand -, und was erst im Browser
+feststeht (`clamp()`, `:has()`, Seitenverhältnisse), trägt `src/kompat/layout.ts`
+nach. **Im Alltag ist nichts zu beachten**: modernes CSS schreiben wie bisher.
+Nur JavaScript-Funktionen, die `core-js` nicht kennt, gehören in
+`src/kompat/nachruesten.ts`.
+
+Jeder Fernseher, auch ein neuer, bekommt dazu `data-geraet="fernseher"`
+(`src/huelle/fernseher.ts`): alles so groß gezeichnet, als wäre das Bild 1280
+breit, und ohne eigene Wahl dunkel. Die Anzeigetafel im Quiz füllt dort das
+ganze Bild.
+
+Nicht übersetzt: die PDF-Ansicht - `pdf.js` verlangt einen neueren Browser.
+
+---
+
 ## Zugänglichkeit
 
 Kein Zusatz, sondern Teil der Qualität:

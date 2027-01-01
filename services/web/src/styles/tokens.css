@@ -504,6 +504,11 @@
   color-scheme: light;
 }
 
+/* Ein Fernseher verrät kein Thema, und 64 Zoll Weiß blenden abends. */
+:root[data-geraet="fernseher"]:not([data-thema="hell"]) {
+  color-scheme: dark;
+}
+
 :root[data-thema="dunkel"] {
   color-scheme: dark;
 }

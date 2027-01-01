@@ -342,3 +342,26 @@ function fokusMessen(): string[] {
   (document.activeElement as HTMLElement | null)?.blur();
   return funde;
 }
+
+test("ein alter Browser bekommt die übersetzte Fassung unter derselben Adresse", async ({
+  page,
+}) => {
+  // Woran ihn die Weiche erkennt (kompat/plugin.ts): kein light-dark().
+  await page.addInitScript(() => {
+    const kennt = CSS.supports.bind(CSS);
+    CSS.supports = (a: string, b?: string) =>
+      b === undefined ? kennt(a) : !b.includes("light-dark") && kennt(a, b);
+  });
+  const fehler: string[] = [];
+  page.on("pageerror", (e) => fehler.push(e.message));
+
+  await page.goto("/anmelden?von=test");
+
+  await expect(page.getByLabel("Benutzername")).toBeVisible();
+  await expect(page).toHaveURL(/\/anmelden\?von=test$/);
+  const quellen = await page.evaluate(() =>
+    Array.from(document.scripts, (s) => s.getAttribute("src")).filter(Boolean),
+  );
+  expect(quellen.every((q) => q?.startsWith("/kompat/"))).toBe(true);
+  expect(fehler).toEqual([]);
+});

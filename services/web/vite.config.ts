@@ -2,6 +2,8 @@ import react from "@vitejs/plugin-react";
 import type { ProxyOptions } from "vite";
 import { defineConfig } from "vitest/config";
 
+import { fassung, KOMPAT, kompat, weiche } from "./kompat/plugin";
+
 /**
  * Der Weg zur API - fuer den Entwicklungsserver UND fuer die Vorschau.
  *
@@ -49,8 +51,25 @@ const API_PROXY: Record<string, ProxyOptions> = {
   },
 };
 
-export default defineConfig({
-  plugins: [react()],
+/**
+ * Die Fassung für alte Browser (`vite build --mode kompat`), Begründung in
+ * kompat/css.ts. Chrome 63 ist der Fernseher im Wohnzimmer. Das CSS bleibt
+ * ungekürzt: Der Übersetzer liest es danach, und nginx packt es ohnehin.
+ */
+const KOMPAT_BAU = {
+  target: "chrome63",
+  outDir: `dist/${KOMPAT}`,
+  emptyOutDir: true,
+  cssMinify: false,
+  rollupOptions: {
+    output: { assetFileNames: `assets/[name]-[hash]-${fassung()}[extname]` },
+  },
+} as const;
+
+export default defineConfig(({ mode }) => ({
+  plugins: [react(), mode === KOMPAT ? kompat() : weiche()],
+  base: mode === KOMPAT ? `/${KOMPAT}/` : "/",
+  ...(mode === KOMPAT ? { build: KOMPAT_BAU } : {}),
   server: {
     port: 5173,
     // Im Container muss der Server nach aussen lauschen, sonst ist er von
@@ -96,6 +115,7 @@ export default defineConfig({
       include: ["src/**/*.{ts,tsx}"],
       exclude: [
         "src/main.tsx",
+        "src/kompat/main.ts",
         "src/setupTests.ts",
         "src/**/*.test.{ts,tsx}",
         "src/**/*.d.ts",
@@ -110,4 +130,4 @@ export default defineConfig({
       },
     },
   },
-});
+}));

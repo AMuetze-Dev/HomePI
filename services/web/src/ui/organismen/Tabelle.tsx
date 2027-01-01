@@ -132,6 +132,13 @@ export function Reihe({
     .filter(Boolean)
     .join(" ");
   const raster = useContext(Raster);
+  // Das Raster liegt IN der Reihe: Ein <button> selbst kann in älteren
+  // Browsern (Fernseher) keines sein, dort fielen die Spalten untereinander.
+  const zellen = (
+    <span className={stil.raster} style={{ gridTemplateColumns: raster }}>
+      {children}
+    </span>
+  );
 
   return (
     <li className={stil.eintrag}>
@@ -139,17 +146,14 @@ export function Reihe({
         <button
           type="button"
           className={klassen}
-          style={{ gridTemplateColumns: raster }}
           onClick={onKlick}
           onContextMenu={onKontext}
           aria-expanded={ausklappung === undefined ? undefined : !!offen}
         >
-          {children}
+          {zellen}
         </button>
       ) : (
-        <div className={klassen} style={{ gridTemplateColumns: raster }}>
-          {children}
-        </div>
+        <div className={klassen}>{zellen}</div>
       )}
 
       {offen && ausklappung}

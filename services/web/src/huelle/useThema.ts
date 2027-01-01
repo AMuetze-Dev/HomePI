@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 
+import { istFernseher } from "./fernseher";
 import { DARSTELLUNG_GEAENDERT, THEMA_SCHLUESSEL as SCHLUESSEL } from "./darstellung";
 
 export type Thema = "system" | "hell" | "dunkel";
@@ -15,6 +16,8 @@ function gespeichertesThema(): Thema {
 }
 
 function systemIstDunkel(): boolean {
+  // Am Fernseher gilt ohne eigene Wahl Dunkel (styles/tokens.css).
+  if (istFernseher()) return true;
   return globalThis.matchMedia?.("(prefers-color-scheme: dark)").matches ?? false;
 }
 
